@@ -57,7 +57,7 @@ const FACE = `
 // A person's face, drawn on the skin a pixel at a time by the curves it was sculpted to (world-models/town/polish/faces.py: brow_y(), LID, lips()): the brows
 // hair by hair, the lashes, the lips and their seam, blood in the cheeks, stubble, what years leave. Nothing of it is downloaded.
 // q: the spot off the head's joint, a grown head's metres; px: a pixel's width there. Gives the skin's relief; fgGloss, how much smoother it is.
-uniform vec4 fgHead; uniform float fgHeadPart; uniform vec4 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint; uniform float fgSize;
+uniform vec4 fgHead; uniform float fgHeadPart; uniform vec4 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint; uniform float fgSize; uniform vec4 fgMien;
 varying float vFgPart;
 float fgGloss = 0.0;
 float fgFace(vec3 q, float px, inout vec3 paint) {
@@ -92,7 +92,7 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   float seam = 0.0212 + 0.0052 * smile * u * u - 0.0006 * cos(u * 9.0) * (1.0 - u);
   float top = seam + 0.0076 * kiss.y * (1.0 - pow(u, 1.7)) * (1.0 - 0.16 * exp(-(q.x * q.x) / 0.0000068));
   float low = seam - 0.0094 * kiss.z * (1.0 - pow(u, 2.4));
-  float lip = smoothstep(-0.0008, 0.0009, min(top - q.y, q.y - low)) * (1.0 - smoothstep(0.93, 1.02, ax / w)) * front;
+  float lip = smoothstep(made ? -0.0013 : -0.0008, made ? 0.0015 : 0.0009, min(top - q.y, q.y - low)) * (1.0 - smoothstep(0.93, 1.02, ax / w)) * front;
   float dots = mix(0.5, smoothstep(0.45, 0.70, vlNoise(q * 950.0)), fgFade(0.0011, px));
   paint = mix(paint, mix(paint * vec3(0.60, 0.58, 0.60), fgHairs, 0.14), jaw * (1.0 - lip) * min(0.9, beard * (0.48 + 0.85 * dots)));
   float cracks = vlNoise(vec3(q.x / 0.0010, q.y / 0.0075, 2.0)) - 0.5;
@@ -105,8 +105,9 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
     float over_ = smoothstep(0.0005, 0.0050, q.y - top) * smoothstep(0.0420, 0.0360, q.y) * front;
     relief += over_ * (0.26 * exp(-(ax - 0.0052) * (ax - 0.0052) / 0.0000060) - 0.16 * exp(-ax * ax / 0.0000090));
     vec2 cor = vec2(ax - 1.03 * w, q.y - 0.0212 - 0.0052 * smile) / vec2(0.0034, 0.0030); paint *= mix(vec3(1.0), vec3(0.62, 0.52, 0.50), exp(-dot(cor, cor)) * front);
-    float ring = abs(length(vec2(ax - 0.0116, (q.y - 0.0512) * 0.95)) - 0.0088);
-    float wing = (1.0 - smoothstep(0.0002, 0.0026, ring)) * smoothstep(0.0125, 0.0165, ax) * smoothstep(0.0415, 0.0460, q.y) * smoothstep(0.0630, 0.0570, q.y) * smoothstep(0.078, 0.086, q.z);
+    float small = kiss.x < 0.86 ? 0.80 : 1.0;                         // a child's nose
+    float ring = abs(length(vec2(ax - 0.0116 * small, (q.y - 0.0512) * 0.95)) - 0.0088 * small);
+    float wing = (1.0 - smoothstep(0.0002, 0.0026, ring)) * smoothstep(0.0125 * small, 0.0165 * small, ax) * smoothstep(0.0415, 0.0460, q.y) * smoothstep(0.0630, 0.0570, q.y) * smoothstep(0.078, 0.086, q.z);
     relief -= 0.45 * wing; paint *= mix(vec3(1.0), vec3(0.72, 0.60, 0.57), 0.55 * wing);
     vec2 hole = vec2(ax - 0.0074, q.z - 0.1035) / vec2(0.0036, 0.0062); paint *= mix(vec3(1.0), vec3(0.34, 0.22, 0.20), 0.62 * smoothstep(1.3, 0.3, dot(hole, hole)) * smoothstep(0.0490, 0.0465, q.y) * smoothstep(0.0385, 0.0410, q.y));      // seen from under: before the face its floor hides it
     float down = clamp((0.0535 - q.y) / 0.0345, 0.0, 1.0); float groove = (1.0 - smoothstep(0.0002, 0.0036, abs(ax - 0.0205 - 0.0280 * down + 0.0155 * down * down))) * smoothstep(0.0, 0.10, down) * smoothstep(1.0, 0.70, down) * front;
@@ -278,16 +279,16 @@ const need = (source, find, put) => {
 };
 // face: what the figure's file says of its face (faces.py, card()), if it has one; head: the number of its head's bone.
 // What of a figure the shader is told besides its turned parts: its face. In a throng (throng()) it is read from the book, a row to each.
-const FACE_OF = 'uniform vec4 fgHead; uniform float fgHeadPart; uniform vec4 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint; uniform float fgSize;';
+const FACE_OF = 'uniform vec4 fgHead; uniform float fgHeadPart; uniform vec4 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint; uniform float fgSize; uniform vec4 fgMien;';
 const FOUR = `uniform highp sampler2D fgBook; attribute float fgWho; flat varying float vFgWho;
 mat4 fgFour(int at) { int row = int(fgWho + 0.5); return mat4(texelFetch(fgBook, ivec2(at, row), 0), texelFetch(fgBook, ivec2(at + 1, row), 0), texelFetch(fgBook, ivec2(at + 2, row), 0), texelFetch(fgBook, ivec2(at + 3, row), 0)); }`;
 function dress(material, { rig, mode }, face, head, book = null) {
   const [at, hair] = face ? [[0, 1, 2, 3].flatMap((k) => [...face.at.slice(k * 3, k * 3 + 3), face.at[12 + k] ?? 0]), rig.color(mode === 'day' ? face.hair[0][0] : face.hair[0][1])] : [Array(16).fill(0), { r: 0, g: 0, b: 0 }];
-  const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] }, fgLamp: { value: [0, 0, 0, 0] }, fgTint: { value: [0, 0, 0] }, fgSize: { value: 1 } };
+  const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] }, fgLamp: { value: [0, 0, 0, 0] }, fgTint: { value: [0, 0, 0] }, fgSize: { value: 1 }, fgMien: { value: face?.mien ?? [1, 1, 1, 0] } };
   if (book) Object.assign(own, { fgBook: { value: book } });
   material.userData.fg = own;
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => (book ? 'village-throng-7' : 'village-figure-9');
+  material.customProgramCacheKey = () => (book ? 'village-throng-8' : 'village-figure-10');
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     Object.assign(shader.uniforms, own);
@@ -309,7 +310,7 @@ function dress(material, { rig, mode }, face, head, book = null) {
     f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `${book ? `{ int row = int(vFgWho + 0.5); int at = VL_PARTS * 4 + 4;
   fgHead = texelFetch(fgBook, ivec2(at, row), 0); vec4 last = texelFetch(fgBook, ivec2(at + 5, row), 0); fgHairs = last.rgb; fgHeadPart = last.a;
   for (int i = 0; i < 4; i++) fgAt[i] = texelFetch(fgBook, ivec2(at + 1 + i, row), 0);
-  fgLamp = texelFetch(fgBook, ivec2(at + 6, row), 0); vec4 tint = texelFetch(fgBook, ivec2(at + 7, row), 0); fgTint = tint.rgb; fgSize = tint.a; }
+  fgLamp = texelFetch(fgBook, ivec2(at + 6, row), 0); vec4 tint = texelFetch(fgBook, ivec2(at + 7, row), 0); fgTint = tint.rgb; fgSize = tint.a; fgMien = texelFetch(fgBook, ivec2(at + 8, row), 0); }
 ` : ''}float fgKind = floor(vVl.z + 0.5); bool fgSleeve = fgKind == 64.0; bool fgHung = fgSleeve || fgKind == 63.0; if (fgHung) fgKind = 56.0;
 #ifndef VL_DAY
 if (fgKind == 56.0) diffuseColor.rgb = diffuseColor.rgb * vec3(1.14, 1.05, 0.96) + vec3(0.024, 0.018, 0.015);
@@ -334,6 +335,7 @@ if (fgHead.w > 0.0 && fgKind == 51.0) {                                // under 
 }
 if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
   vec3 q = (vFg - fgHead.xyz) / fgHead.w; float px = fgPx / fgHead.w;
+  q.yz /= fgMien.yz; q.x /= fgMien.x * (1.0 + fgMien.w * clamp((0.070 - q.y) / 0.09, -0.6, 1.0));
   if (fgKind == 51.0) fgUp = vec2(fgUp.x + fgFace(q, px, diffuseColor.rgb), fgUp.y);
   else if (fgKind == 60.0) { diffuseColor.rgb *= mix(1.0, 0.80, smoothstep(0.28, 0.55, dot(diffuseColor.rgb, vec3(0.33)))) * mix(1.0, 0.42, smoothstep(-0.0020, 0.0048, q.y - 0.0880)) * mix(1.0, 0.72, smoothstep(0.0070, 0.0140, abs(abs(q.x) - fgAt[0].x)));      // the upper lid's shade on the ball
     if (fgAt[0].w > 0.0) { vec2 sky = vec2(q.x - sign(q.x) * fgAt[0].x - 0.0022, q.y - 0.0896); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0), 0.85 * smoothstep(0.0015, 0.0007, length(sky))); }      // and the sky in it
@@ -461,17 +463,22 @@ function unpack(source) {
 // and the skeletons are one, joint for joint, so a part is taken from its own joint to this figure's and sized as this one is. What the lender holds stays
 // with them, and the body's skin is the head's. Gives pieces as makeFigure() gathers them, and the face that comes with the head.
 // build: [how broad, how deep, how far the belly stands out in metres, how thick the limbs] of one whose body is not to be the lender's over again (built());
-// hung: the middle colour of the cloth that hangs from the shoulders and the belt, which has its folds drawn (fgPleats()).
+// years: how old the face is drawn, 0 to 1, whatever that head's are. less may also have 'arms' and 'feet', for who has its own.
 const ramped = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // Where a spot at rest goes for a build. s: the figure's size against 1.72 m; at: its joints; name: the bone the spot is on. Shoulders keep more of their own breadth than the waist, a belly
 // hangs over the belt and holds the skirt off below it, a limb is thicker round its own bone and the same again at the wrist and the ankle.
 function built([broad, deep, belly, limb], own, s, name, p) {
   const [x, y, z] = [p.x / s, p.y / s, p.z / s];
   if (/^(pelvis|spine|chest|neck)$/.test(name)) {
+    if (name === 'neck') {                                              // as long as it is from the breast to the head, which is not the same for all
+      const [n, h] = [own.get('neck').at[1], own.get('head').at[1]];
+      p.y = n + (p.y - n) * ((h - n) / (0.07 * s));
+    }
     const wide = name === 'neck' ? 1 + (limb - 1) * 0.6 : 1 + (broad - 1) * (1 - 0.55 * ramped(y, 1.22, 1.42)) * (0.75 + 0.25 * ramped(y, 0.55, 0.92));
     const thick = name === 'neck' ? wide : 1 + (deep - 1) * (1 - 0.70 * ramped(y, 1.25, 1.42)) * (0.60 + 0.40 * ramped(y, 0.55, 0.92));
     const out = belly * (y > 1.06 ? Math.exp(-(((y - 1.06) / 0.135) ** 2)) : 0.42 + 0.58 * ramped(y, 0.82, 1.06)) * ramped(z, -0.01, 0.11) * Math.max(0, 1 - (x / 0.27) ** 2);
-    return p.set(p.x * wide, p.y, p.z * thick + (name === 'neck' ? 0 : out * s));
+    const lap = 1 - ramped(z, 0.20, 0.30);                             // what lies over a sitter's thighs is neither thicker nor further out
+    return p.set(p.x + (wide - 1) * Math.min(0.26, Math.max(-0.26, x)) * s, p.y, p.z + (thick - 1) * Math.min(0.18, Math.max(-0.20, z)) * s + (name === 'neck' ? 0 : out * lap * s));
   }
   const part = name.match(/^(upperarm|forearm|thigh|shin)/)?.[0];
   if (!part) return p;
@@ -480,6 +487,30 @@ function built([broad, deep, belly, limb], own, s, name, p) {
   const by = part === 'forearm' ? 1 + (limb - 1) * (1 - 0.8 * down) : part === 'shin' ? 1 + (limb - 1) * (1 - 0.7 * Math.min(1, (at[1] - p.y) / (0.40 * s))) : limb;
   return p.set(at[0] + (p.x - at[0]) * by, p.y, at[2] + (p.z - at[2]) * by);
 }
+// mien: [how broad, how high, how deep, how much broader at the jaw] a head is against the one lent, so that two who wear one head are not twins. The shader undoes it before it draws the face (fgMien).
+const JAW = (y) => Math.min(1, Math.max(-0.6, (0.070 - y) / 0.09));
+// The cloth a figure's tunic is of, by the middle colour of its ramp: the one its right sleeve is made of, for a toga is over the left.
+const named = (s, o, i) => s.userData.bones[Math.round(o.geometry.attributes.color.getW(i) * 255)]?.[0] ?? '';
+function tunicOf(s) {
+  let most = 0; let its = null;
+  s.traverse((o) => {
+    const { ramp, finish } = o.geometry?.userData ?? {};
+    if (!ramp || finish !== 'weave') return;
+    let n = 0; const on = new Set();
+    for (let i = 0; i < o.geometry.attributes.color.count; i += 1) { const name = named(s, o, i); on.add(name); if (name === 'upperarm.R') n += 1; }
+    if (n > most && on.has('chest')) [most, its] = [n, ramp[Math.min(1, ramp.length - 1)][0]];
+  });
+  return its;
+}
+// Who sits has the lap's own folds in the cloth: only what is above the belt is drawn on.
+const sits = (pose) => Math.min(pose?.['thigh.L']?.[0] ?? 0, pose?.['thigh.R']?.[0] ?? 0) < -40;
+const part_ = (name, seated) => (/arm/.test(name) ? 'sleeve' : seated && name === 'pelvis' ? 'weave' : 'pleat');
+// A ball that shines is round, whatever its file has: [centre, radius] of the spots given, if they are a ball's.
+function ballOf(THREE, spots) {
+  const box = new THREE.Box3().setFromPoints(spots); const mid = box.getCenter(new THREE.Vector3()); const r = spots.reduce((n, p) => n + p.distanceTo(mid), 0) / spots.length;
+  return spots.length > 11 && spots.every((p) => Math.abs(p.distanceTo(mid) - r) < 0.06 * r) ? [mid, r] : null;
+}
+const PLAIN = [1, 1, 0, 1];
 const DRAWN = 0.36;                                                    // how much of a cloak's flare is left
 function lent({ THREE }, source, bones) {
   const { like, pose = {} } = source.userData;
@@ -506,6 +537,9 @@ function lent({ THREE }, source, bones) {
     return new Map(list.map(([name], i) => [name, all[i]]));
   };
   const mine = stance(bones, pose);
+  const tunic = body && tunicOf(body);
+  const seated = sits(pose);
+  const open = [];                                                     // shoulders whose yoke was made for an arm held quite otherwise
   const plumb = (s) => { const theirs = stance(s.userData.bones, s.userData.pose ?? {}); return (name) => mine.get(name).clone().invert().multiply(theirs.get(name)); };
   const pelvis = (list) => list.find(([name]) => name === 'pelvis')[2][1];
   const leant = (normal, by, drawn = () => false) => {
@@ -529,14 +563,23 @@ function lent({ THREE }, source, bones) {
     const flesh_ = theirSkin?.finish;
     const bare = JSON.stringify(theirSkin?.ramp);
     const theirs = joints(s);
+    const byName = new Map(theirs.map((b) => [b.name, b]));
     const times = pelvis(bones) / pelvis(s.userData.bones);
     const hang = like.plumb && role === 'body' ? plumb(s)('chest') : null;
     const behind = -0.19 * pelvis(bones);
     const size = pelvis(bones) / 0.98;
-    // Between the two it is drawn from the one to the other.
-    // A yoke was laid over the lender's arm as they hold it, and stood out over another's like a plate: what of it is past the joint goes with the arm that is in it.
-    const arm = like.build && role === 'body' && Object.fromEntries(['L', 'R'].map((side) => [side, { from: theirs.find((b) => b.name === 'upperarm.' + side).at, ...Object.fromEntries([['back', s.userData.pose], ['on', pose]].map(([k, held]) => [k, new THREE.Quaternion().setFromEuler(new THREE.Euler(...(held?.['upperarm.' + side] ?? [0, 0, 0]).map((a) => a * RAD), 'ZYX'))])) }]));
-    if (arm) for (const a of Object.values(arm)) { a.back.invert(); a.off = a.on.clone().invert(); }
+    const headSize = s.userData.face?.head[3] ?? 1;
+    // A yoke was laid over the lender's arm as they hold it, and stood out over another's like a plate: what of it is past the joint goes with the arm that is in it, and between
+    // the two it is drawn from the one to the other. Where the lender's other arm is held more as this one is, the yoke and the sleeve are that side's, seen in a mirror.
+    const euler = (held, side) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...(held?.['upperarm.' + side] ?? [0, 0, 0]).map((a) => a * RAD), 'ZYX'));
+    const mirrored = (q) => new THREE.Quaternion(q.x, -q.y, -q.z, q.w);
+    const arm = role === 'body' && tunic && Object.fromEntries([['L', 'R'], ['R', 'L']].map(([side, other]) => {
+      const on = euler(pose, side); const same = euler(s.userData.pose, side); const over = mirrored(euler(s.userData.pose, other));
+      const twin = same.angleTo(on) > 0.6 && over.angleTo(on) < same.angleTo(on) - 0.2;
+      const [x, y, z] = theirs.find((b) => b.name === 'upperarm.' + (twin ? other : side)).at;
+      if ((twin ? over : same).angleTo(on) > 0.8) open.push(side);
+      return [side, { twin, from: twin ? [-x, y, z] : [x, y, z], back: (twin ? over : same).clone().invert(), on, off: on.clone().invert() }];
+    }));
     const past = (name, at_) => { if (!arm || name !== 'chest') return null; const side = at_.x > 0 ? 'L' : 'R'; const a = arm[side].from; const by = ramped(Math.abs(at_.x) / Math.abs(a[0]), 0.50, 1.02) * ramped((at_.y - a[1]) * times / size, -0.24, -0.08); return by > 0 ? { side, by } : null; };
     const reach = (side) => { const [a, b] = ['upperarm.', 'forearm.'].map((n) => theirs.find((q) => q.name === n + side).at); return v.toArray().reduce((n, x, k) => n + (x - a[k]) * (b[k] - a[k]), 0) / a.reduce((n, x, k) => n + (b[k] - x) ** 2, 0); };      // how far down the upper arm the spot in v is
     s.traverse((o) => {
@@ -544,12 +587,14 @@ function lent({ THREE }, source, bones) {
       const { ramp, finish } = o.geometry.userData;
       const middle = ramp[Math.min(1, ramp.length - 1)][0];
       if (!top && like.less.includes(middle)) return;
+      const hangs = role === 'body' && finish === 'weave' && middle === tunic;
       const { position, normal, color } = o.geometry.attributes;
       const own_ = !top && JSON.stringify(ramp) === bare;               // arms, hands and feet: a frog's are a frog's, whoever the body is of
       const at = [];
       const kept = new Map();
       const takes = (i) => {
         const { name } = theirs[partOf(o, i)];
+        if (/^(shin|foot)/.test(name) && role === 'body' && like.less.includes('feet') && (own_ || middle === '#cfc2b0')) return false;
         if (/^tail/.test(name) && like.less.includes('tail')) return false;
         if ((name === 'head' || /^tail/.test(name) || (name === 'pelvis' && finish === 'skin')) !== top || !own.has(name)) return false;      // the tail is the head's
         if (role === 'body' && like.less.includes('arms') && (own_ || middle === '#cfc2b0') && /^(upperarm|forearm|hand)/.test(name)) return false;      // who has wings has them of its own
@@ -558,24 +603,40 @@ function lent({ THREE }, source, bones) {
         if (role === 'limbs' && /^upperarm/.test(name) && (v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld), reach(name.at(-1))) < 0.72) return false;      // an arm thicker than the sleeve lent with it came through the cloth
         return !(name === 'chest' && finish === 'skin' && v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).y < pelvis(s.userData.bones) * 1.385);      // a child in the arm
       };
+      const MIRROR = position.count;                                   // a corner's number with this over it is that corner in the mirror
+      const shoulder = (i) => {
+        const { name } = theirs[partOf(o, i)];
+        if (/arm/.test(name)) return [name.at(-1), 9];
+        v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+        const a = theirs.find((b) => b.name === 'upperarm.L').at;
+        return name === 'chest' && v.y > a[1] - 0.15 * size / times ? [v.x > 0 ? 'L' : 'R', Math.abs(v.x / a[0])] : null;
+      };
+      const whose = (i) => { const b = theirs[partOf(o, i % MIRROR)]; return i < MIRROR || !/[.][LR]$/.test(b.name) ? b : byName.get(b.name.slice(0, -1) + (b.name.endsWith('L') ? 'R' : 'L')); };
+      const spot = (i) => { v.fromBufferAttribute(position, i % MIRROR).applyMatrix4(o.matrixWorld); if (i >= MIRROR) v.x = -v.x; return v; };
       const index = o.geometry.index;
       for (let t = 0; t < index.count; t += 3) {
         const three = [0, 1, 2].map((k) => index.getX(t + k));
-        if (three.every(takes)) for (const i of three) { if (!kept.has(i)) kept.set(i, kept.size); at.push(kept.get(i)); }
+        if (!three.every(takes)) continue;
+        const add = (list) => { for (const i of list) { if (!kept.has(i)) kept.set(i, kept.size); at.push(kept.get(i)); } };
+        const far = hangs && three.map((i) => shoulder(i));              // [which side's, how far out], of the sleeves and of the yoke by them
+        if (!far || !far.every(Boolean)) { add(three); continue; }
+        const [side] = far[0]; const other = side === 'L' ? 'R' : 'L'; const out__ = Math.max(...far.map(([, n]) => n));
+        if (!arm[side].twin || out__ < 0.80) add(three);
+        if (arm[other].twin && Math.min(...far.map(([, n]) => n)) > 0.58) add([three[0] + MIRROR, three[2] + MIRROR, three[1] + MIRROR]);
       }
       if (!at.length) return;
       const from = [...kept.keys()];
       const hung = hang && middle === like.plumb;                      // a cloak draped on one who bends over a table
       const P = new Float32Array(from.length * 3);
-      const N = like.build && role !== 'head' ? new Float32Array(from.length * 3) : null;
-      const sides = from.map((i) => finish === 'weave' && middle === like.hung ? past(theirs[partOf(o, i)].name, v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld)) : null);
+      const N = !top && (like.build || hangs) ? new Float32Array(from.length * 3) : top && like.mien ? new Float32Array(from.length * 3) : null;
+      const sides = from.map((i) => (hangs ? past(whose(i).name, spot(i)) : null));
       from.forEach((i, k) => {
-        const b = theirs[partOf(o, i)];
+        const b = whose(i);
         const to = own.get(b.name).at;
-        v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
-        if (N) {                                                       // moved to its build, and its normal by how the spots about it are moved
+        spot(i);
+        if (N && !top) {                                                       // moved to its build, and its normal by how the spots about it are moved
           const over = sides[k]; const bone = over?.by > 0.5 ? 'upperarm.' + over.side : b.name;
-          const n = new THREE.Vector3(normal.getX(i), normal.getY(i), normal.getZ(i));
+          const n = new THREE.Vector3(normal.getX(i % MIRROR) * (i < MIRROR ? 1 : -1), normal.getY(i % MIRROR), normal.getZ(i % MIRROR));
           const joint = over && new THREE.Vector3(...own.get('upperarm.' + over.side).at);
           const arms = over && v.clone().sub(new THREE.Vector3(...arm[over.side].from)).applyQuaternion(arm[over.side].back).applyQuaternion(arm[over.side].on).multiplyScalar(times).add(joint);      // where the arm would have it, seen from the breast
           v.sub(new THREE.Vector3(...b.at));
@@ -586,14 +647,14 @@ function lent({ THREE }, source, bones) {
             v.lerp(arms, over.by);
             const far = Math.min(1, Math.abs(v.x - joint.x * 0.8) / (0.085 * size)); const top_ = joint.y + (0.024 + 0.054 * Math.sqrt(1 - far * far)) * size;      // no higher than a shoulder: the cloth over a raised arm stood up in a lump
             if (v.y > top_) v.y = top_ + (v.y - top_) * 0.12;
- n.lerp(leans, over.by).normalize();
+            n.lerp(leans, over.by).normalize();
             if (bone !== b.name) { v.sub(joint).applyQuaternion(arm[over.side].off); const under = 1 - 0.50 * ramped(over.by, 0.62, 0.98); v.set(v.x * under, Math.min(v.y, 0.024 * size), v.z * under).add(joint); n.applyQuaternion(arm[over.side].off); }      // its rim goes in under the sleeve
           }
-          if (role === 'body' && middle === like.hung && /^upperarm/.test(b.name)) {      // the sleeve closes over the shoulder in a round cap: made for a raised arm, its upper rim stood up round a lowered one like the end of a pipe
+          if (hangs && /^upperarm/.test(b.name)) {      // the sleeve closes over the shoulder in a round cap: made for a raised arm, its upper rim stood up round a lowered one like the end of a pipe
             const [jx, jy, jz] = to; const up = ramped((v.y - jy) / size, -0.060, 0.045);
             v.x = jx + (v.x - jx) * (1 - 0.62 * up * up); v.z = jz + (v.z - jz) * (1 - 0.62 * up * up); v.y = Math.min(v.y, jy + 0.046 * size);
           }
-          const go = (d, e) => { const q = v.clone(); if (d) q[d] += e; return built(like.build, own, size, bone, q); };
+          const go = (d, e) => { const q = v.clone(); if (d) q[d] += e; return built(like.build ?? PLAIN, own, size, bone, q); };
           const here = go(); const e = 0.004 * size;
           const [dx, dy, dz] = ['x', 'y', 'z'].map((d) => go(d, e).sub(here).divideScalar(e));
           if (hung) n.applyQuaternion(hang);
@@ -607,42 +668,45 @@ function lent({ THREE }, source, bones) {
           v.applyQuaternion(hang);
           if (v.z < behind) v.z = behind + (v.z - behind) * DRAWN;       // and cut wide, to clear a bent back: drawn in to a straight one
         }
+        if (N && b.name === 'head') {
+          const [broad, high, deep, jaw] = like.mien; const by_ = broad * (1 + jaw * JAW(v.y / (headSize * by)));
+          v.set(v.x * by_, v.y * high, v.z * deep);
+          new THREE.Vector3(normal.getX(i) / by_, normal.getY(i) / high, normal.getZ(i) / deep).normalize().toArray(N, k * 3);
+        } else if (N) new THREE.Vector3(normal.getX(i), normal.getY(i), normal.getZ(i)).toArray(N, k * 3);
         P.set([0, 1, 2].map((a) => v.getComponent(a) + to[a]), k * 3);
       });
-      const pick = (a, size) => ({ itemSize: size, count: from.length, getX: (k) => a.getX(from[k]), getY: (k) => a.getY(from[k]), getZ: (k) => a.getZ(from[k]) });
+      const pick = (a, size) => ({ itemSize: size, count: from.length, getX: (k) => a.getX(from[k] % MIRROR), getY: (k) => a.getY(from[k] % MIRROR), getZ: (k) => a.getZ(from[k] % MIRROR) });
       // The shade was laid in the lender's pose: an armpit's is on the outside of a sleeve in another. So an arm keeps little of it, and the breast not all.
       // And the yoke of a tunic, laid over a raised arm, ends dark where a lowered one uncovers it.
       const out_ = Math.abs(theirs.find((b) => b.name === 'upperarm.L').at[0]) * 0.72;
       const least = from.map((i) => {
-        const { name } = theirs[partOf(o, i)];
-        const yoke = finish === 'weave' && name === 'chest' && Math.abs(v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).x) > out_;
-        return top ? [0, 0] : like.build && (yoke || (middle === like.hung && /arm/.test(name))) ? [0.92, 0.74] : yoke || /arm|hand/.test(name) ? [0.74, 0.5] : [0.5, 0.25];
+        const { name } = whose(i);
+        const yoke = finish === 'weave' && name === 'chest' && Math.abs(spot(i).x) > out_;
+        return top ? [0, 0] : hangs && (yoke || /arm/.test(name)) ? [0.92, 0.74] : yoke || /arm|hand/.test(name) ? [0.74, 0.5] : [0.5, 0.25];
       });
-      const laid = { ...pick(color, 4), getX: (k) => Math.max(least[k][0], color.getX(from[k])), getY: (k) => Math.max(least[k][1], color.getY(from[k])), getZ: (k) => Math.max(finish === 'weave' && least[k][0] > 0.7 ? 0.27 : 0, color.getZ(from[k])) };
+      const laid = { ...pick(color, 4), getX: (k) => Math.max(least[k][0], color.getX(from[k] % MIRROR)), getY: (k) => Math.max(least[k][1], color.getY(from[k] % MIRROR)), getZ: (k) => Math.max(finish === 'weave' && least[k][0] > 0.7 ? 0.27 : 0, color.getZ(from[k] % MIRROR)) };
       const shut = top && like.shut && (finish === 'eye' || finish === 'glow');      // asleep: the ball of the eye is the lid's
       const piece = {
-        finish: shut || (own_ && finish === flesh_) ? skin.finish : finish === 'weave' && middle === like.hung ? 'pleat' : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: N ? new THREE.BufferAttribute(N, 3) : hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
-        bone: (k) => own.get(sides[k]?.by > 0.5 ? 'upperarm.' + sides[k].side : theirs[partOf(o, from[k])].name).i,
+        finish: shut || (own_ && finish === flesh_) ? skin.finish : hangs ? 'pleat' : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: N ? new THREE.BufferAttribute(N, 3) : hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
+        bone: (k) => own.get(sides[k]?.by > 0.5 ? 'upperarm.' + sides[k].side : whose(from[k]).name).i,
         ramp: shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
       };
       if (piece.finish !== 'pleat') out.push(piece);
-      else for (const sleeve of [false, true]) {                       // its sleeves have their folds round the arm and not round the body
+      else for (const which of ['pleat', 'sleeve', 'weave']) {          // its sleeves have their folds round the arm and not round the body
         const mine_ = new Map(); const index_ = [];
-        for (let t = 0; t < at.length; t += 3) if ((/arm/.test(bones[piece.bone(at[t])][0])) === sleeve) for (const k of [at[t], at[t + 1], at[t + 2]]) { if (!mine_.has(k)) mine_.set(k, mine_.size); index_.push(mine_.get(k)); }
+        for (let t = 0; t < at.length; t += 3) if (part_(bones[piece.bone(at[t])][0], seated) === which) for (const k of [at[t], at[t + 1], at[t + 2]]) { if (!mine_.has(k)) mine_.set(k, mine_.size); index_.push(mine_.get(k)); }
         const back = [...mine_.keys()]; if (!back.length) continue;
         const only = (a) => new THREE.BufferAttribute(new Float32Array(back.flatMap((k) => [a.getX(k), a.getY(k), a.getZ(k)])), 3);
-        out.push({ ...piece, finish: sleeve ? 'sleeve' : 'pleat', color: { itemSize: 4, count: back.length, getX: (k) => laid.getX(back[k]), getY: (k) => laid.getY(back[k]), getZ: (k) => laid.getZ(back[k]) }, position: only(piece.position), normal: only(piece.normal), index: new THREE.BufferAttribute(new Uint32Array(index_), 1), bone: (k) => piece.bone(back[k]) });
+        out.push({ ...piece, finish: which, color: { itemSize: 4, count: back.length, getX: (k) => laid.getX(back[k]), getY: (k) => laid.getY(back[k]), getZ: (k) => laid.getZ(back[k]) }, position: only(piece.position), normal: only(piece.normal), index: new THREE.BufferAttribute(new Uint32Array(index_), 1), bone: (k) => piece.bone(back[k]) });
       }
     });
-    if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size] };
+    if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : i === 3 && like.years !== undefined ? like.years : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size], mien: like.mien };
   }
   // And in each shoulder a round of the same cloth, so that nothing shows where the yoke and the sleeve do not quite meet.
-  if (like.build && like.hung && body) for (const side of ['L', 'R']) {
-    const held = (p) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...(p?.['upperarm.' + side] ?? [0, 0, 0]).map((a) => a * RAD), 'ZYX'));
-    if (held(pose).angleTo(held(body.userData.pose)) < 0.7) continue;      // held much as the lender's is: they meet
-    const { at: [x, y, z], i: bone_ } = own.get('upperarm.' + side); const r = (pelvis(bones) / 0.98) * 0.046 * (0.25 + 0.75 * like.build[3]);
-    const ball = new THREE.SphereGeometry(r, 10, 7).translate(x * 0.97, y - 0.02 * r, z);
-    const ramp = dye.get(like.hung);
+  for (const side of open) {
+    const { at: [x, y, z], i: bone_ } = own.get('upperarm.' + side); const r = (pelvis(bones) / 0.98) * 0.044 * (0.25 + 0.75 * (like.build ?? PLAIN)[3]);
+    const ball = new THREE.SphereGeometry(r, 10, 7).translate(x * 0.97, y - 0.05 * r, z);
+    const ramp = dye.get(tunic);
     if (ramp) out.push({ finish: 'sleeve', ramp, position: ball.attributes.position, normal: ball.attributes.normal, index: ball.index, color: { itemSize: 4, count: ball.attributes.position.count, getX: () => 0.92, getY: () => 0.80, getZ: () => 0.50 }, bone: () => bone_ });
   }
   // What is in the hands, if another has the same.
@@ -719,7 +783,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   }
   geometry.setAttribute('fgWho', new THREE.BufferAttribute(who, 4));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
-  const wide = PARTS * 4 + 12;
+  const wide = PARTS * 4 + 13;
   const page = new Float32Array(wide * all.length * 4);
   const book = new THREE.DataTexture(page, wide, all.length, 1023, 1015);                 // three's RGBAFormat and FloatType, names rig.js does not hand on
   all.forEach((f, i) => {
@@ -729,6 +793,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     page.set([...f.fg.fgHairs.value, f.fg.fgHeadPart.value], row + 20);
     if (f.lamp) page.set(f.lamp.tint.toArray(), row + 28);
     page[row + 31] = f.fg.fgSize.value;
+    page.set(f.fg.fgMien.value, row + 32);
     f.mesh.material.visible = false;
   });
   const material = dress(villageMaterial(ctx, mode, uniforms, { parts: new Float32Array(PARTS * 16) }), ctx, null, -1, book);
@@ -846,6 +911,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     if (twin) { unpack(twin); twin.updateMatrixWorld(true); }
     const grown = new THREE.Matrix4().makeScale(...Array(3).fill(twin ? bones[0][2][1] / twin.userData.bones[0][2][1] : 1));
     const dyes = new Map(twin ? like.dye : []);
+    const tunic = twin ? null : tunicOf(source);
     const bare = twin && like.less ? bones.map(([name]) => like.less.includes(name.split('.')[0])) : null;
     const kept = ({ index, attributes: { color } }) => {                 // the faces of the bones that are left
       const all = Array.from({ length: index.count }, (_, i) => index.getX(i));
@@ -862,6 +928,26 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       const [kind, rough, light = 0] = WEAR[finish];
       const { color, position, normal } = o.geometry.attributes;
       const plain = { itemSize: 4, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: () => 128 / 255, getW: (i) => color.getW(i) };
+      if (finish === 'weave' && from === source && !twin && ramp[Math.min(1, ramp.length - 1)][0] === tunic) {      // the tunic hangs in folds: a piece for the body, one for the sleeves
+        const seated = sits(held);
+        for (const which of ['pleat', 'sleeve', 'weave']) {
+          const all = []; const { index } = o.geometry;
+          for (let t = 0; t < index.count; t += 3) if (part_(named(source, o, index.getX(t)), seated) === which) all.push(index.getX(t), index.getX(t + 1), index.getX(t + 2));
+          if (!all.length) continue;
+          mass.add({ geometry: { attributes: { position, normal, color: plain }, index: new THREE.BufferAttribute(new Uint32Array(all), 1) } }, o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: WEAR[which][0] });
+          ramps.push({ at: color, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
+        }
+        return;
+      }
+      const round_ = finish === 'lit' && ballOf(THREE, Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i)));
+      if (round_) {
+        const ball = new THREE.SphereGeometry(round_[1], 28, 18).translate(...round_[0].toArray()); const spot = ball.attributes.position; const p = new THREE.Vector3(); const q = new THREE.Vector3();
+        const near = Array.from({ length: spot.count }, (_, i) => { p.fromBufferAttribute(spot, i); let [least, its] = [9, 0]; for (let k = 0; k < position.count; k += 1) { const d = q.fromBufferAttribute(position, k).distanceToSquared(p); if (d < least) [least, its] = [d, k]; } return its; });
+        const of = (a) => ({ itemSize: 4, count: spot.count, getX: (i) => a.getX(near[i]), getY: (i) => a.getY(near[i]), getZ: (i) => a.getZ(near[i]), getW: (i) => a.getW(near[i]) });
+        mass.add({ geometry: { attributes: { position: spot, normal: ball.attributes.normal, color: of(plain) }, index: ball.index } }, o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
+        ramps.push({ at: of(color), stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
+        return;
+      }
       mass.add({ geometry: { attributes: { position, normal, color: plain }, index: from === twin && bare ? kept(o.geometry) : o.geometry.index } }, from === twin ? new THREE.Matrix4().multiplyMatrices(grown, o.matrixWorld) : o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
       ramps.push({ at: color, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
     });
