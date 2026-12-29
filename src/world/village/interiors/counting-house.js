@@ -10,22 +10,27 @@
 import { shaft, steam } from './air.js';
 import { many, paper, wicks } from './many.js';
 import { KIND } from './paints.js';
-import { photographed } from './sets.js';
+import { letIn, photographed } from './sets.js';
 
 // Two things in the room are real and old (world-models/town/SOURCES.md). Between the desk and the strongbox a portrait of Julius Caesar, a museum's scan; its few triangles take the way
 // its surface looks from the scan itself, laid out round its axis, as domus.js has it. Past the scales a baker of Pompeii and his wife, who has the tablets and the pen: they were painted
 // under Nero in their own house, and are let into this wall half as large again as they are there, which makes their heads as large as life.
-const BUST = { x: 31.92, foot: 1.29, z: 61.69, high: 0.52, gaze: (214 * Math.PI) / 180 };      // counting-house.py HEAD, scan.py SCANS
+const BUST = {
+  scan: 'julius-caesar', x: 31.92, foot: 1.29, z: 61.69, high: 0.52, gaze: (214 * Math.PI) / 180, where: 'dot(vO.xz, vO.xz) < 0.04 && vO.y < 0.54',      // the mouth in the wall is not on an axis of its own
+  bare: 'smoothstep(0.33, 0.37, up_)', fold: [1.7, 1.7], cut: [0.66, 0.66], ridge: 0.20, tone: [1, 1], dust: [0.02, 0.56], dark: 0.42, brown: 0.35, cloud: 0.20, vein: 0.45, tint: [[0.98, 0.95, 0.90], [1.40, 1.42, 0.94]],
+};
 const COUPLE = { x: 31.86, y: 1.500, w: 0.80, h: 0.8976 };            // its middle on the north wall, its foot, its size
 const ARCH = 32.03;                                                   // the middle of the painted arch behind him
 const f4 = (v) => v.toFixed(4);
-const H4 = f4(BUST.high);
-const OLD = (day) => ({
-  laid: `  if (kind == ${KIND.plaster} && p.y > 1.0 && p.y < 2.62 && an.z > 0.6) {
+const LET = (day) => letIn({
+  w: `vec2(p.x - ${f4(COUPLE.x - COUPLE.w / 2)}, p.y - ${f4(COUPLE.y)})`, big: [COUPLE.w, COUPLE.h], ragged: [0.007, 0.006], gap: [0.003, 0.028], lap: 0.010, rim: 0.40, lip: 0.46, side: 'big.x - w.x',
+  bed: 'vec3(0.42, 0.35, 0.26) * (0.46 + 0.42 * noise(s * 90.0) + 0.34 * grime)', tone: 'pow(old_, vec3(1.10)) * ' + (day ? 'vec3(1.24, 1.34, 1.50)' : 'vec3(0.84, 1.14, 1.62)'),
+});
+const laid = (day) => `  if (kind == ${KIND.plaster} && p.y > 1.0 && p.y < 2.62 && an.z > 0.6) {
     float hand_ = 0.0040 * (noise(s * 11.0) - 0.5); float worn_ = smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g));
     if (p.z > HI.z - 0.05 && abs(p.x - ${f4(ARCH)}) < 0.52) {           // behind him a dark ground, arched, on a painted sill, for the marble to stand out from: a little to the side, so that it is behind him for whoever comes in
       vec2 wr_ = vec2(p.x - 31.82, p.y - 2.07); col = mix(col, vPaint.rgb * (0.90 + 0.22 * grime) * (1.0 + 0.55 * ga.g + 0.35 * gb.b), smoothstep(0.34, 0.26, length(wr_)));      // no wreath over the arch
-      vec2 c = vec2(p.x - ${f4(ARCH)}, p.y - 1.860); float d = (c.y < 0.0 ? abs(c.x) : length(c)) - 0.325 + hand_ * 0.7; float on_ = step(1.345, p.y);
+      vec2 c = vec2(p.x - ${f4(ARCH)}, p.y - 1.860); float d = arched(c, 0.325) + hand_ * 0.7; float on_ = step(1.345, p.y);
       vec3 in_ = DADO * ${day ? '0.62' : '0.70'} * (0.62 + 0.62 * grime) * (1.0 + 0.5 * ga.g + 0.3 * gb.b); in_ = mix(in_, vPaint.rgb, 0.020 * worn_);
       vec3 t = mix(col, BAND * (0.80 + 0.35 * grime) * (1.0 - 0.35 * worn_), 0.90 * smoothstep(0.036 + px, 0.036, d)); t = mix(t, in_, smoothstep(px, -px, d)); t = mix(t, BAND * 0.9, 0.75 * smoothstep(0.0030 + px, 0.0018, abs(d + 0.024 + hand_ * 0.3)));
       vec2 sill_ = vec2(abs(c.x) - 0.405, abs(p.y - 1.345) - 0.021); float sl_ = max(sill_.x, sill_.y) + hand_ * 0.6; float k_ = max(on_ * smoothstep(0.038, 0.034, d), smoothstep(px, -px, sl_)); t = mix(col, t, on_);
@@ -34,37 +39,20 @@ const OLD = (day) => ({
     } else if (uPhotos > 0.5 && p.z < LO.z + 0.05 && abs(p.x - ${f4(COUPLE.x)}) < 0.86) {      // the piece of an older wall, in a bed of mortar, a painted border round it; the panel it hangs in has lost its red lines
       vec2 bx_ = vec2(abs(p.x - 31.82), abs(p.y - 2.14)) - vec2(0.74, 0.66); float bd_ = max(bx_.x, bx_.y); vec2 wr_ = vec2(p.x - 31.82, p.y - 2.07);
       col = mix(col, vPaint.rgb * (0.90 + 0.22 * grime) * (1.0 + 0.55 * ga.g + 0.35 * gb.b), max(smoothstep(0.050, 0.038, abs(bd_ + 0.015)), smoothstep(0.34, 0.26, length(wr_))));
-      vec2 big = vec2(${f4(COUPLE.w)}, ${f4(COUPLE.h)}); vec2 w = vec2(p.x - ${f4(COUPLE.x - COUPLE.w / 2)}, p.y - ${f4(COUPLE.y)}); vec2 in2 = min(w, big - w); float out_ = min(in2.x, in2.y); if (max(-in2.x, -in2.y) > 0.0) out_ = -length(max(-in2, 0.0));
-      float e = out_ + 0.010 * (fbm(s * 9.0) - 0.50) + 0.007 * (noise(s * 41.0) - 0.5) - 0.024 * smoothstep(0.66, 0.74, noise(s * 7.3 + 11.0)); float jw = 0.028 * smoothstep(0.38, 0.80, noise(s * 6.1 + 2.0)) + 0.006 * noise(s * 37.0); float ring_ = max(-in2.x, -in2.y) + hand_;
+      ${LET(day).edge} float ring_ = max(-in2.x, -in2.y) + hand_;
       float rub_ = smoothstep(0.58, 0.80, fbm(s * 9.5 + 17.0) + 0.10 * smoothstep(0.050, 0.082, ring_) + 0.30 * ga.g) * (w.y < 0.0 && abs(w.x - 0.40) < 0.40 ? 0.35 : 1.0);      // its green rubbed away, most at its edge
       vec3 t = mix(col, mix(DADO * (0.70 + 0.62 * grime), col, 0.42 * rub_), smoothstep(0.080 + px, 0.080, ring_ + 0.003 * (noise(s * 60.0) - 0.5))); t = mix(t, BAND, 0.80 * (1.0 - 0.9 * rub_) * smoothstep(0.0042 + px, 0.0028, abs(ring_ - 0.092)));
-      t = mix(t, vec3(0.42, 0.35, 0.26) * (0.46 + 0.42 * noise(s * 90.0) + 0.34 * grime), smoothstep(-jw - px, -jw + 0.001, e));
+      ${LET(day).lies}
       float cr_ = min(abs(w.y - 0.262 - 0.42 * (w.x - big.x) - 0.030 * noise(vec2(w.x * 23.0, 3.0))) + step(w.x, big.x - 0.01) + step(big.x + 0.150, w.x), abs(w.x - 0.105 + 0.55 * (w.y - big.y) - 0.034 * noise(vec2(w.y * 21.0, 8.0))) + step(w.y, big.y - 0.01) + step(big.y + 0.210, w.y)); t *= 1.0 - 0.62 * smoothstep(0.0016 + px * 0.7, 0.0004, cr_);      // two of its cracks have gone on into the new wall
-      vec3 old_ = texture2D(uPainting, w / big).rgb; float kept_ = smoothstep(-0.001 - px * 0.5, 0.001 + px * 0.5, e) * step(0.0, out_);
-      col = mix(t, pow(old_, vec3(1.10)) * ${day ? 'vec3(1.24, 1.34, 1.50)' : 'vec3(0.84, 1.14, 1.62)'}, kept_); col *= 1.0 - 0.40 * smoothstep(0.0036 + px, 0.0004, abs(e)); float lip_ = min(big.y - w.y, big.x - w.x) + e - out_; col *= 1.0 - 0.46 * smoothstep(0.016, 0.0, lip_) * kept_;      // it lies a little deeper than the wall
-      float k_ = smoothstep(0.082, 0.078, ring_); h = mix(h, mix(0.0018 * ga.g + 0.0030 * smoothstep(-0.010, -0.002, e) * noise(s * 60.0), 0.0012 * dot(old_, vec3(0.33)) - 0.0016, kept_), k_); rough = mix(rough, mix(0.80, 0.94, kept_), k_); deep = mix(deep, 1.0, k_); coat = 0.0;
+      col = t; float k_ = smoothstep(0.082, 0.078, ring_); h = mix(h, h_ + 0.0024 * kept_, k_); rough = mix(rough, mix(0.80, 0.94, kept_), k_); deep = mix(deep, 1.0, k_); coat = 0.0;
     }
   }
   if (kind == ${KIND.stone} && vPaint.r > 0.4 && abs(p.x - ${f4(BUST.x)}) < 0.18 && abs(p.z - ${f4(BUST.z)}) < 0.18 && p.y < ${f4(BUST.foot + 0.01)}) {      // what he stands on: a finer marble than the engine's step, rubbed smooth
     vec3 q = vP * 9.0; float vein_ = smoothstep(0.055, 0.0, abs(fbm(q.xy * 0.45 + q.z * 0.4 + 3.0) - 0.47)); vec3 own_ = vPaint.rgb * (0.80 + 0.26 * fbm(q.xy * 3.1 + q.zx * 1.7)) * mix(vec3(1.0), vec3(0.70, 0.68, 0.70), 0.55 * vein_);
     col = mix(col, mix(own_, own_ * 1.2, edge * 0.7), uPhotos); h *= 1.0 - 0.92 * uPhotos; rough = mix(rough, 0.42, uPhotos);
   }
-  bool bust_ = kind == ${KIND.carved} && dot(vO.xz, vO.xz) < 0.04 && vO.y < 0.54; vec3 cast_ = n0; float true_ = 0.0;      // the mouth in the wall is not on an axis of its own
-  if (bust_) {
-    float r2_ = max(dot(vO.xz, vO.xz), 1e-5); float turn_ = atan(vO.x, vO.z); vec2 at_ = vec2(fract(0.5 + (turn_ - ${f4(BUST.gaze)}) / 6.2831853), vO.y / ${H4});
-    vec3 ox = dFdx(vO); vec3 oy = dFdy(vO); vec2 gx = vec2((vO.z * ox.x - vO.x * ox.z) / r2_ / 6.2831853, ox.y / ${H4}); vec2 gy = vec2((vO.z * oy.x - vO.x * oy.z) / r2_ / 6.2831853, oy.y / ${H4});
-    vec3 m_ = textureGrad(uBust, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_)); float near_ = abs(m_.z * 0.16 - min(sqrt(r2_), 0.16));
-    cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); float head_ = smoothstep(0.33, 0.37, at_.y); true_ = smoothstep(0.10, 0.50, dot(cast_, n0)) * (1.0 - smoothstep(0.004, 0.010, near_)) * head_ * uPhotos;
-    vec3 fine_ = normalize(mix(n0, cast_, true_)); vec2 form_ = smoothstep(vec2(0.24), vec2(0.88), 0.5 + 0.5 * vec2(dot(vec3(abs(n0.x), n0.y, abs(n0.z)), vec3(0.355, 0.865, 0.355)), dot(vec3(abs(fine_.x), fine_.y, abs(fine_.z)), vec3(0.355, 0.865, 0.355)))); col *= mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.y) / mix(vec3(0.34, 0.29, 0.31), vec3(1.16), form_.x);      // as sets.js has it
-    vec2 st_ = vec2(0.0034); vec2 g1 = gx * 1.7; vec2 g2 = gy * 1.7; float bend_ = textureGrad(uBust, at_ + vec2(st_.x, 0.0), g1, g2).r - textureGrad(uBust, at_ - vec2(st_.x, 0.0), g1, g2).r + textureGrad(uBust, at_ + vec2(0.0, st_.y), g1, g2).g - textureGrad(uBust, at_ - vec2(0.0, st_.y), g1, g2).g;      // hollow or ridge, as tavern.js reads it
-    float cut_ = clamp(bend_ * 1.0, -0.34, 0.20) * head_ * (1.0 - smoothstep(0.008, 0.018, near_)); vec3 q = vO * 9.0; float vein_ = smoothstep(0.050, 0.0, abs(fbm(q.xy * 0.55 + q.z * 0.5 + 11.0) - 0.47));
-    vec3 own_ = mix(vec3(0.42, 0.37, 0.33), vec3(1.02), smoothstep(0.02, 0.56, mix(0.60, tone_, head_))) * (1.0 + cut_) * (0.86 + 0.20 * fbm(q.xy * 3.1 + q.zx * 1.7) + 0.10 * (1.0 - smoothstep(0.0008, 0.003, px)) * (noise(vO.xy * 420.0 + vO.zz * 310.0) - 0.4)) * mix(vec3(1.0), vec3(0.78, 0.75, 0.74), 0.45 * vein_) * mix(vec3(1.0), vec3(0.93, 0.87, 0.76), 0.7 * smoothstep(0.46, 0.66, fbm(q.zy * 0.8 + q.x * 0.6 + 5.0)));
-    col *= mix(vec3(1.0), own_, 0.95 * uPhotos); rough = mix(rough, ${day ? '0.42' : '0.56'}, 0.9 * uPhotos);${day ? '' : ' col *= mix(vec3(1.0), vec3(1.42, 1.48, 1.02), uPhotos); coat = mix(coat, 0.08, uPhotos);'}
-  }
-`,
-  turned: '  if (bust_) n = normalize(mix(n, cast_, true_));\n',
-});
-const photos = (day) => photographed({ lay: [], pictures: { uPainting: { file: 'terentius-neo/color.webp', srgb: true }, uBust: { file: 'julius-caesar/relief.webp', round: true } }, ...OLD(day) });
+`;
+const photos = (day) => photographed({ day, painting: 'terentius-neo', scans: [BUST], laid: laid(day) });
 
 export const LOOK = {
   day: {

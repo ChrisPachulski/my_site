@@ -98,7 +98,6 @@ export const west = {
     { id: 'wall-ladder', at: [-38.9, 59.86], half: [0.3, 0.3] }, { id: 'wall-bench', at: [-38.9, 62.62], half: [0.3, 0.55] }, { id: 'packing', at: [-38.93, 49], half: [0.31, 0.42] },
     { id: 'woodpile', at: [-39.2, 65.4], half: [0.55, 1.85] }, { id: 'chopping-block', at: spot([-38.62, 65.4, 270], 0.45, 1.7), r: 0.36 }, { id: 'amphora', at: [-39.3, 69.3], r: 0.6 }, { id: 'amphora', at: [-39.2, 41.2], r: 0.5 },
     { id: 'well', at: spot(SPOTS.well, 0, 0), r: 1.12 }, { id: 'pail', at: spot(SPOTS.well, 1.3, 0.5), r: 0.42 }, box('coop', SPOTS.coop, 0, 0, [1.08, 0.98]), box('coop', SPOTS.coop, 0, 1.15, [0.18, 0.4]),
-    ...[[-42.9, 53.4], [-42.2, 54.6], [-41.6, 48.9], [-43.6, 50.9], [-42.4, 52], [-41.9, 50.4]].map((at) => ({ id: 'hen', at, r: 0.2, only: 'day' })),
     ...BEDS.map((at) => ({ id: 'bed', at, half: [2.26, 1.01], bulk: 0.4 })),
     { id: 'fold-lamp', at: [-48.6, 13.6], r: 0.08 },
     { id: 'ladder', from: spot(SPOTS.harvest, 1.15, 1.75), to: spot(SPOTS.harvest, 0.8, 1.05), r: 0.27 }, { id: 'olive-basket', at: spot(SPOTS.harvest, -1.35, 1.5), r: 0.33 }, { id: 'olive-basket', at: spot(SPOTS.harvest, -2, 0.9), r: 0.29 }, { id: 'olive-basket', at: spot(SPOTS.harvest, 1.75, 0.6), r: 0.33 },

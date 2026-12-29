@@ -565,14 +565,19 @@ def weeds():
     for _ in range(46):
         a = r.random() * TAU
         small.append(place(5.02 * math.sin(a), 0, 55 + 5.02 * math.cos(a), r.random() * 360, 0.09 + 0.1 * r.random()))
-    while len(big) < 640:
+    while len(big) < 760:
         x, z = r.uniform(-56, 54), r.uniform(-4, 80)
         if not open_ground(x, z) or math.hypot(x, z) < 17.5:
+            continue
+        trail = min(abs(math.hypot(x, z) - 21.5), abs(z - 30.8) if abs(x) > 13 else 9.0, abs(abs(x) - 40.0))      # where feet go (finish.js, earth): nothing on it, little beside it
+        if trail < 1.3 or r.random() > trail / 3.2:
             continue
         drift = 0.5 * math.sin(x * 0.31 + 1.0) + 0.5 * math.sin(z * 0.27 + 0.12 * x) + 0.35 * math.sin(x * 0.9 - z * 0.7)
         edge = min(abs(z - 32.3), 9.0 if abs(x) < 27 else abs(abs(x) - 27.0), abs(x + 62), abs(x - 56)) < 1.0
         if drift + 1.5 * r.random() > (0.5 if edge else 0.95) and (abs(x) < 44 or r.random() < 0.5):
-            big.append(place(x, -0.05, z, r.random() * 360) @ np.diag([0.5 + 0.35 * r.random(), 0.2 + 0.42 * r.random() ** 2, 0.5, 1.0]))
+            for _ in range(1 + int(3 * r.random())):                    # a low thin cover, no tuft by itself
+                wide = 0.55 + 0.10 * int(5 * r.random())
+                big.append(place(round((x + 0.34 * r.gauss(0, 1)) * 32) / 32, -0.05, round((z + 0.34 * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ np.diag([wide, (0.13, 0.15, 0.18, 0.23, 0.29)[int(5 * r.random() ** 1.5)], wide, 1.0]))
     for _ in range(230):                                                # and thick along the foot of the town's walls, which stood on a ruled line
         if r.random() < 0.6:
             x, z = -62.6 + 0.8 * r.random(), r.uniform(-20, 80)

@@ -101,28 +101,18 @@ const KINDS = `
 `;
 // What museums lent (world-models/town/SOURCES.md): two authors on the columns past the table, each a scan, whose few triangles take the way their surface looks from the scan itself, laid out
 // round its axis (world-models/town/interiors/scan.py); and a Roman muse on the column across from the bell. at: the middle of its foot, over the floor; tall: how high; gaze: the way it looks.
-const AUTHORS = { uHomer: { at: [-20.5854, 1.382, 86.5847], tall: 0.52, gaze: 132 }, uPlato: { at: [-11.4146, 1.452, 86.5847], tall: 0.40, gaze: -132 } };      // library.py AUTHORS, OUT_, TURN, GAZE
+const CLOAK = 'smoothstep(0.60, 0.50, up_)';                          // its folds lie deeper than its few triangles do
+const AUTHOR = { near: [[0.006, 0.014], [0.013, 0.024]], loose: CLOAK, keep: [[0.10, 0.50], [0.05, 0.45]], cut: [0.8, 0.5], tone: [0.85, 0.55], dust: [0, 0.56], dark: 0.60, brown: 0.5, cloud: 0.28, vein: 0.1, tint: [[1.06, 1.06, 1.06], [1.06, 1.06, 1.06]], rough: [0.38, 0.52], coat: [0.30, 0.30] };
+const AUTHORS = [{ ...AUTHOR, scan: 'homer', at: [-20.5854, 1.382, 86.5847], high: 0.52, gaze: (132 * Math.PI) / 180 }, { ...AUTHOR, scan: 'plato', at: [-11.4146, 1.452, 86.5847], high: 0.40, gaze: (-132 * Math.PI) / 180 }];      // library.py AUTHORS, OUT_, TURN, GAZE
 const MUSE = { at: [-17.75, 1.735], w: 0.640, h: 1.004 };             // library.py MUSE
-const v3 = (list) => 'vec3(' + list.map((v) => v.toFixed(4)).join(', ') + ')';
-const carved = (name, { at, tall, gaze }) => `{ vec3 q_ = p - ${v3(at)}; if (dot(q_.xz, q_.xz) < 0.055 && q_.y > 0.0086 && q_.y < ${(tall + 0.004).toFixed(4)}) {
-    float r2_ = max(dot(q_.xz, q_.xz), 1e-5); float turn_ = atan(q_.x, q_.z); vec2 at_ = vec2(fract(0.5 + (turn_ - ${((gaze * Math.PI) / 180).toFixed(4)}) / 6.2831853), q_.y / ${tall.toFixed(4)});
-    vec2 gx = vec2((q_.z * ex_.x - q_.x * ex_.z) / r2_ / 6.2831853, ex_.y / ${tall.toFixed(4)}); vec2 gy = vec2((q_.z * ey_.x - q_.x * ey_.z) / r2_ / 6.2831853, ey_.y / ${tall.toFixed(4)});
-    vec3 m_ = textureGrad(${name}, at_, gx, gy).rgb; vec2 l_ = m_.xy * 2.0 - 1.0; float o_ = sqrt(max(0.0, 1.0 - dot(l_, l_))); vec2 e_ = vec2(sin(turn_), cos(turn_));
-    cast_ = normalize(vec3(l_.x * e_.y + o_ * e_.x, l_.y, -l_.x * e_.x + o_ * e_.y)); float low_ = 1.0 - smoothstep(0.50, 0.60, at_.y); true_ = smoothstep(mix(0.42, 0.05, low_), mix(0.78, 0.45, low_), dot(cast_, n0)) * uPhotos;
-    true_ *= 1.0 - smoothstep(mix(0.006, 0.013, low_), mix(0.014, 0.024, low_), abs(m_.z * 0.16 - min(sqrt(r2_), 0.16)));      // what stands behind a lock of hair does not wear the lock; the folds of a cloak lie deeper than its few triangles do
-    col *= mix(vec3(1.0), mix(vec3(0.60, 0.54, 0.48), vec3(1.10), smoothstep(0.0, 0.56, tone_)) * (0.86 + 0.28 * fbm(q_.zy * 9.0 + q_.x * 5.0)), (0.30 + 0.55 * smoothstep(0.40, 0.55, q_.y / ${tall.toFixed(4)})) * uPhotos); rough = mix(rough, BOOKS ? 0.52 : 0.38, 0.9 * uPhotos);
-  } }`;
-const LENT = photographed({
-  lay: [],
-  pictures: { uHomer: { file: 'homer/relief.webp', round: true }, uPlato: { file: 'plato/relief.webp', round: true }, uMuse: { file: 'muse/color.webp', srgb: true } },
-  laid: `  vec3 ex_ = dFdx(vP); vec3 ey_ = dFdy(vP); vec3 cast_ = n0; float true_ = 0.0; if (BOOKS && kind == ${KIND.carved} && p.y > 0.9 && p.y < 2.0 && abs(abs(p.x + 16.0) - 4.6) < 0.4 && abs(p.z - 86.6) < 0.4) col *= vec3(1.30, 1.46, 1.24);      // after hours the marble keeps some of its own colour under the moon
-  if (kind == ${KIND.carved} && p.z < 86.9 && p.z > 86.3 && p.y > 1.37) { ${Object.entries(AUTHORS).map(([name, how]) => carved(name, how)).join('\n  ')} }
+const LENT = (day) => photographed({
+  day, painting: 'muse', scans: AUTHORS,
+  laid: `  if (BOOKS && kind == ${KIND.carved} && p.y > 0.9 && p.y < 2.0 && abs(abs(p.x + 16.0) - 4.6) < 0.4 && abs(p.z - 86.6) < 0.4) col *= vec3(1.30, 1.46, 1.24);      // after hours the marble keeps some of its own colour under the moon
   if (kind == ${KIND.librarywall} && p.z > 89.0 && p.z < 89.4 && abs(p.x - ${MUSE.at[0].toFixed(3)}) < 0.4) {
-    vec2 big = vec2(${MUSE.w.toFixed(4)}, ${MUSE.h.toFixed(4)}); vec2 at_ = vec2(${MUSE.at[0].toFixed(3)} - p.x, p.y - ${MUSE.at[1].toFixed(4)}) / big + 0.5; vec3 old_ = textureGrad(uMuse, at_, vec2(-ex_.x, ex_.y) / big, vec2(-ey_.x, ey_.y) / big).rgb;
+    vec2 big = vec2(${MUSE.w.toFixed(4)}, ${MUSE.h.toFixed(4)}); vec2 at_ = vec2(${MUSE.at[0].toFixed(3)} - p.x, p.y - ${MUSE.at[1].toFixed(4)}) / big + 0.5; vec3 old_ = textureGrad(uPainting, at_, vec2(-ex_.x, ex_.y) / big, vec2(-ey_.x, ey_.y) / big).rgb;
     col = mix(vec3(0.52, 0.31, 0.07) * (0.8 + 0.4 * grime), pow(old_, vec3(1.25)) * (BOOKS ? vec3(0.94, 1.42, 2.90) : vec3(1.26)), uPhotos); rough = 0.92; coat = 0.0; deep = 1.0; h = 0.0010 * dot(old_, vec3(0.33)) + 0.0006 * ga.g;
   }
 `,
-  turned: '  n = normalize(mix(n, cast_, true_));\n',
 });
 const lampAt = (k, off = 1.0) => [BAYS[k].at[0] + BAYS[k].out[0] * off, 2.72, BAYS[k].at[1] + BAYS[k].out[1] * off];
 const some = (tint, strength) => [2, 3, 4, 5].map((k) => ({ at: lampAt(k), size: 0.12, tint: [tint, 1], strength }));
@@ -132,12 +122,12 @@ export const LOOK = {
   day: {
     ...both, tint: [['#ffbd80', 1], ['#fff0d2', 1], ['#cfdcf0', 1]], gain: [1.75, 3.6, 2.8],
     sources: [{ at: [-16, 3.9, 85.5], size: 0.9, tint: ['#ffb878', 1] }, { at: [-16, 5.4, 91.2], size: 0.9, tint: ['#fff0d2', 1] }, { at: [-16, 1.7, 80.2], size: 1.2, tint: ['#cfdcf0', 1] }, ...some('#ffb060', 0.30)],
-    ambient: ['#b3aca4', 0.17], outside: ['#dfe6ee', 0.25], louvre: [-16, 5.35, 91.0, 2.6], pictures: drawn(false), photos: LENT,
+    ambient: ['#b3aca4', 0.17], outside: ['#dfe6ee', 0.25], louvre: [-16, 5.35, 91.0, 2.6], pictures: drawn(false), photos: LENT(true),
   },
   night: {
     ...both, tint: [['#ffbd84', 1], ['#93a2f4', 1], ['#7a78e0', 1]], gain: [2.2, 2.5, 1.9],
     sources: [{ at: [-16, 4.1, 85.5], size: 0.9, tint: ['#ffa04e', 1] }, { at: [-16, 5.4, 91.2], size: 0.9, tint: ['#93a2f4', 1] }, { at: [-16, 1.7, 80.2], size: 1.2, tint: ['#7a78e0', 1] }, ...some('#ffb060', 0.42)],
-    ambient: ['#7276a4', 0.13], outside: ['#5a56a8', 0.45], louvre: [-16, 5.35, 91.0, 1.4], pictures: drawn(true), photos: LENT,
+    ambient: ['#7276a4', 0.13], outside: ['#5a56a8', 0.45], louvre: [-16, 5.35, 91.0, 1.4], pictures: drawn(true), photos: LENT(false),
   },
 };
 

@@ -29,7 +29,8 @@
 // lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
 import { TRACE } from './plan.js';
 import { FOOT, FOOT_MAP, STREET, footing } from './batch.js';
-import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, surfaceOf } from './finish.js';
+import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, roomLevel, surfaceOf } from './finish.js';
+import { skyClock, skyMap } from '../aurora.js';
 
 export { FINISH };
 export const BODIES = 10;
@@ -177,8 +178,13 @@ float vlShade(vec3 n) {
 const SHADE = `
 ${'' /* reach: a lantern's is 8 (paint.js LIGHT). Its pool has an edge one can see: past three metres it is soon spent. */}
 bool vlFire(vec3 c) { return c.r > 3.2 * c.g && c.b < 0.2 * c.r; }
+${'' /* And it breathes with the fire: each in its own time, by where it stands. */}
+#ifdef VL_PARTS
+uniform float vlTime;
+#endif
+float vlBreath(vec3 at) { float p = 1.7 * at.x + 2.9 * at.z; return 0.96 + 0.075 * sin(vlTime * 2.3 + p) + 0.055 * sin(vlTime * 5.7 + 2.0 * p) + 0.045 * sin(vlTime * 11.9 + 3.0 * p); }
 vec3 vlHearth(vec3 c, float d2, float reach) {
-  if (vlFire(c)) return c * mix(vec3(0.46, 0.36, 0.28), vec3(1.15, 1.30, 1.10), exp(-d2 / 6.0)) * (d2 / (d2 + 0.30));      ${'' /* a bed of coals is no point: hard by it there is no more light than a pace off */}
+  if (vlFire(c)) return c * mix(vec3(0.46, 0.36, 0.28), vec3(1.15, 1.30, 1.10), exp(-d2 / 6.0)) * (d2 / (d2 + 0.90));      ${'' /* a bed of coals is no point: hard by it there is no more light than a pace off */}
   #ifndef VL_DAY
   if (c.b < 0.3 * c.r && abs(reach - 8.0) < 0.3) { float far_ = d2 / 9.6; return c * mix(0.10, 1.70, 1.0 / (1.0 + far_ * far_ * far_)) * (d2 / (d2 + 0.55)); }
   #endif
@@ -220,6 +226,24 @@ vec3 vlShaded(vec3 n, float open_, vec3 sun_) {
 }
 #endif`;
 
+// After hours the whole country lies under the aurora (sky.js), which hangs in the north: what looks up or north has its teal, what looks another way the violet
+// of its tops, and both come and go slowly over the ground as the curtains move. With it is a little of the open sky's own blue, or what is turned from it is a hole.
+// Where there are lamps enough already it is held back: on the square, in the street and under a roof.
+const NORTHERN = `
+varying float vVlWave;                                                 ${'' /* fifty paces and more from crest to crest: worked out at the corners */}
+vec3 vlNorthern(vec3 n, float open_) {
+  vec2 g = vVlPos.xz;
+  if (g.y < 32.5 && abs(g.x) < 13.5 && g.y > 11.0 && vVlPos.y > -0.1) return vec3(0.0);      ${'' /* the porch */}
+  float wave = vVlWave;
+  vec3 hue = mix(vec3(0.26, 0.38, 0.78), vec3(0.12, 0.62, 0.62), wave);
+  float up = max(n.y, 0.0); float side = 1.0 - abs(n.y); float north = max(-n.z, 0.0);
+  float square_ = smoothstep(29.5, 27.0, abs(g.x)) * smoothstep(31.0, 33.0, g.y) * smoothstep(82.5, 80.5, g.y);
+  float over_ = smoothstep(4.5, 8.0, vVlPos.y);                         ${'' /* over the lamps' reach a wall is in the open, whatever its corners were given: the gate's towers were two black holes */}
+  float street_ = smoothstep(9.5, 7.5, abs(g.x)) * smoothstep(80.5, 82.5, g.y) * smoothstep(152.0, 149.0, g.y) * (1.0 - over_);
+  vec3 sum = hue * (up * (0.75 + 0.50 * wave) + side * (0.24 + 0.60 * north)) + vec3(0.22, 0.21, 0.42) * (0.45 * up + 0.62 * side + 0.25);
+  return sum * mix(mix(0.16, 0.16 + 1.10 * side * step(130.0, g.y), over_), 1.0, smoothstep(0.04, 0.60, open_)) * (1.0 - 0.72 * square_ - 0.45 * street_) * (floor(vVl.z + 0.5) == ${FINISH.slate}.0 ? 0.35 : 1.0);      ${'' /* slate has a sheen of its own */}
+}`;
+
 const LAMPS = `
 ${'' /* The fountain's light is over its pool, and the basin's wall keeps it in: down the outside of the wall none of it, and out over the paving less the */}
 ${'' /* lower the spot; what the lit water of the spouts gives there is what is left. */}
@@ -248,6 +272,7 @@ vec3 vlLamps(vec3 n) {
     if (c.w <= 0.0 || d2 > p.w * p.w) continue;
     float cut = d2 / (p.w * p.w);
     cut = clamp(1.0 - cut * cut, 0.0, 1.0);
+    if (vlFire(c.rgb)) c.rgb *= vlBreath(p.xyz);
     c.rgb = vlHearth(c.rgb, d2, p.w); float much = c.w * cut * cut / max(d2, 0.01);
     #if defined(VL_OF_STONE)
     if (vlShine > 0.0) vlSpark += c.rgb * much * (vlShine * pow(max(dot(n, normalize(to / sqrt(d2) + normalize(cameraPosition - vVlPos))), 0.0), 260.0));
@@ -288,6 +313,7 @@ const need = (source, find, put) => {
 export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o } = {}) {
   const [cut, soft, wet] = [sort === 'cards', sort === 'soft', sort === 'floor' || sort === 'stone'];      // wet: some of it mirrors
   const day = mode === 'day';
+  uniforms = day ? uniforms : { ...uniforms, vlSkyClock: skyClock, auMap: skyMap.soft };
   const own = o.parts ? { ...uniforms, vlParts: { value: o.parts } } : sort === 'floor' ? { ...uniforms, vlFoot: { value: footing({ THREE }, mode).texture }, vlFootS: { value: footing({ THREE }, mode, STREET).texture } } : uniforms;
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, side: o.parts || cut || soft ? THREE.DoubleSide : THREE.FrontSide });
   m.name = o.parts ? 'village-figure' : cut ? 'village-cut' : soft ? 'village-soft' : 'village';
@@ -296,7 +322,7 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-25';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-27';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
@@ -304,10 +330,16 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
     v = need(v, '#include <common>', `#include <common>
 attribute vec4 vlAux;
 #ifndef VL_PARTS
+#ifdef VL_SOFT
+uniform float vlTime;
+#endif
 attribute vec4 vlOwn; attribute vec4 vlSeed;                           ${'' /* a corner's place on its piece or its card (bundle.js) */}
 varying vec4 vVlOwn; varying vec2 vVlSeed;
 #endif
 varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
+#ifndef VL_DAY
+uniform float vlSkyClock; varying float vVlWave;
+#endif
 #ifdef VL_PARTS
 attribute float vlPart;
 uniform mat4 vlParts[VL_PARTS];
@@ -328,7 +360,23 @@ vVlOwn = vlOwn * 0.001;
 ${'' /* A piece's own number comes of where it is laid. It is worked out here, since a card's sine of a number so large is its own and no other's. */}
 vVlSeed = vlSeed.w < -0.5 ? vec2(vlSeed.x / 32767.0, (-vlSeed.w - 1.0) / 32766.0) : vec2(fract(sin(dot(vlSeed.xyz, vec3(12.9898, 37.719, 78.233))) * 4375.85), vlSeed.w / 32767.0);
 #endif
-vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+#ifdef VL_SOFT
+if (abs(vlAux.z - ${FINISH.mote}.0) < 0.5) {                            ${'' /* a light adrift (batch.js) faces the eye from every side, and wanders a hand's breadth */}
+  float vlTurn_ = 6.2832 * vVlSeed.x; vec2 vlOn = vec2(vVlOwn.x, (vVlSeed.y * 2.0 - 1.0) * vVlOwn.z);
+  transformed += vec3(-vlOn.x, -vlOn.y, 0.0) + 0.11 * vec3(sin(vlTime * 0.31 + vlTurn_), 0.7 * sin(vlTime * 0.43 + 2.0 * vlTurn_), cos(vlTime * 0.27 + 3.0 * vlTurn_));
+  transformed += vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * vlOn.x + vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]) * vlOn.y;
+}
+if (abs(vlAux.z - ${FINISH.blaze}.0) < 0.5) {                           ${'' /* fire and smoke stand upright on their spot, turned to the eye; smoke goes with the one wind (props.py smoke() says how far) */}
+  vec2 vlSpot = vlSeed.xz / 16.0; vec2 vlTo = normalize(cameraPosition.xz - vlSpot + 1e-4);
+  transformed.xz = vlSpot + vec2(vlTo.y, -vlTo.x) * vVlOwn.x;
+  if (vVlOwn.w > 4.0) transformed.xz += vec2(-0.6, -0.8) * mod(vVlOwn.w * 2.0 + 0.1, 10.0) * vVlSeed.y;
+  else if (vVlSeed.y > 0.5) transformed.y += (transformed.y - vlSeed.y / 16.0) * (vVlOwn.w > vVlOwn.z * 1.1 ? 0.0 : ${day ? '0.30' : '0.50'});      ${'' /* the same wood burns higher after hours, when nobody wants to cook on it; charcoal does not */}
+}
+#endif
+vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#ifndef VL_DAY
+vVlWave = 0.5 + 0.30 * sin(vVlPos.x * 0.071 + 1.4 * sin(vVlPos.z * 0.043 - 0.045 * vlSkyClock) + 0.060 * vlSkyClock) + 0.20 * sin(vVlPos.z * 0.117 - vVlPos.x * 0.052 - 0.083 * vlSkyClock);
+#endif`);
     // A pane that lies in the plane of the wall behind it is a hair nearer the eye than that wall.
     if (!o.parts) v = need(v, '#include <project_vertex>', `#include <project_vertex>
 if (abs(vlAux.z - ${FINISH.window}.0) < 0.5) gl_Position = projectionMatrix * vec4(mvPosition.xyz * (1.0 - 0.006 / max(length(mvPosition.xyz), 0.1)), 1.0);`);
@@ -346,7 +394,7 @@ float vlTrodden(vec2 p) { if (p.y > ${STREET.z.toFixed(1)} + 0.2) return ${FOOT_
 #if VL_LAMPS > 0
 uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}]; uniform vec4 vlGrid;
 #endif
-` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + SHADE + LAMPS + (day ? '' : WAY) + (wet ? MIRROR : ''));
+` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + SHADE + LAMPS + (day ? '' : NORTHERN + WAY) + (wet ? MIRROR : ''));
     f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + surfaceOf(sort)) + BODY_AO);
     f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
     if (wet) f = need(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vlMetal.r > 0.0) metalnessFactor = 0.55;');      // what the sun and the lamps find on bronze is in its own colour
@@ -374,6 +422,7 @@ for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
   if (pointLight.distance > 0.0 && dot(vlOff, vlOff) > pointLight.distance * pointLight.distance) continue;
   if (vlBehind) { vec3 vlFrom = cameraPosition + inverseTransformDirection(pointLight.position, viewMatrix) * length(pointLight.position); if (dot(vlFrom.xz, vlFrom.xz) < 225.0) continue; }
   getPointLightInfo(pointLight, geometryPosition, directLight);
+  if (vlFire(directLight.color)) directLight.color *= vlBreath(cameraPosition + inverseTransformDirection(pointLight.position, viewMatrix) * length(pointLight.position));
   directLight.color = vlHearth(directLight.color, dot(vlOff, vlOff), pointLight.distance);
   #ifndef VL_DAY
   if (vlByWell && distance(pointLight.position, vlWellAt) < 0.2) directLight.color *= vlOver(vVlPos);
@@ -427,7 +476,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   #else
   vec3 vlSunOf = vec3(5.0);
   #endif
-  if (dot(vVlPos.xz, vVlPos.xz) > 225.0 && !(vVlPos.z > 12.0 && vVlPos.z < 31.4 && abs(vVlPos.x) < 12.8 && vVlPos.y < 10.7)) { irradiance *= mix(0.92, 1.04, max(max(smoothstep(80.0, 92.0, vVlPos.z), smoothstep(35.0, 42.0, abs(vVlPos.x))), smoothstep(32.0, 24.0, vVlPos.z))); irradiance += vlShaded(vlN, vlOpen, vlSunOf); }
+  if (dot(vVlPos.xz, vVlPos.xz) > 225.0 && !(vVlPos.z > 12.0 && vVlPos.z < 31.4 && abs(vVlPos.x) < (vVlPos.z < 18.9 ? 11.0 : 12.8) && vVlPos.y < 10.7)) {${'' /* not in the way through the block nor under the porch, which has light of its own below; the block's flanks stand in the open */} irradiance *= mix(0.92, 1.04, max(max(smoothstep(80.0, 92.0, vVlPos.z), smoothstep(35.0, 42.0, abs(vVlPos.x))), smoothstep(32.0, 24.0, vVlPos.z))); irradiance += vlShaded(vlN, vlOpen, vlSunOf); }
   #else
   #ifdef VL_PARTS
   const float vlWall = 0.0;                                          ${'' /* people are seen */}
@@ -457,6 +506,16 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
     #endif
   }
   vlDusk = mix(vec3(0.5), mix(vec3(0.24, 0.27, 0.36), vec3(0.46, 0.50, 0.60), vlHighUp), vlWall);
+  irradiance += 2.9 * vlNorthern(vlN, vlOpen);
+  #ifdef VL_OF_WALL
+  ${'' /* The two rows' lit windows on the wall, the frame and the sill about them, by the numbers the panes have (finish.js, 'window'); one of the west's is shut. */}
+  if (abs(vVlPos.x) > 24.0 && abs(vVlPos.x) < 27.7 && vVlPos.y > 3.4 && vVlPos.y < 7.4 && vVlPos.z > 36.0 && vVlPos.z < 76.5) {
+    float vlPitch = vVlPos.x > 0.0 ? 4.55 : 6.17; float vlBay = (vVlPos.z - (vVlPos.x > 0.0 ? 37.0 : 37.7)) / vlPitch;
+    float vlWho = fract(vlH2(vec2(floor(vlBay), 2.0 + (vVlPos.x > 0.0 ? 9.0 : 3.0))) * 7.13);
+    float vlOut = length(vec2(max(abs(fract(vlBay) - 0.5) * vlPitch - 0.45, 0.0), max(abs(vVlPos.y - 5.35) - 0.45, 0.0)));
+    if (vVlPos.x > 0.0 || floor(vlBay) != 3.0) irradiance += vec3(1.0, 0.50, 0.17) * (4.2 * ${roomLevel('vlWho')} * exp(-vlOut * vlOut / 0.42) * (0.55 + 0.45 * abs(vlN.y)));
+  }
+  #endif
   #if defined(VL_OF_STONE)
   vec2 vlRing = vVlPos.xz - VL_WELL.xz; float vlFar = length(vlRing);
   if (vlFar < 6.4 && vVlPos.y < 5.0) {                                ${'' /* the fountain's lit water on its own stone: under the bowls, along the rim, and where the spouts fall on the steps */}
@@ -470,7 +529,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   ${'' /* Under the shrine's porch by day, which turns its back on the sun: what the square before its steps throws up under its beams, most at the front and on what looks down or north. */}
   if (vVlPos.z > 84.2 && vVlPos.z < 90.0 && abs(vVlPos.x - 16.0) < 4.9 && vVlPos.y > 1.2 && vVlPos.y < 8.2) {
     float vlIn = smoothstep(84.6, 89.6, vVlPos.z);
-    irradiance += vlSunOf * vec3(0.30, 0.268, 0.222) * ((0.78 * max(-vlN.y, 0.0) + 0.24 * max(-vlN.z, 0.0) + 0.13) * mix(1.0, 0.52, vlIn)) + vlSky * (0.26 * max(vlN.y, 0.0) * (1.0 - vlIn));
+    irradiance += (abs(vVlPos.x - 16.0) < 4.41 ? 1.0 : 1.0 - vlIn) * (vlSunOf * vec3(0.30, 0.268, 0.222) * ((0.78 * max(-vlN.y, 0.0) + 0.24 * max(-vlN.z, 0.0) + 0.13) * mix(1.0, 0.52, vlIn)) + vlSky * (0.26 * max(vlN.y, 0.0) * (1.0 - vlIn)));
   }
   ${'' /* Under the Workshop's porch by day: the open side's sky, which leaves a shaft's flanks paler than its middle, and what the sunlit paving */}
   ${'' /* along the porch's front throws back under the beam, strongest at the foot of things and on the side that looks to it. */}
@@ -484,7 +543,13 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   #endif
   #ifndef VL_DAY
   ${'' /* The way line lights the stone it is let into, from the porch to the last of its nodes. */}
+  #ifdef VL_PARTS
+  ${'' /* and whoever stands on it: soft up a leg, most on what looks down at it, a tint over their own colour and not a paint in place of it */}
+  float vlOff = max(vVlPos.y - (vVlPos.z < 32.5 ? 0.0 : -0.45), 0.0);
+  if (vVlPos.z > 15.8 && vlOff < 1.1) irradiance += vec3(0.10, 0.62, 0.70) * (3.0 * exp(-vlWay(vVlPos.xz) / 0.34) * exp(-vlOff / 0.16) * smoothstep(1.1, 0.8, vlOff) * (0.62 - 0.38 * vlN.y));
+  #else
   if (vVlPos.z > 15.8 && vVlPos.y > -0.5 && vVlPos.y < (vVlPos.z < 32.5 ? 0.05 : -0.24)) { float vlD = vlWay(vVlPos.xz); irradiance += vec3(0.10, 0.62, 0.70) * (9.0 * exp(-vlD / 0.11) + 2.4 * exp(-vlD / 0.42)); }
+  #endif
   if (vVlPos.x < -21.0 && vVlPos.x > -27.4 && vVlPos.y < 3.2 && vVlPos.z > 44.0 && vVlPos.z < 64.0) {      ${'' /* the candle on each of the tavern's tables: it lights the board, the cards and who holds them, and the board keeps it off the ground under it */}
     vec3 vlTo = (vVlPos.z < 54.0 ? vec3(-23.32, 0.56, 47.1) : vec3(-23.57, 0.47, 60.25)) - vVlPos; float vlD2 = dot(vlTo, vlTo);
     irradiance += vec3(1.0, 0.56, 0.24) * (1.5 * max(dot(vlN, vlTo) / sqrt(vlD2 + 1e-4), 0.0) / (0.05 + vlD2) * exp(-vlD2 / 3.0) * (vVlPos.y < 0.27 ? smoothstep(0.7, 1.5, length(vlTo.xz)) : 1.0));

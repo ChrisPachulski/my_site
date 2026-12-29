@@ -252,13 +252,14 @@ def cast():
     for k in range(11):
         a, d = rr.random() * TAU, 0.6 + 3.2 * rr.random()
         put(pig[k % 2], place(9.5 + d * math.sin(a), 0, 59.0 + d * math.cos(a), rr.random() * 360), 'day')
-    wisps = tkit.Model('wisps')
+    wisps, motes = tkit.Model('wisps'), []
     for k in range(16):
         a, d = rr.random() * TAU, 0.6 + 3.6 * rr.random()
         p = (9.5 + d * math.sin(a), 0.4 + 2.0 * rr.random(), 59.0 + d * math.cos(a))
-        wisps.add('lit-wisp', ball(0.028 + 0.02 * rr.random(), p, 1), 'night')
+        motes.append(place(*p) @ np.diag([0.028 + 0.02 * rr.random()] * 3 + [1.0]))
         if k % 3 == 0:
             wisps.light(p, 'lit-wisp', 30.0, 0.1, 'night')
+    wisps.add('lit-wisp', tkit.scatter(geo(ball(1.0, (0, 0, 0), 1)), motes), 'night')      # laid, not built in: batch.js draws a laid one as a soft light adrift
     put(wisps, np.eye(4), 'night')
     # the cardo: cart, its beast and driver
     Mc = Mof('cart')
@@ -311,7 +312,7 @@ def cast():
     x, y, z, yaw = layout.where('rotunda', 'apex')
     put(eagle.pose(C.B_PERCH), place(x, y, z, 10), 'day', 'sky-perch')
     x, y, z, yaw = layout.where('rotunda', 'dome')
-    put(great.pose(C.D_LOOM), place(0.0, 13.85, 15.6, 3), 'night', 'sky-perch')      # on the block behind the pediment, neck up over it
+    put(great.pose(C.D_LOOM), getattr(great, 'stands', place(0.0, 13.85, 15.6, 3)), 'night', 'sky-perch')      # on the block behind the pediment, neck up over it; the site's own (polish/temple.py) says where it stands
     put(eagle.pose(C.b_fly(14)), place(0.6, 10.4, 43.6, 150) @ tkit.rot('z', 14), 'day', 'sky-fly')
     put(great.pose(C.D_FLY), place(4.0, 31.0, 21.0, 205) @ tkit.rot('z', -12), 'night', 'sky-fly')
     put(eagle.pose(C.b_fly(10)), place(0.7, 21.0, -0.5, 70), 'day', 'sky-oculus')

@@ -41,7 +41,10 @@ import { KIND, makeBundle } from './bundle.js';
 import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampGrid, villageMaterial } from './material.js';
 import { clouds, ranges } from './distance.js';
 import { sortOf } from './finish.js';
+import { skyClock } from '../aurora.js';
 import { makeFigure } from './figures.js';
+import { makeDragon } from './dragon.js';
+import { makeFlyers } from './flyers.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
 import { makeInteriors } from './interiors/index.js';
@@ -68,8 +71,9 @@ const OPEN = {
 // aurora's three bands; and how strongly.
 const AIRS = { day: [['#f3ead9', 1], ['#5f9bd6', 1], ['#ffffff', 1]], night: [['#b45cff', 0.7], ['#ff4fc0', 0.6], ['#2fe3e6', 0.7]] };
 const SHINE = { day: 0.9, night: 2.4 };
-const HALO = { lantern: 1.5, porch: 1.6, ember: 2.2, fountain: 2.6, seal: 5 };    // metres across: the glow in the air round a light, by night
-const AIR = { lantern: 0.26, porch: 0.24, ember: 0.34, fountain: 0.3, seal: 0.3, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
+const HALO = { lantern: 1.5, porch: 1.6, ember: 1.7, fountain: 2.6, seal: 5 };    // metres across: the glow in the air round a light, by night
+const AIR = { lantern: 0.26, porch: 0.24, ember: 0.18, fountain: 0.3, seal: 0.3, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
+const SEAL = [0, 14.03, 31.1];     // the seal in the pediment (civic.py): its light hangs over the forecourt, and a glow there lay on the great dragon's foot
 // What a lamp in the models' lists is out here (paint.js LIGHT); the rest of the list was for the boards.
 const LAMP = { 'lit-lamp': 'lantern', 'lit-fire': 'ember', 'lit-ember': 'ember', 'lit-water': 'fountain', 'lit-seal': 'seal', 'lit-window': 'shop' };
 // And in the other districts, where the garden's and the stage's own colours light the ground too.
@@ -346,8 +350,11 @@ async function build(ctx, world) {
     }
   }
   const doors = {};                                                   // the leaves of the buildings that are walked into (interiors/index.js)
+  let dragon = null;                                                  // after hours, on the Workshop's roof
+  const flyers = makeFlyers(ctx, { day, sun });                       // what is in the air, and what roosts
   for (const name of files(mode)) {
     for (const top of scenes[name].children) {
+      if (top.name === 'sky' && !day && (dragon = makeDragon(ctx, top))) continue;
       if (/^door-/.test(top.name)) doors[top.name] = top;
       if (/^(part|lay|fig|door)-/.test(top.name)) continue;
       if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
@@ -467,6 +474,8 @@ async function build(ctx, world) {
   await stand(home, heaps, pace);
   await shade(ctx, home, stages, pace);
   group.add(home.stood, ...home.people);
+  if (dragon) group.add(dragon.group);
+  group.add(flyers.group);
 
   // ---- the air round the lights, the blind, the sign ----
 
@@ -527,7 +536,7 @@ async function build(ctx, world) {
       lampsOf(scene, d, s.own);
       for (const top of scene.children) {
         if (/^door-/.test(top.name)) doors[top.name] = top;
-        if (/^(part|lay|fig|door)-/.test(top.name)) continue;
+        if (/^(part|lay|fig|door)-/.test(top.name) || flyers.take(top)) continue;
         top.traverse((o) => { if (o.isMesh) own.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o)); });
       }
       await slice();
@@ -581,6 +590,8 @@ async function build(ctx, world) {
 
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
+    dragon?.update(t, dt, v);
+    flyers.update(dt, v);
     indoors.update(t, dt, v);
     for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);
     for (const f of roamers) {
@@ -702,6 +713,8 @@ async function build(ctx, world) {
       if (sky) sky.value = 0;
       for (const s of stages) for (const m of Object.values(s.materials)) m.dispose();
       for (const f of figures) f.dispose();
+      dragon?.dispose();
+      flyers.dispose();
     },
   };
 }
@@ -777,7 +790,6 @@ function wayLine({ THREE }, pile, paint, part) {
   const roundel = new THREE.CylinderGeometry(TRACE.node, TRACE.node, DEEP, 48).translate(0, 0.002 - DEEP / 2, 0);      // a node, a hair over the plate that ends under it
   const node = (x, y, z) => pile.add({ geometry: roundel }, new THREE.Matrix4().setPosition(x, y, z), paint('lit-node'), { own: true });
   const SHORT = TRACE.node - 0.03;
-  // Over a stepping stone the line is let into its top: under it, the line stopped at one side and began again at the other.
   // From one level to another it is cast in a double curve: cut square, the line stopped at the edge and went on at the other height, which from the
   // room was a jog to one side and at the street a block's end, bright as glass.
   const cast = (a, b) => {                                            // from a to b, on the level at both ends
@@ -789,12 +801,23 @@ function wayLine({ THREE }, pile, paint, part) {
       return [[-0.5, y, t - 0.5], [0.5, y, t - 0.5], [0, 1, -D * 6 * t * (1 - t)]];
     }), Math.min(0, D) - 1);
     const [across, middle] = [vec([0, 1, 0]).cross(along).normalize(), vec([(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2])];
-    // Up a kerb it lies on a bed of stone a hand wider than it is: alone, its sides were a black slot.
-    if (Math.abs(D) > 2) pile.add({ geometry: curve }, new THREE.Matrix4().makeBasis(across.clone().multiplyScalar(W * 1.75), vec([0, DEEP, 0]), along.clone()).setPosition(middle.x, middle.y - 0.013, middle.z), paint('stone-travertine'), {});
+    // Up a kerb or a stepping stone it lies on a bed of the street's own stone, a hand wider than it is: alone, its sides were a black slot.
+    if (Math.abs(D) > 2) pile.add({ geometry: curve }, new THREE.Matrix4().makeBasis(across.clone().multiplyScalar(W * 1.16), vec([0, DEEP, 0]), along.clone()).setPosition(middle.x, middle.y - 0.013, middle.z), paint('stone-basalt'), {});
     add(curve, across, vec([0, 1, 0]), along, middle);
   };
   const eased = (y0, y1, z0, z1) => cast([0, y0, z0], [0, y1, z1]);
-  const stones = (mine) => TRACE.stones.z.filter(mine).forEach((z) => plate([0, OVER.kerb, z - TRACE.stones.half], [0, OVER.kerb, z + TRACE.stones.half]));
+  // Down the street from z to z, and at each crossing up on to the sill between its middle stones and down again.
+  const street = (from, z1, branches) => {
+    for (const z of TRACE.stones.z.filter((v) => v > from && v < z1)) {
+      const [a, b] = [z - TRACE.stones.half, z + TRACE.stones.half];
+      main(from, a - RISE, OVER.road, branches);
+      eased(OVER.road, OVER.kerb, a - RISE, a);
+      plate([0, OVER.kerb, a], [0, OVER.kerb, b]);
+      eased(OVER.kerb, OVER.road, b, b + RISE);
+      from = b + RISE;
+    }
+    main(from, z1, OVER.road, branches);
+  };
   // Along a branch, from the main line's edge, with a cast corner where it turns, to under its node's rim.
   const branch = (points, y) => points.slice(1).forEach(([bx, bz], i) => {
     const [ax, az] = points[i];
@@ -825,8 +848,7 @@ function wayLine({ THREE }, pile, paint, part) {
     main(from + PROUD, ring - H + UNDER[0], OVER.paving, all);
     main(past + H - UNDER[0], road - RISE, OVER.paving, all);
     eased(OVER.paving, OVER.road, road - RISE, road);                      // the street's setts begin a step up, 50 mm
-    run([0, OVER.road, road], [0, OVER.road, HANDS]);
-    stones((z) => z < HANDS);
+    street(road, HANDS, []);
     // The ring's plates are bent: laid in a frame longer than any straight one, by which finish.js tells them. The main line meets the middle of one.
     const [each, long] = [(2 * Math.PI) / RINGS, 1.3];
     const cut = (a, w) => [((r + w) * Math.cos(a) - r) / W, 0, (-(r + w) * Math.sin(a)) / long];
@@ -838,8 +860,7 @@ function wayLine({ THREE }, pile, paint, part) {
     for (const b of all) branch(b.run, OVER.paving - UNDER[1]);
   } else {
     const [, z1] = TRACE.main[1][1];
-    main(HANDS, z1 - SHORT, OVER.road, TRACE.street);
-    stones((z) => z >= HANDS);
+    street(HANDS, z1 - SHORT, TRACE.street);
     node(0, OVER.road, z1);
     // Down the road's camber (civic.py ground()), up the kerb's face, across the footway, and at the last one down onto the yard.
     const camber = (x) => OVER.road - UNDER[1] - 0.05 * (Math.max(0, x - 0.45) / 2.2) ** 2;
@@ -1026,7 +1047,7 @@ async function shade({ THREE, renderer }, s, all, pace) {
 // The glow in the air round each light: one mesh of quads turned to the eye. Not in the transparent
 // list, whose things are drawn after the blind is taken out: these would then show in a slit window.
 function halos({ THREE, rig }, lights) {
-  const lit = lights.filter((l) => HALO[l.kind]);
+  const lit = lights.filter((l) => HALO[l.kind] && !l.name.startsWith('line-laundry'));      // a cord's bulbs have one light between them, and no lamp stands where it is
   const at = new Float32Array(lit.length * 12);
   const uv = new Float32Array(lit.length * 12);
   const color = new Float32Array(lit.length * 12);
@@ -1034,8 +1055,8 @@ function halos({ THREE, rig }, lights) {
   lit.forEach((l, i) => {
     const c = rig.color(l.color, l.seen.equals(l.pos) ? AIR[l.kind] : AIR.hearth);
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y], k) => {
-      at.set(l.seen.toArray(), (i * 4 + k) * 3);
-      uv.set([x, y, HALO[l.kind] / 2], (i * 4 + k) * 3);
+      at.set(l.kind === 'seal' ? SEAL : l.seen.toArray(), (i * 4 + k) * 3);
+      uv.set([x, y, (l.kind === 'ember' ? -HALO.ember : HALO[l.kind]) / 2], (i * 4 + k) * 3);      // under nought: a fire's lies behind it, or its bowl, its logs and its own white foot are all one orange
       color.set([c.r, c.g, c.b], (i * 4 + k) * 3);
     });
     index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
@@ -1046,7 +1067,7 @@ function halos({ THREE, rig }, lights) {
   g.setAttribute('tint', new THREE.BufferAttribute(color, 3));
   g.setIndex(index);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    vertexShader: 'attribute vec3 corner; attribute vec3 tint; varying vec2 vAt; varying vec3 vTint; void main() { vAt = corner.xy; vTint = tint; vec4 p = viewMatrix * vec4(position, 1.0); p.xyz += vec3(corner.xy * corner.z, 0.0) - normalize(p.xyz) * 0.25; gl_Position = projectionMatrix * p; }',
+    vertexShader: 'attribute vec3 corner; attribute vec3 tint; varying vec2 vAt; varying vec3 vTint; void main() { vAt = corner.xy; vTint = tint; vec4 p = viewMatrix * vec4(position, 1.0); p.xyz += vec3(corner.xy * abs(corner.z), 0.0) + normalize(p.xyz) * (corner.z < 0.0 ? 0.45 : -0.25); gl_Position = projectionMatrix * p; }',
     fragmentShader: 'varying vec2 vAt; varying vec3 vTint; void main() { float r = length(vAt); float a = pow(max(1.0 - r, 0.0), 2.4); gl_FragColor = vec4(vTint * a, 1.0);\n#include <colorspace_fragment>\n}',
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false,
   }));
@@ -1059,14 +1080,31 @@ function halos({ THREE, rig }, lights) {
 // After hours the oculus sends its column up: a shaft of light, thickest at its middle, gone into the sky.
 // Drawn with the halos, for their reason.
 function beam({ THREE, rig }) {
+  // Its sides are nowhere: it is brightest where the eye looks through its middle and gone before the shape it is drawn on ends.
   const from = 18.1;
   const tall = 130;
-  const g = new THREE.CylinderGeometry(4.8, 3.05, tall, 40, 1, true);
+  const g = new THREE.CylinderGeometry(6.6, 5.0, tall, 40, 1, true);
   g.translate(0, from + tall / 2, 0);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: { tint: { value: rig.color(TOWN['lit-beam'][1], 0.42) } },
-    vertexShader: 'varying float vUp; varying vec3 vN; varying vec3 vAt; void main() { vUp = uv.y; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vAt = p.xyz; gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform vec3 tint; varying float vUp; varying vec3 vN; varying vec3 vAt; void main() { float through = abs(dot(normalize(vN.xz), normalize(vAt.xz))); float a = pow(through, 1.6) * pow(1.0 - vUp, 2.2) * (0.75 + 0.25 * exp(-vUp * 40.0)); gl_FragColor = vec4(tint * a, 1.0);\n#include <colorspace_fragment>\n}',
+    uniforms: { tint: { value: rig.color('#cdbcff', 0.42) }, time: skyClock },
+    vertexShader: 'varying float vUp; varying vec3 vN; varying vec3 vAt; varying vec3 vW; void main() { vUp = uv.y; vN = normalMatrix * normal; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vec4 p = viewMatrix * w; vAt = p.xyz; gl_Position = projectionMatrix * p; }',
+    fragmentShader: `uniform vec3 tint; uniform float time; varying float vUp; varying vec3 vN; varying vec3 vAt; varying vec3 vW;
+float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 x) {
+  vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+void main() {
+  float through = abs(dot(normalize(vN.xz), normalize(vAt.xz)));
+  float off = 1.0 - through * through;                                 // from the middle, squared: 1 at the side
+  float a = (exp(-3.6 * off) - 0.0273) * (1.0 - off * off) * smoothstep(1.0, 0.30, vUp) * (0.30 + 0.70 * smoothstep(0.02, 0.17, vUp));      // low where the dragon stands before it
+  vec3 p = vW - vec3(0.0, 0.22 * time, 0.0);
+  float dust = 0.55 * noise(p * vec3(0.55, 0.16, 0.55)) + 0.45 * noise(p * vec3(1.7, 0.6, 1.7) + 9.0);
+  float mote = smoothstep(0.80, 0.97, noise(p * 4.2)) * (1.0 - smoothstep(0.10, 0.40, fwidth(vW.y)));
+  gl_FragColor = vec4(tint * a * (0.76 + 0.44 * dust + 0.7 * mote), 1.0);
+  #include <colorspace_fragment>
+}`,
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false, side: THREE.FrontSide,
   }));
   m.name = 'village-beam';
