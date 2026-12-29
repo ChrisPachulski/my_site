@@ -443,9 +443,9 @@ async function town({ page, state, probe, until, put, face, asked, glbs, first }
     const put = (px, pz, turn) => window.__walk.debug().run({ from: { x: px, z: pz, level: 'town', stair: false, pitch: 0 }, yaw: turn, held: [], dt: 0, frames: 0 });
     const seen = (s) => {
       const m = scene.getObjectByName('actor-' + s.id);
-      if (!m?.isMesh || !m.material.visible || !(Math.min(m.geometry.index.count, m.geometry.drawRange.count) > 0)) return false;
+      if (!m?.isMesh || !(Math.min(m.geometry.index.count, m.geometry.drawRange.count) > 0)) return false;
       for (let o = m; o; o = o.parent) if (!o.visible) return false;
-      if (!(m.layers.mask & 1) && !scene.getObjectsByProperty('name', 'village-throng').some((t) => t.visible && t.userData.drawn?.includes(s.id))) return false;      // drawn with the rest of its district
+      if (!m.material.visible && !scene.getObjectsByProperty('name', 'village-throng').some((t) => t.visible && t.userData.drawn?.includes(s.id))) return false;      // drawn with the rest of its district
       return Math.hypot(m.matrixWorld.elements[12] - s.x, m.matrixWorld.elements[14] - s.z) < s.r;
     };
     const there = [];

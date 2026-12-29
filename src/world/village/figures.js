@@ -494,9 +494,8 @@ function dyed(geometry, ramps) {
 }
 
 // Everybody of a district in one draw. They stand in one geometry, each at all its levels, and what sets one apart from the next (how its parts are turned, where it stands,
-// its face) is a row of a small picture the shader reads, written anew for whoever is in the frame. Their own meshes stay in the scene undrawn (UNSEEN): whether one is seen,
+// its face) is a row of a small picture the shader reads, written anew for whoever is in the frame. Their own meshes stay in the scene undrawn, their material not visible: whether one is seen,
 // and at which level, is asked of those as it always was, and what hangs on them (a shade, a glow) is drawn with them. userData.drawn: the ids in the last frame. breathe: awaited between one figure and the next, for whoever builds in slices.
-const UNSEEN = 30;                                                     // a layer no camera looks at
 export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   const { THREE, mode } = ctx;
   const all = figures.filter((f) => f.turns);
@@ -540,7 +539,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     page.set(f.fg.fgHead.value, row);
     f.fg.fgAt.value.forEach((v, k) => { page[row + 4 + Math.floor(k / 3) * 4 + (k % 3)] = v; });
     page.set([...f.fg.fgHairs.value, f.fg.fgHeadPart.value], row + 20);
-    f.mesh.layers.set(UNSEEN);
+    f.mesh.material.visible = false;
   });
   const material = dress(villageMaterial(ctx, mode, uniforms, { parts: new Float32Array(PARTS * 16) }), ctx, null, -1, book);
   material.addEventListener('dispose', () => book.dispose());
