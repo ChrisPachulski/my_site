@@ -13,13 +13,12 @@ from polish.square import lay, made, size
 from tkit import TAU, ball, geo, join, lathe, move, place, rot, scatter, shift, tube
 
 
-FAR = ((0.0, 0.0), (0.44, 0.10), (0.34, 0.62), (0.0, 1.0))         # a leaf's outline where nobody comes near it
 
 
-def shoot(seed, outline=walls.IVY):
+def shoot(seed):
     """Ivy as it lies on a wall: ten leaves, one over another, two metres across, growing toward +y with their faces to +z."""
     r = tkit.rng(('west-shoot', seed))
-    return walls.patch(outline, seed, 10).xf(rot('z', 180 + 14 * r.gauss(0, 1)) @ size(2.1))
+    return walls.patch(walls.IVY, seed, 10).xf(rot('z', 180 + 14 * r.gauss(0, 1)) @ size(2.1))
 
 
 def thin(g, tris):
@@ -83,7 +82,7 @@ def rose():
     return whole(tkit.merge([geo(lathe([(0, 0.0), (0.15, 0.12), (0.15, 0.36), (0, 0.44)], 5)), petals]))
 
 
-def climb(m, wall, wide, high, seed, count=60, leaf=0.19, mat='stone-leaf-box', bloom=None, night=None, low=0.25, flat=None):
+def climb(m, wall, wide, high, seed, count=60, leaf=0.19, bloom=None, night=None, low=0.25, flat=None):
     """A climber on a wall. wall(u, y) is the 4x4 of a spot of its face, x along it, y up, z out. It winds up from one root at u = 0 in three stems that
     fork, thin at the foot and thick at the head. flat: the wall's 4x4 at (0, 0) when it is a flat one; its stems are then one shape, laid. bloom: a material for heads of flower by day; night: one for the few that glow after hours."""
     r = tkit.rng(('west-climb', seed if flat is None else 'flat'))
@@ -108,10 +107,10 @@ def climb(m, wall, wide, high, seed, count=60, leaf=0.19, mat='stone-leaf-box', 
     else:
         lay(m, 'stone-bark', made('west-stems', stems), [flat])
         r = tkit.rng(('west-climb', seed))
-    laid, heads = [[], [], []], []
+    laid, heads = [[], []], []
     for (x, y), up in walls.clothe(r, [pts for pts, _, _ in ways], high, 0.80 * leaf, int(36 + 0.20 * count), lambda x, y: y > low, 0.20):
         M = wall(x, y) @ walls.facing((0, 0, 0.018 + (0.07 * up * r.random() if r.random() < 0.4 else 0.0)), (0.24 * r.gauss(0, 1), -1.0, 0.0), (0.13 * r.gauss(0, 1), 0.12, 1.0), leaf * (0.86 + 0.34 * r.random()))
-        laid[2 if M[1, 3] > 3.0 else int(r.random() * 2)].append(M)
+        laid[int(r.random() * 2)].append(M)
     if bloom:                                                           # at the ends of its shoots
         for pts, _, _ in ways:
             for _ in range(4):
@@ -120,7 +119,7 @@ def climb(m, wall, wide, high, seed, count=60, leaf=0.19, mat='stone-leaf-box', 
                     heads.append(wall(p[0], p[1]) @ flora.outward((0, 0, 0.10), (r.gauss(0, 0.5), 0.2 + r.gauss(0, 0.4), 1.0), 0.10 + 0.06 * r.random(), r.random() * TAU))
     for k, mats in enumerate(laid):
         if mats:
-            m.add(('stone-leaf-ivy', 'stone-leaf-young', 'stone-leaf-ivy')[k] if mat == 'stone-leaf-box' else mat, scatter(made(('west-shoot', k), shoot, *((k,) if k < 2 else (0, FAR))), mats))
+            m.add(walls.greens(walls.IVY)[k], scatter(made(('west-shoot', k), shoot, k), mats))
     if heads:                                                      # a third of them glow after hours
         m.add(bloom, scatter(made('west-rose', rose), [h for k, h in enumerate(heads) if k % 3 or not night]))
         if night:

@@ -546,37 +546,56 @@ def leaves(outline, count, seed, fold=0.32, droop=0.30, fan=1.0, under=True):
     return tkit.Geo(np.array(V, dtype=np.float64), np.array(L, dtype=np.int64), np.array(C, dtype=np.int64))
 
 
-PLAINER = {                                                    # a leaf's outline where a dozen of them are laid at once
-    IVY: ((0.0, 0.0), (0.42, 0.08), (0.25, 0.32), (0.42, 0.62), (0.0, 1.0)),
-    VINE: ((0.0, 0.04), (0.50, 0.02), (0.36, 0.34), (0.50, 0.66), (0.0, 1.0)),
-    OVAL: ((0.0, 0.0), (0.25, 0.24), (0.23, 0.62), (0.0, 1.0)),
-}
+WIDE = {IVY: 0.98, VINE: 1.12, OVAL: 0.56}                    # how wide its card is, a metre long: the site cuts the leaf out of it (finish.js, CUTOUT; paint.js says which leaf)
+GREEN = {IVY: 'stone-sprig-ivy', VINE: 'stone-sprig-vine', OVAL: 'stone-sprig-laurel'}
+
+
+def greens(outline):
+    """A climber's paints, its old leaves' and its young ones'."""
+    return GREEN[outline], GREEN[outline] + '-young'
+
+
+def cards(Ms, wide, seed, shade=None, open_=0.92, out=(0, 0, 1), own=0.55, number=None):
+    """Leaves on cards: through each 4x4 one card from its stalk (0) to its tip (+y), a metre long and wide across, its face to +z. A leaf takes the light own of
+    it as it lies itself and for the rest as the mass it is of, whose way is out. number: which card each is, 0 to 63, where that is told by it."""
+    r = np.random.default_rng(int(tkit.rng(('cards', seed)).random() * 2 ** 31))
+    Ms, n = np.array(Ms), len(Ms)
+    C = np.array([(-wide / 2, 0, 0, 1), (wide / 2, 0, 0, 1), (wide / 2, 1, 0, 1), (-wide / 2, 1, 0, 1)])
+    V = np.einsum('nij,cj->nci', Ms, C)[:, :, :3].reshape(-1, 3)
+    N = flora.unit(own * flora.unit(Ms[:, :3, 2]) + (1 - own) * np.broadcast_to(np.asarray(out, dtype=float), (n, 3)))
+    K = np.zeros((n, 4))
+    K[:, 0] = np.round((r.uniform(0.78, 1.0, n) if shade is None else np.asarray(shade)) * 31) * 8
+    K[:, 1] = np.round(open_ * 15) * 17
+    K[:, 2] = 128 + np.round((r.random(n) - 0.5) * 5) * 8
+    K = np.repeat(K, 4, axis=0)
+    K[:, 3] = np.tile(np.arange(4), n) + 4 * np.repeat(r.integers(0, 64, n) if number is None else np.asarray(number), 4)
+    L = (np.arange(n)[:, None] * 4 + np.array([0, 1, 2, 0, 2, 3])).ravel()
+    return flora.Leafage(V, L, np.repeat(N, 6, axis=0), np.clip(K, 0, 255)[L])
 
 
 @cache
-def patch(outline, seed, count=9, under=False, size=0.42):
+def patch(outline, seed, count=9, size=0.42, loose=1.0, open_=0.92):
     """A climber's leaves as they cover a wall, a metre across, their faces to +z: laid like tiles, tips down (-y), each over the foot of the one below. One
-    patch laid sixty times hides a wall; under: seen from behind too."""
-    r, V, L, C = tkit.rng(('patch', outline, seed)), [], [], []
-    outline = PLAINER.get(outline, outline)
-    n = len(outline)
-    wide = max(range(n), key=lambda i: outline[i][0])
+    patch laid sixty times hides a wall. loose: how far they turn from it, each its own way."""
+    r, Ms, deep = tkit.rng(('patch', outline, seed)), [], []
     for k in range(count):
         a, d = 2.39996 * k + 0.5 * r.random(), 0.44 * math.sqrt((k + 0.5) / count)
         x, y, q = d * math.sin(a), d * math.cos(a), size * (0.80 + 0.40 * r.random())
-        M = shift(x, y + 0.5 * q, 0.02 + 0.05 * r.random()) @ rot('z', 180 + 27 * r.gauss(0, 1)) @ rot('y', 13 * r.gauss(0, 1)) @ rot('x', 13 + 6 * r.gauss(0, 1))
-        bend = lambda x_, y_: (M @ np.array([x_ * q, y_ * q, (0.22 * abs(x_) - 0.24 * y_ * y_) * q, 1.0]))[:3]      # noqa: B023
-        at = len(V)
-        V += [bend(s * x_, y_) for s in (-1, 1) for x_, y_ in outline]
-        for i in range(1, n - 1):
-            L += [at + n, at + n + i, at + n + i + 1, at, at + i + 1, at + i]
-            C += [3, 3]
-        if under:
-            at = len(V)
-            V += [bend(s * x_, y_) for s in (-1, 1) for x_, y_ in (outline[0], outline[wide], outline[-1])]
-            L += [at, at + 1, at + 2, at + 3, at + 5, at + 4]
-            C += [3, 3]
-    return tkit.Geo(np.array(V, dtype=np.float64), np.array(L, dtype=np.int64), np.array(C, dtype=np.int64))
+        z = 0.02 + 0.05 * loose * r.random()
+        Ms.append(shift(x, y + 0.5 * q, z) @ rot('z', 180 + 27 * r.gauss(0, 1)) @ rot('y', 13 * loose * r.gauss(0, 1)) @ rot('x', 10 + 8 * loose * r.gauss(0, 1)) @ np.diag([q, q, q, 1.0]))
+        deep.append(0.74 + 0.26 * min(1.0, z / (0.02 + 0.05 * loose)))
+    return cards(Ms, WIDE[outline], ('patch', outline, seed), deep, open_)
+
+
+@cache
+def sprig(outline, seed, count=3, fan=1.0, size=0.72, open_=0.85):
+    """count leaves on one shoot, a metre long toward +y, their faces to +z, each at a slant of its own."""
+    r, Ms = tkit.rng(('sprig', outline, seed)), []
+    for k in range(count):
+        q = size * (0.82 + 0.36 * r.random())
+        a = (k - (count - 1) / 2) * 52 * fan + 16 * (r.random() - 0.5)
+        Ms.append(shift(0.05 * (r.random() - 0.5), 0.36 * (k % 2) * r.random() + 0.10 * (count - abs(2 * k - count + 1)) / count, 0.07 * (k % 3)) @ rot('z', -a) @ rot('x', 10 + 34 * (r.random() - 0.4)) @ rot('y', 56 * (r.random() - 0.5)) @ np.diag([q, q, q, 1.0]))
+    return cards(Ms, WIDE[outline], ('sprig', outline, seed), None, open_)
 
 
 def clothe(r, ways, height, gap, most, inside=lambda x, y: True, thin=0.32):
@@ -669,7 +688,7 @@ def awned(name):
     return [(bw * i + 0.13, bw * (i + 1) - 0.13) for i in more.get('awnings', ())]
 
 
-def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
+def ivy(m, name, u0, u1, height, count, seed, lean=0.0):
     """A climber on a front between u0 and u1: a vine, an ivy, a rose or a bougainvillea. Two stems wind up from one root and fork; the leaves are
     thin at the foot and thick at the head, where shoots lean out from the wall and hang. Under an awning it is cut back below the cloth; one that is
     taller goes up behind the cloth's edge, bare, and is in leaf again over it."""
@@ -741,9 +760,9 @@ def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
         if mats:
             m.add(colour, scatter(g, mats))
 
-    for k, green in enumerate(('stone-leaf-ivy', 'stone-leaf-young') if mat == 'stone-leaf-box' else (mat, mat)):
+    for k, green in enumerate(greens(outline)):
         put(green, patch(outline, k), laid[k])
-        put(green, leaves(outline, 3, 0, 0.62, 0.38, under=False), edge[k])
+        put(green, sprig(outline, 0), edge[k])
     if not bloom:
         return
     if kind == 'vine':

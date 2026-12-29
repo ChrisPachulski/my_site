@@ -454,7 +454,7 @@ def climbers(m):
                     bunches.append(G @ place(p[0], p[1], 0.12, 360 * r.random()))
     m.add('stone-bark', stems)
     for (outline, k), Ms in shoots.items():
-        m.add(('stone-leaf-ivy', 'stone-leaf-young')[k], scatter(whole(walls.patch(outline, int(k))), Ms))
+        m.add(walls.greens(outline)[k], scatter(whole(walls.patch(outline, int(k), 11, size=0.38, loose=1.5)), Ms))
     m.add('stone-petal-white', scatter(star(), stars))
     m.add('stone-petal-red', scatter(walls.rose_head(), roses[::2]))
     m.add('stone-fruit-rose', scatter(walls.rose_head(), roses[1::2]))
@@ -522,7 +522,7 @@ def pergola(m):
             canes.append(some)
             m.add('stone-bark', geo(tube(some, [0.026, 0.022, 0.017, 0.012, 0.007], 6)))
     hang = []
-    for j in range(130):
+    for j in range(230):
         w_ = canes[int(r.random() * len(canes))]
         t = r.random() ** 0.85 * (len(w_) - 1.01)
         i = int(t)
@@ -542,7 +542,7 @@ def pergola(m):
             p = p + out * 0.10 + np.array([r.gauss(0, 0.06)] * 3)
             face, grow = tuple(out + [0, 0.5, 0]), (r.gauss(0, 0.6), -0.7, r.gauss(0, 0.6))
         leaves_[j % 2].append(walls.facing(p, grow, face, 0.19 + 0.09 * r.random()))
-        if len(w_) == 5 and p[1] < 2.7 and j % 8 == 0:
+        if len(w_) == 5 and p[1] < 2.7 and j % 14 == 0:
             hang.append(place(p[0], 2.66, p[2], 360 * r.random(), 0.95 + 0.35 * r.random()))
     # its roof: leaf over leaf from beam to beam, a gap here and there for the sun, ragged at the eaves
     roof, nx, nz = [[], []], 13, 12
@@ -552,9 +552,9 @@ def pergola(m):
             if r.random() < (0.30 if i in (0, nx - 1) or j in (0, nz - 1) else 0.10):
                 continue
             roof[r.random() < 0.45].append(walls.facing((x, 2.90 + 0.05 * r.random(), z), (r.gauss(0, 1), -0.12, r.gauss(0, 1)), (r.gauss(0, 0.10), 1.0, r.gauss(0, 0.10)), 0.82 + 0.22 * r.random()))
-    for k, green in enumerate(('stone-leaf-ivy', 'stone-leaf-young')):
-        m.add(green, scatter(whole(walls.patch(walls.VINE, 7 + k, 19, under=True, size=0.225)), roof[k]))
-        m.add(green, scatter(walls.leaves(walls.VINE, 3, k, 0.5, 0.34, under=True), leaves_[k]))
+    for k, green in enumerate(walls.greens(walls.VINE)):
+        m.add(green, scatter(walls.patch(walls.VINE, 7 + k, 29, size=0.205, loose=2.8), roof[k]))
+        m.add(green, scatter(walls.sprig(walls.VINE, k), leaves_[k]))
     m.add('stone-fruit-plum', scatter(bunch(), hang))
     m.add('stone-bark', scatter(geo(tube([(0, 0.14, 0), (0.004, 0.02, 0.0), (0, -0.06, 0)], 0.0045, 4)), hang))
     # after hours: a lantern inside each corner, on a chain
@@ -670,8 +670,27 @@ def kerbs(m):
     lay(m, 'stone-soil', square.made('coal', square.coal), [place(r.uniform(x0 + 0.5, x1 - 0.5), SOIL - 0.012, r.uniform(z0 + 0.5, z1 - 0.5), 360 * r.random(), q := 0.014 + 0.034 * r.random() ** 2) for x0, x1, z0, z1 in BED for _ in range(16)])
 
 
+@cache
+def clipped(seed):
+    """A metre of the hedge's face as shears leave it: nearly flat, its edges nearly straight. Its ends are true, so that any two lengths meet."""
+    r = tkit.rng(('clipped', seed))
+    section = [(-0.103, -0.05), (-0.107, 0.12), (-0.101, 0.258), (-0.074, 0.291), (0.0, 0.298), (0.074, 0.291), (0.101, 0.258), (0.107, 0.12), (0.103, -0.05)]
+    rows = [[(x, y + (0.022 * (r.random() - 0.5) if inner and y > 0.2 else 0.0), z + (0.020 * (r.random() - 0.5) if inner else 0.0)) for z, y in section] for x, inner in ((-0.5, 0), (-0.31, 1), (-0.12, 1), (0.10, 1), (0.30, 1), (0.5, 0))]
+    n = len(section)
+    V = [p for row in rows for p in row]
+    L = [k for i in range(5) for j in range(n - 1) for k in (i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j)]      # x up the rows, z across: this way round they look out
+    g = tkit.Geo(np.array(V, dtype=np.float64), np.array(L, dtype=np.int64), np.full(5 * (n - 1), 4, dtype=np.int64))
+    return whole(square.soft(g))
+
+
+@cache
+def clipped_ball(q, at=(0, 0, 0), seed=0, fine=2):
+    """A ball of it, no rounder than a gardener's eye."""
+    return square.soft(geo(flora.rough(ball(q, at, fine), 0.07 * q, 2.0 / q, seed)))
+
+
 def hedges(m):
-    """Box round every bed, clipped knee high, with a ball at each corner: dark within, a coat of small leaves, and new shoots standing out of the cut."""
+    """Box round every bed, clipped knee high, with a ball at each corner: one skin of small leaves, and new shoots standing out of the cut."""
     core = sculpt.slab((-0.52, 0.0, -0.105), (0.52, 0.31, 0.105), 0.05)
     metre = [sown(flora.ruffled(core, 0.012, 0.11, 3 + k), 60, 0.105, ('hedge', k), wide=0.98, step=0.045, sink=-0.006, reach=0.12, swing=26.0, flat=True, loose=0.40) for k in range(2)]
     laid, inside, balls = [[], []], [], []
@@ -683,13 +702,14 @@ def hedges(m):
                 u = a + 0.36 + step * (k + 0.5)
                 laid[j % 2].append((place(u, SOIL - 0.02, c, 180.0 * (k % 2)) if along else place(c, SOIL - 0.02, u, 90 + 180.0 * (k % 2))) @ size(step, 1, 1))
                 j += 1
-            inside.append(block(a + 0.32, b - 0.32, SOIL - 0.05, SOIL + 0.284, c - 0.100, c + 0.100, bevel=0.035) if along else block(c - 0.100, c + 0.100, SOIL - 0.05, SOIL + 0.284, a + 0.32, b - 0.32, bevel=0.035))
+            inside += [block(*(x + s * 0.098 for s in (-1, 1)), SOIL - 0.05, SOIL + 0.27, *(c + s * 0.098 for s in (-1, 1)), bevel=0) for x in ((a + 0.36, b - 0.36) if along else ())]      # under the balls at its corners
         balls += [place(x, SOIL + 0.27, z, 90 * k + 40 * j) for k, (x, z) in enumerate(((x0 + 0.36, z0 + 0.36), (x1 - 0.36, z0 + 0.36), (x0 + 0.36, z1 - 0.36), (x1 - 0.36, z1 - 0.36)))]
     for k in (0, 1):
         m.add('stone-sprig-box', scatter(metre[k], laid[k]))
+        m.add('stone-box', scatter(clipped(k), laid[k]))
     m.add('stone-box', geo(join(*inside)))
     m.add('stone-sprig-box', scatter(sown(flora.ruffled(sculpt.ell((0, 0, 0), 0.215), 0.012, 0.10, 4), 90, 0.080, 'box ball', wide=0.98, step=0.04, sink=-0.006, reach=0.10, swing=26.0, flat=True, loose=0.40), balls))
-    m.add('stone-box', scatter(whole(geo(ball(0.214, (0, 0, 0), 2))), balls))
+    m.add('stone-box', scatter(whole(clipped_ball(0.214)), balls))
 
 
 def topiary(m):
@@ -700,7 +720,7 @@ def topiary(m):
     doors = [shift(-AT[0], 0, -AT[2]) @ place(-4.3 + 0.30, 0.14 + 0.29, 110.5 - s * 1.52, 40 * s, 0.62) for s in (-1, 1)]
     m.add('stone-sprig-box', scatter(crown, at + doors))
     m.add('stone-bark', scatter(geo(tube([(0, -0.02, 0), (0.012, 0.4, 0.008), (-0.006, 1.0, 0), (0, 1.6, 0)], [0.040, 0.028, 0.026, 0.020], 10)), at + doors))
-    m.add('stone-box', scatter(whole(geo(join(ball(0.398, (0, 1.02, 0), 2), ball(0.246, (0, 1.72, 0), 2)))), at + doors))
+    m.add('stone-box', scatter(whole(square.skins([clipped_ball(0.398, (0, 1.02, 0), 1, 3), clipped_ball(0.246, (0, 1.72, 0), 2, 3)])), at + doors))
 
 
 @cache
@@ -816,15 +836,20 @@ def lily():
 
 @cache
 def acanthus():
-    """A clump of acanthus: eight leaves about a foot, each folded along its rib and cut into five pairs of lobes that point to its tip."""
-    def leaf(u, v):
-        s, k = 2 * u - 1, round(v * 11)
-        lobe = k % 2
-        w = 0.0 if k == 11 else 0.022 if k == 0 else (0.050 + 0.125 * math.sin(math.pi * v ** 0.75) ** 0.8) * (1.0 if lobe else 0.42)
-        return (s * w, 0.05 + 0.80 * v - 0.78 * v ** 2.6 + 0.42 * abs(s) * w * (1 - 0.8 * lobe * v), 0.66 * v + 0.055 * abs(s) * lobe)
-    g = two_sided(grid(leaf, 2, 11))
-    r = tkit.rng('acanthus')
-    return whole(merge([g.xf(rot('y', 45 * k + 14 * r.random()) @ rot('x', -8 - 14 * r.random() * (k % 2)) @ size(1.0, 0.85 + 0.35 * r.random(), 0.75 + 0.35 * r.random())) for k in range(8)]))
+    """A clump of acanthus: ten leaves about a foot, each two cards, the first standing out of the earth and the second bent over from its head."""
+    r, Ms, which, shade = tkit.rng('acanthus'), [], [], []
+    for k in range(10):
+        q, inner = 0.40 * (0.84 + 0.32 * r.random()), k > 6
+        R = rot('y', 51.4 * k + 18 * r.random()) @ shift(0, 0, 0.03)
+        steep, over = (72, 24) if inner else (48 + 10 * r.random(), -16 + 20 * r.random())      # degrees over the ground: from its foot to its bend, and past it
+        head = np.array([0, q * math.sin(math.radians(steep)), q * math.cos(math.radians(steep))])
+        n = r.randrange(32)
+        for part, (at, up) in enumerate((((0, 0, 0), steep), (head, over))):
+            c, s = math.cos(math.radians(up)), math.sin(math.radians(up))
+            Ms.append(R @ np.array([(-0.78 * q, 0, 0, at[0]), (0, s * q, c * q, at[1]), (0, c * q, -s * q, at[2]), (0, 0, 0, 1)]))      # along the leaf, and its face up
+            which.append(2 * n + part)
+            shade.append(0.72 if not part else 0.96)
+    return whole(walls.cards(Ms, 1.0, 'acanthus', shade, 0.95, (0, 1, 0), 0.6, which))
 
 
 def cabbage():
@@ -939,7 +964,7 @@ def planting(m):
     thyme = sown(sculpt.ell((0, 0.02, 0), (0.36, 0.10, 0.36)), 90, 0.110, 'thyme', wide=0.95, step=0.05, sink=0.012, flat=True, loose=0.6)
     m.add('stone-sprig-olive', scatter(sage, put['sage']))
     m.add('stone-sprig-box', scatter(thyme, put['thyme']))
-    lay(m, 'stone-leaf-box', acanthus(), put['acanthus'])
+    m.add('stone-sprig-acanthus', scatter(acanthus(), put['acanthus']))
     lay(m, 'stone-fruit-green', cabbage(), put['cabbage'])
     cards, leaf, canes, heads = rose_bush()
     every = put['rose0'] + put['rose1'] + put['rose2']
@@ -969,19 +994,16 @@ def pots(m):
     for k, ((x, z), which, q) in enumerate(corners):
         m.take(square.pot_plant(k, which=which), place(x, 0.487, z, 45 + 90 * k, q))
     r = tkit.rng('lemons')
-    solid = flora.ruffled(sculpt.blend(0.10, sculpt.ell((0, 1.42, 0), (0.42, 0.38, 0.42)), sculpt.ell((0.16, 1.66, 0.05), 0.24), sculpt.ell((-0.15, 1.60, -0.10), 0.25)), 0.06, 0.22, 8)
-    tree = sown(solid, 190, 0.165, 'lemon', wide=0.90, up=0.7, step=0.08, sink=0.12, swing=88)
     at = [place(9.02, 0, s * 1.62, 100 * s) for s in (-1, 1)] + [place(5.35, 0, 2.05, 30, 0.74)]
-    m.add('stone-sprig-box', scatter(tree, at))
     crown = [[], []]                                                   # broad leaves, all round and close
-    for k in range(38):
-        y = 1 - 2 * (k + 0.5) / 38
+    for k in range(46):
+        y = 1 - 2 * (k + 0.5) / 46
         a, q = 2.39996 * k, math.sqrt(1 - y * y)
         n = np.array([q * math.sin(a), y, q * math.cos(a)])
         if y > -0.80:
             crown[k % 3 == 0].append(walls.facing(np.array([0, 1.54, 0]) + n * [0.31, 0.44, 0.31], (n[0] * 0.3 + r.gauss(0, 0.3), 1.0, n[2] * 0.3 + r.gauss(0, 0.3)), n + [0, 0.25, 0], 0.35 + 0.07 * r.random()))      # no wider than the pot's own room: people stand beside it
-    for k, green in enumerate(('stone-leaf-ivy', 'stone-leaf-young')):
-        m.add(green, scatter(whole(walls.patch(walls.OVAL, 11 + k, 15, under=True, size=0.25)), [M @ C for M in at for C in crown[k]]))
+    for k, green in enumerate(walls.greens(walls.OVAL)):
+        m.add(green, scatter(walls.patch(walls.OVAL, 11 + k, 15, size=0.27, loose=1.6), [M @ C for M in at for C in crown[k]]))
     boughs = [tube([(0, 0.40, 0), (0.02, 0.8, 0.01), (0, 1.16, 0)], [0.036, 0.029, 0.027], 11)] + [tube([(0, 1.10, 0), (0.12 * math.sin(a), 1.30, 0.12 * math.cos(a)), (0.26 * math.sin(a), 1.55, 0.26 * math.cos(a))], [0.020, 0.014, 0.007], 7) for a in (0.4, 1.9, 3.3, 4.9)]
     lay(m, 'stone-bark', geo(join(*boughs)), at)
     pot = geo(join(lathe([(0, 0.02), (0.185, 0.02), (0.195, 0.03), (0.258, 0.335), (0.268, 0.345), (0.268, 0.362), (0.300, 0.372), (0.308, 0.392), (0.306, 0.442), (0.294, 0.452), (0.262, 0.450), (0.246, 0.400), (0, 0.392)], 30), lathe([(0, 0.0), (0.225, 0.0), (0.270, 0.036), (0.262, 0.042), (0.232, 0.018), (0, 0.018)], 26)))
@@ -996,7 +1018,7 @@ def pots(m):
     lay(m, 'stone-clay', merge([leaf.xf(S) for S in swags]), at)
     lay(m, 'stone-leather', square.made('soil', square.heaped), [M @ shift(0, 0.415, 0) @ size(0.252, 1, 0.252) for M in at])
     lemon = market.made('lemon')
-    hung = [M @ place(math.sin(a) * 0.385 * c, 1.53 + 0.46 * u, math.cos(a) * 0.385 * c, 360 * r.random(), 0.72 + 0.16 * r.random()) @ rot('x', 16 * r.random()) for M in at for a, u in [(TAU * r.random(), r.uniform(-0.80, 0.75)) for _ in range(17)] for c in [math.sqrt(1 - u * u)]]
+    hung = [M @ place(math.sin(a) * 0.425 * c, 1.53 + 0.50 * u, math.cos(a) * 0.425 * c, 360 * r.random(), 0.72 + 0.16 * r.random()) @ rot('x', 16 * r.random()) for M in at for a, u in [(TAU * r.random(), r.uniform(-0.80, 0.75)) for _ in range(17)] for c in [math.sqrt(1 - u * u)]]
     hung += [place(5.16, 0.055, 2.44, 40) @ rot('x', 80), place(8.62, 0.055, 1.30, 200) @ rot('x', 84)]
     lay(m, 'stone-petal-gold', lemon, hung)
 

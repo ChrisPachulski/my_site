@@ -427,13 +427,13 @@ def kitchen_bed(w=4.4, d=1.9, crop=0):
     spots = [(-w / 2 + 0.38 + (w - 0.76) * (i + 0.5 * (j % 2) * 0.6) / 6.3 + near(r, -0.03, 0.03), 0.57 * (j - 1) + near(r, -0.03, 0.03)) for i in range(7) for j in range(3)]
     if crop == 0:
         gone, hearts = {7, 17}, []                                      # two already cut
-        lay(m, 'stone-leaf-ivy', once('w-skirt', skirt), [place(x, 0.225, z, 360 * r.random(), near(r, 0.46, 0.62)) for k, (x, z) in enumerate(spots) if k not in gone])
+        lay(m, 'stone-leaf-cabbage', once('w-skirt', skirt), [place(x, 0.225, z, 360 * r.random(), near(r, 0.46, 0.62)) for k, (x, z) in enumerate(spots) if k not in gone])
         for k, (x, z) in enumerate(spots):
             if k not in gone:
                 hearts.append(place(x, 0.250, z, 360 * r.random(), near(r, 1.0, 1.3)))
             else:
                 m.add('stone-petal-white', geo(lathe([(0.022, 0), (0.020, 0.05), (0, 0.045)], 6)).xf(shift(x, 0.21, z)))
-        lay(m, 'stone-leaf-young', once('w-heart', heart), hearts)
+        lay(m, 'stone-leaf-heart', once('w-heart', heart), hearts)
         H = place(1.18, 0.20, 0.27, 40) @ rot('z', 11) @ rot('x', -9)  # a hoe left standing in the furrow
         poles(m, WORN, [kit.through(H, [(0, 0.02, 0), (0, 1.42, 0)])], 0.0165)
         b.build(IRON, [bar((0, -0.09, 0.033), (0, 0.04, 0.033), 0.150, 0.008, about=(0, 0, 1)), bar((0, 0.02, 0.028), (0, 0.10, 0.004), 0.040, 0.030)], 'shell', H)

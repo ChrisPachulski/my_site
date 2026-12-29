@@ -35,7 +35,7 @@ def pipes(m, at, top=4.05):
     water.moss(m, [(FACE + 0.14 + 0.08 * (k % 2), -0.01, z + 0.20 * (-1) ** k, 0.10, 0.03) for z in zs for k in range(2)], 'pipes')
 
 
-def climber(m, z, wide, height, count, outline, mat, seed, bloom=None, grow=0.17):
+def climber(m, z, wide, height, count, outline, seed, bloom=None, grow=0.17):
     """Two stems from one root, forking on the wall, their leaves thin at the foot and thick at the head."""
     r, F = tkit.rng(('back-climber', seed)), on(z)
     ways = []
@@ -53,7 +53,7 @@ def climber(m, z, wide, height, count, outline, mat, seed, bloom=None, grow=0.17
         if bloom and high > 0.35 and j % 2 == 0:
             flowers[j % 4 == 0].append(F @ walls.facing((x, y, 0.10), (0.3 * r.gauss(0, 1), 0.5, 0.6), (0, 0.2, 1), 0.9))
     for k in (0, 1):
-        lay(m, ('stone-leaf-ivy', 'stone-leaf-young')[k] if mat == 'stone-leaf-box' else mat, walls.patch(outline, k), laid[k])
+        lay(m, walls.greens(outline)[k], walls.patch(outline, k), laid[k])
         if flowers[k]:
             lay(m, bloom, walls.rose_head(), flowers[k])
     kit.footed(m, [(FACE + 0.10, z, 0.06, 0.12, 0)])
@@ -247,7 +247,7 @@ def backs():
     pipes(m, {37.45: 'smithy', 52.25: 'counting', 65.85: 'bakery'})
     # the smithy
     board(m, 48.35, 1.72, 'hammer')
-    climber(m, 49.55, 1.15, 3.5, 95, walls.VINE, 'stone-leaf-box', 'fig', grow=0.24)
+    climber(m, 49.55, 1.15, 3.5, 95, walls.VINE, 'fig', grow=0.24)
     vents(m, [(44.6, 1.95)])
     # the counting house
     # the bakery
