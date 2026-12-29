@@ -560,7 +560,7 @@ def pergola(m):
     # after hours: a lantern inside each corner, on a chain
     for k, (sx, sz) in enumerate(((-1, -1), (1, 1), (1, -1), (-1, 1))):
         x, z = sx * (px - 0.75), sz * (pz - 0.15)
-        fronts.lantern(m, place(x, 2.36, z, 20 * k), 'night', 130.0 if k in (0, 3) else 0.0, size=0.78, kind=(1, 3, 1, 3)[k])
+        fronts.lantern(m, place(x, 2.36, z, 20 * k), 'night', 130.0 if k == 3 else 0.0, size=0.78, kind=(1, 3, 1, 3)[k])      # one gives light: a district may have fifty-six, and four stand low (LOW)
         m.add(IRON, tube([(x, 2.72, z), (x, 2.36, z)], 0.0055, 5), 'night')
 
 
@@ -1286,14 +1286,15 @@ def crooks(m):
         fronts.lantern(m, C @ shift(0, 1.80, 0.29), 'night', 200.0, size=0.78, kind=(1, 3)[k])
 
 
-# Where a lantern stands on a kerb after hours: (x, z), and which kind.
-LOW = ((-4.7, -2.743, 1), (-6.6, 2.743, 3), (4.8, -2.743, 3), (6.8, 2.743, 1))
+# Where a lantern stands on a kerb after hours: (x, z), which kind, and the way the walk is from it.
+LOW = ((-4.7, -2.755, 1, (0, 1)), (-6.6, 2.755, 3, (0, -1)), (4.8, -2.755, 3, (0, 1)), (6.8, 2.755, 1, (0, -1)))
 
 
 def low(m):
-    """After hours: lanterns set down on the kerbs along the walk. They glow and have a halo, and light nothing (districts/south.js, lamps: nought)."""
-    for k, (x, z, kind) in enumerate(LOW):
-        fronts.lantern(m, place(x, 0.178 + (0.47 if kind == 1 else 0.56) * 0.70, z, 17 * k), 'night', 60.0, size=0.70, kind=kind)
+    """After hours: lanterns set down on the kerbs along the walks, their light low over the paving and along the foot of the box."""
+    for k, (x, z, kind, (ax, az)) in enumerate(LOW):
+        fronts.lantern(m, place(x, 0.178 + (0.47 if kind == 1 else 0.56) * 0.70, z + 0.012 * az, 17 * k), 'night', 0.0, size=0.70, kind=kind)
+        m.light((x + 0.30 * ax, 0.52, z + 0.30 * az), 'lit-window', 60.0, 0.08, 'night')      # a pace out from it: at the flame it lit the stone it stands on and little else
 
 
 def own():
