@@ -197,18 +197,21 @@ float vlSunny = 0.0;                                                   ${'' /* h
 ${'' /* Whether the sun lies on the ground before a spot: twelve looks at the shadow map, over a round of ground as far out and as wide as the spot is high. So a wall */}
 ${'' /* behind an awning is lit from under its edge, a soffit over a sunny street is bright and one over a yard in shade is not. The round is turned slowly from place to place, */}
 ${'' /* or the edge of a shadow came back on the wall in twelve lines. */}
+const vec2 VL_LOOKS[12] = vec2[12](${Array.from({ length: 12 }, (_, i) => 'vec2(' + [Math.cos(2.39996 * i), Math.sin(2.39996 * i)].map((v) => (v * Math.sqrt((i + 0.5) / 12)).toFixed(5)).join(', ') + ')').join(', ')});
 float vlOffGround(vec3 n) {
   #ifdef VL_CUT
   return 0.7;
   #else
   float far_ = 0.9 + 0.62 * max(vVlPos.y + 0.45, 0.0); vec2 mid_ = vVlPos.xz + n.xz * far_ * 1.15;
   float turn_ = 0.8 * sin(vVlPos.x * 0.6 + vVlPos.y * 0.5) + 0.8 * sin(vVlPos.z * 0.7 - vVlPos.y * 0.4); float sum = 0.0;
+  vec2 way_ = vec2(cos(turn_), sin(turn_)) * (far_ * 1.05);            ${'' /* the looks lie as they always do: the round is turned and sized once, and laid on the map by its two sides */}
+  vec3 at_ = (vlShadowM * vec4(mid_.x, -0.20, mid_.y, 1.0)).xyz - vec3(0.0, 0.0, 0.0010);
+  vec3 along = vlShadowM[0].xyz * way_.x + vlShadowM[2].xyz * way_.y; vec3 aside = vlShadowM[2].xyz * way_.x - vlShadowM[0].xyz * way_.y;
   for (int i = 0; i < 12; i++) {
-    float a = 2.39996 * float(i) + turn_; vec2 g = mid_ + vec2(cos(a), sin(a)) * (far_ * 1.05 * sqrt((float(i) + 0.5) / 12.0));
-    vec3 s = (vlShadowM * vec4(g.x, -0.20, g.y, 1.0)).xyz;
-    sum += any(lessThan(s.xy, vec2(0.004))) || any(greaterThan(s.xy, vec2(0.996))) ? 0.85 : texture(vlShadow, vec3(s.xy, s.z - 0.0010)) * vlCloud(vec3(g.x, -0.45, g.y));
+    vec3 s = at_ + along * VL_LOOKS[i].x + aside * VL_LOOKS[i].y;
+    sum += any(lessThan(s.xy, vec2(0.004))) || any(greaterThan(s.xy, vec2(0.996))) ? 0.85 : texture(vlShadow, s);
   }
-  return sum / 12.0;
+  return sum / 12.0 * vlCloud(vec3(mid_.x, -0.45, mid_.y));            ${'' /* a cloud's shade is soft by more than the round is wide: asked for once. Twelve times, by day, it was a twentieth of the frame */}
   #endif
 }
 vec3 vlShaded(vec3 n, float open_, vec3 sun_) {
@@ -324,7 +327,7 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   m.userData.uniforms = own;
   m.userData.long = !cut && !soft;                                    // the card is a quarter to half a second at its first draw (engine.js primed())
   m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-30';                       // the defines are in three's own key
+  m.customProgramCacheKey = () => 'village-31';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
