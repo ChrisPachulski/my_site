@@ -129,7 +129,7 @@ SHRUBS = [(-57.5, 92, 'box', 1.1), (-56.4, 93.2, 'rosemary', 0.9), (-37.6, 98.5,
 
 def bushes(m, spots, seed):
     """Bushes at spots of (x, z, kind, size), in the town's frame: a rosemary flowers, a rose has its blossom by day and buds that shine after hours."""
-    r = tkit.rng(('west-bushes', seed))
+    r, r2 = tkit.rng(('west-bushes', seed)), tkit.rng(('west-bushes', seed, 'more'))      # a rose keeps its blossom where a visitor does not walk into it, whatever a rosemary has
     laid, blue, bloom = {}, [], []
     for x, z, kind, s in spots:
         M = place(x, -0.03, z, 360 * r.random()) @ size(s * (0.92 + 0.16 * r.random()), s * (0.88 + 0.24 * r.random()), s * (0.92 + 0.16 * r.random()))
@@ -137,11 +137,12 @@ def bushes(m, spots, seed):
         if kind == 'box':
             continue
         for bx, by, bz, q, h in GROWN[kind][0]:
-            for _ in range(6 if kind == 'rosemary' else 3):
-                a, u = TAU * r.random(), 0.25 + 0.7 * r.random()
+            for n in range(6 if kind == 'rosemary' else 3):
+                r_ = r if n < 3 else r2
+                a, u = TAU * r_.random(), 0.25 + 0.7 * r_.random()
                 c = math.sqrt(1 - u * u)
-                n = np.array([c * math.sin(a), u, c * math.cos(a)])
-                (blue if kind == 'rosemary' else bloom).append(M @ flora.outward((bx + n[0] * q * 1.12, by + n[1] * h * 1.12, bz + n[2] * q * 1.12), n, (0.015 if kind == 'rosemary' else 0.085) * (0.8 + 0.5 * r.random()), TAU * r.random()))
+                way = np.array([c * math.sin(a), u, c * math.cos(a)])
+                (blue if kind == 'rosemary' else bloom).append(M @ flora.outward((bx + way[0] * q * 1.12, by + way[1] * h * 1.12, bz + way[2] * q * 1.12), way, (0.015 if kind == 'rosemary' else 0.085) * (0.8 + 0.5 * r_.random()), TAU * r_.random()))
     for kind, at in laid.items():
         sprays, leaf = bush('rose' if kind == 'box' else kind)      # a box is the rose's own bush with nothing in flower
         lay(m, leaf, sprays, at)
