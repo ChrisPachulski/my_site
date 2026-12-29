@@ -209,7 +209,7 @@ async function run(browser, mode) {
       if (hit?.id === id && verb(hit) === 'stroke') return { id, at: [x, z], look: [f.x, f.z], up: f.y + up - ground.height(f.x, f.z) };
     }
     return { id };
-  }), CAST.filter((a) => a.touch && a[mode].kind !== 'nobody').map((a) => a.id));
+  }), DISTRICTS.flatMap((d) => d.cast).filter((a) => a.touch && a[mode].kind !== 'nobody').map((a) => a.id));
   const shy = beasts.filter((q) => !q.at).map((q) => q.id);
   check('every beast that takes a hand can be reached', beasts.length > 1 && shy.length === 0, shy.join(' ') || beasts.length + ' beasts');
   for (const { id, at, look, up } of [beasts.find((q) => q.id === 'draught'), beasts.find((q) => q.id !== 'draught')].filter((q) => q?.at)) {
