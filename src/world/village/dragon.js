@@ -895,7 +895,10 @@ export function makeDrakes({ THREE, rig }, source) {
   // The round: a smooth line through OVER, gone along at a speed that gathers at the start and is spent at the end.
   const air = BROOD.flier?.(Object.fromEntries(['dgRed', 'dgDeep', 'dgFlank', 'dgGold', 'dgSkinC', 'dgThrough', 'dgEye', 'dgDark'].map((k) => [k, all[0].uniforms[k]])));
   const course = new THREE.CatmullRomCurve3(OVER.map((p) => at(p)), false, 'centripetal');
-  if (air) group.add(...air.meshes);
+  const aloft = new THREE.Object3D();                                 // where it is, and visible only while it flies: sound.js has its wings there
+  aloft.name = 'drake-aloft';
+  aloft.visible = false;
+  if (air) group.add(...air.meshes, aloft);
   let due = FIRST;
   let bank = 0;
   let wing = 0;
@@ -906,7 +909,7 @@ export function makeDrakes({ THREE, rig }, source) {
     const s = still.matches ? -1 : clock - due;
     if (s > LONG + 2) { due += Math.max(EVERY, s + 60); return 0; }
     const up_ = air && s > 1.2 && s < LONG + 1.2;
-    for (const mesh of air?.meshes ?? []) mesh.visible = up_;
+    for (const o of [...(air?.meshes ?? []), aloft]) o.visible = !!up_;
     if (!air || s < 0) return 0;
     if (up_) {
       const t = (s - 1.2) / LONG;
@@ -922,6 +925,7 @@ export function makeDrakes({ THREE, rig }, source) {
       const work = Math.max(slow, ramp(-0.1, 0.5, Math.sin(s * 0.75)));
       wing += dt * (4.4 + 4.6 * slow);
       air.pose(here, way, bank, wing, 0.18 + 0.82 * work, slow);
+      aloft.position.copy(here);
       air.uniforms.dgGone.value = Math.max(ramp(1.9, 1.2, s), ramp(LONG + 0.4, LONG + 1.2, s));
     }
     return Math.min(ramp(0.7, 1.7, s), ramp(LONG + 1.7, LONG + 0.7, s));
@@ -956,5 +960,5 @@ export function makeDrakes({ THREE, rig }, source) {
     }
   }
   update(0);
-  return { group, update, dispose() { for (const o of group.children) { o.geometry.dispose(); o.material.dispose(); } } };
+  return { group, update, dispose() { for (const o of group.children) { o.geometry?.dispose(); o.material?.dispose(); } } };
 }
