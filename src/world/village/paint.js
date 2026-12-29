@@ -179,6 +179,12 @@ export const TOWN = {
   'stone-paint-red': ['#96301f', '#5e2a34', 'painted', 0, 0],
   'stone-paint-blue': ['#2f5a78', '#2e3e6c', 'painted', 0, 0],
   'stone-paint-green': ['#3f6a48', '#29504a', 'painted', 0, 0],
+  'stone-shutter-green': ['#76876a', '#3c4a4a', 'painted', 0, 0],      // paint the sun has had for years
+  'stone-shutter-blue': ['#728892', '#3e4a62', 'painted', 0, 0],
+  'stone-shutter-red': ['#8c5a49', '#563c40', 'painted', 0, 0],
+  'stone-shutter-ochre': ['#a58b5e', '#5c5048', 'painted', 0, 0],
+  'stone-clay-old': ['#93705a', '#53424a', 'clay', 0, 0],            // what has stood out in the rain: pipes, the leaves along an eave
+  'stone-chamber': ['#8a6a48', '#17152a', 'window', 0, 0],           // a room behind a window that stands open by day; after hours, one with no lamp in it
   'stone-paint-cream': ['#ddd0b0', '#8a8496', 'painted', 0, 0],
   'stone-paint-black': ['#2a2522', '#1b1922', 'painted', 0, 0],
   'stone-wood-worn': ['#8f6d48', '#584640', 'wood', 0, 0],
