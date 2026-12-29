@@ -9,6 +9,9 @@
 //
 // It needs a dev server on this worktree and starts the base's own. Built models are taken as they lie in each one's public/world/village/.
 //
+// Before a landing it may have the machine to itself for its eight minutes, so that nothing else is in its numbers: on the deathstar DS_QUIET=1 before ds.sh takes every
+// browser place. It waits until the jobs that run there have ended. Never stop another lane's.
+//
 // To read it: "quickest" is the frame that one in twenty is quicker than, "middle" the middle one, "over" how much more than the base's the middle frame takes, in ms.
 // Only the quieter half of the rounds counts. Each of the two is opened twice, since one page of the same code can be 0.3 ms slower than the next for as long as it is open: a stand's
 // number is between the means of the pairs, and "noise" is the most a pair differs by. While that is over NOISE, or a middle frame far slower than its
