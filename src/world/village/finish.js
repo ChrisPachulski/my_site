@@ -2083,7 +2083,7 @@ float vlCov = 0.0;
     for (int i = 0; i < 3; i++) {
       float at_ = float(i) * (vine_ ? 1.02 : 0.92); float d = abs(th - at_);
       float R = (vine_ ? vec3(0.77, 0.60, 0.44) : vec3(0.77, 0.54, 0.40))[i] * (0.94 + 0.12 * fract(sd * (7.0 + float(i))));
-      out_ = max(out_, R * (1.0 - (vine_ ? 0.62 : 1.05) * pow(d, vine_ ? 1.25 : 1.05)));
+      out_ = max(out_, R * (1.0 - (vine_ ? 0.62 * (0.76 + 0.26 * d) : 1.05) * d));
       float off_x = r * sin(min(d, 1.5)); vein = max(vein, (1.0 - smoothstep(thin_, thin_ * 2.2, off_x + 0.010 * r / R)) * step(r, R * 0.92));
       if (vine_) vein = max(vein, 0.55 * (1.0 - smoothstep(0.05, 0.14 + 8.0 * px, abs(fract(r * 8.0 - off_x * 9.0) - 0.5))) * step(off_x, 0.16) * step(d, 0.52) * step(r, out_ * 0.94));
     }

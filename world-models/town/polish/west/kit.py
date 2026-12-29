@@ -18,7 +18,7 @@ from tkit import TAU, ball, geo, join, lathe, move, place, rot, scatter, shift, 
 def shoot(seed):
     """Ivy as it lies on a wall: leaves one over another, two metres across, growing toward +y with their faces to +z."""
     r = tkit.rng(('west-shoot', seed))
-    return walls.patch(walls.IVY, seed).xf(rot('z', 180 + 14 * r.gauss(0, 1)) @ size(2.1))
+    return walls.patch(walls.IVY, seed, 8, 0.40).xf(rot('z', 180 + 14 * r.gauss(0, 1)) @ size(2.1))
 
 
 def thin(g, tris):
@@ -108,7 +108,7 @@ def climb(m, wall, wide, high, seed, count=60, leaf=0.19, bloom=None, night=None
         lay(m, 'stone-bark', made('west-stems', stems), [flat])
         r = tkit.rng(('west-climb', seed))
     laid, heads = [[], []], []
-    for (x, y), up in walls.clothe(r, [pts for pts, _, _ in ways], high, 0.80 * leaf, int(36 + 0.20 * count), lambda x, y: y > low, 0.20):
+    for (x, y), up in walls.clothe(r, [pts for pts, _, _ in ways], high, 0.98 * leaf, int(32 + 0.17 * count), lambda x, y: y > low, 0.20):
         M = wall(x, y) @ walls.facing((0, 0, 0.018 + (0.07 * up * r.random() if r.random() < 0.4 else 0.0)), (0.24 * r.gauss(0, 1), -1.0, 0.0), (0.13 * r.gauss(0, 1), 0.12, 1.0), leaf * (0.86 + 0.34 * r.random()))
         laid[int(r.random() * 2)].append(M)
     if bloom:                                                           # at the ends of its shoots

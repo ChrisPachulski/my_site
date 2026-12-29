@@ -320,7 +320,7 @@ def harvest():
 def tilled(w=4.4, d=1.9):
     """A bed's earth in three ridges with trodden furrows between, clods on it."""
     r = tkit.rng('tilled')
-    na, nb = 26, 16
+    na, nb = 20, 14
     bump = [[r.random() - 0.5 for _ in range(nb + 1)] for _ in range(na + 1)]
 
     def top(i, j):
@@ -422,7 +422,7 @@ def kitchen_bed(w=4.4, d=1.9, crop=0):
     b = kit.Lay(m, ('kitchen', crop))
     r = b.r
     lay(m, SOIL, once('w-tilled', tilled, w, d), np.eye(4))
-    lay(m, SOIL, once('w-clod', square.coal), [place(near(r, -w / 2 + 0.2, w / 2 - 0.2), 0.205, near(r, -d / 2 + 0.2, d / 2 - 0.2), 360 * r.random(), 0.012 + 0.030 * r.random() ** 2) for _ in range(40)])
+    lay(m, SOIL, once('w-clod', square.coal), [place(near(r, -w / 2 + 0.2, w / 2 - 0.2), 0.205, near(r, -d / 2 + 0.2, d / 2 - 0.2), 360 * r.random(), 0.014 + 0.032 * r.random() ** 2) for _ in range(24)])
     wattle(m, w, d)
     spots = [(-w / 2 + 0.38 + (w - 0.76) * (i + 0.5 * (j % 2) * 0.6) / 6.3 + near(r, -0.03, 0.03), 0.57 * (j - 1) + near(r, -0.03, 0.03)) for i in range(7) for j in range(3)]
     if crop == 0:

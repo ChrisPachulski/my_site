@@ -740,7 +740,7 @@ def ivy(m, name, u0, u1, height, count, seed, lean=0.0):
     outline = {'vine': VINE, 'ivy': IVY}.get(kind, OVAL)
     laid, edge, bloom = [[], []], [[], []], []
     across = {'vine': 0.56, 'ivy': 0.44}.get(kind, 0.46)
-    where = clothe(r, [p for p, _, _ in ways], height, 0.38 * across, int(38 + 0.16 * count), lambda x, y: (u0 + 0.16 if wide < 0.6 else 0.16) < x < w - 0.16, {'ivy': 0.05}.get(kind, 0.25))
+    where = clothe(r, [p for p, _, _ in ways], height, 0.43 * across, int(36 + 0.15 * count), lambda x, y: (u0 + 0.16 if wide < 0.6 else 0.16) < x < w - 0.16, {'ivy': 0.05}.get(kind, 0.25))
     for (x, y), high in where:
         low = y < (2.30 if cut else 1.95)                                           # beside a passer-by it keeps to the wall
         lift = 0.0 if low or r.random() < 0.6 else 0.04 + 0.12 * high * r.random()  # higher up some hangs out over the rest
