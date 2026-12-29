@@ -527,7 +527,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
   #endif
   #if defined(VL_DAY) && !defined(VL_PARTS)
   ${'' /* Under the shrine's porch by day, which turns its back on the sun: what the square before its steps throws up under its beams, most at the front and on what looks down or north. */}
-  if (vVlPos.z > 84.2 && vVlPos.z < 90.0 && abs(vVlPos.x - 16.0) < 4.9 && vVlPos.y > 1.2 && vVlPos.y < 8.2) {
+  if (vVlPos.z > 84.2 && vVlPos.z < 90.0 && abs(vVlPos.x - 16.0) < 4.41 && vVlPos.y > 1.2 && vVlPos.y < 8.2) {
     float vlIn = smoothstep(84.6, 89.6, vVlPos.z);
     irradiance += vlSunOf * vec3(0.30, 0.268, 0.222) * ((0.78 * max(-vlN.y, 0.0) + 0.24 * max(-vlN.z, 0.0) + 0.13) * mix(1.0, 0.52, vlIn)) + vlSky * (0.26 * max(vlN.y, 0.0) * (1.0 - vlIn));
   }
