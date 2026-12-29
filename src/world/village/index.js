@@ -765,7 +765,7 @@ async function build(ctx, world) {
     const meshes = stages.flatMap((s) => s.stood.children);
     if (seen) {
       if (!out) cone(eye);
-      if (shows) sight(meshes, eye, out ? through : planes, camera, renderer.getSize(size).y);
+      if (shows) sight(meshes, eye, out ? through : planes, camera, renderer.getSize(size).y, !!inside);
       for (const f of figures) if (f.box.h) f.show(eye, out ? sight.behind(f.around(), eye) || (!!through && !through.every((p) => p.dot(rel.subVectors(f.mesh.position, eye)) > -2.4)) : !inCone(rel.subVectors(f.mesh.position, eye), 2.4));
       const drawn = meshes.filter((m) => m.visible && !m.userData.soft);
       for (const m of drawn) m.userData.near += m.userData.sort === 'cards' ? 1e3 : 0;
