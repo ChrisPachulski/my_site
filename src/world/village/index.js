@@ -802,7 +802,7 @@ function wayLine({ THREE }, pile, paint, part) {
     }), Math.min(0, D) - 1);
     const [across, middle] = [vec([0, 1, 0]).cross(along).normalize(), vec([(a[0] + b[0]) / 2, a[1], (a[2] + b[2]) / 2])];
     // Up a kerb or a stepping stone it lies on a bed of the street's own stone, a hand wider than it is: alone, its sides were a black slot.
-    if (Math.abs(D) > 2) pile.add({ geometry: curve }, new THREE.Matrix4().makeBasis(across.clone().multiplyScalar(W * 1.42), vec([0, DEEP, 0]), along.clone()).setPosition(middle.x, middle.y - 0.013, middle.z), paint('stone-basalt'), {});
+    if (Math.abs(D) > 2) pile.add({ geometry: curve }, new THREE.Matrix4().makeBasis(across.clone().multiplyScalar(W * 1.16), vec([0, DEEP, 0]), along.clone()).setPosition(middle.x, middle.y - 0.013, middle.z), paint('stone-basalt'), {});
     add(curve, across, vec([0, 1, 0]), along, middle);
   };
   const eased = (y0, y1, z0, z1) => cast([0, y0, z0], [0, y1, z1]);

@@ -500,8 +500,8 @@ def shrine():
     W, D, PH = 9.4, 13.0, 1.7
     hx, hz = W / 2, D / 2
     m.add('stone-travertine', block(-hx, hx, -0.1, PH, -hz, hz - 2.6, bevel=0.02))
-    m.add('stone-marble', tkit.ring_moulding([(0, 0), (0.2, 0), (0.2, 0.3), (0.1, 0.42), (0, 0.42)], -hx, hx, -hz, hz - 2.6))
-    m.add('stone-marble', tkit.ring_moulding([(0, PH - 0.3), (0.08, PH - 0.3), (0.18, PH - 0.16), (0.18, PH), (0, PH)], -hx, hx, -hz, hz - 2.6))
+    m.add('stone-marble', tkit.ring_moulding([(0, -0.1), (0.2, -0.1), (0.2, 0.20), (0.17, 0.25), (0.11, 0.28), (0.09, 0.34), (0.045, 0.38), (0.035, 0.42), (0, 0.42)], -hx, hx, -hz, hz - 2.6))
+    m.add('stone-marble', tkit.ring_moulding([(0, PH - 0.32), (0.035, PH - 0.32), (0.045, PH - 0.27), (0.12, PH - 0.20), (0.14, PH - 0.16), (0.18, PH - 0.15), (0.18, PH), (0, PH)], -hx, hx, -hz, hz - 2.6))
     m.add('stone-marble', tkit.steps(W - 2.4, 0.37, PH / 7, 7, (0, 0, hz)))
     for s in (-1, 1):
         m.add('stone-travertine', block(s * hx - (1.2 if s > 0 else 0), s * hx + (1.2 if s < 0 else 0), -0.1, PH, hz - 2.6, hz, bevel=0.02))
@@ -513,16 +513,12 @@ def shrine():
     m.add('stone-marble', scatter(cg, [place(x, PH, hz - 3.3) for x in xs] + [place(s * (hx - 0.75), PH, hz - 6.0) for s in (-1, 1)]))
     # cella
     cz1 = hz - 6.6
-    o = {'u': W / 2 - 0.5, 'w': 2.2, 'y0': PH, 'y1': PH + 3.7}
-    m.add('stone-plaster', geo(parts.wall(W - 1.0, PH, PH + ch, 0.5, [o])).xf(shift(-hx + 0.5, 0, cz1)))
-    for yaw, ln, dist in ((90, cz1 + hz - 0.9, hx - 0.5), (270, cz1 + hz - 0.9, hx - 0.5), (180, W - 1.0, hz - 0.4)):
-        zc = (cz1 - hz + 0.4) / 2
+    o = {'u': W / 2 - 0.8, 'w': 2.2, 'y0': PH, 'y1': PH + 3.7}
+    m.add('stone-plaster', geo(parts.wall(W - 1.6, PH, PH + ch, 0.5, [o])).xf(shift(-hx + 0.8, 0, cz1)))
+    for yaw, ln, dist, thick in ((90, cz1 + hz - 0.78, hx - 0.8, 0.2), (270, cz1 + hz - 0.78, hx - 0.8, 0.2), (180, W - 1.6, hz - 0.78, 0.12)):
+        zc = (cz1 - hz + 0.78) / 2
         G = place(0, 0, zc if yaw != 180 else 0, yaw) @ shift(-ln / 2, 0, dist)
-        m.add('stone-plaster', geo(parts.wall(ln, PH, PH + ch, 0.5, [])).xf(G))
-        if not web() and yaw != 180:                                   # pilasters down the flanks
-            for k in range(4):
-                u = ln * (k + 0.5) / 4
-                m.add('stone-marble', geo(block(u - 0.3, u + 0.3, PH, PH + ch, -0.02, 0.09, bevel=0.02)).xf(G))
+        m.add('stone-lead', geo(parts.wall(ln, PH, PH + ch, thick, [])).xf(G))      # what shows in the joints of the blocks before it (polish/library.py, dressed())
     m.add('stone-dark', block(-hx + 1.0, hx - 1.0, PH, PH + ch, -hz + 0.9, cz1 - 0.5, bevel=0))
     sub = tkit.Model('sd')
     parts.door(sub, np.eye(4), 0, 2.2, 3.7, mat='stone-bronze', frame='stone-marble', ajar=12)
@@ -533,12 +529,13 @@ def shrine():
     m.add('stone-marble', tkit.ring_moulding(prof, -hx + 0.3, hx - 0.3, -hz + 0.3, hz - 2.85))
     if not web():
         dent = geo(block(-0.05, 0.05, 0, 0.12, 0, 0.1, bevel=0))
-        m.add('stone-marble', scatter(dent, [place(-hx + 0.4 + (W - 0.8) * i / 40, ey + 0.98, hz - 2.84) for i in range(41)]))
+        m.add('stone-marble', scatter(dent, [place(-hx + 0.4 + (W - 0.8) * i / 40, ey + 0.98, hz - 2.84) for i in range(41)]
+                                         + [place(-hx + 0.4 + (W - 0.8) * i / 40, ey + 0.98, -hz + 0.29, 180) for i in range(41)] + [place(s * (hx - 0.29), ey + 0.98, hz - 2.95 - (D - 3.35) * i / 45, 90 * s) for s in (-1, 1) for i in range(46)]))
     rise = 2.1
     py = ey + 1.4
     zf = hz - 2.85
-    m.add('stone-plaster', prism([(-hx + 0.3, py), (hx - 0.3, py), (0, py + rise - 0.1)], zf - 0.3, zf - 0.1, 'z'))
-    m.add('stone-plaster', prism([(-hx + 0.3, py), (hx - 0.3, py), (0, py + rise - 0.1)], -hz + 0.4, -hz + 0.6, 'z'))
+    m.add('stone-plaster', prism([(-hx + 0.05, py), (hx - 0.05, py), (0, py + rise + 0.12)], zf - 0.3, zf - 0.1, 'z'))
+    m.add('stone-marble', prism([(-hx + 0.05, py), (hx - 0.05, py), (0, py + rise + 0.12)], -hz + 0.045, -hz + 0.6, 'z'))      # the back gable's field, three fingers inside its mouldings: any deeper and what overhangs it was a black slot
     slope = math.degrees(math.atan2(rise, hx + 0.1))
     for zz in (zf, -hz + 0.3):
         for s in (-1, 1):
