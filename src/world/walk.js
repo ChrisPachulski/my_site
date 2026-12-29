@@ -1301,6 +1301,7 @@ export function createWalk(engine) {
   let targetsOf = null;
   function pickables() {
     const { scene, groups } = engine.inspect();
+    if (!scene) return [];                                             // the graphics context is gone, and the room with it for now
     if (targetsOf === scene) return targets;
     const shell = scene.children.find((c) => c.children?.some((k) => k.name === 'wall') && c.children.some((k) => k.name === 'gallery'));
     const walls = shell ? shell.children.filter((k) => ['wall', 'bays', 'door', 'gallery', 'stair', 'order', 'rail'].includes(k.name)) : [];

@@ -12,6 +12,7 @@
 //   path(from, to, r)     the way round, as [x, z] points from one to the other, or null
 //   step(p, dx, dz, r)    p ({ x, z }) moved by a short step, sliding along what it meets
 //   dress(mode)           the register the town is in: a few things stand in one alone (only)
+//   solids                what stops a visitor, and after those the slopes that close what is too narrow for one (joinsOf)
 //   companion             a circle that blocks while its r is over 0: the companion, where it sits
 //   rooms                 the insides (interiors/plan.js), by id: { open }. Its floor and its doorway are ground while open is true, less what
 //                         stands in it; shut, the building is solid
@@ -132,6 +133,7 @@ function toArc({ r, from, to, half }, dx, dz) {
   return Math.min(...[from, to].map((a) => Math.hypot(dx - Math.sin(a * RAD) * r, dz - Math.cos(a * RAD) * r))) - half;
 }
 function toThing(s, x, z) {
+  if (s.hull) return -toOutline(s.hull, x, z);
   if (s.arc) return toArc(s.arc, x - s.x, z - s.z);
   if (s.bar) return toBar(s.bar, x, z) - s.r;
   if (s.r !== undefined) return Math.hypot(x - s.x, z - s.z) - s.r;
@@ -151,8 +153,71 @@ function toOutline(outline, x, z) {
   return inside ? d : -d;
 }
 
+// Two solids that leave less between them than a visitor is wide are a trap: whoever walks at the gap with a key held goes into it and is stopped dead, in front of
+// what looks like a way. So they are joined: the hull of what each has near the gap, an outline like any other solid, along which one slides to either side. It
+// takes nothing that could be walked on but the pocket itself. Where things are drawn thinner than they are solid, thin them
+// (plan.js) in its place: a gap that is open is better than one that is filled. A slope longer than NEAR reaches into the doors beside it.
+const GAP = [0.15, 0.61];                               // narrower than the first nobody takes for a way; the second is a visitor (walk.js, CLEAR)
+const NEAR = 0.8;                                       // how far from the gap a solid is still part of the slope
+// Where a door stands a wall has no edge: a slope does not begin in a doorway.
+const inDoorway = (x, z) => INTERIORS.some(({ door: d }) => { const [front, along] = d.out[0] ? [x, z] : [z, x]; return Math.abs(front - d.front) < 0.3 && Math.abs(along - d.mid) < d.w / 2; });
+const spanOf = (s) => (s.bar ? Math.hypot(s.bar[2] - s.bar[0], s.bar[3] - s.bar[1]) / 2 + s.r : s.r ?? Math.hypot(s.hx, s.hz));
+// Points along a solid's edge, a hand apart; of a long one those within r of a spot.
+function edgeOf(s, at = null, r = Infinity) {
+  const out = [];
+  const put = (x, z) => { if (!at || (Math.hypot(x - at[0], z - at[1]) <= r && !inDoorway(x, z))) out.push([x, z]); };
+  const side = ([ax, az], [bx, bz]) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.15); for (let i = 0; i < n; i += 1) put(ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n); };
+  if (s.r !== undefined) {
+    const ends = s.bar ? [s.bar.slice(0, 2), s.bar.slice(2)] : [[s.x, s.z]];
+    for (const [x, z] of ends) for (let k = 0; k < 16; k += 1) put(x + Math.sin((k * Math.PI) / 8) * s.r, z + Math.cos((k * Math.PI) / 8) * s.r);
+    if (s.bar) side(...ends);
+    return out;
+  }
+  const [c, n] = s.turn ?? [1, 0];
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [s.x + i * s.hx * c + j * s.hz * n, s.z - i * s.hx * n + j * s.hz * c]);
+  corners.forEach((p, i) => side(p, corners[(i + 1) % 4]));
+  return out;
+}
+function hullOf(points) {
+  const half = (list) => {
+    const h = [];
+    for (const [x, z] of list) {
+      while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (z - h.at(-2)[1]) <= (h.at(-1)[1] - h.at(-2)[1]) * (x - h.at(-2)[0]) + 1e-9) h.pop();
+      h.push([x, z]);
+    }
+    return h.slice(0, -1);
+  };
+  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  return [...half(sorted), ...half(sorted.reverse())];
+}
+export function joinsOf(solids) {
+  const all = solids.filter((s) => !s.arc).map((s) => ({ s, span: spanOf(s) })).sort((a, b) => a.span - b.span);
+  const out = [];
+  all.forEach(({ s: a, span }, i) => {
+    for (const { s: b, span: wide } of all.slice(i + 1)) {
+      if (Math.hypot(a.x - b.x, a.z - b.z) > span + wide + GAP[1] || (a.only && b.only && a.only !== b.only) || toThing(b, a.x, a.z) > span + GAP[1]) continue;
+      const only = a.only ?? b.only ?? null;
+      const from = edgeOf(a).map((p) => [toThing(b, ...p), p]).sort((p, q) => p[0] - q[0]);
+      if (from[0][0] < GAP[0]) continue;
+      const mine = [];
+      for (const [w, p] of from) {
+        if (w >= GAP[1]) break;
+        const [dx, dz] = [toThing(b, p[0] + 0.01, p[1]) - toThing(b, p[0] - 0.01, p[1]), toThing(b, p[0], p[1] + 0.01) - toThing(b, p[0], p[1] - 0.01)];
+        const half = w / 2 / (Math.hypot(dx, dz) || 1);
+        const mid = [p[0] - dx * half, p[1] - dz * half];
+        if (mine.some((h) => toThing(h, ...mid) <= 0) || all.some(({ s: c, span: r }) => c !== a && c !== b && Math.abs(c.x - mid[0]) <= r && (!c.only || c.only === only) && toThing(c, ...mid) <= 0)) continue;       // closed already, or something stands in it: then its ends
+        const hull = hullOf([...edgeOf(a, mid, NEAR), ...edgeOf(b, mid, NEAR)]);
+        mine.push({ id: a.id + ' to ' + b.id, only, x: mid[0], z: mid[1], hull });
+      }
+      out.push(...mine);
+    }
+  });
+  return out;
+}
+
 export function makeGround() {
   const solids = solidThings();
+  solids.push(...joinsOf(solids));
   const companion = { id: 'companion', x: 0, z: 0, r: 0 };
   const outlines = [REVEAL, ...DISTRICTS.flatMap((d) => d.ways.map((w) => w.outline))].map((outline) => ({ outline, x: [Math.min(...outline.map((p) => p[0])), Math.max(...outline.map((p) => p[0]))], z: [Math.min(...outline.map((p) => p[1])), Math.max(...outline.map((p) => p[1]))] }));
   const rooms = Object.fromEntries(INTERIORS.map((it) => {

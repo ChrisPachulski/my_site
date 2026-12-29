@@ -196,6 +196,8 @@ or two, because each is built as a pose, a skeleton and what is in the hands, an
 
 - **An entry** is `'name-d': (x, z, faces, somebody('name-d', height, breadth, pose, lend))`, and the same with `-n` for the animal in that place after hours. `lend` says whose body, whose head, whose hands
   (`limbs`), and `dye`: the lender's cloth by name, then a ramp from `WORN`. Both lenders must be in the same file, so the street borrows from the street.
+- **What is held** is made by the pose, and is in the file once: give `holds='whoever-d'` to the second one who carries the same thing in the same hand. Such a figure keeps one tiny face, because
+  `export_site.py` cannot write a node without any.
 - **Hands do not close.** They are lent as they were made: `client` has a fist and a point, `watcher-d` a fist and a cup, the smiths a grip in each. Choose the lender for what is to be held.
   The build prints `REACH` when a hand misses what it reaches for.
 - **What hangs** was made for one arm's position. A toga or a cloak wants `draped()`, which holds that arm so; under an apron or a cloak that is left off its shade is still baked in.
@@ -204,5 +206,5 @@ or two, because each is built as a pose, a skeleton and what is in the hands, an
 
 **The walk.** `strolling()`, `bowling()` and `chasing()` only set the arms and what they carry. The legs, the path and the pace are the site's (`walk()` in `figures.js`), from the plan.
 
-**The flock.** `pigeon()` is one bird on nine bones, with a closed wing (`fold`) and an open pair (`wing`, `tip`), of which the site shows one or the other; four coats and twelve birds are made of it there (`flock()`).
+**The flock.** `pigeon()` is one bird on nine bones, with a closed wing (`fold`) and an open pair (`wing`, `tip`), of which the site shows one or the other. Only the left leg and wings are made: the site turns them over. Four coats and twelve birds are made of it there (`flock()`).
 `quill()` makes the open wing: nine flight feathers on the arm with the two bars across, nine on the hand, each lying half over the next, nearly white underneath.
