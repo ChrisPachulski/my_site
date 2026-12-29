@@ -373,7 +373,7 @@ def hatched(k):
 # -- how each of them is
 
 SHUT = companions.shut_wings()
-HALF = dict(C.wing_pose(0.50, 26))
+HALF = dict(C.wing_pose(0.10, 34))                                   # nearly spread: folded half way, its pieces of skin come apart
 HUNKER = {'hind.L': (-28, 0, 0), 'hind-low.L': (74, 0, 0), 'hind-paw.L': (-12, 0, 0), 'hind.R': (-28, 0, 0), 'hind-low.R': (74, 0, 0), 'hind-paw.R': (-12, 0, 0)}
 SIT = {**SHUT, **HUNKER, 'body': (-34, 0, 0), 'neck0': (6, 0, 0), 'neck2': (28, 0, 0), 'neck3': (8, 0, 0), 'head': (4, 0, 0), 'fore.L': (34, 0, 0), 'fore.R': (34, 0, 0), 'tail0': (30, 0, 0), 'tail1': (8, 30, 0), 'tail2': (0, 36, 0), 'tail3': (0, 36, 0)}
 STAND = {**SHUT, 'neck0': (-10, 0, 0), 'neck1': (-6, 0, 0), 'head': (12, 0, 0), 'tail0': (6, 0, 0), 'tail1': (-6, 22, 0), 'tail2': (-4, 26, 0), 'tail3': (0, 26, 0)}
@@ -400,12 +400,12 @@ def curled():
 
 LEGS = ['fore', 'fore-low', 'fore-paw', 'hind', 'hind-low', 'hind-paw']
 WHO = {                                                               # size, pose, the other end of what it does, eyes, what it leaves off, how low it lies, how much it looks at a visitor
-    'ember': (0.385, BOW, {**C.wing_pose(0.40, 40), 'neck0': (-6, -8, 0), 'neck1': (-10, 0, 0)}, 'gold', (), 0.0, 0.8),
+    'ember': (0.385, BOW, {**C.wing_pose(0.04, 48), 'neck0': (-6, -8, 0), 'neck1': (-10, 0, 0)}, 'gold', (), 0.0, 0.8),
     'newt': (0.402, with_(STAND, neck1=(-12, 14, 0)), {**HALF, 'neck0': (-20, 0, 0), 'neck1': (-14, -10, 0)}, 'gold', (), 0.0, 0.8),
     'hoopoe': (0.380, with_(SIT, head=(2, 14, 14)), {'head': (6, -18, -10), 'neck0': (2, -10, 0)}, 'sky', (), 0.085, 0.8),
     'feeler': (0.402, curled(), None, 'rose', ('upperarm', 'forearm', 'hand'), 0.350, 0.0),
     'antler': (0.397, DRINK, {'neck0': (66, 0, 0), 'head': (-40, 0, 0)}, 'green', (), 0.0, 0.55),
-    'quartz': (0.391, with_(SIT, body=(-40, 0, 0), neck2=(34, 0, 0), neck0=(0, 0, 0), head=(6, -10, 0)), {'neck0': (-6, 10, 0), 'head': (8, 12, 0)}, 'sky', (), 0.085, 0.8),
+    'quartz': (0.391, with_(STAND, neck0=(-16, 0, 0), neck1=(-10, 0, 0), neck2=(14, 0, 0), head=(10, -10, 0), **{'fore_L': (-46, 0, 0), 'fore-low_L': (62, 0, 0), 'fore-paw_L': (20, 0, 0)}), {**HALF, 'neck0': (-20, 10, 0), 'head': (12, 12, 0)}, 'sky', (), 0.0, 0.8),      # on its feet, on the look-out
     'ram': (0.414, with_(STAND, neck0=(16, 0, 0), neck1=(8, 0, 0), head=(-10, 0, 0)), {'neck0': (24, 6, 0), 'neck1': (10, 6, 0)}, 'gold', (), 0.0, 0.7),
     'lop': (0.362, with_(SIT, head=(0, -8, -24), neck1=(0, 0, -8)), {'head': (0, 10, 18), 'neck1': (0, 0, 6)}, 'green', (), 0.085, 0.8),
     'moth': (0.356, LIE, {'neck0': (-12, 8, 0), 'head': (16, -6, 0)}, 'rose', (), 0.330, 0.8),

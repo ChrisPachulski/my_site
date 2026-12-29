@@ -563,7 +563,7 @@ def great_dragon():
             for v in one.verts:
                 off = np.array(v.co) - (0.53, 2.14, -1.14)
                 near = max(0.0, 1.0 - np.linalg.norm(off) / 0.27)
-                v.co = tuple(np.array(v.co) - np.array((0.0, 0.12, 0.10)) * min(1.0, 2.2 * near))
+                v.co = tuple(np.array(v.co) - np.array((0.0, 0.075, 0.062)) * min(1.0, 1.8 * near))
         horn.append(one)
     for sg in (-1, 1):
         m = lambda P: [(sg * x, y, z) for x, y, z in P]                # noqa: E731
