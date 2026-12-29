@@ -92,19 +92,22 @@ def paths(ways):
 # -- what grows
 
 def wood(kind):
-    """A bush's stems: seven from one crown, each forked."""
+    """A bush's stems: seven from one crown, crooked, each forked twice."""
     r, out = tkit.rng(('west-bush', kind)), []
     for k in range(7):
         a, lean = TAU * (k + 0.4 * r.random()) / 7, 0.30 + 0.35 * r.random()
         d = np.array([math.sin(a), 0, math.cos(a)])
         mid, tip = d * lean * 0.42 + [0, 0.35, 0], d * lean + [0, 0.78 - 0.25 * lean, 0]
-        out.append(tube([tuple(d * 0.03 - [0, 0.05, 0]), tuple(mid), tuple(tip)], [0.030, 0.020, 0.008], 4, caps=False))
+        out.append(tube([tuple(d * 0.05 - [0, 0.05, 0]), tuple(d * lean * 0.16 + [0.02 * r.gauss(0, 1), 0.17, 0.02 * r.gauss(0, 1)]), tuple(mid), tuple(tip)], [0.020, 0.015, 0.010, 0.004], 4, caps=False))
+        for t in (0.35, 0.75):                                          # and it forks, and forks again
+            b, at = a + r.choice((-1, 1)) * (0.7 + 0.6 * r.random()), mid + (tip - mid) * (t - 0.35)
+            out.append(tube([tuple(at), tuple(at + [0.16 * math.sin(b), 0.20 + 0.10 * r.random(), 0.16 * math.cos(b)])], [0.008, 0.003], 3, caps=False))
     return geo(join(*out))
 
 
 # How each bush grows: its masses (x, y, z, half across, half high), its leaf, how many sprays, how tall and broad they are, and how much they climb.
 GROWN = {
-    'rosemary': ([(0.0, 0.42, 0.0, 0.32, 0.42), (0.26, 0.34, -0.12, 0.26, 0.34), (-0.24, 0.30, 0.14, 0.27, 0.32), (0.05, 0.26, 0.30, 0.26, 0.26)], 'stone-sprig-olive', 150, 0.36, 0.70, 1.3),
+    'rosemary': ([(0.0, 0.42, 0.0, 0.32, 0.42), (0.26, 0.34, -0.12, 0.26, 0.34), (-0.24, 0.30, 0.14, 0.27, 0.32), (0.05, 0.26, 0.30, 0.26, 0.26)], 'stone-needle-rosemary', 150, 0.34, 0.66, 1.7),
     'rose': ([(0.0, 0.50, 0.0, 0.42, 0.34), (0.42, 0.42, 0.10, 0.36, 0.26), (-0.36, 0.46, -0.16, 0.38, 0.28), (0.02, 0.32, 0.40, 0.36, 0.26), (0.10, 0.76, -0.12, 0.30, 0.24)], 'stone-sprig-box', 160, 0.36, 0.95, 0.1),
 }
 
@@ -134,11 +137,11 @@ def bushes(m, spots, seed):
         if kind == 'box':
             continue
         for bx, by, bz, q, h in GROWN[kind][0]:
-            for _ in range(3):
+            for _ in range(6 if kind == 'rosemary' else 3):
                 a, u = TAU * r.random(), 0.25 + 0.7 * r.random()
                 c = math.sqrt(1 - u * u)
                 n = np.array([c * math.sin(a), u, c * math.cos(a)])
-                (blue if kind == 'rosemary' else bloom).append(M @ flora.outward((bx + n[0] * q * 1.12, by + n[1] * h * 1.12, bz + n[2] * q * 1.12), n, (0.030 if kind == 'rosemary' else 0.085) * (0.8 + 0.5 * r.random()), TAU * r.random()))
+                (blue if kind == 'rosemary' else bloom).append(M @ flora.outward((bx + n[0] * q * 1.12, by + n[1] * h * 1.12, bz + n[2] * q * 1.12), n, (0.015 if kind == 'rosemary' else 0.085) * (0.8 + 0.5 * r.random()), TAU * r.random()))
     for kind, at in laid.items():
         sprays, leaf = bush('rose' if kind == 'box' else kind)      # a box is the rose's own bush with nothing in flower
         lay(m, leaf, sprays, at)
@@ -153,7 +156,7 @@ def bushes(m, spots, seed):
 def clump(kind):
     """(stalks, heads, eyes, buds) of seven flowers as they come up together, half a metre across."""
     r = tkit.rng('west-clump')                                     # all grow alike: one set of stalks, eyes and buds does for the three
-    one = beds.flower(*((7, 0.032, 0.038, 0.25), (8, 0.036, 0, 0.25), (6, 0.032, 0, 0.25))[kind])
+    one = beds.flower(*((4, 0.047, 0.030, 0.30), (9, 0.036, 0, 0.27), (7, 0.032, 0, 0.27))[kind], True)
     bud = geo(lathe([(0, 0.0), (0.010, 0.010), (0.013, 0.028), (0, 0.055)], 5)).xf(shift(0.008, float(one[1].V[:, 1].min()), 0))
     at = []
     for k in range(7):
@@ -165,7 +168,7 @@ def clump(kind):
 def meadow(m, r, taken, away):
     """Grass in drifts, tall and short, and flowers among it that shut after hours."""
     blades, tries = [], 0
-    while len(blades) < 300 and tries < 60000:
+    while len(blades) < 1300 and tries < 60000:
         tries += 1
         x, z = r.uniform(-61, 27), r.uniform(-32.5, 150)
         sown = -4.2 <= z <= 79                                     # detail.py has sown there too
@@ -173,34 +176,36 @@ def meadow(m, r, taken, away):
             continue
         d = away(x, z)
         drift = 0.5 * math.sin(x * 0.31 + 1.0) + 0.5 * math.sin(z * 0.27 + 0.12 * x) + 0.35 * math.sin(x * 0.9 - z * 0.7)
-        if d < 1.5 or drift + 1.2 * r.random() < 0.72:
+        if d < 1.5 or drift + 0.9 * r.random() < 0.72 or d > 9.0 and r.random() < 0.6:      # most of it where a visitor passes
             continue
-        for _ in range(2 + int(4 * r.random())):
-            q = (0.12, 0.16, 0.21, 0.30)[int(4 * r.random() ** 1.5)]
-            blades.append(place(round((x + 0.36 * r.gauss(0, 1)) * 32) / 32, -0.047, round((z + 0.36 * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ size(0.68, q, 0.68))
-    for _ in range(120):                                           # along the wall's foot
+        for n in range(3 + int(5 * r.random())):                    # a tussock: a tall one or two, and low growth about their feet
+            wide, q = ((0.44, 0.36), (0.50, 0.46), (0.62, 0.27))[int(3 * r.random())] if n < 2 else ((0.80, 0.19), (0.95, 0.15))[n % 2]
+            blades.append(place(round((x + (0.10 if n < 2 else 0.27) * r.gauss(0, 1)) * 32) / 32, -0.047, round((z + (0.10 if n < 2 else 0.27) * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ size(wide, q, wide))
+    for _ in range(200):                                           # along the wall's foot
         x, z = (-61.75 + 0.5 * r.random() ** 2, r.uniform(-30, 150)) if r.random() < 0.65 else (r.uniform(-60, 27), -32.85 + 0.5 * r.random() ** 2)
         if not taken(x, z):
             blades.append(place(round(x * 32) / 32, -0.047, round(z * 32) / 32, 30 * int(12 * r.random())) @ size(0.55, (0.22, 0.32, 0.46)[int(3 * r.random())], 0.55))
-    m.add('stone-blade-grass', scatter(flora.card(1.0), blades))
     kinds = (('stone-petal-red', ((-50.5, 33.0), (-41, 94), (-33.6, 109), (-52.5, -18), (-24.5, -10.5), (-45, 131), (-33, 38.0), (-52, 2)), 1.9),
              ('stone-petal-white', ((-43.5, 30.5), (-55.6, 80.5), (-39, 126), (-30.5, -14), (18.5, -20.5), (-55, 45), (-42, -10), (-39.5, 107)), 1.7),
              ('stone-petal-gold', ((-47, 34.4), (-37.6, 111), (-54.8, 95.4), (-20, -24.6), (-33.5, 5), (-40.5, 142)), 1.7))
     for kind, (petal, spots, wide) in enumerate(kinds):
         at = []
         for x, z in spots:
-            for _ in range(5):
+            for n in range(6):
                 a, d = TAU * r.random(), wide * r.random() ** 1.2
                 px, pz = x + 1.4 * d * math.sin(a), z + 0.8 * d * math.cos(a)
                 if not taken(px, pz) and away(px, pz) > 1.1:
                     w = 0.8 + 0.6 * r.random()
-                    at.append(place(px, -0.03, pz, 360 * r.random()) @ size(w, 0.62 + 0.16 * r.random(), w))      # none higher than a step: feet go through them
-        stalk, _, eye, bud = (made(('west-clump', k), lambda k=k: thin(clump(0)[k], 84) if k == 0 else clump(0)[k]) for k in range(4))
+                    at.append(place(px, -0.03, pz, 360 * r.random()) @ size(w, 0.62 + 0.22 * r.random(), w))      # none higher than a step: feet go through them
+                    for q in ((0.19, 0.28)[n % 2],):                         # and never by itself: they come up in the grass
+                        blades.append(place(round((px + 0.16 * r.gauss(0, 1)) * 32) / 32, -0.047, round((pz + 0.16 * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ size(0.50, q, 0.50))
+        stalk, _, eye, bud = (made(('west-clump', k), lambda k=k: thin(clump(0)[k], 120) if k == 0 else clump(0)[k]) for k in range(4))
         head = made(('west-heads', kind), lambda: clump(kind)[1])
         lay(m, 'stone-leaf-box', stalk, at)
         lay(m, petal, head, at, 'day')
-        lay(m, 'stone-petal-gold' if petal != 'stone-petal-gold' else 'stone-leather', eye, at, 'day')
+        lay(m, beds.EYES.get(petal, 'stone-petal-gold'), eye, at, 'day')
         lay(m, petal, bud, at, 'night')
+    m.add('stone-blade-grass', scatter(flora.card(1.0, 1), blades))
 
 
 # -- the trees' feet

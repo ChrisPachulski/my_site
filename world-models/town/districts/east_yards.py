@@ -142,7 +142,7 @@ def ground():
         drift = 0.5 * math.sin(x * 0.41 + 2.0) + 0.5 * math.sin(z * 0.23 + 0.15 * x) + 0.35 * math.sin(x * 0.8 - z * 0.6)
         if drift + 1.4 * r.random() > (0.62 if z > 80 else 0.98):
             q = 0.7 + 0.7 * r.random()
-            tufts.append(place(x, 0, z, r.random() * 360) @ np.diag([q, 0.16 + 0.17 * r.random() ** 2, q, 1.0]))
+            tufts.append(place(x, 0, z, r.random() * 360) @ np.diag([q, 0.24 + 0.24 * r.random() ** 2, q, 1.0]))
             if r.random() < 0.4:
                 blooms.append((x, z, 0.32 * q))
     m.add('stone-blade-grass', scatter(grass(), tufts))
