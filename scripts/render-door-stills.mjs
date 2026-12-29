@@ -222,7 +222,7 @@ async function draw({ max, keep }) {
   lay(back, CELLS.far);
   // The people about on the piazza, nothing of theirs that lies on it.
   stand(about);
-  show((o) => /^village-throng/.test(o.name) || about.some((f) => f.mesh === o));
+  show((o) => o.name === 'village-throng' || about.some((f) => f.mesh === o));
   for (const f of figures) if (!about.includes(f)) f.mesh.visible = false;
   seen(CELLS.people, PEOPLE.from - EYE[2], PEOPLE.to - EYE[2]);
   cutOut('people');

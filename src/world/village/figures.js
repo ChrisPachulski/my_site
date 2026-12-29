@@ -583,7 +583,6 @@ function dyed(geometry, ramps) {
 // Everybody of a district in one draw. They stand in one geometry, each at all its levels, and what sets one apart from the next (how its parts are turned, where it stands,
 // its face) is a row of a small picture the shader reads, written anew for whoever is in the frame. Their own meshes stay in the scene undrawn, their material not visible: whether one is seen,
 // and at which level, is asked of those as it always was, and what hangs on them (a shade, a glow) is drawn with them. userData.drawn: the ids in the last frame. breathe: awaited between one figure and the next, for whoever builds in slices.
-const BOTH = 8;                                                       // metres to which somebody is drawn from both sides
 const LAMP = 0.46;                                                    // how strong the light somebody carries is on themselves
 export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   const { THREE, mode } = ctx;
@@ -650,20 +649,6 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     }
     return false;
   };
-  // Whoever is a little way off is drawn in a second draw of the same body and program, from the front alone: the inside of a sleeve is a few pixels there, and was
-  // shaded for nothing behind the rest.
-  const farther = Object.assign(new THREE.Mesh(geometry, material), { isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, _multiDrawStarts: new Int32Array(all.length), _multiDrawCounts: new Int32Array(all.length), _multiDrawCount: 0 });
-  Object.assign(farther, { name: 'village-throng-far', renderOrder: mesh.renderOrder + 0.001, frustumCulled: false });      // after the near ones, who hide some of them
-  farther.onBeforeRender = () => { material.side = THREE.FrontSide; };   // the card's own setting: the program is the one for both sides
-  farther.onAfterRender = () => { material.side = THREE.DoubleSide; };
-  // Then their backs alone, and of those what no front hides: a sleeve open to the eye or a hem is no hole, and no back behind a front is shaded. A cloth so far off that its
-  // lining lies on it shows the cloth (2: nearer, not as near). side stays the front's: with the other one the program would light them as fronts.
-  const behind = Object.assign(new THREE.Mesh(geometry, material), { isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, _multiDrawStarts: farther._multiDrawStarts, _multiDrawCounts: farther._multiDrawCounts, _multiDrawCount: 0 });
-  Object.assign(behind, { name: 'village-throng-behind', renderOrder: mesh.renderOrder + 0.002, frustumCulled: false });
-  const { depthFunc } = material;
-  behind.onBeforeRender = (renderer) => { Object.assign(material, { side: THREE.FrontSide, depthFunc: 2 }); renderer.state.setCullFace(2); };      // 2, 1: three's CullFaceFront and CullFaceBack
-  behind.onAfterRender = (renderer) => { Object.assign(material, { side: THREE.DoubleSide, depthFunc }); renderer.state.setCullFace(1); };
-  mesh.add(farther, behind);
   mesh.onBeforeRender = (renderer, scene, camera) => {
     eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const seen = [];
@@ -672,18 +657,15 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
       const { center, radius } = f.geometry.boundingSphere;
       if (!outside(eye.elements, mid.copy(center).applyMatrix4(f.mesh.matrixWorld), radius)) seen.push([mid.distanceToSquared(camera.position), i]);
     });
-    mesh._multiDrawCount = farther._multiDrawCount = 0;
-    seen.sort((p, q) => p[0] - q[0]).forEach(([off, i]) => {
+    seen.sort((p, q) => p[0] - q[0]).forEach(([, i], n) => {
       const { geometry: g, turns, mesh: { matrixWorld } } = all[i];
       page.set(turns, i * wide * 4);
       page.set(matrixWorld.elements, (i * wide + PARTS * 4) * 4);
       if (all[i].lamp) page.set([...mid.copy(all[i].lamp.position).applyMatrix4(matrixWorld).toArray(), LAMP], (i * wide + PARTS * 4 + 10) * 4);
-      const to = off > BOTH * BOTH ? farther : mesh;
-      to._multiDrawStarts[to._multiDrawCount] = (first[i] + g.drawRange.start) * 4;
-      to._multiDrawCounts[to._multiDrawCount] = Math.min(g.drawRange.count, g.index.count);
-      to._multiDrawCount += 1;
+      mesh._multiDrawStarts[n] = (first[i] + g.drawRange.start) * 4;
+      mesh._multiDrawCounts[n] = Math.min(g.drawRange.count, g.index.count);
     });
-    behind._multiDrawCount = farther._multiDrawCount;
+    mesh._multiDrawCount = seen.length;
     mesh.userData.drawn = seen.map(([, i]) => all[i].id);
     if (seen.length) book.needsUpdate = true;
   };
