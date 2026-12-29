@@ -986,7 +986,7 @@ def planting(m):
     m.add('stone-sprig-olive', scatter(sage, put['sage']))
     m.add('stone-sprig-box', scatter(thyme, put['thyme']))
     m.add('stone-sprig-acanthus', scatter(acanthus(), put['acanthus']))
-    spikes = [M @ place(0.13 * math.sin(2.4 * k + 2 * j), 0, 0.13 * math.cos(2.4 * k + 2 * j), 70 * k + 120 * j, 1.0 - 0.17 * j) @ rot('x', 3 + 3 * j) for k, M in enumerate(put['acanthus']) for j in range(2 if k % 3 else 1)]
+    spikes = [M @ place(0.13 * math.sin(2.4 * k + 2 * j), 0, 0.13 * math.cos(2.4 * k + 2 * j), 70 * k + 120 * j, 1.0 - 0.17 * j) @ rot('x', 3 + 3 * j) for k, M in enumerate(put['acanthus'][4:]) for j in range(2 if k % 3 else 1)]      # in the flowers' bed alone: by the gate one stands over them, and close to they are hoods of two sides
     for mat, g in zip(('stone-petal-mauve', 'stone-petal-lip'), acanthus_flower()):
         lay(m, mat, g, spikes)
     lay(m, 'stone-fruit-green', cabbage(), put['cabbage'])
