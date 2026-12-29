@@ -327,7 +327,7 @@ def small(flock, basket_at=(-42.95, 18.75), stool_at=(-40.95, 16.55, 25), perch=
         """A nest of straw, laid round and trodden down: every stalk a blade of two faces, the outer ones sticking out."""
         q = np.random.default_rng(12)
         V, F = [], []
-        for k in range(95):
+        for k in range(82):
             a, u = q.uniform(0, TAU), q.uniform(0, 1)
             far = 0.16 + 0.44 * u ** 0.7
             up = 0.040 + 0.085 * math.exp(-((far - 0.47) / 0.10) ** 2) + q.uniform(-0.012, 0.022)

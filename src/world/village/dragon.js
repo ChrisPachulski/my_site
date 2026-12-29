@@ -384,7 +384,7 @@ export function* makeDragon({ THREE, rig }, source) {
   const NECK = [1, 2, 3, 4, 5, 6].map((k) => at(SHAPE.spine[SHAPE.chest - k]));
   const TAIL = [10, 12, 14].map((k) => at(SHAPE.spine[k]));
   const WINGS = ['R', 'L'].map((s) => SHAPE.wings[s].arm).map((a) => [at(a[0]), at(a[2])]);
-  const bones = Array.from({ length: 18 }, () => new M4());             // and a leg each, which the one on the roof keeps still
+  const bones = Array.from({ length: 22 }, () => new M4());             // and two a leg, above its knee and below, which the one on the roof keeps still
   const blend = (f, first, last) => {                                  // between two bones of a chain, f from 0, the still one, to last
     const k = Math.min(last, Math.max(0, f));
     const i = Math.min(last - 1, Math.floor(k));
@@ -395,10 +395,11 @@ export function* makeDragon({ THREE, rig }, source) {
   function boneOf(v, name) {                                          // [[bone, how much]]
     const set = bodyBone(v, name);
     if (v.y > 22.4 || set[0][0] === 6 || set[0][0] > 9) return set;
-    if (name === 'stone-horn') { const claw = Object.values(SHAPE.legs).findIndex((leg) => v.distanceTo(at(leg[3])) < 2); if (claw >= 0) return [[14 + claw, 1]]; }
+    if (name === 'stone-horn') { const claw = Object.values(SHAPE.legs).findIndex((leg) => v.distanceTo(at(leg[3])) < 2); if (claw >= 0) return [[15 + 2 * claw, 1]]; }
     const [leg, own] = limbs.slice(0, 4).map((f, i) => [i, f(v)]).filter(([, f]) => f.u > 0.1).sort((a, b) => a[1].off - b[1].off)[0] ?? [];
     const k = own ? ramp(0.15, 0.95, own.u) * ramp(2.1, 1.4, own.off - 0.6 * own.u) * ramp(1.15, 1.65, spine(v).off) : 0;
-    return k ? [[14 + leg, k], ...set.map(([bone, w]) => [bone, w * (1 - k)])] : set;
+    const low = own ? ramp(0.70, 1.35, own.u) : 0;
+    return k ? [[14 + 2 * leg, k * (1 - low)], [15 + 2 * leg, k * low], ...set.map(([bone, w]) => [bone, w * (1 - k)])] : set;
   }
   function bodyBone(v, name) {
     local.subVectors(v, head);
@@ -592,7 +593,7 @@ export function* makeDragon({ THREE, rig }, source) {
   // before it to beside it, its legs back along its belly. coat: the colours. -> { meshes, uniforms, pose(where, ahead, bank, beat, spread, climb) }
   function flier(coat) {
     const own = Array.from({ length: bones.length }, () => new M4());
-    const u = { ...uniforms, ...coat, dgBones: { value: own }, dgBreath: { value: 0 }, dgGone: { value: 1 }, dgLid: { value: 1.1 }, dgWorn: coat.dgFlank };
+    const u = { ...uniforms, ...coat, dgBones: { value: own }, dgBreath: { value: 2.6 }, dgGone: { value: 1 }, dgLid: { value: 1.1 }, dgWorn: coat.dgFlank };
     const meshes = [[hide, HIDE_V, HIDE_F, {}, -10.97], [wings, SKIN_V, SKIN_F, { ...clear, side: THREE.DoubleSide }, -10.44]].map(([g, v, f, more, order], i) => {
       const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, defines, vertexShader: v, fragmentShader: f, fog: false, ...more }));
       Object.assign(mesh, { name: ['drake-flier', 'drake-flier-wings'][i], renderOrder: order, matrixAutoUpdate: false, visible: false });
@@ -619,7 +620,8 @@ export function* makeDragon({ THREE, rig }, source) {
     };
     const neck = chain(NECK, head.clone().add(snout), 1, (i) => left0.clone().lerp(left, i / 5));
     const tail = chain(TAIL, at(SHAPE.spine[last]), 7, () => left0);
-    const hips = Object.values(SHAPE.legs).map((leg) => at(leg[0]));
+    const legs = Object.values(SHAPE.legs).map((leg, i) => chain([at(leg[0]), at(leg[1])], at(leg[3]), 14 + 2 * i, () => left0));      // the fore ones first
+    const grow = WINGS.map(([p]) => new M4().makeTranslation(p.x, p.y, p.z).multiply(one.makeScale(1.2, 1.2, 1.2)).multiply(new M4().makeTranslation(-p.x, -p.y, -p.z)));      // a wing that carries it is larger than one held up on a roof
     const [world, face, w] = [new M4(), new M4(), new V3()];
     const toward = (a, b) => w.copy(ahead0).multiplyScalar(a).addScaledVector(up0, b).clone();
     function pose(where, way, bank, beat, spread, climb) {
@@ -630,11 +632,16 @@ export function* makeDragon({ THREE, rig }, source) {
       WINGS.forEach(([shoulder, wrist], i) => {
         const side = i ? 1 : -1;
         q.setFromAxisAngle(ahead0, side * (0.10 + 0.52 * flap * spread)).multiply(q2.setFromAxisAngle(left0, 1.36 + 0.16 * lag * spread));
-        turnAt(own[10 + 2 * i], shoulder, q);
+        turnAt(own[10 + 2 * i], shoulder, q).multiply(grow[i]);
         q.setFromAxisAngle(ahead0, side * (0.42 * lag * spread - 0.06));
         own[11 + 2 * i].multiplyMatrices(own[10 + 2 * i], turnAt(new M4(), wrist, q));
       });
-      hips.forEach((hip, i) => turnAt(own[14 + i], hip, q.setFromAxisAngle(left0, (i < 2 ? 1.75 : 1.25) - 1.1 * climb)));
+      // In the air its forelegs are folded to the breast and its hind legs lie back along the tail; where it leaves or lands they are let down.
+      const down = Math.min(1, 1.4 * climb);
+      legs.forEach((lay, i) => lay((part) => {
+        const [a, b] = i < 2 ? (part ? [0.97, 0.10] : [-0.92, -0.34]) : part ? [-1, 0.02 + 0.05 * lag] : [-0.96, -0.20];
+        return toward(a + ((part ? 0.25 : i < 2 ? 0.1 : -0.1) - a) * down, b + (-1 - b) * down);
+      }));
       const z = way.clone().normalize();
       const x = new V3().crossVectors(up, z).normalize();
       face.makeBasis(x, new V3().crossVectors(z, x), z);

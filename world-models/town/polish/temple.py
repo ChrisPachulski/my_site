@@ -169,26 +169,49 @@ def lanterns(m):
 
 
 def pressed(m):
-    """What the great dragon's weight has done to the cornice under its forefeet, after hours: the stone is split from each claw down the face. Its feet
-    are SHAPE's."""
+    """What the great dragon's weight has done to the cornice under its forefeet, after hours: from each claw a crack runs down the face, thin as a hair at its
+    end, and where two of the claws bite the edge has come away and the fresh stone shows. Its feet are SHAPE's."""
     V = np.concatenate([g.V for (_, _), gs in m.parts.items() for g in gs if len(g.V)])
     r = tkit.rng('pressed')
-    cracks, front = [], 0.0
+    dark, fresh, front = [], [], 0.0
+
+    def ribbon(line, wide):
+        """A crack: a strip on the face, its two sides uneven."""
+        P = np.array(line)
+        side = np.gradient(P, axis=0)[:, [1, 0, 2]] * [1, -1, 0]
+        side /= np.linalg.norm(side, axis=1)[:, None]
+        n = len(P)
+        w = np.array([wide * (1 - i / (n - 1)) ** 0.8 * (0.6 + 0.8 * r.random()) + 0.002 for i in range(n)])[:, None]
+        F = np.array([(i, i + 1, n + i + 1, n + i) for i in range(n - 1)])
+        return tkit.Geo(np.concatenate([P + side * w, P - side * w]), F.ravel(), np.full(len(F), 4))
+
+    def chip(at, wide, high, out, up=0.0, grow=1.0):
+        a = np.linspace(0, TAU, 8)[:-1]
+        q = [0.72 + 0.5 * tkit.h('chip-%d-%.2f' % (i, at[0])) / 96 for i in range(7)]
+        P = np.array([(at[0], at[1] + up, front + out)] + [(at[0] + math.cos(t) * wide * k * grow, at[1] + up + math.sin(t) * high * k * grow, front + out) for t, k in zip(a, q)])
+        F = np.array([(0, 1 + i, 1 + (i + 1) % 7) for i in range(7)])
+        return tkit.Geo(P, F.ravel(), np.full(7, 3))
     for name in ('fore.R', 'fore.L'):
         x, y, z = shape()['legs'][name][-1][:3]
         near = V[(np.abs(V[:, 0] - x) < 1.6) & (V[:, 1] > y - 1.7) & (V[:, 1] < y - 0.25) & (V[:, 2] > z - 0.6)]
         front = max(front, float(near[:, 2].max()) if len(near) else 0.0)      # the block at the peak and the cornice beside it have one face
-        for k, (dx, long) in enumerate(((-0.46, 0.55), (-0.06, 1.05), (0.40, 0.70))):
-            line, p, a = [], np.array([x + dx, y - 0.34, front + 0.004]), 0.30 * (k - 1)
-            for i in range(6):
+        for k, (dx, long) in enumerate(((-0.46, 0.62), (-0.06, 1.10), (0.40, 0.78))):
+            line, p, a = [], np.array([x + dx, y - 0.34, front + 0.034]), 0.30 * (k - 1)
+            long *= 0.62 if x > 1 else 1.0                              # down to the cornice's lower edge, no further
+            for i in range(9):
                 line.append(tuple(p))
-                p = p + np.array([math.sin(a), -math.cos(a), 0]) * long / 5
-                a = 0.30 * (k - 1) + 0.75 * (-1) ** i * (0.6 + 0.6 * r.random())
-            cracks.append(tube(line, [0.045 * (1 - i / 6.5) for i in range(6)], 4, caps=False))
-            if k == 1:
-                q = np.array(line[2])
-                cracks.append(tube([tuple(q), tuple(q + [0.16, -0.10, 0]), tuple(q + [0.24, -0.27, 0])], [0.026, 0.020, 0.006], 4, caps=False))
-    m.add('stone-dark', geo(join(*cracks)), 'night')
+                p = p + np.array([math.sin(a), -math.cos(a), 0]) * long / 8 * (0.6 + 0.8 * r.random())
+                a = 0.34 * (k - 1) + 0.62 * r.gauss(0, 1)
+            dark.append(ribbon(line, 0.021))
+            for i, sg in ((3, 1), (5, -1)):                             # and finer ones off it
+                q = np.array(line[i])
+                dark.append(ribbon([tuple(q), tuple(q + [0.09 * sg, -0.05, 0]), tuple(q + [0.15 * sg, -0.13, 0]), tuple(q + [0.22 * sg, -0.16, 0])], 0.009))
+        for dx, wide, high in ((-0.27, 0.15, 0.11), (0.18, 0.19, 0.13)):
+            at = (x + dx, y - 0.50 - 0.34 * dx * (x > 1))
+            dark.append(chip(at, wide, high, 0.037, 0.050, 1.14))
+            fresh.append(chip(at, wide, high, 0.042))
+    m.add('stone-dark', tkit.merge(dark), 'night')
+    m.add('stone-marble', tkit.merge(fresh), 'night')
 
 
 def rotunda():

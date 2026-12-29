@@ -273,15 +273,28 @@ def ram(k):
 
 
 def lop(k):
-    """Ears of skin too big for it, that hang."""
+    """Ears of skin too big for it, that hang: of the hide's own brown behind, rosy inside, where the veins show, and thin and pale along the edge."""
+    skin = [k.hide[0], k.hide[1], k.sails[1], k.sails[2]]
+    across = (-1.0, -0.88, -0.45, 0.0, 0.45, 0.88, 1.0)
     for sg, side in ((1, 'L'), (-1, 'R')):
-        rows = []
-        for u in np.linspace(0, 1, 7):
+        def spot(u, v, off=0.0, sg=sg):
             c = np.array([sg * (0.075 + 0.17 * math.sin(u * 1.9)), 0.075 + 0.07 * math.sin(u * 3.0) - 0.30 * u * u, -0.045 - 0.05 * u])
             w = 0.092 * math.sin(math.pi * min(1, 0.14 + 0.82 * u)) ** 0.8 + 0.004
             over = one(np.array([sg * (0.35 + 0.60 * u), 0.85 - 0.75 * u, 0.55]))      # broad side forward
-            rows.append([c + over * w * v + np.array([0, 0, 0.030 * (v * v - 1)]) for v in np.linspace(-1, 1, 5)])
-        k.put('ear.' + side, 'stone-membrane', companions.sheet(rows, 0.007, [k.hide[1], k.sails[1], k.sails[2]], lambda u, v: 1.7 - 1.3 * abs(2 * v - 1) - 0.3 * u))
+            wave = 0.010 * math.sin(9 * u + 2 * v) * abs(v) ** 3
+            return c + over * w * v + np.array([0, 0, 0.030 * (v * v - 1) + wave + off])
+        g = companions.sheet([[spot(u, v) for v in across] for u in np.linspace(0, 1, 7)], 0.004, skin, lambda u, v: 1.0)
+        A, N = np.asarray(g.V)[g.L.reshape(-1, 3)], g.N.reshape(-1, 3, 3)
+        grid = np.array([[spot(u, v) for v in across] for u in np.linspace(0, 1, 7)]).reshape(-1, 3)
+        near = np.argmin(((A.reshape(-1, 1, 3) - grid[None]) ** 2).sum(axis=2), axis=1)
+        edge, root = np.abs(np.array(across))[near % 7], (near // 7) / 6
+        inside = np.repeat(N.mean(axis=1)[:, 2] > 0, 3)
+        g.K = np.where(edge > 0.95, 2.95, np.where(inside, 2.15 - 0.55 * (1 - root) + 0.45 * (edge > 0.8), 0.75 + 0.45 * root))
+        k.put('ear.' + side, 'stone-membrane', g)
+        for v0, v1, u1 in ((0.05, 0.10, 0.93), (-0.10, -0.62, 0.72), (0.14, 0.66, 0.66), (0.08, -0.34, 0.92)):
+            line = [(0.06 + (u1 - 0.06) * q, v0 + (v1 - v0) * q ** 1.3) for q in np.linspace(0, 1, 6)]
+            P = np.array([[spot(u, v + s * 0.050 * (1 - 0.8 * i / 5), 0.0045) for s in (-1, 1)] for i, (u, v) in enumerate(line)])
+            k.put('ear.' + side, 'stone-membrane', lay(P, np.linspace(1.25, 1.75, 6)[:, None] * [1, 1], skin, 'sail', away=P.mean(axis=(0, 1)) - [0, 0, 1]))
     k.put('head', 'stone-membrane', heads.blades(np.array([(0.0, 0.100 - 0.004 * i, 0.03 - 0.045 * i) for i in range(4)]), np.array([(0.25 * (-1) ** i, 1.0, -0.9) for i in range(4)]), np.tile([1.0, 0, 0.2], (4, 1)), [0.07, 0.10, 0.12, 0.10], 0.045, 0.014, 1.2, k.sails, 'plain'))
 
 
