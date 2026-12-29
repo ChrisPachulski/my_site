@@ -214,7 +214,8 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           S[k * 4 + 3] = -16384;
           if (it.sown) {
             O[k * 4] = (data.C[i * 4 + 1] - 0.5) * UNIT;
-            O[k * 4 + 2] = O[k * 4 + 3] = UNIT / 2;
+            O[k * 4 + 2] = UNIT / 2;
+            O[k * 4 + 3] = (UNIT / 2) * (1 + (paint.leaf ?? 0));           // and which leaf is cut out of it (paint.js)
             S[k * 4] = data.K[i * 2 + 1] * 32767;
             S[k * 4 + 3] = -1 - data.K[i * 2] * 32766;
           } else if (it.own) {
@@ -232,7 +233,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           deepness[k] = lit < 0.45 ? 3 : lit < 0.68 ? 2 : lit < 0.86 ? 1 : 0;
         }
         // One of many is of the chunk it stands in, whole; a wall is cut up, a triangle at a time.
-        const one = it.own || it.tree || it.who ? chunkAt(it, m[12], m[14]) : -1;
+        const one = it.own || it.sown || it.who ? chunkAt(it, m[12], m[14]) : -1;
         let same = -1;
         let [cx, cz] = [Infinity, Infinity];
         const side = it.vast ? SIDE.vast : cards ? SIDE.cards : SIDE.solid;

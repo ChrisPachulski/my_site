@@ -24,7 +24,7 @@ export function painter({ rig, palette, mode }) {
   const made = new Map();
   const read = (name) => {
     const town = TOWN[name];
-    if (town) return [town[mode === 'day' ? 0 : 1], ROUGH[town[2]] ?? 0.88, town[mode === 'day' ? 3 : 4], FINISH[town[2]] ? town[2] : 'none'];
+    if (town) return [town[mode === 'day' ? 0 : 1], ROUGH[town[2]] ?? 0.88, town[mode === 'day' ? 3 : 4], FINISH[town[2]] ? town[2] : 'none', town[5]];
     const [kind, key] = String(name).split(/-(.*)/);
     if (kind === 'stone' && palette.stone[key]) return [palette.stone[key], key === 'floor' || key === 'inset' ? 0.8 : 0.88, 0, key === 'floor' || key === 'inset' ? 'paving' : 'stone'];
     if (kind === 'lit' && palette.role[key]) return [palette.role[key], 0.9, 1, 'none'];
@@ -33,8 +33,8 @@ export function painter({ rig, palette, mode }) {
   };
   const paint = (name) => {
     if (!made.has(name)) {
-      const [css, rough, light, finish] = read(name);
-      made.set(name, { color: rig.color(css), rough: Math.round(rough * 255), light: Math.min(255, Math.round(light * 60)), finish: FINISH[finish] });
+      const [css, rough, light, finish, leaf = 0] = read(name);
+      made.set(name, { color: rig.color(css), rough: Math.round(rough * 255), light: Math.min(255, Math.round(light * 60)), finish: FINISH[finish], leaf });
     }
     return made.get(name);
   };
@@ -696,7 +696,7 @@ function* laying(ctx, model, paint, pile, apart) {
       if (mesh.userData.sown === true) {
         const more = THICK.get(paint(uses[0].material.name).finish) ?? 0;      // a mesh is thickened once, for whatever is laid of it first
         if (!grown.has(more)) grown.set(more, leaves(ctx, mesh, more));
-        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('cards', group).tree(grown.get(more), read(u.geometry.attributes, i), paint(u.material.name), own(u.geometry.attributes.color, i));
+        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('cards', group).tree(grown.get(more), read(u.geometry.attributes, i), paint(u.material.name), own(u.geometry.attributes.color, i), paint(u.material.name).leaf ? { tree: 0 } : {});      // a climber's is no tree: a hundred of them are of the ground they stand on
         continue;
       }
       if (SOFT.has(finish)) {

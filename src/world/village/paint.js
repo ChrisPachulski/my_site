@@ -139,10 +139,18 @@ export const TOWN = {
   'stone-fur-tan': ['#c48a4e', '#8a6248', 'flat', 0, 0],
   'stone-fur-brown': ['#6e4a30', '#4c3632', 'flat', 0, 0],
   'stone-fur-grey': ['#8d8d94', '#5c5c6e', 'flat', 0, 0],
-  'stone-leaf-ivy': ['#547e36', '#28493c', 'ivy', 0, 0],              // what climbs and lies like tiles, its old leaves and its young ones
-  'stone-leaf-young': ['#7f9e42', '#3a6852', 'ivy', 0, 0],
-  'stone-bract': ['#b04fc4', '#7a52c4', 'ivy', 0, 0],
-  'stone-box': ['#5f7f3c', '#1b352f', 'box', 0, 0],                   // clipped: one skin of small leaves
+  // Leaves as large as a hand, each cut out of a card of its own: the sixth is which leaf (finish.js, CUTOUT: 1 ivy, 2 vine, 3 laurel, 4 acanthus). Of each its old ones and its young.
+  'stone-sprig-ivy': ['#44692f', '#28493c', 'broad', 0, 0, 1],
+  'stone-sprig-ivy-young': ['#5b8037', '#3a6852', 'broad', 0, 0, 1],
+  'stone-sprig-vine': ['#3f6a2c', '#28493c', 'broad', 0, 0, 2],
+  'stone-sprig-vine-young': ['#577f35', '#3a6852', 'broad', 0, 0, 2],
+  'stone-sprig-laurel': ['#456f2c', '#28493c', 'broad', 0, 0, 3],
+  'stone-sprig-laurel-young': ['#5f8635', '#3a6852', 'broad', 0, 0, 3],
+  'stone-sprig-acanthus': ['#3d692c', '#31604c', 'broad', 0, 0, 4],
+  'stone-leaf-cabbage': ['#547e36', '#28493c', 'leaf', 0, 0],
+  'stone-leaf-heart': ['#7f9e42', '#3a6852', 'leaf', 0, 0],
+  'stone-bract': ['#b04fc4', '#7a52c4', 'leaf', 0, 0],
+  'stone-box': ['#46662f', '#1b352f', 'box', 0, 0],                   // clipped: one skin of small leaves
   'stone-cap-blue': ['#3f6468', '#33498c', 'cap', 0, 0],             // a toadstool's skin
   'stone-cap-red': ['#83391f', '#7e2c3c', 'cap', 0, 0],
   'lit-cap-cyan': ['#8fc7d8', '#7ff0ff', 'cap', 0, 1.4],          // a small mushroom's, lit from its gills
