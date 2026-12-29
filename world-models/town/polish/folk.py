@@ -344,7 +344,7 @@ def beard_of(beard, wide, jaw, ramp, seed):
 # Each kind's forelimb: the forearm's radii at the elbow, a third down and at the wrist; how thick its toes are and how long, against a man's; where its paw is on
 # the coat's ramp, if it wears a stocking.
 LIMBS = {'mouse': (0.0270, 0.0265, 0.0180, 1.12, 0.62, None), 'cat': (0.0305, 0.0310, 0.0215, 1.42, 0.50, 1.45), 'fox': (0.0315, 0.0305, 0.0205, 1.30, 0.56, 0.16), 'raccoon': (0.0325, 0.0330, 0.0225, 1.12, 0.70, 0.25),
-         'badger': (0.0375, 0.0405, 0.0300, 1.52, 0.50, 0.10), 'boar': (0.0385, 0.0415, 0.0285, 1.50, 0.48, 0.30), 'goat': (0.0310, 0.0300, 0.0210, 1.40, 0.48, 0.30), 'web': (0.0300, 0.0290, 0.0190, 0.98, 0.94, None), 'wing': (0.0300, 0.0270, 0.0200, 1.0, 0.95, None)}
+         'badger': (0.0375, 0.0405, 0.0300, 1.52, 0.50, None), 'boar': (0.0385, 0.0415, 0.0285, 1.50, 0.48, 0.30), 'goat': (0.0310, 0.0300, 0.0210, 1.40, 0.48, 0.30), 'web': (0.0300, 0.0290, 0.0190, 0.98, 0.94, None), 'wing': (0.0300, 0.0270, 0.0200, 1.0, 0.95, None)}
 PLAIN = (0.0335, 0.0340, 0.0245, 1.45, 0.52, None)
 
 
