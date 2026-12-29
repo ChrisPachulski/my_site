@@ -870,6 +870,13 @@ def mending(p, layer, stool, feet):
     p.rig.add('pelvis', 'stone-leather', companions.sheet(rows, 0.006, CLOTH['leather'], lambda u, v: 0.75 + 0.25 * math.sin(9 * u + 5 * v)))
 
 
+def jarred(p):
+    """The jar on a pad of two rings, over ears that stand up beside it."""
+    p.like_crown = 0.262
+    F_.jar_on_head(p)
+    p.rig.add('head', 'stone-cloth-red', shell(tube([(0.066 * math.sin(a), 0.0, 0.066 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 9)], 0.022, 4), CLOTH['red'], 'plain', 0.8).xf(place(*p.at('head', 0, 0.226, -0.015), 90, p.s)))
+
+
 def bowling(p, lit=False):
     """A hoop kept going beside and before the child with a stick at the back of its rim: the hoop is a bone of its own, which figures.js rolls."""
     h, r, long, x = p.s, 0.385, 0.24, -0.25 * p.s
@@ -923,7 +930,7 @@ COMPANY = {
     },
     'night': {
         'buyer-n': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-n', 1.52, 1.06, F_.choosing, dict(body='crier-n', head='toll-n', dye={'cream': 'teal', 'violet': 'madder'}))),
-        'carrier-n': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-n', 1.30, 0.96, F_.jar_on_head, dict(body='mother-n', head='mother-n', dye={'red': 'linen', 'blue': 'plum'}, less=('ochre', '#6e7078'), size=0.92))),
+        'carrier-n': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-n', 1.30, 0.96, jarred, dict(body='mother-n', head='mother-n', dye={'red': 'linen', 'blue': 'plum'}, less=('ochre', '#6e7078'), size=0.92))),
         'hooper-n': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-n', 0.98, 1.06, bowling, dict(body='crier-n', head='mother-n', dye={'cream': 'madder', 'red': 'ochre', 'violet': 'olive'}, size=1.02), lit=True)),
         'chaser-n': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-n', 0.90, 1.06, flying, dict(body='crier-n', head='gardener-n', dye={'cream': 'ochre'}, size=1.05))),
         'carter-n': (*CARTER, (CARTER[0], 118.0), somebody('carter-n', 1.52, 1.10, mending, dict(body='toll-n', head='post-n', dye={'green': 'plum'}), 0.44 - 0.845 * 1.52 / 1.72, layer='night', stool=0.44, feet=((9, 6), (-9, -6)))),

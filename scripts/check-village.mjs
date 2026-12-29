@@ -196,6 +196,30 @@ async function run(browser, mode) {
   const told = (await probe()).companion;
   check('F again: it sits and stays', told.mode === 'sit', told.mode);
 
+  // A hand on the beasts that take one (touch): from somewhere open by each the dot says Stroke, and F gets an answer.
+  const beasts = await page.evaluate((ids) => ids.map((id) => {
+    const { ground, aim, verb, probe } = window.__village;
+    const f = probe().figures.find((q) => q.id === id);
+    for (let d = 1.1; f && d < 2.5; d += 0.2) for (let k = 0; k < 32; k += 1) for (const up of [0.3, 0.6, 0.9]) {
+      const [x, z] = [f.x + Math.sin((k * Math.PI) / 16) * d, f.z + Math.cos((k * Math.PI) / 16) * d];
+      if (ground.clear(x, z) < 0.4) continue;
+      const way = [f.x - x, f.y + up - ground.height(x, z) - 1.6, f.z - z];
+      const l = Math.hypot(...way);
+      const hit = aim({ x, y: ground.height(x, z) + 1.6, z }, { x: way[0] / l, y: way[1] / l, z: way[2] / l });
+      if (hit?.id === id && verb(hit) === 'stroke') return { id, at: [x, z], look: [f.x, f.z], up: f.y + up - ground.height(f.x, f.z) };
+    }
+    return { id };
+  }), CAST.filter((a) => a.touch && a[mode].kind !== 'nobody').map((a) => a.id));
+  const shy = beasts.filter((q) => !q.at).map((q) => q.id);
+  check('every beast that takes a hand can be reached', beasts.length > 1 && shy.length === 0, shy.join(' ') || beasts.length + ' beasts');
+  for (const { id, at, look, up } of [beasts.find((q) => q.id === 'draught'), beasts.find((q) => q.id !== 'draught')].filter((q) => q?.at)) {
+    await put(...at, look, up);
+    const word = await until(() => /stroke/i.test(document.querySelector('.walk-aim')?.textContent ?? ''), null, 8000);
+    await page.keyboard.press('KeyF');
+    const gave = await until((k) => window.__village.probe().figures.find((q) => q.id === k).gave > 0, id, 6000);
+    check('"Stroke" shows at ' + id + ', and F gets an answer', word && gave, 'word ' + word + ', answer ' + gave);
+  }
+
   // The writing: everything that can be asked, from an open spot before it. Its sign shows, F opens its post in the
   // reader, and Escape gives the visitor back the spot they stood on. Where several share a post (the braziers, the jars)
   // the first is asked and the others show their sign.

@@ -28,7 +28,7 @@ const STATIONS = {
 // What F (or a click) does where the centre dot is (walk.js writes data-walk-aim "<verb> <station>"). A thing that is worked
 // brings a word of its own: work-strike (src/world/village/interiors/plan.js, verb); without one it reads Work.
 const wordOf = (verb) => AIM[verb] ?? (/^work-[a-z]+$/.test(verb) ? verb[5].toUpperCase() + verb.slice(6) : '');
-const AIM = { work: 'Work', open: 'open', go: 'walk to', flip: 'flip', sit: 'sit at', read: 'read this post', select: 'select this', ask: 'Ask', call: 'Call', stay: 'Stay' };
+const AIM = { work: 'Work', open: 'open', go: 'walk to', flip: 'flip', sit: 'sit at', read: 'read this post', select: 'select this', ask: 'Ask', call: 'Call', stay: 'Stay', stroke: 'Stroke' };
 const AIM_AT = new Set(['open', 'go', 'flip', 'sit']);                // the verbs that name the station
 // The keys that walk: the first of them folds the key strip to its short form (H brings it back).
 const MOVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);

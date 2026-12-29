@@ -36,7 +36,7 @@ const PERCH = [-40.1, 10.7];                                          // two bal
 const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
 const nobody = (figure) => ({ kind: 'nobody', figure });
 const person = (id, x, z, yaw, pose, day, night) => ({ id, at: [x, z], faces: spot([x, z, yaw], 0, 1), pose, verb: 'ask', keeper: null, ...who(day, night) });
-const kept = (id, x, z, yaw, day, night) => ({ id, at: [x, z], faces: spot([x, z, yaw], 0, 1), pose: 'stand', verb: 'none', keeper: null, day, night });      // asked nothing: it lives here
+const kept = (id, x, z, yaw, day, night) => ({ id, at: [x, z], faces: spot([x, z, yaw], 0, 1), pose: 'stand', verb: 'none', keeper: null, touch: true, day, night });      // asked nothing: it lives here, and takes a hand on it
 
 // What is in the wall's arches and at its foot: world-models/town/polish/west/wall.py has the same (SPRINGS, SHRINES, WHEELS, SEATS, arch_u()).
 const RUN = { w: (u) => [-62.2, u, 90], n: (u) => [u, -33.2, 0], s: (u) => [u, 151.2, 180] };
