@@ -124,7 +124,7 @@ export const TOWN = {
   'stone-sprig-box': ['#56763f', '#2a4a44', 'broad', 0, 0],
   'lit-blaze': ['#ff8a3a', '#ff8a3a', 'blaze', 1, 1.3],
   'lit-fall': ['#cfe2ea', '#63dfe8', 'fall', 0.25, 0.8],
-  'stone-leaf-cypress': ['#7ba062', '#33545a', 'leaf', 0, 0],
+  'stone-leaf-cypress': ['#7ba062', '#1d3338', 'leaf', 0, 0],
   'stone-leaf-pine': ['#4c7436', '#223f38', 'leaf', 0, 0],
   'stone-leaf-olive': ['#87936a', '#33464a', 'leaf', 0, 0],
   'stone-leaf-dry': ['#8f6a40', '#3a3444', 'leaf', 0, 0],      // fallen, and brown
