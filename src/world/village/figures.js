@@ -295,7 +295,7 @@ float fgCrest(float t) { t = fract(t); float x = 1.0 - (t < 0.62 ? pow(t / 0.62,
 vec2 fgPleats(vec3 u, float px, bool sleeve) {
   float w = vlNoise(vec3(u.x * 9.0, u.y * 2.3, u.z * 9.0)); float w2 = vlNoise(u * vec3(5.0, 3.0, 5.0) + 11.0); float ax = abs(u.x); float h = 0.0;
   if (sleeve) {                                                       // from the top of the shoulder down and a little round
-    h = (0.35 + 0.7 * w2) * fgCrest(u.z * 13.0 + ax * 7.0 + 0.9 * w + u.y * 2.2) * smoothstep(1.31, 1.20, u.y);      // measured straight across: round the arm's middle line, which a lowered sleeve all but touches, it tore
+    h = (0.35 + 0.7 * w2) * fgCrest(u.z * 13.0 + ax * 7.0 + 0.9 * w + u.y * 2.2) * smoothstep(1.30, 1.19, u.y);      // measured straight across: round the arm's middle line, which a lowered sleeve all but touches, it tore
   } else {
     float a = atan(u.x, u.z) / 6.2832;
     float wide = fgCrest(a * 12.0 + 1.1 * w); float tight = fgCrest(a * 27.0 + 0.9 * w2 + 0.3);
@@ -442,7 +442,7 @@ function thinned({ THREE }, geometry, steps, quick = false, neck = null) {
   const seams = [...by_.values()].flat(); const order = Uint32Array.from([...seams, ...rest]);
   const light = (i) => C.getX(i) + C.getY(i) + C.getZ(i);
   const to = new Uint32Array(P.count);
-  const trim = new Uint8Array(P.count); if (neck) for (let i = 0; i < P.count; i += 1) if (A.getZ(i) === WEAR.pleat[0] && Math.abs(P.getY(i) - neck[1]) < 0.09 && Math.hypot(P.getX(i), P.getZ(i) - neck[2]) < 0.12) trim[i] = 1;
+  const trim = new Uint8Array(P.count); if (neck) for (let i = 0; i < P.count; i += 1) if (A.getZ(i) === WEAR.pleat[0] && P.getY(i) > neck[1] - 0.20 && P.getY(i) < neck[1] + 0.08 && Math.hypot(P.getX(i), P.getZ(i) - neck[2]) < 0.16) trim[i] = 1;
   const cell = (v, step) => Math.floor(v / step) + 512;
   const lists = [whole];
   for (const step of steps) {
@@ -569,7 +569,7 @@ function ballOf(THREE, spots) {
 // A tunic is one surface from the breast down the arm. It comes as two, a yoke laid over the arm as its first wearer holds it and a sleeve set on; so both are cut back from the joint, the yoke by a
 // ball about it and the sleeve straight across, and between the two rims a new shoulder is drawn: from each spot of the one to that of the other, leaving each the way its cloth goes. Its rows turn
 // with the arm by thirds, each on a bone of its own after the figure's (makeFigure(), slings): between(w) of the way. cloth: [{ position, normal, color, index, bone, ramp, finish }].
-const TAILOR = { yoke: 0.085, sleeve: 0.088, elbow: 0.050, lining: 0.030, round: 24 };
+const TAILOR = { yoke: 0.085, sleeve: 0.100, elbow: 0.050, lining: 0.030, round: 24 };
 // The joints, both sides: the bone the one rim is on, the other's, how many rows, and what share of the turn the bones between them have (their numbers go on from the figure's own).
 const JOINTS = ['L', 'R'].flatMap((side, n) => [
   { name: 'upperarm.' + side, of: 'chest', first: n * 3, share: [1 / 3, 2 / 3, 1], rows: 7 },
