@@ -484,6 +484,8 @@ async function build(ctx, world) {
       figures.push(f);
       if (!roams) s.figures.push(f);
       s.people.push(f.mesh);
+      const alone = roams && await throng(ctx, own, [f], pace);         // drawn by itself, for the light it has of its own, but as the others are: a program for one took the card a quarter of a second
+      if (alone) s.people.push(Object.assign(alone, { name: 'village-roamer' }));
       if (!roams && f.box.h) for (const { geometry, paint: as, dyed } of f.likeness()) own_.pile('solid', 'cast').add({ geometry }, f.mesh.matrixWorld.clone().identity(), as, { kind: KIND.away, who: f, dyed });
       await pace();
     }
