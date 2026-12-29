@@ -2152,7 +2152,8 @@ float vlCov = 0.0;
     for (int i = 0; i < 4; i++) {
       if (vlCov > 0.98) break; if (!heads_ && (i == 2 || i == 1 && px > 0.016)) continue;      ${'' /* grass has two of the tall ones, and far off one */}
       float l = float(i); float h1 = vlH2(vec2(l + 2.0, sd * 70.0)); float h2 = fract(h1 * 31.7); bool low_ = i == 3;      ${'' /* the last is the short growth at its foot */}
-      float half_ = mix(0.085 + 0.045 * l, 0.27 + 0.045 * l, pow(t, 0.8)); float bow_ = ((h1 - 0.5) * (heads_ ? 0.30 : 0.62) + 0.06 * (l - 1.5)) * t * t;
+      float half_ = low_ && !heads_ ? mix(0.10, 0.44, smoothstep(-0.02, 0.36, t)) : mix(0.085 + 0.045 * l, 0.27 + 0.045 * l, pow(t, 0.8));      ${'' /* out of one root too, or its foot is a comb */}
+      float bow_ = ((h1 - 0.5) * (heads_ ? 0.30 : 0.62) + 0.06 * (l - 1.5)) * t * t;
       float v = (s - bow_ - 0.05 * (h2 - 0.5)) / (2.0 * half_) + 0.5; if (v <= 0.0 || v >= 1.0) continue;
       float n = floor((heads_ ? 9.0 + 2.0 * l : low_ ? 24.0 : 13.0 + 2.0 * l) * many_ + 0.5); float id = floor(v * n);
       float h = vlH2(vec2(id + 1.0, l * 7.0 + sd * 70.0)); float g = fract(h * 17.3); float e = fract(h * 53.1);
