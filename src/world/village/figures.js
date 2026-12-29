@@ -102,7 +102,7 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
     float cheek = beard > 0.29 && beard < 0.7 ? smoothstep(0.0680, 0.0340, q.y - 0.60 * max(0.0, ax - 0.034) + 0.016 * (cloud - 0.5)) * smoothstep(0.000, 0.016, q.z) * (1.0 - lip) * smoothstep(0.012, 0.026, ax + max(0.0, 0.030 - q.y)) : 0.0;
     vec3 d = q - vec3(0.006, 0.206, -0.052);
     vec3 s = cheek > grown ? vec3(q.x / 0.0010 + q.y * 90.0, q.y / 0.0070, q.z / 0.0016) : vec3(atan(d.x, d.z + 0.0001) * 85.0, length(d) / 0.0085, 5.0);
-    float hairs = mix(0.5, vlNoise(s), fgFade(0.0016, px)); float much = max(grown, 0.80 * cheek);
+    float hairs = mix(0.5, vlNoise(s), fgFade(0.0016, px)); float much = max(grown, 0.62 * cheek);
     paint = mix(paint, fgHairs * (0.75 + 0.7 * hairs), 0.88 * much * smoothstep(0.70 - 0.62 * much, 0.84 - 0.50 * much, hairs));
   }
   // the eyes: a line of lashes on the upper lid, a thin one under, the lid itself darker and a little red, the fold over it

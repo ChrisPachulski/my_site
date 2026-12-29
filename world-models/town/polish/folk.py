@@ -377,7 +377,7 @@ def hand_parts(shape, paw=False, limb=PLAIN):
         b, c = a + (b - a) * 0.86, a + (b - a) * 0.86 + (c - b) * 0.55
     palm = blend(0.012, palm, path([a, a + (b - a) * 0.8], [0.0150, 0.0112 * fat]))
     if paw:                                                               # the pad
-        palm = blend(0.010, palm, ell((-0.012, -0.056, 0.004), (0.0125, 0.027, 0.029)), ell((0, 0.010, 0.001), (limb[2] * 1.16, 0.034, limb[2] * 1.20)))      # and the wrist, or it gaped where it is bent
+        palm = blend(0.010, palm, ell((-0.012, -0.056, 0.004), (0.0125, 0.027, 0.029)), path([(0, 0.030, 0.0), (0, 0.004, 0.001)], [limb[2] * 1.06, limb[2] * 1.18]))      # and the wrist, or it gaped where it is bent
     else:                                                                 # the web from the thumb to the first finger
         palm = blend(0.010, palm, path([a + (b - a) * 0.62, (-0.003, -0.060, 0.030)], [0.0068, 0.0060]))
     bars.append(([a + (b - a) * 0.55, b, b + (c - b) * 0.6, c], [0.0122 * fat, 0.0114 * fat, 0.0104 * fat, 0.0076 * fat]))
@@ -408,11 +408,11 @@ def forelimb(a, b, radii, shade, flesh, finish, seed=0, close=False):
     G, K = [], []
     for n, t in enumerate(ts):
         r = float(np.interp(t, (0, 0.33, 1.0), radii)) * (0.55 if n == 0 or (close and n == len(ts) - 1) else 1.0)
-        step = 0.17 if n in tips else 0.0                                 # the tips of one row over the roots of the next, along the outer edge alone
+        step = 0.07 if n in tips else 0.0                                 # the tips of one row over the roots of the next, along the outer edge alone
         ring = r * (1 + step * np.clip(-s_, 0, 1) ** 2)
         P = a + way * long * t + np.outer(c * ring, out) + np.outer(s_ * ring * 1.04, front)
         G.append(P)
-        K.append(np.clip(shade(t, P) + 0.42 * np.clip(-c, 0, 1) - (0.20 if n - 1 in tips else 0.0) * np.clip(-s_, 0, 1), 0, 3))
+        K.append(np.clip(shade(t, P) + 0.42 * np.clip(-c, 0, 1) - (0.08 if n - 1 in tips else 0.0) * np.clip(-s_, 0, 1), 0, 3))
     return lay(G, K, flesh, finish, wrap=True)
 
 
