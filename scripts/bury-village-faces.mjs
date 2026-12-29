@@ -2,6 +2,8 @@
 // what stands against a wall, a column's end under its capital, a tile under the next (src/world/village/buried.js). Run after a whole build and before a landing.
 //
 //   node scripts/bury-village-faces.mjs [--grid 1] [--check 3] [--count]        --count: says what would go and writes nothing
+//   node scripts/bury-village-faces.mjs --more 2                                 the lists as they are, less what so many times 6000 new eyes see; the largest are named
+//   node scripts/bury-village-faces.mjs --mend eyes.json                         the lists as they are, less every face that is seen from these: { day: [[x, y, z], ...], night: [...] }
 //
 // How they are found: the town is drawn from where a visitor's eye can be, six ways round, every triangle in a number of its own: what is in no pixel of any of them is not seen.
 // Those places are: everywhere a visitor can stand (makeGround(), GRID metres apart, the rooms that are walked into and the wall's stairs too), and at every other of them the top of a
@@ -26,7 +28,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { createServer } from 'vite';
 import { unstep } from '../src/world/village/batch.js';
-import { each } from '../src/world/village/buried.js';
+import { each, unbury } from '../src/world/village/buried.js';
 import { DISTRICTS } from '../src/world/village/districts/index.js';
 import { FINISH, sortOf } from '../src/world/village/finish.js';
 import { DOOR, height, makeGround } from '../src/world/village/ground.js';
@@ -42,6 +44,10 @@ const flag = (name, or) => (args.includes('--' + name) ? args[args.indexOf('--' 
 const GRID = Number(flag('grid', 1));
 const CHECK = Number(flag('check', 3));
 const AGAIN = 6000;
+const MEND = flag('mend') ? JSON.parse(readFileSync(flag('mend'), 'utf8')) : null;
+const MORE = Number(flag('more', 0));
+const KEEP = Boolean(MEND || MORE);                                   // begins with the lists there are
+const TURNS = MEND ? [] : Array.from({ length: MORE || CHECK }, (_, i) => i + (MORE ? CHECK : 0));
 const FROM = path.join(ROOT, 'public', 'world', 'village');
 const EYE = 1.6;
 const JUMP = 7 ** 2 / 2 / 20;                                         // metres: walk.js, JUMP and GRAVITY
@@ -77,6 +83,9 @@ async function lay(name) {
   };
   const parts = new Map(scene.children.filter((o) => of(o).startsWith('part-')).map((o) => [of(o).slice(5), o]));
   const topOf = (o) => { let top = o; while (top.parent !== scene) top = top.parent; return of(top); };
+  unbury(scene);
+  let had = null;
+  each(scene, (o) => { had ??= o.userData.gone?.list ?? null; });
   each(scene, (o, triangles, places) => {
     if (o.isMesh) {
       things.push({ shape: shape(o.geometry), matrix: o.matrixWorld.clone(), paint: o.material.name, group: topOf(o), laid: false });
@@ -90,7 +99,13 @@ async function lay(name) {
       things.push({ shape: shape(part.geometry), matrix: m.multiply(part.matrixWorld), paint: o.material.name, group: o.userData.group, laid: true });
     }
   });
-  for (const t of things) t.finish = PAINTS[t.paint]?.[2] ?? '';
+  let at = 0;
+  for (const t of things) {
+    t.finish = PAINTS[t.paint]?.[2] ?? '';
+    const n = t.shape.I.length / 3;
+    if (KEEP) t.stays = Uint8Array.from({ length: n }, (_, i) => (had?.[at + i] ? 0 : 1));
+    at += n;
+  }
   return { name, things, print: print(bytes), by: {} };
 }
 // What is not drawn here at all, since it hides nothing: leaves and fire (the card cuts them out), glass, water, lights, cloth, a pane (it is drawn a hair before its wall), doors, what roosts (flyers.js moves it), and what goes when a district comes.
@@ -328,20 +343,23 @@ for (const { files: drawn, judge, mode } of PASSES) {
   list.forEach(([, t, i], n) => { for (let k = 0; k < 3; k += 1) for (let j = 0; j < 3; j += 1) points[n * 9 + k * 3 + j] = t.at[t.shape.I[i + k] * 3 + j]; });
   await page.evaluate(() => window.town.load());
   for (const name of judge) for (const by of drawn) files[name].by[by] = files[by].print;
-  for (const s of mode === 'day' ? suns : [MOON]) await page.evaluate((w) => window.town.sun(w), s);
-  const eyes = eyesOf(mode);
+  if (!KEEP) for (const s of mode === 'day' ? suns : [MOON]) await page.evaluate((w) => window.town.sun(w), s);
+  const eyes = KEEP ? [] : eyesOf(mode);
   for (let i = 0; i < eyes.length; i += 40) await page.evaluate((l) => window.town.eyes(l), eyes.slice(i, i + 40));
-  for (const s of STANDS) if (!s.mode || s.mode === mode) await page.evaluate((e) => window.town.stare(e), [s.at[0], (s.level === 'floor' ? 0 : height(...s.at)) + EYE, s.at[1]]);
+  const stares = KEEP ? MEND?.[mode] ?? [] : STANDS.filter((s) => !s.mode || s.mode === mode).map((s) => [s.at[0], (s.level === 'floor' ? 0 : height(...s.at)) + EYE, s.at[1]]);
+  for (const e of stares) await page.evaluate((at) => window.town.stare(at), e);
   await page.evaluate(() => window.town.done());
   const seen = () => new Uint32Array(got.buffer.slice(got.byteOffset, got.byteOffset + got.length));
   let hidden = 0;
+  let back = 0;
   seen().forEach((s, n) => {
     const [, t, i] = list[n];
-    if (s && t.stays) t.stays[i / 3] = 1;
+    if (s && t.stays) { back += 1 - t.stays[i / 3]; t.stays[i / 3] = 1; }
     else if (t.stays && !t.stays[i / 3]) hidden += 1;
   });
   const said = [];
-  for (let turn = 0; turn < CHECK; turn += 1) {
+  const found = [];
+  for (const turn of TURNS) {
     const more = anywhere(mode, turn);
     for (let i = 0; i < more.length; i += 40) await page.evaluate((l) => window.town.eyes(l, 'check'), more.slice(i, i + 40));
     await page.evaluate(() => window.town.done());
@@ -352,11 +370,18 @@ for (const { files: drawn, judge, mode } of PASSES) {
       t.stays[i / 3] = 1;
       faces += 1;
       pixels += s / 2;
+      found.push({ n, t, turn, pixels: s / 2 });
     });
     said.push(faces + ' in ' + pixels + ' pixels');
   }
+  const largest = found.sort((p, q) => q.pixels - p.pixels).slice(0, 5).map(({ n, t, turn, pixels }) => {
+    const at = [0, 1, 2].map((k) => (points[n * 9 + k] + points[n * 9 + 3 + k] + points[n * 9 + 6 + k]) / 3);
+    const near = anywhere(mode, turn).map((e) => [Math.hypot(...e.map((c, k) => c - at[k])), e]).sort((p, q) => p[0] - q[0])[0];
+    return '    ' + pixels + ' pixels: ' + t.group + ', ' + t.paint + ', at ' + at.map((c) => c.toFixed(2)).join(' ') + '; the nearest eye ' + near[1].map((c) => c.toFixed(2)).join(' ') + ', ' + near[0].toFixed(2) + ' m off';
+  });
   for (const name of drawn) for (const t of files[name].things) delete t.at;
-  console.log(mode + ', ' + judge.join(' and ') + ': ' + list.length + ' triangles drawn, from ' + eyes.length + ' eyes and ' + STANDS.length + ' stands; ' + hidden + ' not seen; found by ' + AGAIN + ' more, each time: ' + said.join(', ') + '; ' + ((Date.now() - started) / 1000).toFixed(0) + ' s');
+  console.log(mode + ', ' + judge.join(' and ') + ': ' + list.length + ' triangles drawn, from ' + eyes.length + ' eyes and ' + stares.length + ' stands; ' + (MEND ? back + ' are drawn again; ' : '') + hidden + ' not seen; found by ' + AGAIN + ' more, each time: ' + said.join(', ') + '; ' + ((Date.now() - started) / 1000).toFixed(0) + ' s');
+  if (largest.length) console.log('  the largest of them:\n' + largest.join('\n'));
 }
 await browser.close();
 server.close();
