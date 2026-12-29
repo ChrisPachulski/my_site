@@ -1214,13 +1214,14 @@ function underfoot({ THREE }, many, over = 0.9985) {
 
 // The glow in the air about what somebody carries that is lit, and on level ground the light of it round their feet; null for who carries nothing lit. It lights
 // nothing else: a lamp of material.js's is worked out for every spot outdoors.
+// lamp: where its light is and of what colour, for whoever carries it to be lit by (throng()); of several, the first.
 function shining(ctx, geometry, mesh, strong = 1) {
   const { color, vlAux, vlPart } = geometry.attributes;
   const by = new Map();                                                // the bone a light goes with: of its corners the one of most colour, for a light may be white in its middle
   const much = (i) => Math.max(color.getX(i), color.getY(i), color.getZ(i)) - Math.min(color.getX(i), color.getY(i), color.getZ(i));
   for (let i = 0; i < color.count; i += 1) if (vlAux.getY(i) === WEAR.lit[2] && !(much(i) <= much(by.get(vlPart.getX(i)) ?? -1))) by.set(vlPart.getX(i), i);
   const all = [...by.values()].map((one) => glowing(ctx, geometry, mesh, one, by.size > 1, strong));
-  return all.length ? { at: (turns) => all.forEach((g) => g.at(turns)), dispose: () => all.forEach((g) => g.dispose()) } : null;
+  return all.length ? { lamp: all[0].lamp, at: (turns) => all.forEach((g) => g.at(turns)), dispose: () => all.forEach((g) => g.dispose()) } : null;
 }
 // one: a corner of the light; strong: how much of a glow it has; small: one of several, whose glow is by its own size and lays none on the ground.
 function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, mesh, one, small, strong) {
