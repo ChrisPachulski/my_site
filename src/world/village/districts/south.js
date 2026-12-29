@@ -27,7 +27,7 @@ export const south = {
     // The awnings' poles stand in the road, by Office hours, two of them 0.66 m apart where two awnings meet: no thicker than drawn, so that one walks between.
     ...[[2.03, 104.98], [2.03, 108.07], [2.03, 108.73], [2.03, 111.82], [2.03, 112.48], [2.03, 115.57], [-2.03, 115.93], [-2.03, 118.67], [-2.03, 128.83], [-2.03, 131.92]].map((at) => ({ id: 'awning-pole', at, r: 0.02, only: 'day' })),
     { id: 'cart', at: [-1.2, 117.25], half: [0.85, 1.75] },
-    { id: 'amphora', at: [-5, 97], r: 0.5 }, { id: 'amphora', at: [5, 99.6], r: 0.6 }, { id: 'amphora', at: [4.9, 117.2], r: 0.3 }, { id: 'amphora', at: [-5, 137], r: 0.5 },
+    { id: 'amphora', at: [-5, 97], r: 0.5 }, { id: 'amphora', at: [5, 99.6], r: 0.6 }, { id: 'amphora', at: [4.9, 117.2], r: 0.3 }, { id: 'amphora', at: [-5, 137], r: 0.38 },
     // The garden: its walls, the leaves of its gate, the beds, the pool.
     { id: 'garden-wall', at: inGarden(0, -9.25), half: [10.05, 0.33], bulk: 2.7 },
     { id: 'garden-wall', at: inGarden(0, 9.25), half: [10.05, 0.33], bulk: 2.7 },
