@@ -981,11 +981,7 @@ export const SURFACE = `
     vlGloss = -0.1;
   } else if (${is('box')}) {
     ${'' /* Clipped box: leaves smaller than a finger nail, all in one face, each at its own slant with the dark between them. */}
-    #ifdef VL_DAY
     const float wide_ = 0.0085; vec2 g = u / wide_ + 0.9 * vec2(vlN2(u * 71.0), vlN2(u * 71.0 + 19.0));
-    #else
-    const float wide_ = 0.024; vec2 g = u / wide_ + 1.5 * vec2(vlN2(u * 27.0), vlN2(u * 27.0 + 19.0));
-    #endif
     vec2 i_ = floor(g - 0.5); float near_ = 9.0; float who = 0.5;
     float far_ = smoothstep(0.42 * wide_, 1.0 * wide_, px);
     if (far_ < 1.0) for (int n = 0; n < 4; n += 1) {
@@ -994,13 +990,13 @@ export const SURFACE = `
       if (far2 < near_) { near_ = far2; who = h1; }
     }
     float leaf = mix((0.52 + 0.78 * who) * (1.0 - 0.72 * smoothstep(0.22, 0.95, near_)), 0.72, far_);
-    #ifdef VL_DAY
-    ${'' /* and in sprays: some stand out of the cut and have the sun, between them it is deep. Only where it was cut last, along its upper edge, is it pale. */}
+    ${'' /* and in sprays: some stand out of the cut and have the sun, between them it is deep. Only where it was cut last, along its upper edge, is it pale by day. */}
     float spray_ = vlNoise(q * 52.0) * 0.55 + vlNoise(q * 121.0) * 0.45;
+    #ifdef VL_DAY
     k *= vec3(0.90, 0.92, 0.80) * leaf * mix(0.40, 1.46, smoothstep(0.28, 0.74, spray_)) * (0.84 + 0.32 * vlNoise(q * 6.5)) * mix(vec3(0.94, 1.0, 1.02), vec3(1.10, 1.04, 0.90), vlNoise(q * 1.7 + 4.0));
     k *= mix(vec3(0.98), vec3(1.20, 1.14, 1.0), smoothstep(0.30, 0.95, wn.y));
     #else
-    k *= vec3(1.04, 1.04, 0.94) * leaf * 1.30 * (0.72 + 0.56 * vlNoise(q * 6.5)) * mix(vec3(0.94, 1.0, 1.04), vec3(1.16, 1.08, 0.86), vlNoise(q * 1.7 + 4.0));
+    k *= vec3(1.04, 1.04, 0.94) * leaf * mix(0.46, 1.60, smoothstep(0.28, 0.74, spray_)) * (0.80 + 0.40 * vlNoise(q * 6.5)) * mix(vec3(0.94, 1.0, 1.04), vec3(1.16, 1.08, 0.86), vlNoise(q * 1.7 + 4.0));
     #endif
     vlThin = 0.3; vlGloss = 0.10;
   } else if (${is('cap')}) {
