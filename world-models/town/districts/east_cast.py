@@ -410,4 +410,5 @@ def cast(layer, only=None):
         print('FIGURE %s: %d triangles at %.2f, %.2f' % (name, out[name][0].tris(), x, z), flush=True)
     if layer in COMPANY:
         coarse(LEVEL, lambda: F.company(layer, only, out, COMPANY))
+    F.bared(out, only)
     return out

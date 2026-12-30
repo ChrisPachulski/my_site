@@ -965,6 +965,7 @@ def cast(layer, only=None):
         r, pose, act = getattr(beasts, beast)()
         out[beast] = (r, place(beasts.AT[0], 0, beasts.AT[1], 180), pose, 0.0, {'act': act, 'calm': 0.5})
     F_.company(layer, only, out, COMPANY)
+    F_.bared(out, only)
     for name, (rig, *_) in out.items():
         print('FIGURE %s: %d triangles' % (name, rig.tris()), flush=True)
     return out

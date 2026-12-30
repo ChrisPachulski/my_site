@@ -557,6 +557,7 @@ def cast(layer, at, only=None):
             r, pose, down = pup(name, coat, size, rest)
             x, z, yaw = at[name]
             out[name] = (r, place(x, 0, z, yaw), pose, down, {})
+    F.bared(out, only)
     for name, (rig, *_) in out.items():
         print('FIGURE %s: %d triangles' % (name, rig.tris()), flush=True)
     return out

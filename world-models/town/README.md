@@ -189,6 +189,10 @@ The makers of `folk.py`, `faces.py` and `cloth.py` are for the figures of all fo
   more the sleeves came away from the body, and blind readers took the broad man for a caricature. A stoop above 9 opens a toga behind the elbow.
 - To look at one: build it with `--only` into a folder of your own, then `node scripts/shoot-figures.mjs <dir> --only <id> --models <that folder>`. `TOWN_LAID=<file>` keeps where the forge and
   the tables stand between builds, which the piazza's figures otherwise wait minutes for.
+- **What nobody sees of them is left out** (`polish/unseen.py`, called at the end of each `cast()`): fur and hair roots, the backs of eyes, the inside of a closed hand, skin and cloth under other cloth.
+  A triangle stays if a ray from it gets out in any pose of its own figure or of anybody who borrows from that one; 2 cm more stay under every edge below the head, and what is held and the
+  cloth the site sews stay whole. A new way to move or to lend (`figures.js`) needs its pose in `moods()` or its case in `views()`, or it can open a hole. A figure made with `--only` keeps
+  everything, since who borrows from it is not there: make the whole cast again before the files are committed.
 
 ## Adding one of the site's figures
 

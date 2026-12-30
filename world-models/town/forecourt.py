@@ -1162,6 +1162,13 @@ def laid_out(kept):
             pickle.dump({key: (dict(layout._cache[key].anchors), np.array(layout.M_of(key))) for key in ('forge', 'mensa', 'tavern-table')}, f)
 
 
+def bared(out, only=None):
+    """Everybody without what nobody sees of them (polish/unseen.py). Not for a few made alone: what is hidden depends on who borrows from whom."""
+    if not only:
+        from polish import unseen as nobody
+        nobody.bared(out)
+
+
 def cast(layer, only=None):
     """{figure id: (rig, 4x4, the pose it holds, how high it is over the ground, what else figures.js is told)}"""
     laid_out(os.environ.get('TOWN_LAID'))
@@ -1181,6 +1188,7 @@ def cast(layer, only=None):
     for name, (x, z) in FLOCK[layer].items():
         if not only or name in only:
             out[name] = (pigeon(), place(x, 0.0, z), {}, 0.0, {})
+    bared(out, only)
     for name, (rig, *_) in out.items():
         print('FIGURE %s: %d triangles' % (name, rig.tris()), flush=True)
     return out
