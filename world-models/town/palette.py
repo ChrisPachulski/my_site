@@ -89,7 +89,7 @@ TOWN = {
     'stone-leaf-cabbage':      ('#6f9a4a', '#30584a', 'leaf', 0, 0),
     'stone-leaf-heart':        ('#86a552', '#3a6852', 'leaf', 0, 0),
     'stone-bract':             ('#b04fc4', '#7a52c4', 'leaf', 0, 0),
-    'stone-box':          ('#3b5a2a', '#1b352f', 'leaf', 0, 0),
+    'stone-box':          ('#3b5a2a', '#17322a', 'leaf', 0, 0),
     'stone-cap-blue':     ('#3f6468', '#33498c', 'flat', 0, 0),
     'stone-cap-red':      ('#83391f', '#7e2c3c', 'flat', 0, 0),
     'lit-cap-cyan':       ('#8fc7d8', '#7ff0ff', 'flat', 0, 6.0),
@@ -188,6 +188,8 @@ TOWN = {
     'stone-petal-poppy': ('#b4140a', '#7a2434', 'flat', 0, 0),
     'stone-petal-white': ('#eee8dc', '#a8a4bc', 'flat', 0, 0),
     'stone-petal-violet': ('#7a55b8', '#6a48b0', 'flat', 0, 0),
+    'stone-petal-mauve': ('#a5859a', '#6d5a8e', 'flat', 0, 0),
+    'stone-petal-lip': ('#d6c3cb', '#9486b4', 'flat', 0, 0),
     'stone-petal-gold': ('#e2ae34', '#94743c', 'flat', 0, 0),
     'stone-cheese': ('#dccb9a', '#8c7e5e', 'flat', 0, 0),
     'stone-sooty': ('#40302a', '#1d1517', 'metal', 0, 0),  # a fire bowl's copper under years of soot
