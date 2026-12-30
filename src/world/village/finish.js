@@ -1582,17 +1582,22 @@ export const SURFACE = `
     float litter = smoothstep(0.60, 0.74, vlN2(q.xz * vec2(13.0, 31.0))) * smoothstep(0.42, 0.60, vlF2(q.xz * 0.6 + 70.0)) * mid;      ${'' /* straw and dry leaves in drifts */}
     k *= mix(vec3(1.0), vec3(0.62, 0.52, 0.40), 0.7 * litter) * mix(vec3(0.66, 0.60, 0.52), vec3(1.0), smoothstep(0.30, 0.52, vlF2(q.xz * 0.42 + 14.0)));
     k *= mix(0.62, 1.0, smoothstep(0.2, 3.2, min(q.x + 62.8, 56.8 - q.x) + 1.5 * (b - 0.5)));                              ${'' /* damp under the walls */}
-    float tuss = vlN2(q.xz * vec2(7.0, 9.0)) * 0.6 + vlN2(q.xz * vec2(29.0, 23.0)) * 0.4;
+    float mound_ = vlN2(q.xz * vec2(7.0, 9.0)); float tuss = mound_ * 0.6 + vlN2(q.xz * vec2(29.0, 23.0)) * 0.4;
     float way = 1.0 - smoothstep(0.012, 0.030, abs(vlF2(q.xz * 0.031 + 17.0) - 0.5) + 0.016 * (b - 0.5) + 0.006 * (tuss - 0.5));      ${'' /* ways trodden across it */}
     float seen_ = 1.0 - smoothstep(0.10, 0.55, px); float knot = (0.55 * vlN2(q.xz * 1.35 + 21.0) + 0.45 * vlN2(q.xz * 4.1 + 50.0) - 0.5) * seen_ * (under ? 0.0 : 1.0);      ${'' /* clods and clumps a hand to a pace across: they are what still reads at thirty metres */}
     k *= 1.0 + 0.95 * knot - 0.30 * smoothstep(0.09, 0.20, knot);
     float tended = under ? 0.0 : smoothstep(8.5, 3.0, length((vec2(abs(q.x), q.z) - vec2(20.0, 28.2)) * vec2(0.80, 1.25)) + 2.6 * (b - 0.5) + 1.2 * (a - 0.5));      ${'' /* the beds round the two olives by the porch are watered: dark earth, and grass that is green in summer */}
     k *= mix(vec3(1.0), vec3(0.66, 0.60, 0.52), 0.75 * tended);
-    float grass = smoothstep(0.46, 0.58, 0.21 * tended + a + 0.9 * knot + 0.46 * (b - 0.5) + 0.35 * clod + 0.34 * (tuss - 0.5) * wide - 0.55 * path + (under ? 0.0 : 0.035 - 0.30 * way));
+    vec2 lean_ = q.xz + 0.16 * vec2(mound_, vlN2(q.zx * 9.0 + 4.0)); float hair_ = vlN2(vec2(lean_.x * 0.8 + lean_.y * 0.6, 0.8 * lean_.y - 0.6 * lean_.x) * vec2(88.0, 41.0));
+    float rise_ = 0.0; if (!under && px < 0.030) { vec2 lee_ = q.xz + 0.045 * normalize(vlSunDir.xz); rise_ = (tuss - 0.6 * vlN2(lee_ * vec2(7.0, 9.0)) - 0.4 * vlN2(lee_ * vec2(29.0, 23.0))) * (1.0 - 0.75 * path) * (1.0 - smoothstep(0.010, 0.030, px)); }      ${'' /* lit on the side of each tuft and clod that the sun is on, dark in its lee */}
+    float sward = 0.21 * tended + a + 0.9 * knot + 0.46 * (b - 0.5) + 0.35 * clod + 0.55 * (tuss - 0.5) * wide - 0.55 * path + (under ? 0.0 : 0.035 - 0.30 * way);
+    float grass = smoothstep(0.46, 0.58, sward);
+    if (!under) { float thick_ = smoothstep(0.30, 0.78, sward); float tuft2 = 0.62 * tuss + 0.38 * hair_; grass = mix(smoothstep(0.38, 0.70, sward), smoothstep(0.80 - 0.62 * thick_, 0.94 - 0.62 * thick_, tuft2) * smoothstep(0.02, 0.12, thick_), wide); }      ${'' /* tufts, more of them or fewer: it has no edge anywhere */}
+    k *= 1.0 + clamp(1.1 * rise_, -0.32, 0.32);
     #ifdef VL_DAY
     if (under) grass *= 0.30 + 0.50 * smoothstep(0.55, 0.70, a);          ${'' /* between the slabs mostly sand, as in the joints cut in them: green ones and brown ones were two pavings */}
     #endif
-    diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * mix(vec3(0.70, 0.74, 0.52), vec3(1.06, 0.97, 0.75), vlF2(q.xz * 0.7 + 30.0)) * (0.70 + 0.62 * mix(0.5, 1.25 * max(vlN2(vec2(q.x * 0.8 + q.z * 0.6, 0.8 * q.z - 0.6 * q.x) * vec2(210.0, 17.0)), vlN2(vec2(q.x * 0.5 - q.z * 0.87, 0.5 * q.z + 0.87 * q.x) * vec2(180.0, 15.0) + 9.0)) - 0.15, fine)) * (1.0 + 1.2 * vlMap(vlMapB, VL_BARK, u.yx / 1.1, ux.yx / 1.1, uy.yx / 1.1)), 0.80 * grass);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * mix(vec3(0.70, 0.74, 0.52), vec3(1.06, 0.97, 0.75), vlF2(q.xz * 0.7 + 30.0)) * (0.70 + 0.62 * mix(0.5, 1.45 * hair_ - 0.15, fine)) * (1.0 + 1.2 * vlMap(vlMapB, VL_BARK, u.yx / 1.1, ux.yx / 1.1, uy.yx / 1.1)), 0.80 * grass);
     k *= mix(vec3(1.0), vec3(1.34, 1.30, 1.22), path * (1.0 - grass)) * (1.0 - 0.20 * beside);
     bool bed_ = abs(q.x) < 4.3 && q.z >= 80.0 && q.z < 153.0;           ${'' /* what the street's setts are laid in: dark grit, not the yard's sand */}
     if (bed_) k = vec3(0.42, 0.41, 0.42) * (1.0 + 1.7 * grit) * (0.75 + 0.45 * b);
@@ -1620,7 +1625,7 @@ export const SURFACE = `
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.34))), 0.35), in_ * show);
       }
     }
-    hgt = 0.02 * b;
+    hgt = 0.02 * b + (under ? 0.0 : 0.012 * grass * (0.4 + hair_) * fine);
     #ifdef VL_DAY
     if (under) k = mix(vec3(0.16, 0.19, 0.27) * (0.8 + 0.5 * b), vec3(1.10, 1.18, 1.22), smoothstep(0.012, 0.040, px));      ${'' /* far off, what shows of it between two slabs is thinner than a pixel: dark, it drew them in dots */}
     #else
@@ -2280,7 +2285,8 @@ float vlCov = 0.0;
     for (int i = 0; i < 4; i++) {
       if (vlCov > 0.98) break; if (!heads_ && (i == 2 || i == 1 && px > 0.016)) continue;      ${'' /* grass has two of the tall ones, and far off one */}
       float l = float(i); float h1 = vlH2(vec2(l + 2.0, sd * 70.0)); float h2 = fract(h1 * 31.7); bool low_ = i == 3;      ${'' /* the last is the short growth at its foot */}
-      float half_ = mix(0.085 + 0.045 * l, 0.27 + 0.045 * l, pow(t, 0.8)); float bow_ = ((h1 - 0.5) * (heads_ ? 0.30 : 0.62) + 0.06 * (l - 1.5)) * t * t;
+      float half_ = low_ && !heads_ ? mix(0.10, 0.44, smoothstep(-0.02, 0.36, t)) : mix(0.085 + 0.045 * l, 0.27 + 0.045 * l, pow(t, 0.8));      ${'' /* out of one root too, or its foot is a comb */}
+      float bow_ = ((h1 - 0.5) * (heads_ ? 0.30 : 0.62) + 0.06 * (l - 1.5)) * t * t;
       float v = (s - bow_ - 0.05 * (h2 - 0.5)) / (2.0 * half_) + 0.5; if (v <= 0.0 || v >= 1.0) continue;
       float n = floor((heads_ ? 9.0 + 2.0 * l : low_ ? 24.0 : 13.0 + 2.0 * l) * many_ + 0.5); float id = floor(v * n);
       float h = vlH2(vec2(id + 1.0, l * 7.0 + sd * 70.0)); float g = fract(h * 17.3); float e = fract(h * 53.1);
