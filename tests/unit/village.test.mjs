@@ -134,7 +134,10 @@ test('its two friends wait by it, run with it, settle clear of everything and of
   for (const [x, z] of homes) assert.ok(g.still(x, z) >= FRIEND.r && Math.hypot(x - pet.at.x, z - pet.at.z) < 2.5);
   frames(pet, 60, () => ({ x: 0, z: 33, speed: 0, out: true }));
   assert.deepEqual(friends.map((f) => [f.x, f.z]), homes);
+  assert.deepEqual([pet.at, ...friends].map((d) => d.rest), ['lie', 'lie', 'lie']);      // the three lie together till one is called
   pet.press();
+  frames(pet, 1, () => ({ x: 0, z: 33, speed: 0, out: true }));
+  assert.deepEqual([pet.at, ...friends].map((d) => d.rest), [null, null, null]);
   let worst = Infinity;
   // Out over the piazza at a run, round the fountain, in among the stalls and back through the porch.
   const legs = [[0, 34], [-12, 46], [-12, 62], [9, 66], [16, 50], [6, 40], [0, 26], [0, 18]];
@@ -160,6 +163,19 @@ test('its two friends wait by it, run with it, settle clear of everything and of
   assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.5);
   assert.equal(a.rest, 'lie');
   assert.equal(b.rest, 'sit');
+});
+
+test('till they are called the dachshunds lie and keep still, and the wyrmling stands and turns to who comes', () => {
+  for (const [mode, rest, turned] of [['day', 'lie', false], ['night', null, true]]) {
+    const g = makeGround();
+    g.dress(mode);
+    const pet = makeCompanion(g);
+    const was = pet.at.yaw;
+    frames(pet, 120, () => ({ x: 2, z: 36, speed: 0, out: true }));
+    assert.equal(pet.at.rest, rest);
+    assert.equal(Math.abs(pet.at.yaw - was) > 0.5, turned);
+    assert.ok(pet.at.look);
+  }
 });
 
 // They stop running together, so each picks its place while the other is still on its way to its own.

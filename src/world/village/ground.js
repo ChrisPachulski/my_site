@@ -12,6 +12,7 @@
 //   path(from, to, r)     the way round, as [x, z] points from one to the other, or null
 //   step(p, dx, dz, r)    p ({ x, z }) moved by a short step, sliding along what it meets
 //   dress(mode)           the register the town is in: a few things stand in one alone (only)
+//   mode                  which that is, or null before it has been told
 //   solids                what stops a visitor, and after those the slopes that close what is too narrow for one (joinsOf)
 //   companion             a circle that blocks while its r is over 0: the companion, where it sits
 //   rooms                 the insides (interiors/plan.js), by id: { open }. Its floor and its doorway are ground while open is true, less what
@@ -375,5 +376,5 @@ export function makeGround() {
   const dress = (next) => { mode = next; };
   // What is nearest a spot, by its id: for the checks.
   const which = (x, z) => near(x, z).filter((s) => !s.only || !mode || s.only === mode).map((s) => [toThing(s, x, z), s.id]).sort((a, b) => a[0] - b[0])[0]?.[1] ?? 'the edge of the ground';
-  return { clear, still, height, outside, line, path, ways, step, snap, solids, rooms, companion, dress, which };
+  return { clear, still, height, outside, line, path, ways, step, snap, solids, rooms, companion, dress, which, get mode() { return mode; } };
 }
