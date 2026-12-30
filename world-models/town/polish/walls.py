@@ -242,6 +242,14 @@ def clipped(at, way, lo, hi):
 
 
 @cache
+def lining(w, h):
+    """An opening's head and sides, a hair within them. The room behind (interiors/smithy.py) has its splay in the wall's own planes, lit from inside: by day it shone through as white lines."""
+    x, y, z0, z1 = w / 2 - 0.006, h - 0.006, -0.40, -0.008
+    V = [(-x, y, z0), (x, y, z0), (x, y, z1), (-x, y, z1), (-x, 0, z0), (-x, 0, z1), (x, 0, z0), (x, 0, z1)]
+    return tkit.Geo(np.array(V, dtype=np.float64), np.array([0, 1, 2, 3, 4, 0, 3, 5, 6, 7, 2, 1]), np.full(3, 4))
+
+
+@cache
 def inner_light(w=0.8, h=0.8):
     """The small wooden casement behind the bars."""
     return geo(join(*[block(x - 0.022, x + 0.022, 0, h, -0.02, 0.02, bevel=0) for x in (-w / 2 + 0.02, 0, w / 2 - 0.02)], *[block(-w / 2, w / 2, y - 0.02, y + 0.02, -0.018, 0.018, bevel=0) for y in (0.02, h * 0.62, h - 0.02)]))
@@ -261,6 +269,8 @@ def barred(m, w, d, bays):
             keep(m, 'shell', STONE, surround(), G)
             keep(m, 'shell', IRON, grille(0 if face == 'front' else 1), G @ shift(0, 0, -0.075))
             keep(m, 'shell', 'stone-timber-dark', inner_light(), G @ shift(0, 0, -0.30))
+            if (m.name, face) == ('smithy', 'front'):
+                keep(m, 'shell', STONE, lining(0.8, 0.8), G)
 
 
 # -- the bakery's door
@@ -978,6 +988,8 @@ def window_roman(m, M, o, thick=0.4, layer='day', shutters=True, seed=0):
     put('stone-brick' if brick else STONE, hood(w, int(brick)), shift(0, h, 0))
     put('stone-chamber', slab(w, h), shift(0, 0, -thick))
     put('stone-wood-worn', reveal(w, h))
+    if front and (name, k) == ('smithy', 1):
+        put('stone-plaster-rose', lining(w, h))
     if r.random() < 0.3 and has != 'cage':
         put('stone-wood-worn', lattice(w, h))
     else:
