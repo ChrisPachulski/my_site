@@ -427,7 +427,7 @@ float roughnessFactor = clamp(vVl.x / 255.0 - fgGloss, 0.08, 1.0);`);
     float r = (s + 0.08) / 0.17; float t = (s - 0.16) / 0.36;
     float open = sqrt(clamp(dot(normal, to), 0.0, 1.0) * clamp(dot(normal, eye), 0.0, 1.0)); open *= 0.35 + 0.65 * pow(clamp(dot(normal, normalize(to + eye)), 0.0, 1.0), 5.0);
     float shine = mix(1.0, 0.55, smoothstep(0.42, 0.50, vVl.x / 255.0));
-    reflectedLight.directSpecular = directionalLights[0].color * vlSun * (vlSunny * open * shine) * (0.021 * exp(-0.5 * r * r) * vec3(0.86, 0.94, 1.0) + 0.050 * exp(-0.5 * t * t) * sqrt(diffuseColor.rgb));
+    reflectedLight.directSpecular = directionalLights[0].color * vlSun * (vlSunny * open * shine) * (0.014 * exp(-0.5 * r * r) * vec3(0.86, 0.94, 1.0) + 0.050 * exp(-0.5 * t * t) * sqrt(diffuseColor.rgb));
     reflectedLight.indirectSpecular *= 0.45;                           // hairs shade one another from the sky
   }
   #else
