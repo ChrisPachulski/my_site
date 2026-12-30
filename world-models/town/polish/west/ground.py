@@ -333,7 +333,7 @@ def small(flock, basket_at=(-42.95, 18.75), stool_at=(-40.95, 16.55, 25), perch=
     B = place(basket_at[0], 0, basket_at[1], 120) @ size(1.0, 1.0, 0.86)
     basket(m, B @ shift(0, -0.02, 0), 0.40, 0.21, handle=False, rounds=7)
     m.add('stone-cloth-blue', geo(flora.rough(flora.rough(ball(0.36, (0, 0.105, 0), 3, (1, 0.24, 1.0)), 0.045, 6, 3), 0.012, 21, 2)).xf(B), 'day')
-    m.add('stone-cloth-red', geo(tkit.move(tkit.turn(flora.rough(tkit.block(-0.20, 0.20, 0, 0.024, -0.05, 0.05, bevel=0.010), 0.010, 9, 2), 'y', 40), 0.15, 0.178, -0.12)).xf(B), 'day')
+    m.add('stone-cloth-red', geo(tkit.move(tkit.turn(flora.rough(tkit.block(-0.20, 0.20, 0, 0.024, -0.05, 0.05, bevel=0.010), 0.010, 9, 2), 'y', 4), 0.02, 0.152, -0.275)).xf(B), 'day')
     by, S = {}, place(stool_at[0], 0, stool_at[1], stool_at[2])
     trades.stool(by, 0, S, 0.44)
     trades.lay(m, 'shell', by)

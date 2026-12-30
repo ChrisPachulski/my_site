@@ -263,7 +263,7 @@ def pup(name, coat, size, rest):
             M = np.diag([grow, grow, grow, 1.0])
             M[:3, 3] = at - at * grow
             r.parts[i] = (bone, mat, g.xf(M))
-    return r, poses[rest], poses['down'][rest] + (0.125 if rest == 'lie' else 0.0)      # who sleeps does it on the blanket in their basket, not under it
+    return r, poses[rest], poses['down'][rest] + (0.168 if rest == 'lie' else 0.0)      # who sleeps does it on the blanket in their basket, not under it
 
 
 LIMBS = {'neck0': 'spine', 'neck1': 'chest', 'wing.L': 'upperarm.L', 'wing-fore.L': 'forearm.L', 'wing-hand.L': 'hand.L', 'wing.R': 'upperarm.R', 'wing-fore.R': 'forearm.R', 'wing-hand.R': 'hand.R', 'tail1': 'tail', 'tail2': 'tail2'}      # figures.js moves a person's bones: these are given their names
