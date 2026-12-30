@@ -613,67 +613,6 @@ def strew(m, spots, seed):
             m.add(mat, scatter(g, at))
 
 
-def swell(k):
-    """A low swell of the open earth, its edge under it: a metre out from its middle and a metre high, before it is sized."""
-    r = tkit.rng(('swell', k))
-    ring = lambda n, q, y, a: [(q * (1 + 0.16 * r.gauss(0, 1)) * math.sin(TAU * i / n + a), y * (0.80 + 0.4 * r.random()), q * (1 + 0.16 * r.gauss(0, 1)) * math.cos(TAU * i / n + a)) for i in range(n)]
-    V = [(0.08, 1.0, 0.05), *ring(5, 0.46, 0.74, 0.4), *ring(10, 1.0, -0.30, 0.1)]
-    L = [i for a in range(5) for i in (0, 1 + a, 1 + (a + 1) % 5)]
-    for a in range(5):
-        b, o, o1, o2 = 1 + (a + 1) % 5, 6 + 2 * a, 6 + (2 * a + 1) % 10, 6 + (2 * a + 2) % 10
-        L += [1 + a, o, o1, 1 + a, o1, b, b, o1, o2]
-    return tkit.Geo(np.array(V), np.array(L, dtype=np.int64), np.full(len(L) // 3, 3, dtype=np.int64))
-
-
-BEHIND = [(-35.6, 11.5), (-31.5, 5.0), (-26.5, -3.5), (-21.5, -13.0), (-12.5, -18.9), (-2.0, -20.6), (7.0, -19.6), (15.0, -17.5), (21.5, -9.0), (26.0, 1.0)]      # the way behind the drum (districts/west.py)
-
-
-def from_way(x, z):
-    """How far a spot is from the nearest way that feet have worn over the open ground (finish.js, earth)."""
-    near = min(abs(math.hypot(x, z) - 21.5), abs(z - 30.8) if abs(x) > 13 else 9.0, abs(abs(x) - 40.0))
-    for (ax, az), (bx, bz) in zip(BEHIND, BEHIND[1:]):
-        u = min(1.0, max(0.0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)))
-        near = min(near, math.hypot(x - ax - u * (bx - ax), z - az - u * (bz - az)))
-    return near
-
-
-def companies(big):
-    """Tussocks as they stand, in companies, tallest in the middle, on a low swell that their roots have held together: beside the ways and along the west wall's
-    foot, where they are seen. Adds the grass to big; gives the swells, [4x4], and stones for their edges, [(size, 4x4)]."""
-    r, at, swells, stones = tkit.rng('companies'), [], [], []
-    trees = [p for ts in layout.TREES.values() for p in ts]
-    for _ in range(9000):                                               # what finds no room is left out
-        k = len(at)
-        if k == 68:
-            break
-        if k < 38:                                                      # by the way round the drum, most of them on its west
-            a, e = r.uniform(-2.9, -0.7) if k % 4 else r.uniform(0.8, 2.6), 21.5 + (-1) ** k * r.uniform(1.7, 2.9)
-            x, z = e * math.sin(a), e * math.cos(a)
-        elif k < 56:                                                    # by the way behind it, and the one to the side gate
-            x, z = r.uniform(-46, -14), r.uniform(-20, 26)
-            if not 1.7 < from_way(x, z) < 3.2:
-                continue
-        else:
-            x, z = -60.8 + 1.4 * r.random(), r.uniform(-22, 32)
-        if open_ground(x, z) and math.hypot(x, z) > 18.4 and from_way(x, z) > 1.6 and min(math.hypot(x - tx, z - tz) for tx, tz in trees) > 1.6 and all(math.hypot(x - a, z - b) > (2.4 if k < 56 else 1.9) for a, b in at):
-            at.append((x, z))
-    for k, (x, z) in enumerate(at):
-        long, wide, high, yaw = 0.85 + 0.45 * r.random(), 0.60 + 0.25 * r.random(), 0.125 + 0.060 * r.random(), 360 * r.random()
-        S = place(x, -0.03, z, yaw) @ np.diag([long, high, wide, 1.0])
-        swells.append(S)
-        for n in range(6 + int(3 * r.random())):
-            q = 0.0 if n == 0 else 0.30 + 0.62 * r.random() ** 0.7
-            a = 2.4 * n + r.random()
-            p = S @ np.array([q * math.sin(a), 1.0, q * math.cos(a), 1.0])
-            size = (1.0 - 0.45 * q) * (0.85 + 0.3 * r.random())
-            big.append(place(round(p[0] * 32) / 32, -0.055 + high * max(0.0, 1.0 - 1.1 * q * q), round(p[2] * 32) / 32, 30 * int(12 * r.random())) @ np.diag([0.40 + 0.24 * size, 0.24 + 0.34 * size, 0.40 + 0.24 * size, 1.0]))
-        for n in range(1 + k % 2):
-            a, q = TAU * r.random(), 0.05 + 0.07 * r.random()
-            p = S @ np.array([1.02 * math.sin(a), 0.0, 1.02 * math.cos(a), 1.0])
-            stones.append((q, place(p[0], -0.05, p[2], 360 * r.random()) @ np.diag([q * 1.4, q * 0.8, q, 1.0])))
-    return swells, stones
-
-
 def weeds():
     """What grows and lies where nobody treads: along the feet of the walls, round the fountain's lowest step, and over the open
     ground, where it is grass in drifts, low scrub, stones, and a kerb where the paving stops."""
@@ -690,7 +629,7 @@ def weeds():
     for _ in range(46):
         a = r.random() * TAU
         small.append(place(5.02 * math.sin(a), 0, 55 + 5.02 * math.cos(a), r.random() * 360, 0.09 + 0.1 * r.random()))
-    while len(big) < 455:
+    while len(big) < 960:
         x, z = r.uniform(-56, 54), r.uniform(-4, 80)
         if not open_ground(x, z) or math.hypot(x, z) < 17.5:
             continue
@@ -725,13 +664,9 @@ def weeds():
     m.add('stone-bark', scatter(geo(tube([(0, 0.1, -1.0), (0, 0.1, 1.0)], 1.0, 3, caps=False)), litter))
     m.add('stone-blade-grass', scatter(flora.card(1.0), small))
     more = foot_growth(big)
-    swells, edges = companies(big)
-    more += edges
-    for k in range(2):
-        m.add('stone-earth', scatter(swell(k), swells[k::2]))
     m.add('stone-blade-grass', scatter(flora.card(1.0, 1), big))      # one card each: the site lays it twice more, turned (batch.js, AGAIN)
     stones = []
-    while len(stones) < 95:                                          # the ground has small ones of its own (finish.js, earth)
+    while len(stones) < 140:                                          # the ground has small ones of its own (finish.js, earth)
         x, z = r.uniform(-50, 50), r.uniform(4, 78)
         if open_ground(x, z) and math.hypot(x, z) > 16.6:
             q = 0.03 + 0.15 * r.random() ** 4
