@@ -65,11 +65,11 @@ vec3 fuEye(vec2 q, vec3 n, vec3 x, vec3 y, vec3 eye, float sunny) {
   float nv = max(dot(n, eye), 0.05); vec2 p = q - vec2(dot(eye, x), dot(eye, y)) * (0.17 / max(nv, 0.4)); float r = length(p); float a = atan(p.y, p.x);
   float thread = 0.5 + 0.25 * sin(a * 31.0 + 2.0 * sin(a * 7.0)) + 0.25 * sin(a * 53.0 + r * 14.0);
   vec2 from = vec2(dot(vlSunDir, x), dot(vlSunDir, y));
-  vec3 c = mix(vec3(0.020, 0.0075, 0.003), vec3(0.085, 0.032, 0.011), thread * smoothstep(0.82, 0.48, r)) * (1.0 + 1.3 * max(0.0, -dot(p, from)));      // the light that falls in lights the far side of the iris
+  vec3 c = mix(vec3(0.016, 0.006, 0.0025), vec3(0.052, 0.020, 0.007), thread * smoothstep(0.82, 0.48, r)) * (1.0 + 1.3 * max(0.0, -dot(p, from)));      // the light that falls in lights the far side of the iris
   c = mix(c, vec3(0.004, 0.003, 0.003), smoothstep(0.46, 0.40, r)); c = mix(c, vec3(0.006, 0.003, 0.002), smoothstep(0.66, 0.84, r));
   c *= mix(0.35, 1.0, smoothstep(0.62, 0.10, q.y));                    // under the upper lid
   vec3 sun = fuSun * vlSun; vec3 sum = c * (sun * sunny * (0.25 + 0.75 * max(dot(n, vlSunDir), 0.0)) + 0.7 * mix(vlEarth, vlSky, 0.5 + 0.5 * n.y)) * 0.3183;
-  vec3 back = reflect(-eye, n); float f = 0.045 + 0.955 * pow(1.0 - nv, 5.0);
+  vec3 back = reflect(-eye, n); float f = 0.022 + 0.978 * pow(1.0 - nv, 5.0);
   return sum + fuSeen(back) * f * mix(0.35, 1.0, smoothstep(0.50, -0.05, q.y)) + sun * sunny * (0.9 * pow(max(dot(back, vlSunDir), 0.0), 1400.0) + 0.012 * pow(max(dot(back, vlSunDir), 0.0), 60.0));
 }`;
 const SKIN_F = `${LIGHT}${EYE}

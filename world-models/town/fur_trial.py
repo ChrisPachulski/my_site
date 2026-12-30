@@ -42,7 +42,7 @@ def combed(P, bone, dog):
     way[k] = np.stack([0.35 * np.sign(x) * side, -0.25 * side, -np.ones(n)], axis=1)[k]
     long[k] = (0.0034 + 0.0056 * ease(0.060, -0.010, h[:, 2]))[k]
     eye = np.min([np.linalg.norm(h - D.EYE * [s, 1, 1], axis=1) for s in (-1, 1)], axis=0)
-    long[k] *= ease(0.0108, 0.0150, eye)[k] * ease(0.152, 0.145, h[:, 2])[k]
+    long[k] *= ease(0.0108, 0.0150, eye)[k] * ease(0.190, 0.180, h[:, 2])[k]
     k = has('ear')
     way[k], long[k] = [0, -1, -0.12], 0.011
     k = has('lids')
