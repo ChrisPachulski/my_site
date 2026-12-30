@@ -9,7 +9,6 @@
 //
 // Bats and swallows are one draw each, and where one is comes of the clock alone, in the vertex shader: sums of waves that do not come round together, with
 // darts on top of them. A dove or a hen has a mind (below), so those are worked out here, a few numbers a bird, and the shader turns its neck, legs and wings.
-import { makeDrakes } from './dragon.js';
 import { GROUND } from './plan.js';
 import { height } from './ground.js';
 
@@ -563,7 +562,7 @@ void main() {
 }`;
 
 // ctx: what index.js builds with. sun: which way it is. -> { group, take(top) whether it is one of its models, update(dt, eye), dispose() }
-export function makeFlyers(ctx, { day, sun }) {
+export function makeFlyers(ctx, { day, sun, makeDrakes }) {            // makeDrakes: dragon.js's, after hours and when it came (index.js)
   const { THREE, rig } = ctx;
   const c = (css, k = 1) => ({ value: rig.color(css, k) });
   const group = new THREE.Group();
@@ -609,7 +608,7 @@ export function makeFlyers(ctx, { day, sun }) {
   function take(top) {
     if (!top.name.startsWith('roost-')) return false;
     const kind = top.name.slice(6).split('@')[0];
-    const one = kind === 'drake' ? makeDrakes(ctx, top) : kind === 'dove' ? doves(ctx, top, day, { ...light, ...(day ? {} : { fyKeyC: c('#c4c8f6', 0.52), fySkyC: c('#a49ce4', 0.42) }), ...lamp(-6.0, 3.0, 145.6, 1.6) }) : kind === 'hen' ? hens(ctx, top, day, { ...light, ...lamp(-39.7, 2.1, 54.6, 1.6) }) : null;
+    const one = kind === 'drake' ? makeDrakes?.(ctx, top) : kind === 'dove' ? doves(ctx, top, day, { ...light, ...(day ? {} : { fyKeyC: c('#c4c8f6', 0.52), fySkyC: c('#a49ce4', 0.42) }), ...lamp(-6.0, 3.0, 145.6, 1.6) }) : kind === 'hen' ? hens(ctx, top, day, { ...light, ...lamp(-39.7, 2.1, 54.6, 1.6) }) : null;
     if (!one) return true;
     if (one.meshes) group.add(...one.meshes);
     else { group.add(one.group); made.push(one); }

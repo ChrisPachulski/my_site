@@ -15,6 +15,7 @@ import tkit
 from heads import ease, eye, lids
 from people import GRIP, IRON, WOOD, Person, held
 from polish import cloth as wear
+from polish.west import litter
 from sculpt import F32, blend, both, carve, curve, ell, mould, noise, path
 from tkit import block, cylinder, geo, join, move, place, tube, turn
 
@@ -147,10 +148,14 @@ def upright(p, side, goal, elbow, out=0.35):
 
 # -- the fold
 
-def keeper_pose(p):
+def keeper_pose(p, carries=False):
+    """carries: an egg in the crook of the left arm, the hand under it (polish/west/litter.py, hatched())"""
     p.pose.update({'spine': (3, 6, 0), 'chest': (2, 4, 0), 'head': (9, 6, 0), 'thigh.L': (-8, 0, 3), 'shin.L': (11, 0, 0), 'foot.L': (-3, 14, 0), 'foot.R': (0, -14, 0)})
     s = p.s
     upright(p, 'R', (-0.33 * s, 1.08 * s, 0.24 * s), (-0.36 * s, 1.10 * s, -0.06 * s))
+    if carries:
+        F.rests(p, 'L', (0.03, 1.055, 0.37), (0.0, -0.09, 0), [((0, -1, 0), (-0.80, 0.05, 0.60), 0.9), ((-1, 0, 0), (0.0, 1.0, 0.0), 0.8)], elbow=(0.36 * s, 1.02 * s, 0.10 * s))
+        return
     aim = [((0, -1, 0), (0.42, -0.10, 0.90), 0.9), ((-1, 0, 0), (0.1, -1, 0.1), 0.6)]
     F.both_ends(p, 'L', (((0.40 * s, 1.13 * s, 0.42 * s), (-0.01, -0.09, 0), aim), dict(elbow=(0.36 * s, 1.12 * s, 0.16 * s))), (((0.42 * s, 1.22 * s, 0.46 * s), (-0.01, -0.09, 0), aim), {}))
 
@@ -167,7 +172,7 @@ def shepherd():
 def goat():
     p = Person('goat-keeper', h=1.78)
     p.glows = 0.12                                                   # the glow of the crook's lamp (figures.js, shining()); its light on his face is west.py's
-    keeper_pose(p)
+    keeper_pose(p, True)
     P_.tail, brush = lambda *a: None, P_.tail                        # polish/folk.py's, put in place after the one above, hung a fox's brush on him
     P_.person(p, ('goat', dict(look=(4, -8))), {'L': 'flat', 'R': 'grip'}, 'long', 'green', girth=1.0, cape='brown', head_size=1.20, sleeves=1.6, hem=0.14, sash='ochre')
     P_.tail = brush
@@ -253,101 +258,7 @@ def pup(name, coat, size, rest):
     return r, poses[rest], poses['down'][rest]
 
 
-HIDES = {
-    'teal': None,
-    'red': [('#4a141a', '#40121c'), ('#b0403a', '#b43c3c'), ('#e09a60', '#d88a60'), ('#ecc880', '#d0a468')],
-    'gold': [('#4a3210', '#4a3010'), ('#b08530', '#b88430'), ('#e2c878', '#d8b464'), ('#f0dfae', '#e0c88c')],
-}
 LIMBS = {'neck0': 'spine', 'neck1': 'chest', 'wing.L': 'upperarm.L', 'wing-fore.L': 'forearm.L', 'wing-hand.L': 'hand.L', 'wing.R': 'upperarm.R', 'wing-fore.R': 'forearm.R', 'wing-hand.R': 'hand.R', 'tail1': 'tail', 'tail2': 'tail2'}      # figures.js moves a person's bones: these are given their names
-
-
-def hatchling(name, hide, size, pose, act):
-    """A young dragon that stretches: its wings are what figures.js takes for arms, its neck for a back."""
-    was = companions.HIDE
-    companions.HIDE, sculpt.LEVEL = HIDES[hide] or was, 0.165          # seven of them in a frame
-    r = companions.wyrmling(name, size)
-    companions.HIDE = was
-    name_ = lambda b: LIMBS.get(b, b)
-    r.bones = {name_(b): (parent and name_(parent), at) for b, (parent, at) in r.bones.items()}
-    r.parts = [(name_(b), m, g) for b, m, g in r.parts]
-    return r, {name_(b): v for b, v in pose.items()}, {name_(b): v for b, v in act.items()}
-
-
-SPREAD = dict(C.wing_pose(0.45, 30))
-FOLDED = dict(C.wing_pose(0.82, 8))
-
-
-def stretching():
-    return hatchling('hatch-stretch', 'teal', 0.34, {**C.D_STAND, **FOLDED, 'neck0': (-12, 0, 0), 'neck1': (-8, 0, 0), 'head': (18, 0, 0), 'tail1': (-6, 22, 0), 'tail2': (-4, 26, 0), 'tail3': (0, 26, 0)}, {**SPREAD, 'neck0': (-26, 0, 0), 'neck1': (-14, 0, 0)})
-
-
-def pouncing():
-    return hatchling('hatch-pounce', 'red', 0.32, {**C.wing_pose(0.55, 26), 'body': (13, 0, 0), 'neck0': (34, 10, 0), 'neck1': (16, 6, 0), 'neck2': (-8, 0, 0), 'head': (-26, 0, 0), 'fore.L': (-28, 0, 0), 'fore-low.L': (12, 0, 0), 'fore.R': (-20, 0, 0), 'hind.L': (-13, 0, 0), 'hind.R': (-13, 0, 0), 'tail0': (-22, 0, 0), 'tail1': (-14, -16, 0), 'tail2': (-6, -24, 0), 'tail3': (0, -26, 0)}, {**C.wing_pose(0.45, 40), 'neck0': (16, -8, 0), 'neck1': (6, 0, 0)})
-
-
-def another(name, of, size, pose, act, hide=None, shut=False, own=None):
-    """One more of the litter, who fetches no body: every part is of's, in a pose, a size and a hide of its own (figures.js, like.whole). own: what it has besides."""
-    was, sculpt.LEVEL = sculpt.LEVEL, 0.05
-    r = C.dragon(name, size)
-    sculpt.LEVEL = was
-    r.parts = []
-    own(r, size)
-    name_ = lambda b: LIMBS.get(b, b)
-    r.bones = {name_(b): (parent and name_(parent), at) for b, (parent, at) in r.bones.items()}
-    r.parts = [(name_(b), m, g) for b, m, g in r.parts]
-    theirs = (HIDES['red'] if of == 'hatch-pounce' else companions.HIDE)[1][0]
-    ramp = HIDES[hide] if hide else HIDES['red'] if of == 'hatch-pounce' else companions.HIDE
-    like = {'whole': of, 'dye': [[theirs, [list(c) for c in ramp]]] if hide else [], **({'shut': [list(c) for c in ramp[:3]], 'less': ['upperarm', 'forearm', 'hand']} if shut else {})}      # asleep, and without of's wings
-    return r, {name_(b): v for b, v in pose.items()}, {name_(b): v for b, v in act.items()}, like
-
-
-def collar(r, s):
-    """A cord round the neck, and on it a flat bronze disc with a hole through its middle: a tag, as on a hound."""
-    a, b = np.array([0, 1.02, 0.645]) * s, np.array([0, 0.24, 0.13])
-    up = b / np.linalg.norm(b)
-    across, front = np.array([1.0, 0, 0]), np.array([0, -up[2], up[1]])
-    ring = [tuple(a + s * 0.128 * (math.sin(t) * across + math.cos(t) * front)) for t in np.linspace(0, 2 * math.pi, 15)]
-    r.add('neck1', 'stone-cloth-red', P_.shell(tube(ring, 0.020 * s, 5), [('#4a141a', '#5a1a24'), ('#a03028', '#b04038')], 'weave', 1.0))
-    disc = tkit.loft([[(q * math.cos(t), q * math.sin(t) - 0.036, z) for q, z in ((0.040, -0.004), (0.040, 0.004), (0.013, 0.004), (0.013, -0.004))] for t in np.linspace(0, 2 * math.pi, 11)[:-1]], loop=True)
-    M = np.eye(4)
-    M[:3, :3] *= s * 1.15
-    M[:3, 3] = a + s * 0.150 * front
-    r.add('neck1', 'stone-gold', P_.shell(disc, P_.GOLD, 'metal', 1.0).xf(M))
-
-
-def bowl(r, s):
-    """The keeper's bowl of milk, on the ground before it: laid by the body, which keeps still while it drinks."""
-    collar(r, s)
-    M = np.linalg.inv(np.array(r.matrices(DRINKS)['body'])) @ np.array(tkit.shift(0, 0.004, 1.30 * s))
-    size = np.diag([1.25, 1.15, 1.25, 1.0])
-    r.add('body', 'stone-clay', P_.shell(F.bowl(), F.CLAY, 'plain', 1.1).xf(M @ size))
-    r.add('body', 'stone-fur-white', P_.shell(cylinder(0.104, 0.004, (0, 0.072, 0), 13, 0), [('#d8d0c0', '#b8b4c8'), ('#f4eee0', '#e4e0f0')], 'wet', 0.9).xf(M @ size))
-
-
-def flat_wings(r, s):
-    companions.wings_on_back(r, HIDES['red'])
-
-
-def curled():
-    """Asleep like a cat: the legs under it, neck and tail brought round on its left till the nose is on the tail."""
-    r = C.dragon('curled', 1.0)
-    pose = {}
-    for side in 'LR':
-        pose.update({'fore.' + side: (42, 0, 0), 'fore-low.' + side: (-128, 0, 0), 'fore-paw.' + side: (86, 0, 0), 'hind.' + side: (-58, 0, 0), 'hind-low.' + side: (136, 0, 0), 'hind-paw.' + side: (-78, 0, 0)})
-    pose.update(companions.laid(r, ['neck0', 'neck1', 'neck2', 'neck3', 'head'], [40, 92, 138, 168, 186], [0.60, 0.52, 0.49, 0.50, 0.44], (0, 1.40, 1.26)))
-    pose.update(companions.laid(r, ['tail0', 'tail1', 'tail2', 'tail3'], [126, 72, 18, -16], [0.48, 0.44, 0.43, 0.43], (0, 0.24, -2.1)))
-    x, y, z = pose['neck0']
-    return pose, {'neck0': (x - 2, y, z)}                              # a breath
-
-
-# At a bowl put down for it, one forefoot before the other.
-DRINKS = {**companions.shut_wings(), 'body': (4, 0, 0), 'neck0': (78, 0, 0), 'neck1': (6, 0, 0), 'neck2': (0, 0, 0), 'head': (-52, 0, 0), 'fore.L': (-16, 0, 0), 'fore-low.L': (8, 0, 0), 'fore.R': (14, 0, 0), 'hind.L': (12, 0, 0), 'hind.R': (-10, 0, 0), 'tail0': (6, 14, 0), 'tail1': (8, 20, 0), 'tail2': (0, 24, 0), 'tail3': (0, 24, 0)}
-SITS = {**companions.shut_wings(), 'body': (-34, 0, 0), 'neck0': (10, 0, 0), 'neck1': (4, 0, 0), 'neck2': (10, 0, 0), 'head': (22, 24, 10), 'fore.L': (34, 0, 0), 'fore.R': (34, 0, 0), 'hind.L': (-28, 0, 0), 'hind-low.L': (74, 0, 0), 'hind-paw.L': (-12, 0, 0), 'hind.R': (-28, 0, 0), 'hind-low.R': (74, 0, 0), 'hind-paw.R': (-12, 0, 0), 'tail0': (30, 0, 0), 'tail1': (8, 30, 0), 'tail2': (0, 36, 0), 'tail3': (0, 36, 0)}
-LITTER = {                                                            # {figure: (whose body, size, pose, act, hide, eyes shut, what it has, how low)}
-    'hatch-asleep': ('hatch-pounce', 0.38, *curled(), None, True, flat_wings, 0.350),
-    'hatch-gold': ('hatch-stretch', 0.35, SITS, {'head': (26, -30, -8), 'neck0': (6, -12, 0)}, 'gold', False, collar, 0.085),
-    'hatch-drink': ('hatch-pounce', 0.36, DRINKS, {'neck0': (72, 0, 0), 'head': (-44, 0, 0)}, None, False, bowl, 0.0),
-}
 
 
 # -- the wall
@@ -536,19 +447,23 @@ def cast(layer, at, only=None):
         x, z, yaw, *more = at[id_]
         p = make(*more)
         out[p.rig.name] = (p.rig, place(x, 0, z, yaw), p.pose, p.lift, {'act': p.act, **({'glows': p.glows} if hasattr(p, 'glows') else {})})
-    beasts = {'day': {'ewe-graze': lambda: ewe('ewe-graze', True), 'ewe-stand': lambda: ewe('ewe-stand', False)}, 'night': {'hatch-stretch': stretching, 'hatch-pounce': pouncing}}[layer]
+    beasts = {'day': {'ewe-graze': lambda: ewe('ewe-graze', True), 'ewe-stand': lambda: ewe('ewe-stand', False)}}.get(layer, {})
     for name, make in beasts.items():
         if only and name not in only:
             continue
         r, pose, act = make()
         x, z, yaw, *more = at[name]
         out[name] = (r, place(x, 0, z, yaw), pose, more[0] if more else 0.0, {'act': act, 'calm': 0.45})
-    for name, (of, size, pose, act, hide, shut, own, low) in LITTER.items() if layer == 'night' else ():
+    for who in litter.WHO if layer == 'night' else ():
+        name = 'hatch-' + who
         if only and name not in only:
             continue
-        r, pose, act, like = another(name, of, size, pose, act, hide, shut, own)
+        r, pose, act, low, calm, more = litter.brood(name)
+        named = lambda b: LIMBS.get(b, b)                              # noqa: E731
+        r.bones = {named(b): (parent and named(parent), at_) for b, (parent, at_) in r.bones.items()}
+        r.parts = [(named(b), m, g) for b, m, g in r.parts]
         x, z, yaw = at[name]
-        out[name] = (r, place(x, 0, z, yaw), pose, -low * size, {'act': act, 'calm': 0.0 if shut else 0.45, 'like': like})
+        out[name] = (r, place(x, 0, z, yaw), {named(b): v for b, v in pose.items()}, -low, {'act': {named(b): v for b, v in act.items()}, 'calm': calm, **more})
     if layer == 'day':
         sculpt.LEVEL = 0.27
         for name, coat, size, rest in (('pup-red', 'dachshund-2', 0.86, 'lie'), ('pup-black', 'dachshund-1', 0.82, 'sit')):
