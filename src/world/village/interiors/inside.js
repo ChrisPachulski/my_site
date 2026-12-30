@@ -151,6 +151,10 @@ async function read(THREE, path) {
 
 export async function openRoom(ctx, { plan, mode, maps, state }) {
   const { THREE, renderer } = ctx;
+  // The pictures a room draws for itself, its papers and lettering: given back with it. One that hangs on nothing when the room goes (a slip's other faces) is known here alone.
+  const drawn = [];
+  const own = (texture) => { drawn.push(texture); return texture; };
+  const rig = Object.create(ctx.rig, { canvasTex: { value: (...a) => own(ctx.rig.canvasTex(...a)) } });
   const coming = read(THREE, 'world/village/interiors/' + plan.id + '-' + mode + '.room');
   coming.catch(() => {});                                              // it is waited for below; till then a failure is nobody's
   const { make, LOOK } = await ROOMS[plan.id]();
@@ -178,7 +182,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
     parts[name] = m;
     group.add(m);
   }
-  const room = make(ctx, { plan, mode, set, parts, uniforms, group, spots: got.spots, state });
+  const room = make({ ...ctx, rig }, { plan, mode, set, parts, uniforms, group, spots: got.spots, state, own });
   // A leaf of the door as the town's file has it, in the room's paints and lit as it lies when open: by the fire across the room, and a little by the door.
   const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': plan.door.leaf ?? 'bronze', 'stone-gold': 'bronze', 'stone-wood-red': 'walnut', 'stone-wood-worn': 'deal', 'stone-paint-green': 'domus-green', 'lit-window': 'shade', 'stone-dark': 'soot' };
   // turned: how far round it stands open, and which way; hinge: where it turns.
@@ -258,6 +262,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
       group.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== material) o.material.dispose(); });
       material.dispose();
       got.map.dispose();
+      for (const t of drawn) t.dispose();
       set.photos?.dispose(uniforms);
     },
   };

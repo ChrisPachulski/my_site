@@ -283,6 +283,23 @@ async function run(browser, mode) {
   const met = (await probe()).companion.met;
   check('the three keepers count as met', met.length === 3, met.join(' '));
 
+  // How many textures the card holds with a house open, which draws pictures of its own; and which they are, by whose. Asked again after the switch there and back.
+  const house = INTERIORS.find((r) => r.id === 'counting-house');
+  const held = async () => {
+    await put(house.door.front + house.door.out[0] * 2, house.door.mid, [house.door.front - house.door.out[0] * 3, house.door.mid]);
+    const open = await until((id) => { const all = window.__village.probe().interiors; return all[id].state === 'open' && Object.values(all).every((r) => r.state !== 'coming'); }, house.id, 90000);
+    await page.waitForTimeout(1500);
+    return page.evaluate((opened) => {
+      const { scene, renderer } = window.__world.inspect();
+      const now = new Map();
+      scene.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const set of [m, m.uniforms, ...Object.values(m.userData ?? {})]) if (set && typeof set === 'object') for (const v of Object.values(set)) for (const t of [v?.isTexture ? v : v?.value].flat()) if (t?.isTexture && !now.has(t)) { let of = o; for (let q = o; q; q = q.parent) if (/^inside-/.test(q.name) || !of.name) of = q; now.set(t, of.name || m.name || 'nameless'); } });
+      const left = [...(window.__held ?? [])].filter(([t]) => !now.has(t) && renderer.properties.get(t).__webglTexture).map(([, name]) => name);
+      window.__held = now;
+      return { opened, count: renderer.info.memory.textures, left };
+    }, open);
+  };
+  const before = await held();
+
   // A register switch outdoors, and back.
   await put(6, 45, [20, 60]);
   await page.waitForTimeout(400);
@@ -295,7 +312,10 @@ async function run(browser, mode) {
     const v = await probe();
     check('switched to ' + next + ' outdoors, the visitor stays put', swapped && now.level === 'town' && Math.hypot(now.x - was.x, now.z - was.z) < 0.01 && Math.abs(now.yaw - was.yaw) < 0.35 && v.seen, 'at ' + f2(now.x) + ', ' + f2(now.z) + (swapped ? '' : ', not built in 90 s') + (v.seen ? '' : ', the town not drawn') + ', turned ' + f2(Math.abs(now.yaw - was.yaw)));
     check('  the companion is where it was told to stay', v.companion.mode === 'sit' && Math.hypot(v.companion.x - told.x, v.companion.z - told.z) < 0.01, v.figures.find((f) => f.id === 'companion')?.kind);
+    await page.waitForTimeout(12000);                                  // the register left is kept for 10 s after the switch was last reached for (engine.js HOLD_MS), and only then given up
   }
+  const after = await held();
+  check('the switch there and back leaves no texture behind', before.opened && after.opened && after.left.length === 0 && after.count <= before.count, before.count + ' before, ' + after.count + ' after' + (after.left.length ? ', left of ' + [...new Set(after.left)].join(' ') : '') + (before.opened && after.opened ? '' : ', the house did not open'));
 
   // Back in by keys, and up the stair.
   await put(0, 36, [0, 10], 1.6);

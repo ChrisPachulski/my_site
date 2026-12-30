@@ -124,7 +124,7 @@ const [LOW, HIGH] = [1.50, 2.86];
 const PITCH = 0.0405;
 const RUN = 9.5;                                                      // seconds a loan takes
 
-export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state }) {
+export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, state, own }) {
   set.photos.grained(parts);
   const { THREE, rig } = ctx;
   const day = mode === 'day';
@@ -172,7 +172,7 @@ void main() {
   bead.frustumCulled = false;
   bead.renderOrder = -10.85;
   // Their light on the board behind: amber over the line the years draw, green under it.
-  const curve = new THREE.DataTexture(new Uint8Array(LOAN.years.flatMap((y) => [Math.round((255 * y.off) / (y.off + y.interest)), 0, 0, 255])), YEARS, 1);
+  const curve = own(new THREE.DataTexture(new Uint8Array(LOAN.years.flatMap((y) => [Math.round((255 * y.off) / (y.off + y.interest)), 0, 0, 255])), YEARS, 1));
   curve.magFilter = curve.minFilter = THREE.LinearFilter;
   curve.needsUpdate = true;
   const wash = new THREE.Mesh(new THREE.PlaneGeometry(2 * HALF + 0.16, HIGH - LOW + 0.08), new THREE.ShaderMaterial({
