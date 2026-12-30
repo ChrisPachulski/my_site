@@ -21,7 +21,7 @@ def cushion(kind):
     """A cushion 0.42 across, sat in: 0 square, buttoned in its middle, 1 round with a pleated side. (cloth, cord)."""
     n = 36
     rows = []
-    for t in np.linspace(0.02, 0.98, 11):
+    for t in (0.0, 0.012, 0.06, 0.16, 0.28, 0.40, 0.52, 0.64, 0.76, 0.88, 0.98):      # closed on top, under its button; open where it lies on the stone
         a = math.pi * t
         row = []
         for j in range(n):
