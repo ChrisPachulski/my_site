@@ -385,7 +385,7 @@ async function build(ctx, world) {
     const stood = new THREE.Group();
     stood.name = 'village-' + d.id;
     const smooth = ctx.renderer.getContextAttributes().antialias;
-    const materials = Object.fromEntries(['wall', 'floor', 'stone', 'cards', 'soft'].map((sort) => [sort, villageMaterial(ctx, mode, mine, { sort, smooth })]));
+    const materials = Object.fromEntries(['wall', 'floor', 'land', 'stone', 'cards', 'soft'].map((sort) => [sort, villageMaterial(ctx, mode, mine, { sort, smooth })]));
     return { id: d.id, d, own, uniforms: mine, materials, stood, lit: [], figures: [], people: [], depth: null };
   }
   const home = district(FORECOURT, lights);

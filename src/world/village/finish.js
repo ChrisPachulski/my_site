@@ -1588,12 +1588,10 @@ export const SURFACE = `
     k *= 1.0 + 0.95 * knot - 0.30 * smoothstep(0.09, 0.20, knot);
     float tended = under ? 0.0 : smoothstep(8.5, 3.0, length((vec2(abs(q.x), q.z) - vec2(20.0, 28.2)) * vec2(0.80, 1.25)) + 2.6 * (b - 0.5) + 1.2 * (a - 0.5));      ${'' /* the beds round the two olives by the porch are watered: dark earth, and grass that is green in summer */}
     k *= mix(vec3(1.0), vec3(0.66, 0.60, 0.52), 0.75 * tended);
-    vec2 lean_ = q.xz + 0.16 * vec2(mound_, vlN2(q.zx * 9.0 + 4.0)); float hair_ = vlN2(vec2(lean_.x * 0.8 + lean_.y * 0.6, 0.8 * lean_.y - 0.6 * lean_.x) * vec2(88.0, 41.0));
-    float rise_ = 0.0; if (!under && px < 0.030) { vec2 lee_ = q.xz + 0.045 * normalize(vlSunDir.xz); rise_ = (tuss - 0.6 * vlN2(lee_ * vec2(7.0, 9.0)) - 0.4 * vlN2(lee_ * vec2(29.0, 23.0))) * (1.0 - 0.75 * path) * (1.0 - smoothstep(0.010, 0.030, px)); }      ${'' /* lit on the side of each tuft and clod that the sun is on, dark in its lee */}
+    vec2 lean_ = q.xz + 0.16 * vec2(mound_, clod); float hair_ = vlN2(vec2(lean_.x * 0.8 + lean_.y * 0.6, 0.8 * lean_.y - 0.6 * lean_.x) * vec2(88.0, 41.0));
     float sward = 0.21 * tended + a + 0.9 * knot + 0.46 * (b - 0.5) + 0.35 * clod + 0.55 * (tuss - 0.5) * wide - 0.55 * path + (under ? 0.0 : 0.035 - 0.30 * way);
     float grass = smoothstep(0.46, 0.58, sward);
     if (!under) { float thick_ = smoothstep(0.30, 0.78, sward); float tuft2 = 0.62 * tuss + 0.38 * hair_; grass = mix(smoothstep(0.38, 0.70, sward), smoothstep(0.80 - 0.62 * thick_, 0.94 - 0.62 * thick_, tuft2) * smoothstep(0.02, 0.12, thick_), wide); }      ${'' /* tufts, more of them or fewer: it has no edge anywhere */}
-    k *= 1.0 + clamp(1.1 * rise_, -0.32, 0.32);
     #ifdef VL_DAY
     if (under) grass *= 0.30 + 0.50 * smoothstep(0.55, 0.70, a);          ${'' /* between the slabs mostly sand, as in the joints cut in them: green ones and brown ones were two pavings */}
     #endif
@@ -1625,7 +1623,7 @@ export const SURFACE = `
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.34))), 0.35), in_ * show);
       }
     }
-    hgt = 0.02 * b + (under ? 0.0 : 0.012 * grass * (0.4 + hair_) * fine);
+    hgt = 0.02 * b + (under ? 0.0 : 0.012 * grass * (0.4 + hair_) * fine + 0.022 * tuss * (1.0 - 0.75 * path));      ${'' /* each tuft and clod has a side to the sun and one in its lee by this, for no look at the noise more */}
     #ifdef VL_DAY
     if (under) k = mix(vec3(0.16, 0.19, 0.27) * (0.8 + 0.5 * b), vec3(1.10, 1.18, 1.22), smoothstep(0.012, 0.040, px));      ${'' /* far off, what shows of it between two slabs is thinner than a pixel: dark, it drew them in dots */}
     #else
@@ -1945,7 +1943,8 @@ export const SURFACE = `
 // One program with every finish in it is so long that a card is slow at any of it: each of a surface's programs has only the finishes it is for, and
 // a sort of thing is a material (material.js) and a draw call of its own. What stands is most of the town: walls, roofs, timber, cloth.
 const SORTS = {
-  floor: ['slab', 'paving', 'inlay', 'basalt', 'earth', 'hill'],
+  floor: ['slab', 'paving', 'inlay', 'basalt', 'earth'],
+  land: ['hill'],
   stone: ['marble', 'stone', 'water', 'window', 'bronze', 'brass', 'counter', 'seal', 'glaze', 'glass', 'phial', 'fruit', 'cap'],
   cards: ['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'],
   soft: ['blaze', 'mote', 'fall', 'spray', 'splash'],
