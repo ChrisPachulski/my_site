@@ -15,13 +15,13 @@ import numpy as np                                          # noqa: E402
 from mathutils import Vector                                # noqa: E402
 from mathutils.bvhtree import BVHTree                       # noqa: E402
 from dachshunds import DogRig                               # noqa: E402
-from dog_body import DOGS, ease, load, normals, tree, unit, volume      # noqa: E402
+from dog_body import DOGS, SIZE, ease, load, stood, tree, unit      # noqa: E402
 from dog_move import rigid                                  # noqa: E402
 
 N_ = 1024
 GRAIN = 0.00004                                             # metres a step of a corner's place
 FULL = 0.020                                                # metres of hair at a full blue in the comb map
-STRAPS = {'poppy': '#323a4a', 'ruby': '#6e1a18', 'moose': '#1a5e6a'}
+STRAPS = {'poppy': '#323a4a', 'ruby': '#4c1615', 'moose': '#17454c'}
 # The way the hair lies and how long it is, in metres, by bone, in the frame it stands in (left side; the right is its mirror).
 COMB = {
     'body': ((0.0, -0.45, -1.0), 0.0082), 'chest': ((0.0, -0.40, -1.0), 0.0086), 'neck': ((0.0, -0.80, -0.60), 0.0095), 'head': ((0.25, -0.15, -1.0), 0.0050), 'ear': ((0.0, -1.0, -0.12), 0.0070),
@@ -64,8 +64,13 @@ def main(name, moved, source, out, maps=None):
     a, T = parts['skin']
     order = [b[0] for b in ex['bones']]
     rig = DogRig(name)
+    big = (DOGS[name]['litres'] / SIZE) ** (1 / 3)          # all of it at the size dog_body.py works at, and grown as it is written
     for b, up, head in ex['bones']:
-        rig.bone(b, order[up] if up >= 0 else None, head)
+        rig.bone(b, order[up] if up >= 0 else None, [v / big for v in head])
+    for x, _ in parts.values():
+        for k in ('POSITION', '_SIT', '_LIE'):
+            x[k] = x[k] / big
+    ex['eyes'] = [{**e, 'at': [v / big for v in e['at']], 'r': e['r'] / big} for e in ex['eyes']]
     V, NV, uv, J, W = a['POSITION'], a['NORMAL'], a['TEXCOORD_0'], a['JOINTS_0'], a['WEIGHTS_0'] / 255
     n = len(V)
     root = [b.split('~')[0].split('.')[0] for b in order]
@@ -131,9 +136,7 @@ def main(name, moved, source, out, maps=None):
 
     # the source's own colours, from the nearest spot of it; under the strap, what is round it
     SV, ST, suv, px = load(source)
-    k = (DOGS[name]['litres'] / 1000 / volume(SV, ST)) ** (1 / 3)
-    SV = SV * k
-    SV[:, 1] -= SV[:, 1].min(); SV[:, 0] -= (SV[:, 0].min() + SV[:, 0].max()) / 2
+    SV, _ = stood(SV, ST)
     bvh, h = tree(SV, ST), px.shape[0]
     col = np.zeros((len(P), 3))
     for i, p in enumerate(P):
@@ -145,11 +148,11 @@ def main(name, moved, source, out, maps=None):
         b1, b2 = (ff * re - ef * rf) / z, (ee * rf - ef * re) / z
         s = suv[t, 0] * (1 - b1 - b2) + suv[t, 1] * b1 + suv[t, 2] * b2
         col[i] = px[min(h - 1, max(0, int(s[1] * h))), min(h - 1, max(0, int(s[0] * h)))]
-    ring, up = np.array(ex['collar']['at']), np.array(ex['collar']['way'])
+    ring, up = np.array(ex['collar']['at']) / big, np.array(ex['collar']['way'])
     band = (np.abs((P - ring) @ up) < DOGS[name]['strap_wide'] * 1.15) & (np.linalg.norm(P - ring, axis=1) < 0.08)
-    lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)      # noqa: E731
-    back = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)      # noqa: E731
-    col = lin(col) * DOGS[name].get('dim', 0.55)            # the town's sun is as strong as the one the source was lit by
+    lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)                         # noqa: E731
+    back = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)  # noqa: E731
+    col = lin(col) * DOGS[name].get('dim', 0.55)                                                            # the town's sun is as strong as the one the source was lit by
     grey = (col @ [0.3, 0.6, 0.1])[:, None]
     col = back(grey + (col - grey) * 0.80)
     colour = np.zeros((N_, N_, 3)); colour[on] = col
@@ -165,6 +168,8 @@ def main(name, moved, source, out, maps=None):
         to = hole & (m > 0.5)
         colour[to] = sums[to] / m[to][:, None]
         hole &= ~to
+    rim = (ease(0.0135, 0.0100, at(at_eye)) * at(part('head')))[:, None]
+    colour[on] = colour[on] * (1 - rim) + np.array([0.10, 0.065, 0.05]) * rim      # the lids' edge is dark on all three, whatever was painted there
     furry = ease(0.0006, 0.0030, at(long))[:, None]
     colour[on] = colour[on] * (1 + 0.045 * np.clip(lock, -2, 2)[:, None] * furry)
     comb = np.zeros((N_, N_, 3))
@@ -216,7 +221,11 @@ def main(name, moved, source, out, maps=None):
         m, o = len(p), {}
         for k in ('_SIT', '_LIE'):
             R, t = rigid(V[skull], V[skull] + a[k][skull])
-            o[k], o[k + 'N'] = p @ R.T + t - p, nn @ R.T
+            shut = math.radians(ex['poses'][k[1:].lower()].get('lids', (0, 0, 0))[0]) if bone == 'lids' else 0.0
+            c_, s_, pin = math.cos(shut), math.sin(shut), np.array(rig.bones['lids'][1])
+            S = np.array([[1, 0, 0], [0, c_, -s_], [0, s_, c_]])      # its own turn comes after what it is moved by here: so that is told as it is before the turn
+            on_ = (p - pin) @ S.T + pin
+            o[k], o[k + 'N'] = (on_ @ R.T + t - pin) @ S + pin - p, nn @ S.T @ R.T @ S
         j = np.zeros((m, 4), dtype=int); j[:, 0] = order.index(bone)
         return {'p': p, 'n': nn, 'j': j, 'w': np.tile([255, 0, 0, 0], (m, 1)), 'way': np.tile([0, -1.0, 0.2], (m, 1)), **o, **more}
     for e in ex['eyes']:
@@ -234,7 +243,7 @@ def main(name, moved, source, out, maps=None):
         if 'lids' in parts:
             continue
         # a lid until the modelled ones come: a shell about the ball that hides under the brow and comes down over it
-        brow = np.linalg.norm(V - (mid + unit(look * 0.62 + np.array([0, 0.78, 0])) * r * 1.35), axis=1).argmin()
+        brow = np.linalg.norm(V - (mid + look * r * 0.8 + np.array([0, 0.019, -0.004])), axis=1).argmin()
         aa, bb = np.radians(np.linspace(18, 162, 13)), np.radians(np.linspace(62, 172, 9))
         p = np.array([[math.cos(x), math.sin(x) * math.sin(y), math.sin(x) * math.cos(y)] for y in bb for x in aa])
         i = lambda y, x: y * 13 + x      # noqa: E731
@@ -270,7 +279,7 @@ def main(name, moved, source, out, maps=None):
                 got[i] += 0.0 if hit else 0.45 if d[1] < 0 and o[1] / max(-d[1], 1e-6) < 0.25 else 1.0
         return got / len(ray)
     ps = ex['poses']
-    ao = {'n': light(ps['stand'], 0, None), '_SITN': light(ps['sit'], ps['down']['sit'], '_SIT'), '_LIEN': light(ps['lie'], ps['down']['lie'], '_LIE')}
+    ao = {'n': light(ps['stand'], 0, None), '_SITN': light(ps['sit'], ps['down']['sit'] / big, '_SIT'), '_LIEN': light(ps['lie'], ps['down']['lie'] / big, '_LIE')}
 
     # ribbons of a few hairs where the outline is seen against something else
     f = V[T]
@@ -309,7 +318,7 @@ def main(name, moved, source, out, maps=None):
         n = len(m['p'])
         four = lambda x, w: np.concatenate([x, np.broadcast_to(np.asarray(w, dtype=float).reshape(-1, 1), (n, 1))], axis=1)      # noqa: E731
         i8 = lambda x: np.round(np.clip(x, -1, 1) * 127).astype(np.int8)      # noqa: E731
-        i16 = lambda x: four(np.round(x / GRAIN), 0).astype(np.int16)      # noqa: E731
+        i16 = lambda x: four(np.round(x * big / GRAIN), 0).astype(np.int16)      # noqa: E731
         attr = {
             'POSITION': put(i16(m['p']), 'VEC4', 5122), 'NORMAL': put(i8(four(m['n'], ao['n'])), 'VEC4', 5120, norm=True),
             'TEXCOORD_0': put(np.round(np.clip(m['uv'], 0, 1) * 65535).astype(np.uint16), 'VEC2', 5123, norm=True),

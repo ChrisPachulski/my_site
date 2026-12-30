@@ -27,9 +27,18 @@ def ease(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-# What a dog's own source needs told, in metres of the finished skin. strap: whether a face's colour (0 to 1) is the collar's. eye: half the opening's width and height.
+# All is worked out at Poppy's size, and grown to the dog's own at the end.
+SIZE = 5.0
+
+
+# What a dog's own source needs told, in metres at that size. strap: whether a face's colour (0 to 1) is the collar's. eye: half the opening's width and height.
 DOGS = {
     'poppy': {'strap': lambda c: (c[:, 2] > c[:, 0] * 1.02) & (c[:, 2] > 0.22), 'eye': (0.0082, 0.0066, 0.0102), 'strap_wide': 0.0088, 'litres': 5.0},
+    # eye_at: where one is from the nose's tip, for whom no dark spot tells it. belly: a lump to take off: how far either side, from and to along the body, and up to what height
+    'ruby': {'strap': lambda c: (c[:, 0] > c[:, 1] * 1.7) & (c[:, 2] > c[:, 1] * 0.95) & (c[:, 0] > 0.22), 'eye': (0.0082, 0.0066, 0.0102), 'eye_at': (0.0248, 0.0311, -0.0596),
+             'strap_wide': 0.0110, 'litres': 6.8, 'under_wide': 0.0175, 'dim': 0.80, 'belly': (0.020, -0.128, -0.030, 0.112)},
+    'moose': {'strap': lambda c: (c[:, 2] > c[:, 0] * 1.15) & (c[:, 1] > c[:, 0] * 1.05), 'eye': (0.0080, 0.0062, 0.0100), 'eye_at': (0.0246, 0.0314, -0.0602),
+              'strap_wide': 0.0080, 'litres': 8.2, 'dim': 0.72, 'belly': (0.026, -0.155, -0.036, 0.118)},
 }
 
 
@@ -237,6 +246,121 @@ def socketed(V, T, bvh, at, look, wide, high):
     if (f[:first] @ look).sum() < 0:
         more = more[:, ::-1]
     return V, np.concatenate([T, more])
+
+
+# -- welds: where the source has grown together what only touched, an ear and the cheek under it, there is a ring in the skin
+
+def rings_of(V, T, root):
+    """Closed ways from root that cut no piece out of the skin, two for each ring in it."""
+    E = edges(T)
+    l = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1)
+    near = [[] for _ in V]
+    for k, ((i, j), c) in enumerate(zip(E.tolist(), l.tolist())):
+        near[i].append((j, c, k)); near[j].append((i, c, k))
+    best, come, heap = {root: 0.0}, {root: (None, None)}, [(0.0, root)]
+    while heap:
+        d, i = heapq.heappop(heap)
+        if d > best[i]:
+            continue
+        for j, c, k in near[i]:
+            if d + c < best.get(j, 9.0):
+                best[j], come[j] = d + c, (i, k)
+                heapq.heappush(heap, (d + c, j))
+    used = {k for _, k in come.values() if k is not None}
+    number = {e: k for k, e in enumerate(map(tuple, E.tolist()))}
+    faces = {}
+    for f, t in enumerate(T.tolist()):
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            faces.setdefault(number[(min(a, b), max(a, b))], []).append(f)
+    top = list(range(len(T)))
+
+    def head(a):
+        while top[a] != a:
+            top[a] = top[top[a]]
+            a = top[a]
+        return a
+    out = []
+    for k in sorted((k for k in faces if k not in used), key=lambda k: -(best[E[k, 0]] + best[E[k, 1]] + l[k])):      # the longest go into the other tree first
+        a, b = head(faces[k][0]), head(faces[k][-1])
+        if a != b:
+            top[a] = b
+            continue
+        way_ = []
+        for i in E[k].tolist():
+            p = [i]
+            while come[p[-1]][0] is not None:
+                p.append(come[p[-1]][0])
+            way_.append(p[::-1])
+        a, b = way_
+        n = 0
+        while n + 1 < min(len(a), len(b)) and a[n + 1] == b[n + 1]:
+            n += 1
+        loop = a[n:] + b[n + 1:][::-1]
+        out.append((float(np.linalg.norm(V[loop] - V[np.roll(loop, -1)], axis=1).sum()), loop))
+    return sorted(out, key=lambda o: o[0])
+
+
+def unwelded(V, T):
+    """The rings cut through where they are thinnest, and both ends closed."""
+    while True:
+        E = edges(T)
+        g = 1 - (len(np.unique(T)) - len(E) + len(T)) // 2
+        if g <= 0:
+            return V, T
+        bvh = tree(V, T)
+
+        def solid(loop):
+            """Whether the middle of a way round is in the flesh: then it goes round a weld, and not round the gap beside it."""
+            p = Vector(V[loop].mean(axis=0))
+            n = 0
+            for d in ((0.31, 0.92, 0.23), (-0.62, 0.17, 0.77), (0.12, -0.33, -0.94)):
+                d, o, hits = Vector(d).normalized(), p.copy(), 0
+                while hits < 40:
+                    h = bvh.ray_cast(o, d)
+                    if h[0] is None:
+                        break
+                    hits, o = hits + 1, h[0] + d * 1e-6
+                n += hits % 2
+            return n >= 2
+        found, seeds = {}, [int(V[:, 1].argmax())]
+        for turn in range(4):
+            more = []
+            for s in seeds:
+                for l, loop in rings_of(V, T, s):
+                    found[frozenset(loop)] = (l, loop)
+                    more.append((l, loop))
+            pick = sorted(more, key=lambda o: o[0])[:6]
+            seeds = sorted({v for _, loop in pick for v in loop[::max(1, len(loop) // 5)]})[:26]
+        welds = sorted((o for o in found.values() if solid(o[1])), key=lambda o: o[0])
+        l, loop = welds[0]
+        print('WELD %.0f mm round, at %s; %d rings' % (l * 1000, V[loop].mean(axis=0).round(3), g))
+        # cut: the faces to its left keep its corners, those to its right get their own
+        after = dict(zip(loop, loop[1:] + loop[:1]))
+        at = {}
+        for f, t in enumerate(T.tolist()):
+            for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                at[(a, b)] = f
+        wall = {(a, b) for a, b in after.items()} | {(b, a) for a, b in after.items()}
+        ring = set(loop)
+        right, st = set(), [at[(b, a)] for a, b in after.items()]
+        while st:
+            f = st.pop()
+            if f in right:
+                continue
+            right.add(f)
+            t = T[f].tolist()
+            for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                if (a, b) not in wall and (a in ring or b in ring):
+                    st.append(at[(b, a)])
+        twin = {v: len(V) + i for i, v in enumerate(loop)}
+        V = np.concatenate([V, V[loop]])
+        T = T.copy()
+        for f in right:
+            T[f] = [twin.get(v, v) for v in T[f].tolist()]
+        mid = V[loop].mean(axis=0)
+        V = np.concatenate([V, [mid, mid]])
+        m1, m2 = len(V) - 2, len(V) - 1
+        T = np.concatenate([T, [(b, a, m1) for a, b in after.items()], [(twin[a], twin[b], m2) for a, b in after.items()]])
 
 
 # -- the sheet
@@ -601,17 +725,34 @@ def put_glb(path, nodes, extras):
         f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(head) + len(blob)) + struct.pack('<II', len(head), 0x4E4F534A) + head + struct.pack('<II', len(blob), 0x004E4942) + blob)
 
 
-def main(name, source, litres, out):
-    own = DOGS[name]
-    V, T, uv, px = load(source)
-    k = (litres / 1000 / volume(V, T)) ** (1 / 3)
+def stood(V, T):
+    """A source at SIZE litres, in the middle and on all four feet. Gives (corners, how much it was scaled)."""
+    k = (SIZE / 1000 / volume(V, T)) ** (1 / 3)
     V = V * k
     V[:, 1] -= V[:, 1].min()
     V[:, 0] -= (V[:, 0].min() + V[:, 0].max()) / 2
+    toes = [V[(V[:, 2] > 0) == front] for front in (True, False)]
+    toes = [f[f[:, 1].argmin()] for f in toes]
+    lean = math.atan2(toes[0][1] - toes[1][1], toes[0][2] - toes[1][2])
+    if abs(lean) > 0.012:
+        c, s = math.cos(lean), math.sin(lean)
+        V = V @ np.array([[1, 0, 0], [0, c, s], [0, -s, c]])
+        V[:, 1] -= V[:, 1].min()
+        print('LEVELLED by %.1f degrees' % math.degrees(lean))
+    return V, k
+
+
+def main(name, source, litres, out):
+    own = DOGS[name]
+    V, T, uv, px = load(source)
+    big = (litres / SIZE) ** (1 / 3)
+    V, k = stood(V, T)
     print('SIZE %.3f m long, %.3f high, %.3f wide, scale %.4f, %.2f litres' % (np.ptp(V[:, 2]), np.ptp(V[:, 1]), np.ptp(V[:, 0]), k, volume(V, T) * 1000))
     h, w = px.shape[:2]
     spots = np.concatenate([uv.mean(axis=1, keepdims=True), 0.5 * uv + 0.5 * uv.mean(axis=1, keepdims=True)], axis=1)
     tone = px[(spots[..., 1] * h).astype(int).clip(0, h - 1), (spots[..., 0] * w).astype(int).clip(0, w - 1)].mean(axis=1)
+    V, T = unwelded(V, T)
+    tone = np.concatenate([tone, np.tile(tone.mean(axis=0), (len(T) - len(tone), 1))])
     mid = V[T].mean(axis=1)
     nose = V[V[:, 2].argmax()]
     E = edges(T)
@@ -626,6 +767,8 @@ def main(name, source, litres, out):
         for reach in (0.013, 0.011, 0.010, 0.010):
             m2 = np.linalg.norm(mid - at, axis=1) < reach
             at = np.average(mid[m2], axis=0, weights=area[m2] * np.exp(-((lit[m2] - lit[m2].min()) / 0.07) ** 2))
+        if 'eye_at' in own:
+            at = mid[np.linalg.norm(mid - (nose * [0, 1, 1] + np.array(own['eye_at']) * [s, 1, 1]), axis=1).argmin()]
         look = unit(N[np.linalg.norm(V - at, axis=1) < 0.010].mean(axis=0))
         eyes.append((at, look))
         print('EYE', 'LR'[s < 0], at.round(4), look.round(2), int(m2.sum()))
@@ -635,7 +778,7 @@ def main(name, source, litres, out):
     look = unit(eyes[1][1] + eyes[0][1] * mir)
 
     # the strap: its plane, then the skin under it as if it had not been there
-    band = own['strap'](tone) & (mid[:, 2] < nose[2] - 0.07) & (mid[:, 2] > 0) & (np.abs(mid[:, 0]) < 0.06)
+    band = own['strap'](tone) & (mid[:, 2] < nose[2] - 0.07) & (mid[:, 2] > 0) & (mid[:, 1] > 0.13) & (np.abs(mid[:, 0]) < 0.06)
     c = np.median(mid[band], axis=0)
     for _ in range(6):
         P = mid[band]
@@ -646,7 +789,7 @@ def main(name, source, litres, out):
     q = (V - c) @ n
     r = np.linalg.norm(V - c - q[:, None] * n, axis=1)
     print('STRAP', int(band.sum()), 'faces at', c.round(3), 'way', n.round(2))
-    under = (np.abs(q) < own['strap_wide'] * 0.95) & (r < 0.075)
+    under = (np.abs(q) < own.get('under_wide', own['strap_wide'] * 0.95)) & (r < 0.075)
     V = filled(V, E, under)
     V = smooth(V, E, np.where(under, 1.0, 0.0), 4)
     # lumps that are the tool's: where the strap pushed the skin up at the withers, two flaps under the jaw, the painted eyes' balls
@@ -662,6 +805,13 @@ def main(name, source, litres, out):
         V = filled(V, E, np.linalg.norm(V - at * [s, 1, 1], axis=1) < 0.0085)
         V = V + (mean_smooth(V, E, 5) - V) * soft(np.linalg.norm(V - at * [s, 1, 1], axis=1) < 0.013, E, 2)[:, None]
 
+    if 'belly' in own:                                              # as a dog has it that is clothed in the town
+        half, back, front, under_ = own['belly']
+        N = normals(V, T)[0]
+        lump = (np.abs(V[:, 0]) < half) & (V[:, 2] > back) & (V[:, 2] < front) & (V[:, 1] < under_) & (V[:, 1] > 0.05)
+        V = filled(V, E, lump)
+        V = V + (mean_smooth(V, E, 12) - V) * soft(lump, E, 4)[:, None]
+        print('BELLY', int(lump.sum()), 'corners')
     # the weave and the lumps out of it, less where there is something to lose
     dface = np.linalg.norm(V - (nose + [0, 0, -0.045]), axis=1)
     much = 1 - 0.80 * ease(0.075, 0.045, dface) - 0.0
@@ -721,6 +871,10 @@ def main(name, source, litres, out):
     look_ = [unit(look * [s, 1, 1]) for s in (1, -1)]
     balls = [{'at': (at * [s, 1, 1] - l * (ball * 0.80)).round(5).tolist(), 'r': ball, 'look': l.round(4).tolist()} for s, l in zip((1, -1), look_)]
     CN = normals(P, Q)[0]
+    W, P, c, sheet = W * big, P * big, c * big, sheet * big
+    balls = [{'at': [round(v * big, 5) for v in e['at']], 'r': round(e['r'] * big, 5), 'look': e['look']} for e in balls]
+    at, nose = at * big, nose * big
+    print('GROWN %.3f times: %.3f m long, %.3f high' % (big, np.ptp(W[:, 2]), np.ptp(W[:, 1])))
     put_glb(os.path.join(out, name + '-skin.glb'), {
         'skin': {'POSITION': fl(W[i]), 'NORMAL': fl(N[i]), 'TEXCOORD_0': fl(np.stack([apart[:, 1] / 65535, 1 - apart[:, 2] / 65535], axis=1)), 'indices': index.ravel()},
         'collar': {'POSITION': fl(P), 'NORMAL': fl(CN), 'indices': Q},

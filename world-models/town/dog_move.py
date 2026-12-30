@@ -12,9 +12,9 @@ import numpy as np                                          # noqa: E402
 from mathutils import Vector                                # noqa: E402
 
 from dachshunds import DogRig                               # noqa: E402
-from dog_body import ease, edges, mean_of, normals, put_glb, tree, unit, volume      # noqa: E402
+from dog_body import DOGS as MADE, SIZE, ease, edges, mean_of, normals, put_glb, tree, unit, volume      # noqa: E402
 
-# Joints, seen from the side, in metres: (up, ahead). What is across is found in the skin. tail: how far from its tip its two joints are, along the skin.
+# Joints, seen from the side, in metres at the size dog_body.py works at: (up, ahead). What is across is found in the skin. tail: how far from its tip its two joints are, along the skin.
 DOGS = {
     'poppy': {
         'body': (0.180, -0.120), 'chest': (0.186, 0.000), 'neck': (0.180, 0.100), 'head': (0.262, 0.124), 'ear': (0.304, 0.137),
@@ -25,6 +25,22 @@ DOGS = {
         'curl': {'out': (0.090, 0.098, 0.102, 0.102, 0.100), 'up': (0.052, 0.056, 0.058, 0.058, 0.052), 'roll': (62, 58, 46, 26, 14), 'turn': (0, 0, 0, 8, 30), 'pitch': (0, 0, 0, -4, -5),
                  'legs': {'fore': 28, 'fore-low': -92, 'fore-paw': 40, 'hind': -46, 'hind-low': 80, 'hind-paw': -20}, 'under': {'fore.L': -26, 'fore.R': -8, 'hind.L': -16, 'hind.R': -4}, 'chin': 0.010, 'tail_from': 4, 'tail_out': (0.104, 0.126, 0.140), 'tail_up': (0.050, 0.020, 0.008)},
     },
+    # couch: a dog that lies on its belly. low: how far its breastbone, its loin and its rump are over the ground; fore, hind: where the soles of its feet come, ahead, and how far out; chin: how high it is
+    # laid, and how far the nose points down; tail: to which side it is laid; lids: how far they are shut
+    'ruby': {
+        'body': (0.158, -0.118), 'chest': (0.162, 0.000), 'neck': (0.156, 0.113), 'head': (0.233, 0.138), 'ear': (0.274, 0.150),
+        'fore': (0.124, 0.096), 'fore-low': (0.076, 0.064), 'fore-paw': (0.025, 0.076),
+        'hind': (0.138, -0.162), 'hind-low': (0.078, -0.143), 'hind-paw': (0.043, -0.200),
+        'tail': (0.160, -0.182), 'tail2': (0.100, -0.216), 'tail_long': (0.150, 0.085), 'breast': 0.060, 'rump': (0.030, 0.092, -0.186), 'sit': (0.054, -0.125, 7),
+        'couch': {'low': (0.003, 0.003, -0.006), 'fore': (0.150, 0.010), 'hind': (-0.152, 0.022), 'neck': -4, 'head': 4, 'tail': 42, 'lids': 0},
+    },
+    'moose': {
+        'body': (0.168, -0.120), 'chest': (0.174, 0.000), 'neck': (0.168, 0.099), 'head': (0.249, 0.123), 'ear': (0.291, 0.136),
+        'fore': (0.130, 0.088), 'fore-low': (0.080, 0.058), 'fore-paw': (0.026, 0.070),
+        'hind': (0.150, -0.180), 'hind-low': (0.089, -0.158), 'hind-paw': (0.055, -0.215),
+        'tail': (0.176, -0.198), 'tail2': (0.112, -0.226), 'tail_long': (0.150, 0.085), 'breast': 0.065, 'rump': (0.030, 0.104, -0.202), 'sit': (0.048, -0.138, 7),
+        'couch': {'low': (0.003, 0.003, -0.008), 'fore': (0.140, 0.010), 'hind': (-0.170, 0.022), 'chin': (0.124, 5), 'neck': 34, 'head': -30, 'tail': -30, 'lids': 50},
+    },
 }
 ORDER = ['body', 'chest', 'chest~50', 'neck', 'neck~50', 'neck~99', 'head', 'head~50', 'tail', 'tail2', *[n + '.' + s for s in 'RL' for n in ('ear', 'fore', 'fore-low', 'fore-low~50', 'fore-paw', 'hind', 'hind~33', 'hind~67', 'hind-low', 'hind-paw')], 'lids', 'laid']
 UP = {'chest': 'body', 'neck': 'chest', 'head': 'neck', 'tail': 'body', 'tail2': 'tail', 'ear': 'head', 'fore': 'chest', 'fore-low': 'fore', 'fore-paw': 'fore-low', 'hind': 'body', 'hind-low': 'hind', 'hind-paw': 'hind-low', 'lids': 'head'}
@@ -34,7 +50,11 @@ class Body:
     """A skin, its joints, and for every corner how much it goes with each bone."""
 
     def __init__(self, name, path):
-        d = np.load(path)
+        d = dict(np.load(path))
+        self.big = (MADE[name]['litres'] / SIZE) ** (1 / 3)
+        for k in ('V', 'strap', 'eye', 'ring', 'nose'):
+            d[k] = d[k] / self.big
+        self.balls = [{**e, 'at': [v / self.big for v in e['at']], 'r': e['r'] / self.big} for e in json.loads(str(d['balls']))]
         self.name, self.V, self.T, self.d, self.own = name, d['V'], d['T'], d, DOGS[name]
         self.E = edges(self.T)
         self.N = normals(self.V, self.T)[0]
@@ -62,7 +82,7 @@ class Body:
                 in_ = b[0] * s if b and b[0] * s < skin - 0.004 else None
                 x = (skin + in_) / 2 if in_ is not None and n in ('fore-low', 'fore-paw', 'hind-low', 'hind-paw') else skin - {'ear': 0.012, 'fore': 0.024, 'hind': 0.030}.get(n, 0.013)
                 out[n + '.' + side] = np.array([s * x, y, z])
-        out['lids'] = np.array(json.loads(str(self.d['balls']))[0]['at']) * [0, 1, 1]      # through the middle of both balls
+        out['lids'] = np.array(self.balls[0]['at']) * [0, 1, 1]                            # through the middle of both balls
         for n in ('fore', 'fore-low', 'fore-paw', 'hind', 'hind-low', 'hind-paw', 'ear'):  # the same both sides: poses are written once
             x = (out[n + '.L'][0] - out[n + '.R'][0]) / 2
             out[n + '.L'][0], out[n + '.R'][0] = x, -x
@@ -317,7 +337,7 @@ def stride(step, speed, stand, run, gait):
 def folds(body, high=0.016, toes=14):
     """How a leg folds to pass over the ground: its paw so high at the middle of its way, its toes hanging a little. As shares of the swing at a walk, for stride()."""
     out, swing = {}, math.degrees(FOLD)
-    for end, start in (('fore', (-20, 45, 20)), ('hind', (-20, 40, -20))):
+    for end, start in (('fore', (-60, 118, -45)), ('hind', (-16, 29, 1))):
         a, b = soles(body, end, 'L')
         l = b[2] - a[2]
         names = [end + n + 'L' for n in ('.', '-low.', '-paw.')]
@@ -453,6 +473,45 @@ def curled(body):
     return P, hold, mid
 
 
+def couched(body):
+    """One that lies on its belly: breastbone and elbows down, the forearms ahead, the thighs folded beside it with the hocks on the ground. By its bones; then mended()."""
+    J, own, V, W = body.J, body.own['couch'], body.V, body.W
+    x, y, z = V.T
+    line = np.abs(x) < 0.012
+    breast = V[np.where(line & (z > 0.02) & (z < 0.09), y, 9).argmin()]
+    loin = V[np.where(line & (z > -0.115) & (z < -0.085), y, 9).argmin()]
+    pose = {'body': (0, 0, 0), 'chest': (0, 0, 0), 'neck': (own['neck'], 0, 0), 'head': (own['head'], 0, 0), 'tail': (52, 0, 0), 'tail2': (28, 0, 0)}
+    seat = np.array([0, *body.own['rump'][1:]])
+    goals = [('chest', breast, (0, own['low'][0], 0), (0, 1, 0)), ('body', loin, (0, own['low'][1], 0), (0, 0.4, 0)), ('body', seat, (0, own['low'][2], 0), (0, 1, 0))]
+    free = [('body', 0), ('chest', 0)]
+    if 'chin' in own:                                               # laid on somebody
+        high, tilt = own['chin']
+        m = np.nonzero(line & (W[:, ORDER.index('head')] > 0.95) & (z > body.d['nose'][2] - 0.085) & (z < body.d['nose'][2] - 0.035))[0]
+        jaw, nose = V[m[y[m].argmin()]], body.d['nose']
+        goals += [('head', jaw, (0, high, 0), (0, 1, 0)), ('head', nose, (0, high + (nose[1] - jaw[1]) * math.cos(math.radians(tilt)) - (nose[2] - jaw[2]) * math.sin(math.radians(tilt)), 0), (0, 1, 0))]
+        free += [('neck', 0), ('head', 0)]
+    for side, s in (('L', 1), ('R', -1)):
+        pose.update({'fore.' + side: (34, 0, s * 4), 'fore-low.' + side: (-96, 0, 0), 'fore-paw.' + side: (58, 0, 0), 'hind.' + side: (-58, 0, s * 14), 'hind-low.' + side: (94, 0, 0), 'hind-paw.' + side: (-92, 0, 0)})
+        a, b = soles(body, 'fore', side)
+        at, out = own['fore']
+        goals += [('fore-paw.' + side, a, (a[0] + s * out, 0.001, at), (0.5, 1, 0.5)), ('fore-paw.' + side, b, (b[0] + s * out, 0.001, at + b[2] - a[2]), (0.5, 1, 0)), ('fore-low.' + side, J['fore-low.' + side], (J['fore-low.' + side][0] + s * out, 0.020, 0), (0.6, 1, 0))]
+        a, b = soles(body, 'hind', side)
+        at, out = own['hind']
+        goals += [('hind-paw.' + side, b, (b[0] + s * out, 0.004, at + b[2] - a[2]), (0.5, 1, 0.5)), ('hind-paw.' + side, J['hind-paw.' + side], (J['hind-paw.' + side][0] + s * out, 0.017, 0), (0.5, 1, 0))]
+        free += [(n + '.' + side, 0) for n in ('fore', 'fore-low', 'fore-paw', 'hind', 'hind-low', 'hind-paw')] + [('fore.' + side, 2), ('hind.' + side, 2)]
+    pose, lift = solved(body, pose, -breast[1], goals, free, stiff=0.03)
+    end = V[z.argmin()]
+    s = own['tail']
+    way = lambda far, up: J['tail'] * [0, 0, 1] + [far * math.sin(math.radians(s)), up, -far * math.cos(math.radians(s))]      # noqa: E731
+    goals = [('tail', J['tail2'], way(0.066, 0.024), (1, 1, 0.4)), ('tail2', end, way(0.150, 0.006), (1, 1, 0.4)), ('tail2', (J['tail2'] + end) / 2, way(0.108, 0.009), (1, 1, 0))]
+    pose, _ = solved(body, pose, lift, goals, [('tail', 0), ('tail', 1), ('tail2', 0), ('tail2', 1)], free_lift=False, stiff=0.01)
+    pose['lids'] = (own['lids'], 0, 0)
+    at = {b: i for i, b in enumerate(ORDER)}
+    part = lambda *roots: sum(W[:, i] for b, i in at.items() if b.split('~')[0].split('.')[0] in roots)      # noqa: E731
+    hold = 0.008 + 1.5 * ease(0.6, 0.98, part('head', 'lids', 'ear')) + 0.5 * ease(0.6, 1, part('fore-paw', 'hind-paw')) + 0.08 * part('fore-low', 'hind-low') + 0.03 * part('hind') + 0.35 * ease(0.5, 1, part('tail2')) + 0.03 * ease(0.120, 0.170, y)
+    return body.posed(pose, lift), hold, pose, lift
+
+
 def rigid(A, B):
     """The turn and the way that bring spots A onto B."""
     a, b = A.mean(axis=0), B.mean(axis=0)
@@ -518,6 +577,39 @@ def carried(body, P, X):
     return np.array(out), np.array(who)
 
 
+def bearing(body):
+    """What bears a resting dog: for each part its corners. Gives (of one that sits, of one that lies on its belly)."""
+    V, W, at = body.V, body.W, {b: i for i, b in enumerate(ORDER)}
+    x, y, z = V.T
+    of = lambda *roots: sum(W[:, i] for b, i in at.items() if b.split('~')[0].split('.')[0] in roots)      # noqa: E731
+    sits, lies = {}, {}
+    for s, side in ((1, 'L'), (-1, 'R')):
+        sits['rump ' + side] = np.nonzero((x * s > 0.012) & (z < -0.15) & (y > body.J['hind-low.L'][1] - 0.016) & (W[:, at['tail']] < 0.3))[0]
+        lies['elbow ' + side] = np.nonzero((x * s > 0.02) & (of('fore', 'fore-low') > 0.5) & (z > 0))[0]
+        lies['rump ' + side] = sits['rump ' + side]
+        lies['hock ' + side] = np.nonzero((x * s > 0.02) & (z < -0.12) & (of('hind-low', 'hind-paw') > 0.5))[0]
+    lies['belly'] = np.nonzero((np.abs(x) < 0.03) & (z < -0.03) & (z > -0.12) & (y < body.J['body'][1]))[0]
+    return sits, lies
+
+
+def set_down(body, X, hold, spots, goal=None):
+    """X with the lowest spot of each of those parts on the ground, what is round it going along."""
+    goal = (X if goal is None else goal).copy()
+    for _ in range(6):
+        up = {n: X[m, 1].min() for n, m in spots.items()}
+        if max(up.values()) < 0.0015:
+            break
+        for n, m in spots.items():
+            low = m[X[m, 1].argmin()]
+            if up[n] > 0.001:
+                near = np.exp(-(np.linalg.norm(body.V - body.V[low], axis=1) / 0.020) ** 2)
+                goal = goal + near[:, None] * (X - [0, up[n], 0] - goal)
+                hold = np.maximum(hold, 2.5 * near)
+        X = mended(body, X, hold, goal=goal)
+    print('  SET DOWN', {n: round(float(X[m, 1].min() * 1000), 1) for n, m in spots.items()})
+    return X
+
+
 def grounded(body, sit, lie):
     """Stops the build when what bears a resting dog is off the ground, or anything is under it. In mm."""
     V, W, at = body.V, body.W, {b: i for i, b in enumerate(ORDER)}
@@ -527,11 +619,15 @@ def grounded(body, sit, lie):
     for s, side in ((1, 'L'), (-1, 'R')):
         off['sits, forepaw ' + side] = sit[on('fore-paw.' + side)][:, 1].min()
         off['sits, hind foot ' + side] = sit[on('hind-paw.' + side)][:, 1].min()
-        off['sits, rump ' + side] = sit[(x * s > 0.012) & (z < -0.15) & (y > 0.08) & (W[:, at['tail']] < 0.3)][:, 1].min()
+        off['sits, rump ' + side] = sit[(x * s > 0.012) & (z < -0.15) & (y > body.J['hind-low.L'][1] - 0.016) & (W[:, at['tail']] < 0.3)][:, 1].min()
     if lie is not None:
-        off['lies, elbow'] = lie[(x < 0) & on('chest', 'fore.R')][:, 1].min()
-        off['lies, ribs'] = lie[on('chest~50')][:, 1].min()
-        off['lies, haunch'] = lie[(x < 0) & (z < -0.12) & (y > 0.08)][:, 1].min()
+        if 'couch' in body.own:
+            off.update({'lies, ' + n: lie[m][:, 1].min() for n, m in bearing(body)[1].items()})
+            off.update({'lies, paw ' + side: lie[on('fore-paw.' + side)][:, 1].min() for side in 'LR'}, **{'lies, breastbone': lie[(np.abs(x) < 0.02) & (z > 0.02) & (z < 0.09)][:, 1].min()})
+        else:
+            off['lies, elbow'] = lie[(x < 0) & on('chest', 'fore.R')][:, 1].min()
+            off['lies, ribs'] = lie[on('chest~50')][:, 1].min()
+            off['lies, haunch'] = lie[(x < 0) & (z < -0.12) & (y > 0.08)][:, 1].min()
     off = {n: v * 1000 for n, v in off.items()}
     low = {'sits, lowest': sit[:, 1].min() * 1000, **({} if lie is None else {'lies, lowest': lie[:, 1].min() * 1000})}
     print('GROUND', body.name, {n: round(float(v), 1) for n, v in {**off, **low}.items()})
@@ -545,7 +641,7 @@ def main(name, where):
     used = (body.W > 0.002).sum(axis=1)
     print('BONES', len(ORDER), 'weights a corner, most', used.max(), 'least sum', body.W.sum(axis=1).min().round(3), {b: int((body.W[:, i] > 0.02).sum()) for i, b in enumerate(ORDER)})
     x, y, z = body.V.T
-    buttock = [np.nonzero((x * s > 0.012) & (z < -0.15) & (y > 0.08) & (body.W[:, ORDER.index('tail')] < 0.3))[0] for s in (1, -1)]
+    buttock = [np.nonzero((x * s > 0.012) & (z < -0.15) & (y > body.J['hind-low.L'][1] - 0.016) & (body.W[:, ORDER.index('tail')] < 0.3))[0] for s in (1, -1)]
     drop = 0.0
     for _ in range(5):                                              # as low as it takes for the rump to be on the ground
         P, down = poses(body, drop)
@@ -561,16 +657,24 @@ def main(name, where):
     for k, speed in (('walk', 0.9), ('trot', 2.0), ('run', 5.0)):
         for i, a in enumerate(np.arange(8) * math.pi / 4):
             out['%s%d' % (k, i)] = body.posed(stride(a, speed, P['stand'], P['run'], gait))
-    out['sit0'], out['sit'] = sat0, seat
+    sits, lies = bearing(body)
+    out['sit0'], out['sit'] = sat0, seat if max(seat[m, 1].min() for m in sits.values()) < 0.003 else set_down(body, seat, sat(body), sits, sat0)
     print('MENDED sit, moved %.1f mm at the most, %.2f litres (standing %.2f)' % (np.linalg.norm(out['sit'] - out['sit0'], axis=1).max() * 1000, volume(out['sit'], body.T) * 1000, volume(body.V, body.T) * 1000))
+    if 'couch' in body.own:
+        out['lie0'], hold, P['lie'], down['lie'] = couched(body)
+        out['lie'] = set_down(body, mended(body, out['lie0'], hold), hold, lies, out['lie0'])
+        print('MENDED lie, %.2f litres, lowest %.1f mm' % (volume(out['lie'], body.T) * 1000, out['lie'][:, 1].min() * 1000))
     if 'curl' in body.own:
         out['lie0'], hold, mid = curled(body)
         out['lie'] = mended(body, out['lie0'], hold)
         print('MENDED lie, %.2f litres, lowest %.1f mm' % (volume(out['lie'], body.T) * 1000, out['lie'][:, 1].min() * 1000))
-    print('GAIT', gait, 'lowest mm', {k: round(float(min(v[:, 1].min() for n, v in out.items() if n[:-1] == k) * 1000), 1) for k in ('walk', 'trot', 'run')})
+    low = {k: float(min(v[:, 1].min() for n, v in out.items() if n[:-1] == k)) for k in ('walk', 'trot', 'run')}
+    rise = max(0.0, -low['walk'])                                   # it goes that much higher on its legs, or its paws went into the ground
+    print('GAIT', gait, 'lowest mm', {k: round(v * 1000, 1) for k, v in low.items()})
     held = {'sit': (P['sit'], down['sit'], out['sit'])}
     if 'lie' in out:
-        P['lie'], down['lie'] = lying(body, out['lie'])
+        if 'curl' in body.own:
+            P['lie'], down['lie'] = lying(body, out['lie'])
         held['lie'] = (P['lie'], down['lie'], out['lie'])
     d, offsets = body.d, {}
     strap, st = d['strap'], d['strap_t']
@@ -598,19 +702,19 @@ def main(name, where):
         w = np.round(np.take_along_axis(W, j, axis=1) * 255)
         w[:, 0] += 255 - w.sum(axis=1)
         return j.astype(np.uint8), w.astype(np.uint8)
-    c, f = d['corner'], np.float32
+    c, f, big = d['corner'], np.float32, body.big
     j, w = four(body.W)
-    skin = {'POSITION': body.V[c].astype(f), 'NORMAL': body.N[c].astype(f), 'TEXCOORD_0': d['sheet_at'].astype(f), 'JOINTS_0': j[c], 'WEIGHTS_0': w[c], 'indices': d['index']}
+    skin = {'POSITION': (body.V[c] * big).astype(f), 'NORMAL': body.N[c].astype(f), 'TEXCOORD_0': d['sheet_at'].astype(f), 'JOINTS_0': j[c], 'WEIGHTS_0': w[c], 'indices': d['index']}
     j, w = four(SW)
-    collar = {'POSITION': strap.astype(f), 'NORMAL': normals(strap, st)[0].astype(f), 'JOINTS_0': j, 'WEIGHTS_0': w, 'indices': st}
+    collar = {'POSITION': (strap * big).astype(f), 'NORMAL': normals(strap, st)[0].astype(f), 'JOINTS_0': j, 'WEIGHTS_0': w, 'indices': st}
     for k, ((o, n), (so, sn)) in offsets.items():
-        skin.update({'_' + k.upper(): o[c].astype(f), '_' + k.upper() + 'N': n[c].astype(f)})
-        collar.update({'_' + k.upper(): so.astype(f), '_' + k.upper() + 'N': sn.astype(f)})
+        skin.update({'_' + k.upper(): (o[c] * big).astype(f), '_' + k.upper() + 'N': n[c].astype(f)})
+        collar.update({'_' + k.upper(): (so * big).astype(f), '_' + k.upper() + 'N': sn.astype(f)})
     parent = lambda b: ORDER.index(body.rig.bones[b][0]) if body.rig.bones[b][0] else -1      # noqa: E731
     put_glb(os.path.join(where, name + '-moved.glb'), {'skin': skin, 'collar': collar}, {
-        'bones': [[b, parent(b), [round(float(v), 5) for v in body.rig.bones[b][1]]] for b in ORDER],
-        'poses': {**{k: {b: [round(float(v), 2) for v in a] for b, a in p.items()} for k, p in P.items()}, 'down': {k: round(v, 5) for k, v in down.items()}, 'gait': {**gait, 'most': FOLD}, 'bed': bed, 'stride': pace, 'top': round(float(body.V[:, 1].max()), 4)},
-        'eyes': json.loads(str(d['balls'])), 'sheet': float(d['sheet']), 'collar': {'at': d['ring'].round(5).tolist(), 'way': d['ring_way'].round(4).tolist()}})
+        'bones': [[b, parent(b), [round(float(v) * big, 5) for v in body.rig.bones[b][1]]] for b in ORDER],
+        'poses': {**{k: {b: [round(float(v), 2) for v in a] for b, a in p.items()} for k, p in P.items()}, 'down': {k: round(v * big, 5) for k, v in down.items()}, 'gait': {**gait, 'most': FOLD, 'rise': round(rise * big, 4)}, 'bed': [round(v * big, 4) for v in bed], 'stride': round(pace / big, 2), 'top': round(float(body.V[:, 1].max()) * big, 4)},
+        'eyes': [{'at': [round(v * big, 5) for v in e['at']], 'r': round(e['r'] * big, 5), 'look': e['look']} for e in body.balls], 'sheet': float(d['sheet']), 'collar': {'at': (d['ring'] * big).round(5).tolist(), 'way': d['ring_way'].round(4).tolist()}})
     C = np.array([[.80, .35, .30], [.35, .65, .85], [.45, .80, .45], [.90, .75, .35], [.65, .45, .80], [.95, .60, .70], [.45, .75, .75], [.70, .70, .70]])
     paint = body.W @ np.array([C[i * 5 % 8] * (0.75 + 0.25 * (i % 3) / 2) for i in range(len(ORDER))])
     np.savez(os.path.join(where, name + '-moved.npz'), V=body.V, T=body.T, W=body.W, paint=paint, eye=body.d['eye'], joints=np.array([body.J.get(b.partition('~')[0], (0, 0, 0)) for b in ORDER]), **out)

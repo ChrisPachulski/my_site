@@ -1364,7 +1364,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     nap.flat = !kin.whole && down.lie > (kin.swap ?? 0.9);
     const low = nap.flat ? 1 : down.lie;                               // in the body that lies nothing has moved yet, or its neck stood open under a head on its way up
     [nap.sit, nap.lie] = [down.sit * (1 - low), low];
-    raise((kin.down?.sit ?? 0) * (kin.whole ? nap.sit : down.sit * (nap.flat ? 0 : 1)) + (kin.down?.lie ?? 0) * low);
+    raise((kin.down?.sit ?? 0) * (kin.whole ? nap.sit : down.sit * (nap.flat ? 0 : 1)) + (kin.down?.lie ?? 0) * low + (kin.gait?.rise ?? 0) * Math.min(1, fast / 0.3));
     const now = {};
     for (const name of bends) now[name] = between(between(between(kin.stand[name], kin.run[name], fast), kin.sit[name], down.sit), kin.lie?.[name], low);
     const p = (name) => now[name] ?? [0, 0, 0];
