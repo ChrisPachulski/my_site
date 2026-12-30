@@ -73,8 +73,8 @@ const OPEN = {
 // aurora's three bands; and how strongly.
 const AIRS = { day: [['#f3ead9', 1], ['#5f9bd6', 1], ['#ffffff', 1]], night: [['#b45cff', 0.7], ['#ff4fc0', 0.6], ['#2fe3e6', 0.7]] };
 const SHINE = { day: 0.9, night: 2.4 };
-const HALO = { lantern: 1.5, porch: 1.6, ember: 1.7, fountain: 2.6, seal: 5 };    // metres across: the glow in the air round a light, by night
-const AIR = { lantern: 0.26, porch: 0.24, ember: 0.18, fountain: 0.3, seal: 0.3, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
+const HALO = { lantern: 1.5, porch: 1.6, ember: 1.7, fountain: 2.6, seal: 5, far: 2 };    // metres across: the glow in the air round a light, by night
+const AIR = { lantern: 0.26, porch: 0.24, ember: 0.18, fountain: 0.3, seal: 0.3, hearth: 0.08, far: 0.95 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
 const SEAL = [0, 14.03, 31.1];     // the seal in the pediment, by hand from civic.py ('lit-seal', py0 + 1.65 and ez1 - 0.26, and a hand before it): move both. Its light hangs over the forecourt, and a glow there lay on the great dragon's foot
 // What a lamp in the models' lists is out here (paint.js LIGHT); the rest of the list was for the boards.
 const LAMP = { 'lit-lamp': 'lantern', 'lit-fire': 'ember', 'lit-ember': 'ember', 'lit-water': 'fountain', 'lit-seal': 'seal', 'lit-window': 'shop' };
@@ -521,7 +521,7 @@ async function build(ctx, world) {
   // ---- the air round the lights, the blind, the sign ----
 
   const distance = await painted;
-  group.add(...distance.map((d) => d.mesh), ...(day ? [] : [halos(ctx, glows), beam(ctx)]));
+  group.add(...distance.map((d) => d.mesh), ...(day ? [] : [halos(ctx, [...glows, ...afar(ctx, scenes['town-night'])]), beam(ctx)]));
   const blinds = blind(ctx);
   group.add(...blinds);
   const board = postSign(ctx);
@@ -1158,6 +1158,12 @@ async function shade({ THREE, renderer }, s, all, pace) {
   s.uniforms.vlShadowM.value.copy(bias.multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse));
 }
 
+// The lights out in the country (detail.py hillside(), 'lit-far') are nothing else: they light no ground, and are in the same draw.
+const afar = ({ THREE }, scene) => (scene.userData.lamps ?? []).filter(([, key]) => key === 'lit-far').map(([at, , wide], i) => {
+  const seen = new THREE.Vector3(...at);
+  return { kind: 'far', name: 'far-' + i, color: ['#ffae55', '#ff933c', '#ffc27a'][i % 3], pos: seen, seen, wide: wide / 10 };
+});
+
 // The glow in the air round each light: one mesh of quads turned to the eye. Not in the transparent
 // list, whose things are drawn after the blind is taken out: these would then show in a slit window.
 function halos({ THREE, rig }, lights) {
@@ -1170,7 +1176,7 @@ function halos({ THREE, rig }, lights) {
     const c = rig.color(l.color, l.seen.equals(l.pos) ? AIR[l.kind] : AIR.hearth);
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y], k) => {
       at.set(l.kind === 'seal' ? SEAL : l.seen.toArray(), (i * 4 + k) * 3);
-      uv.set([x, y, (l.kind === 'ember' ? -HALO.ember : HALO[l.kind]) / 2], (i * 4 + k) * 3);      // under nought: a fire's lies behind it, or its bowl, its logs and its own white foot are all one orange
+      uv.set([x, y, (l.kind === 'ember' ? -HALO.ember : l.wide ?? HALO[l.kind]) / 2], (i * 4 + k) * 3);      // under nought: a fire's lies behind it, or its bowl, its logs and its own white foot are all one orange
       color.set([c.r, c.g, c.b], (i * 4 + k) * 3);
     });
     index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
