@@ -248,7 +248,8 @@ def pup(name, coat, size, rest):
     spec = companions.COATS.setdefault(name, {**companions.COATS[coat], 'size': size})
     del spec
     r, poses = companions.dachshund(name)
-    big = {b: 1.22 if b in ('head', 'ear.L', 'ear.R') else 1.11 if b == 'head~50' else 1.10 if 'paw' in b else 1.0 for b in r.bones}
+    companions.held(r, rest)
+    big = {b: 1.22 if b in ('head', 'ear.L', 'ear.R', 'lids') else 1.11 if b == 'head~50' else 1.10 if 'paw' in b else 1.0 for b in r.bones}
     for i, (bone, mat, g) in enumerate(r.parts):                       # a pup's head and paws are ahead of the rest of it
         if hasattr(g, 'B'):                                            # one skin: each corner about its own bone
             names = list(r.bones)
@@ -262,7 +263,7 @@ def pup(name, coat, size, rest):
             M = np.diag([grow, grow, grow, 1.0])
             M[:3, 3] = at - at * grow
             r.parts[i] = (bone, mat, g.xf(M))
-    return r, poses[rest], poses['down'][rest]
+    return r, poses[rest], poses['down'][rest] + (0.125 if rest == 'lie' else 0.0)      # who sleeps does it on the blanket in their basket, not under it
 
 
 LIMBS = {'neck0': 'spine', 'neck1': 'chest', 'wing.L': 'upperarm.L', 'wing-fore.L': 'forearm.L', 'wing-hand.L': 'hand.L', 'wing.R': 'upperarm.R', 'wing-fore.R': 'forearm.R', 'wing-hand.R': 'hand.R', 'tail1': 'tail', 'tail2': 'tail2'}      # figures.js moves a person's bones: these are given their names

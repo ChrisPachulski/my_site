@@ -1023,16 +1023,23 @@ def figure(glb, id_, rig, M, pose, lift, more):
     held = [pose, *(more['poses'][k] for k in ('sit', 'lie') if k in more.get('poses', {}))]      # one who takes several keeps the light of the most open: a knee is not dark for having been bent
     W, *others = ({b: np.array(m) for b, m in rig.matrices(p).items()} for p in held)
     names = list(rig.bones)
-    def worn(w):
+    kept = getattr(rig, 'kept', None) if len(held) == 3 else None      # a dachshund lies in a body of its own (dachshunds.py): in a pose there is only the one or the other
+
+    def there(b, g, k):
+        own = g.bones(names) if hasattr(g, 'B') else {b}
+        return kept is None or (own <= kept if k == 2 else own != {'laid'})
+
+    def worn(k, w):
         """The parts where the matrices w put them; one whose corners go with bones of their own (dachshunds.py, Hide) is posed already."""
-        return [(g.posed([w[n] for n in names]), np.eye(4)) if hasattr(g, 'B') else (g, w[b]) for b, _, g in rig.parts]
-    tree, *trees = (tree_of(worn(w)) for w in (W, *others))
+        return [(g.posed([w[n] for n in names]), np.eye(4)) if hasattr(g, 'B') else (g, w[b]) for b, _, g in rig.parts if there(b, g, k)]
+    tree, *trees = (tree_of(worn(k, w)) for k, w in enumerate((W, *others)))
     by = {}
     for b, mat, g in rig.parts:
         vi = g.L
         P, own = g.V[vi], g.B[vi] if hasattr(g, 'B') else np.full(len(vi), names.index(b))
         place = [[np.array(w[n]) for n in names] for w in (W, *others)]
         back = [[np.linalg.inv(m[:3, :3]) for m in ms] for ms in place]
+        looks = [(t, m, r) for k, (t, m, r) in enumerate(zip((tree, *trees), place, back)) if there(b, g, k)]
         K = np.zeros((len(P), 4))
         last = len(g.ramp) - 1
         fine = 16 if g.finish in SOFT else 8
@@ -1045,7 +1052,7 @@ def figure(glb, id_, rig, M, pose, lift, more):
             o = own[i]
             key = (o, *at[i])                                        # spots this near each other that face one way are shaded as one
             if key not in memo:
-                memo[key], *held_ = (seen(t, m[o][:3, :3] @ P[i] + m[o][:3, 3], g.N[i] @ r[o], near=near, far=WIDE) for t, m, r in zip((tree, *trees), place, back))
+                memo[key], *held_ = (seen(t, m[o][:3, :3] @ P[i] + m[o][:3, 3], g.N[i] @ r[o], near=near, far=WIDE) for t, m, r in looks)
                 for more_ in held_:
                     memo[key] = tuple(max(p, q) for p, q in zip(memo[key], more_))
             K[i, 0] = round((0.25 + 0.75 * memo[key][0]) * 255 / fine) * fine

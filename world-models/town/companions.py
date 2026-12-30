@@ -7,7 +7,7 @@ import cast as C
 import heads
 import sculpt
 import tkit
-from dachshunds import COATS, dachshund                                # noqa: F401  the town asks for both here
+from dachshunds import COATS, dachshund, held                          # noqa: F401  the town asks for them here
 from heads import ease
 from sculpt import F32, Field, Skin, blend, both, carve, curve, ell, mirrored, mould, noise, path, within
 

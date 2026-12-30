@@ -28,6 +28,7 @@ const CROWD = { still: 15, small: 20, gone: 55 };                       // those
                                                                        // gone: one who walks is then 24 pixels tall, and is not drawn
 const WALKERS = new WeakMap();                                        // a village's: where each who walks is
 const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
+const PADS = new WeakMap();                                           // a village's: the shade under its dogs, one draw for the three
 const STAND = 48;                                                     // and how many they may be
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -389,8 +390,8 @@ if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
     } fgSheen = max(0.0, 1.0 + 2.6 * s.x); }
 }
 if (fgKind == 72.0) {                                                 // and dark hairs among the red ones, along the back
-  float dust = smoothstep(0.195, 0.245, vFg.y) * smoothstep(0.150, 0.050, vFg.z) * (0.35 + 0.65 * smoothstep(0.30, 0.70, vlNoise(vFg * 17.0)));
-  float near = fgFade(0.0011, fgPx); diffuseColor.rgb *= 1.0 - dust * mix(0.24, 0.54 * smoothstep(0.46, 0.74, vlNoise(vFg * vec3(1700.0, 1700.0, 300.0))), near);
+  float dust = smoothstep(0.180, 0.232, vFg.y) * smoothstep(0.170, 0.070, vFg.z) * (0.35 + 0.65 * smoothstep(0.30, 0.70, vlNoise(vFg * 17.0)));
+  float near = fgFade(0.0011, fgPx); diffuseColor.rgb *= 1.0 - dust * mix(0.32, 0.68 * smoothstep(0.46, 0.74, vlNoise(vFg * vec3(1700.0, 1700.0, 300.0))), near);
 }
 diffuseColor.rgb *= max(0.25, 1.0 + fgUp.y);
 vec3 vlPaint = diffuseColor.rgb;`);
@@ -1178,10 +1179,19 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     share.forEach((w, k) => { turns[to + k * 16 + 15] = 1; });
     return { name, i: i * 16, of: bones.findIndex(([b]) => b === of) * 16, to, share, held: new THREE.Matrix4().makeRotationFromQuaternion(bentBy(THREE, rest.get(name).base).invert()).setPosition(at).multiply(new THREE.Matrix4().makeTranslation(at.negate())).elements };
   }) : [];
+  // A dachshund lies in a body of its own (dachshunds.py): of the two what is not wanted goes to a point, and takes no more drawing than its corners.
+  const laid = bones.findIndex(([name]) => name === 'laid');
+  const upright = laid < 0 || !poses ? [] : bones.flatMap(([name], i) => (/^(neck|head|head~50|ear\.[LR]|lids|laid)$/.test(name) ? [] : [i]));
+  const nap = { flat: false, breath: 0 };
   function settle() {
     for (const { o, of, share } of halves) o.quaternion.identity().slerp(of.quaternion, share);
     root.updateMatrixWorld(true);
     joints.forEach(({ o, back }, i) => skin.multiplyMatrices(o.matrixWorld, back).toArray(turns, i * 16));
+    if (laid >= 0) {
+      turns[laid * 16 + 5] = 1 + 0.014 * nap.breath;
+      turns[laid * 16 + 13] = poses ? poses.down.lie : lift;
+      for (const i of nap.flat ? upright : poses ? [laid] : []) turns.fill(0, i * 16, i * 16 + 15);
+    }
     for (const { name, i, of, to, share, held: h } of slings) if (joined.has(name)) for (let c = 0; c < 16; c += 4) for (let r = 0; r < 3; r += 1) {      // written out: it is done for forty people a frame
       const a = turns[of + c + r]; const b = turns[i + r] * h[c] + turns[i + 4 + r] * h[c + 1] + turns[i + 8 + r] * h[c + 2] + (c === 12 ? turns[i + 12 + r] : 0);
       for (let k = 0; k < share.length; k += 1) turns[to + k * 16 + c + r] = a + (b - a) * share[k];
@@ -1332,6 +1342,11 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     for (const name of bends) now[name] = between(between(between(kin.stand[name], kin.run[name], fast), kin.sit[name], down.sit), kin.lie?.[name], down.lie);
     const p = (name) => now[name] ?? [0, 0, 0];
     const breath = Math.sin(s * (small ? 2.6 : 1.4));
+    Object.assign(nap, { flat: down.lie > (kin.swap ?? 0.9), breath });
+    const lids = kin.lie?.lids?.[0] ?? 0;
+    const awake = 1 - (lids / 96) * down.lie;                          // who sleeps does not look up
+    const wink = Math.max(0, Math.sin(Math.min(1, (s % 4.7) / 0.17) * Math.PI));
+    turn('lids', [p('lids')[0] + (96 - p('lids')[0]) * wink, 0, 0]);
     turn('body', p('body'), 0.04 * fast * Math.sin(step * 2) + 0.16 * bound * Math.sin(step));
     turn('chest', p('chest'), 0.008 * breath - 0.22 * bound * Math.sin(step + 0.5), small ? 0.05 * fast * Math.sin(step) * (1 - bound) : 0);
     for (const [end, side, way] of [['fore', 'L', 1], ['hind', 'R', 1], ['fore', 'R', -1], ['hind', 'L', -1]]) {
@@ -1343,9 +1358,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const wag = at.look ? 1 : at.rest === 'lie' ? 0.12 : 0.35;
     kin.tail.forEach((name, i) => turn(name, p(name), 0, wag * ((small ? 0.62 : 0.36) / kin.tail.length ** 0.4) * Math.sin(s * (at.look && small ? 11 : 2.2) - i * 0.6), 0));
     const share = 0.55 / kin.neck.length;
-    for (const name of ['neck0', 'neck1', 'neck2', 'neck3', 'neck']) turn(name, p(name), kin.neck.includes(name) ? look.pitch * share * 0.8 + 0.02 * Math.sin(s * 1.3) + (at.sniff ?? 0) * 0.9 : 0, kin.neck.includes(name) ? look.yaw * share : 0);
+    for (const name of ['neck0', 'neck1', 'neck2', 'neck3', 'neck']) turn(name, p(name), kin.neck.includes(name) ? awake * look.pitch * share * 0.8 + 0.02 * Math.sin(s * 1.3) + (at.sniff ?? 0) * 0.9 : 0, kin.neck.includes(name) ? awake * look.yaw * share : 0);
     const tilt = small && at.look ? 0.20 * smooth(clamp(Math.sin(s * 0.7) * 3 - 1.7, 0, 1)) * (phase > 3 ? 1 : -1) : 0;    // the head to one side, at being spoken to
-    turn('head', p('head'), look.pitch * 0.5 + (at.sniff ?? 0) * 0.35, look.yaw * 0.45, 0.05 * Math.sin(s * 0.5) + tilt);
+    turn('head', p('head'), awake * look.pitch * 0.5 + (at.sniff ?? 0) * 0.35, awake * look.yaw * 0.45, awake * (0.05 * Math.sin(s * 0.5) + tilt));
     turn('jaw', [at.look && !small ? 5 : 0, 0, 0], small ? (0.03 + 0.20 * fast) * (0.6 + 0.4 * Math.sin(s * 9)) : at.look ? 0.05 * (1 + Math.sin(s * 3)) : 0);
     // Ears hang by their roots: they lag what the head does.
     const pull = 0.35 * fast + 0.40 * bound * Math.sin(step + 1.9) + tilt * 0.8 + (at.sniff ?? 0) * -0.7;
@@ -1378,6 +1393,32 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       all.spots.mesh.updateMatrixWorld = () => {};                     // laid in the town's own axes, wherever this one goes
       mesh.add(all.spots.mesh);
     }
+  }
+  // By day a dog has a shade of its own size under it, and a darker spot under each foot that is down, or it hangs in the air; lying, one as wide as it lies.
+  let pads = null;
+  if (who.kind === 'dog' && mode === 'day' && poses) {
+    pads = PADS.get(ctx) ?? PADS.set(ctx, { used: 0, spots: underfoot(ctx, 15, 0.985) }).get(ctx);
+    if (!pads.used) {
+      pads.spots.mesh.updateMatrixWorld = () => {};                    // in the town's own axes
+      mesh.add(pads.spots.mesh);
+    }
+    pads = { spots: pads.spots, from: 5 * pads.used++, paws: ['fore-paw.L', 'fore-paw.R', 'hind-paw.L', 'hind-paw.R'].map((name) => bones.findIndex(([b]) => b === name)) };
+  }
+  function tread() {
+    if (!pads) return;
+    const { x: px, y: py, z: pz } = mesh.position;
+    const [sin, cos] = [Math.sin(mesh.rotation.y), Math.cos(mesh.rotation.y)];
+    const ground = height(px, pz);
+    const put = (i, a, b, wide, long, dark) => pads.spots.put(pads.from + i, px + a * cos + b * sin, ground, pz - a * sin + b * cos, mesh.rotation.y, wide, long, dark);
+    const { sit = 0 } = down ?? {};
+    if (nap.flat) put(0, poses.bed[0], poses.bed[1], poses.bed[2] * 1.05, poses.bed[3] * 1.05, 0.86);
+    else put(0, 0, -0.03 - 0.05 * sit, 0.085, 0.25 - 0.05 * sit, 0.50 - Math.min(0.2, (py - ground) * 3));
+    pads.paws.forEach((k, i) => {
+      const [, , [hx, , hz]] = bones[k];
+      const m = k * 16;
+      const at = (r) => turns[m + r] * hx + turns[m + 8 + r] * (hz + 0.022) + turns[m + 12 + r];
+      put(1 + i, at(0), at(2), 0.027, 0.038, nap.flat ? 0 : 0.80 * clamp(1 - (at(1) + py - ground) / 0.05, 0, 1));
+    });
   }
   let first = 0;
   if (!way && actor.shade !== undefined) {
@@ -1482,6 +1523,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     else if (way) walk(t, dt, eye);
     else people(t, dt, eye);
     settle();
+    if (at) tread();
     shine?.at(turns);
   }
   // What an eye sees of it: nothing behind a house, and from further off fewer corners.
@@ -1533,7 +1575,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     settle();                                                          // it has joints the coarse one had not
     this.fill = null;
   }
-  return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0.22, r: 0.17 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
