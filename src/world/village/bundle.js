@@ -21,6 +21,7 @@
 // It stands at the index's end, each level's by itself: from inside a house the town is seen as no eye outside sees it, and is drawn whole (sight.js).
 // A level is drawn from where its grid is about a pixel (sight.js). A chunk of cards has its cards in an order in which any first
 // part of them is a thinner crown.
+import { ROWS, outline, seedOf, tuftAt } from './blades.js';
 import { FINISH, GRAINED, SOWN } from './finish.js';
 import { hems, hungAt } from './wind.js';
 
@@ -143,7 +144,7 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         if (c === undefined) {
           c = chunks.length;
           found.set(key, c);
-          chunks.push({ who: it.who, kind: it.kind, vast: !!it.vast, flat: !!it.flat, bed, count: 0, once: it.tree ? it.data.once : 0, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], levels: [] });
+          chunks.push({ who: it.who, kind: it.kind, vast: !!it.vast, flat: !!it.flat, bed, count: 0, once: it.tree ? it.data.once / 6 : 0, cards: 0, runs: [], min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], levels: [] });
         }
         return c;
       };
@@ -171,6 +172,8 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         const spot = [m[12], m[13], m[14]].map((v) => Math.floor(v * 16 + 0.5));
         const wide = Math.sqrt(l0);
         const deep = Math.sqrt(l2);
+        const tuft = it.rows ? tuftAt(spot) : 0;
+        const sheet = it.rows ? outline(tuft, paint.color.r > paint.color.g) : null;      // grass: its card cut to its blades
         const grained = data.four && !laid && finish === FINISH.wood;
         if (!paints.has(paint)) paints.set(paint, paints.size);
         const id = it.own && KNOWN.has(finish) ? 512 + (own = (own + 1) % 65000) : paints.get(paint);
@@ -183,9 +186,15 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         }
         for (let i = 0; i < data.n; i += 1) {
           const k = o + i;
-          const x = data.P[i * 3];
-          const y = data.P[i * 3 + 1];
-          const z = data.P[i * 3 + 2];
+          let x = data.P[i * 3];
+          let y = data.P[i * 3 + 1];
+          let z = data.P[i * 3 + 2];
+          if (sheet) {
+            const [t, left, right] = sheet[y];
+            // On whole millimetres, as vlOwn has them, and up it on vlSeed's own steps: or its blades would stand a hair from where they do on a whole sheet.
+            const to = (v, size) => { const all = 2 * Math.trunc((size / 2) * UNIT); return (Math.sign(v) * Math.min(Math.round(Math.abs(v) * all), Math.ceil((x + z < 0 ? left : right) * all))) / (all || 1); };
+            [x, y, z] = [to(x, wide), Math.ceil(t * 32766) / 32766, to(z, deep)];
+          }
           P[k * 3] = m[0] * x + m[4] * y + m[8] * z + m[12];
           P[k * 3 + 1] = m[1] * x + m[5] * y + m[9] * z + m[13];
           P[k * 3 + 2] = m[2] * x + m[6] * y + m[10] * z + m[14];
@@ -244,6 +253,12 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
             S[k * 4 + 1] = spot[1];
             S[k * 4 + 2] = spot[2];
             S[k * 4 + 3] = Math.min(1, Math.max(0, y)) * 32767;
+            if (sheet) {
+              O[k * 4] = Math.round(x * 2 * O[k * 4 + 2]);
+              O[k * 4 + 1] = Math.round(z * 2 * O[k * 4 + 3]);
+              S[k * 4] = seedOf(tuft) * 32767;
+              S[k * 4 + 3] = -1 - Math.round(y * 32766);
+            }
           }
           if (finish === FINISH.hung) {                                // its place under its line, for the wind, and how far in from its hem it is (wind.js); its number is its own still
             const on = hungAt(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]);
@@ -257,6 +272,12 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
         }
         // One of many is of the chunk it stands in, whole; a wall is cut up, a triangle at a time.
         const one = it.own || it.sown || it.who ? chunkAt(it, m[12], m[14]) : -1;
+        if (cards && one >= 0) {                                         // how many cards it is, and how many corners of the index each has
+          const each = it.rows ? (ROWS - 1) * 6 : 6;
+          chunks[one].runs.push([data.I.length / each, each]);
+          chunks[one].cards += data.I.length / each;
+          if (!it.tree && !it.card) chunks[one].once += data.I.length / each;
+        }
         let same = -1;
         let [cx, cz] = [Infinity, Infinity];
         let was = false;
@@ -283,7 +304,6 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           of[e / 3] = at;
           if (it.gone && it.gone.list[it.gone.at + i / 3]) lost[e / 3] = 1;
           chunks[at].count += 3;
-          if (cards && !it.tree && !it.card) chunks[at].once += 3;
         }
         o += data.n;
         since += data.n;
@@ -334,8 +354,16 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
       else if (cards) {
         // As many of a chunk's cards as a level wants: every card and its doubles, then every card once, then half of them, then a quarter.
         for (const c of chunks) {
-          const cut = (n) => 6 * Math.max(1, Math.round(n / 6));
-          c.levels = (c.vast ? Array(STEP.length + 1).fill(c.count) : [c.count, cut(Math.max(c.once, c.count / 2)), cut(c.once), cut(c.once * 0.6), cut(c.once * 0.36)]).map((n) => [c.from, Math.min(n, c.count)]);
+          const cut = (n) => {                                          // so many of its cards, in corners of the index
+            let [left, at] = [Math.max(1, Math.round(n)), 0];
+            for (const [many, each] of c.runs) {
+              at += Math.min(left, many) * each;
+              left -= many;
+              if (left <= 0) break;
+            }
+            return at;
+          };
+          c.levels = (c.vast ? Array(STEP.length + 1).fill(c.cards) : [c.cards, Math.max(c.once, c.cards / 2), c.once, c.once * 0.6, c.once * 0.36]).map((n) => [c.from, cut(n)]);
         }
       } else {
         const weld = welder(P, N, A, whose, deepness);
