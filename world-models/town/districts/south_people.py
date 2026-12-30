@@ -866,7 +866,7 @@ def mending(p, layer, stool, feet):
     p.rig.add('pelvis', 'stone-timber', shell(tkit.geo(tub).xf(tkit.shift(0, -p.lift, -0.030)), WOOD, 'wood', 0.8, 30))
     # his apron, a hide over the lap from the belt to below the knees
     w, low = 0.190 * p.b, {'day': 0.0, 'night': 0.036}[layer]
-    rows = [[np.array([w * u * wide_, y - low - p.lift - drop * u ** 4, z - 0.4 * drop * u ** 4 * (z > 0.5)]) for u in (-1, -0.86, -0.62, 0, 0.62, 0.86, 1)] for y, z, wide_, drop in ((0.745, 0.222 * p.b, 0.50, 0.0), (0.672, 0.262 * p.b, 0.86, 0.055), (0.648, 0.350, 1.04, 0.110), (0.652, 0.480, 1.06, 0.115), (0.612, 0.574, 1.02, 0.080), (0.455, 0.588, 0.90, 0.015))]
+    rows = [[np.array([w * u * wide_, y - low - p.lift - drop * u ** 4, z - 0.4 * drop * u ** 4 * (z > 0.5)]) for u in (-1, -0.86, -0.62, 0, 0.62, 0.86, 1)] for y, z, wide_, drop in ((0.720, 0.222 * p.b, 0.50, 0.0), (0.675, 0.262 * p.b, 0.86, 0.030), (0.656, 0.350, 1.04, 0.062), (0.660, 0.480, 1.06, 0.066), (0.618, 0.578, 1.02, 0.050), (0.455, 0.588, 0.90, 0.015))]
     p.rig.add('pelvis', 'stone-leather', companions.sheet(rows, 0.006, CLOTH['leather'], lambda u, v: 0.75 + 0.25 * math.sin(9 * u + 5 * v)))
 
 

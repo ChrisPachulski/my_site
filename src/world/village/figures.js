@@ -616,7 +616,7 @@ function tailored({ THREE }, cloth, bones, pose, quick, joined) {
   for (const { name, of, first: slot, share, rows: many } of quick || bones.length + EXTRA > PARTS ? [] : JOINTS) {
     const { i: arm, at } = own.get(name); const { i: trunk } = own.get(of); const joint = new V(...at); const out = Math.sign(at[0]); const elbow = of !== 'chest';
     const on = bentBy(THREE, pose[name]);
-    if (elbow && (on.angleTo(new THREE.Quaternion()) < 0.6 || !all.some(({ spots }) => spots.some((s) => s[3] === arm)))) continue;      // a sleeve that ends above it, or an arm all but straight
+    if (elbow && (on.angleTo(new THREE.Quaternion()) < 0.05 || !all.some(({ spots }) => spots.some((s) => s[3] === arm)))) continue;      // a sleeve that ends above it, or a straight arm
     const yoke = TAILOR.yoke + 0.032 * ramped(cloth[0].was?.[name]?.angleTo(on) ?? 0, 0.25, 0.70);      // made over a raised arm it stands high round it: more of it goes for a lowered one
     // Round each rim by an angle: about the way the one bone goes on, and the same frame turned to the other. hand: which way round that is.
     const way = elbow ? new V(0, -1, 0) : new V(out, 0, 0); const hand = elbow ? -1 : out; const down = new V(0, -1, 0).applyQuaternion(on); const turn = new THREE.Quaternion().setFromUnitVectors(way, down);
@@ -784,6 +784,7 @@ function lent({ THREE }, source, bones, joined) {
     const euler = (held, side) => bentBy(THREE, held?.['upperarm.' + side]);
     const held_ = role === 'body' && Object.fromEntries(['L', 'R'].map((side) => ['upperarm.' + side, euler(s.userData.pose, side)]));
     const twins = role === 'body' && tunic ? ['L', 'R'].filter((side) => { const on = euler(pose, side); const same = euler(s.userData.pose, side).angleTo(on); const { x, y, z, w } = euler(s.userData.pose, side === 'L' ? 'R' : 'L'); return same > 0.6 && new THREE.Quaternion(x, -y, -z, w).angleTo(on) < same - 0.2; }) : [];
+    const palm = role === 'body' && like.palm;                         // the lender's left hand is closed round something: its right one, in a mirror, instead
     const reach = (side) => { const [a, b] = ['upperarm.', 'forearm.'].map((n) => theirs.find((q) => q.name === n + side).at); return v.toArray().reduce((n, x, k) => n + (x - a[k]) * (b[k] - a[k]), 0) / a.reduce((n, x, k) => n + (b[k] - x) ** 2, 0); };      // how far down the upper arm the spot in v is
     s.traverse((o) => {
       if (!o.isMesh) return;
@@ -801,6 +802,7 @@ function lent({ THREE }, source, bones, joined) {
         const { name } = theirs[partOf(o, i)];
         if (/^(shin|foot)/.test(name) && role === 'body' && like.less.includes('feet') && (own_ || middle === '#cfc2b0')) return false;
         if (/^tail/.test(name) && like.less.includes('tail')) return false;
+        if (palm && name === 'hand.L') return false;
         if ((name === 'head' || /^tail/.test(name) || (name === 'pelvis' && finish === 'skin')) !== top || !own.has(name)) return false;      // the tail is the head's
         if (role === 'body' && like.less.includes('arms') && (own_ || middle === '#cfc2b0') && /^(upperarm|forearm|hand)/.test(name)) return false;      // who has wings has them of its own
         if (role === 'limbs' && !(/^(upperarm|forearm|hand|shin|foot)/.test(name) && (JSON.stringify(ramp) === bare || (finish === 'hide' && /^foot/.test(name))))) return false;
@@ -818,13 +820,13 @@ function lent({ THREE }, source, bones, joined) {
         const add = (list) => { for (const i of list) { if (!kept.has(i)) kept.set(i, kept.size); at.push(kept.get(i)); } };
         const { name } = theirs[partOf(o, three[0])]; const side = hangs && /arm/.test(name) && name.at(-1);
         if (!twins.includes(side)) add(three);
-        if (side && twins.includes(side === 'L' ? 'R' : 'L')) add([three[0], three[2], three[1]].map((i) => i + MIRROR));
+        if ((palm && name === 'hand.R') || (side && twins.includes(side === 'L' ? 'R' : 'L'))) add([three[0], three[2], three[1]].map((i) => i + MIRROR));
       }
       if (!at.length) return;
       const from = [...kept.keys()];
       const hung = hang && middle === like.plumb;                      // a cloak draped on one who bends over a table
       const P = new Float32Array(from.length * 3);
-      const N = !top && (like.build || hangs) ? new Float32Array(from.length * 3) : top && like.mien ? new Float32Array(from.length * 3) : null;
+      const N = !top && (like.build || hangs || (palm && from.some((i) => i >= MIRROR))) ? new Float32Array(from.length * 3) : top && like.mien ? new Float32Array(from.length * 3) : null;
       from.forEach((i, k) => {
         const b = whose(i);
         const to = own.get(b.name).at;

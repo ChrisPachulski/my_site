@@ -196,6 +196,8 @@ The makers of `folk.py`, `faces.py` and `cloth.py` are for the figures of all fo
   more the sleeves came away from the body, and blind readers took the broad man for a caricature. A stoop above 9 opens a toga behind the elbow.
 - To look at one: build it with `--only` into a folder of your own, then `node scripts/shoot-figures.mjs <dir> --only <id> --models <that folder>`. `TOWN_LAID=<file>` keeps where the forge and
   the tables stand between builds, which the piazza's figures otherwise wait minutes for.
+- **Who sits** has a lap of its own (`cloth.lap()`), found row by row with rays; where belly and thigh meet the rays cross, and `spanned()` puts the rows back in order, or the cloth lies torn over itself. A hand that rests on a knee
+  is an open one, laid on the cloth: a fist lent from somebody with a stick is a stump there, and `palm` (`forecourt.like()`) gives that wearer the lender's other hand in a mirror. Look at everybody who borrows a body, not at its owner alone.
 - **What nobody sees of them is left out** (`polish/unseen.py`, called at the end of each `cast()`): fur and hair roots, the backs of eyes, the inside of a closed hand, skin and cloth under other cloth.
   A triangle stays if a ray from it gets out in any pose of its own figure or of anybody who borrows from that one; 2 cm more stay under every edge below the head, and what is held and the
   cloth the site sews stay whole. A new way to move or to lend (`figures.js`) needs its pose in `moods()` or its case in `views()`, or it can open a hole. A figure made with `--only` keeps

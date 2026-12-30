@@ -1078,7 +1078,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   best not to leave off an apron or a cloak: the shade baked under it shows.
 - **Shoulders and elbows.** A tunic comes from its file as a yoke and two sleeves, cut for the arms its first wearer holds; on other arms they gaped, or stood up like the end of a pipe. `tailored()` makes
   one surface of them, for borrowed clothes and a figure's own alike: the yoke is cut back round the joint and the sleeve straight across, and from each spot of the one rim a curve goes to the other, leaving
-  both the way the cloth there goes. The rims' own corners are used, in their order, so there is nothing to gape. A long sleeve on a well bent arm is joined at the elbow in the same way. The rows
+  both the way the cloth there goes. The rims' own corners are used, in their order, so there is nothing to gape. A long sleeve is joined at the elbow in the same way, unless the arm is straight. The rows
   between turn with the arm by shares, each on a bone that no file has: `makeFigure()` works them out after the figure's own (`JOINTS`, `slings`), ten of them, so somebody in a tunic has at most
   `PARTS` less ten. A lining runs round the other way than the outside, by which the two rims are told apart. Judge a change from in front and from behind, on an arm that hangs, one on
   the hip and one that carries something on the head; the coarse bodies go without. A sleeve is still taken from the lender's other side, in a mirror, where that arm is held more like the wearer's (`lent()`).

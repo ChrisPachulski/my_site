@@ -282,12 +282,12 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430, snug=False
     g = 1.0 + (wide - 1.0) * 2.0                                          # wide follows the girth of the arm
     trunk = P_.body(p)
     long_ = end > 1
-    r_end = 0.052 if snug else (0.061 if not long_ else 0.066) * g
+    r_end = 0.052 if snug else (0.057 if not long_ else 0.054) * g      # a sleeve lies on its arm: wider, it stood round it like the end of a pipe
     low = np.array([0, 0.004 * s, 0])
     pts, rad = [a - low, a - low + (e - a) * 0.24], [ROOT * s, (ROOT + 0.006) * s]
     if long_:
         pts += [e, stop + unit(stop - e) * 0.05 * s]
-        rad += [0.061 * g * s, r_end * s]
+        rad += [0.056 * g * s, r_end * s]
     else:
         pts += [stop + unit(e - a) * 0.05 * s]
         rad += [r_end * s]
@@ -326,7 +326,7 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430, snug=False
             mid = np.broadcast_to(at, dirs.shape)
             most = (0.105 + 0.02 * g) * s
             inside = solid.d((mid + dirs * most).astype(F32)) < 0
-            bare_ = np.interp(t * long, np.linspace(0, long, 5), np.interp(np.linspace(0, 1, 5), (0, 0.4, 1), (ROOT, 0.054 * g, r_end / 1.0 if last else 0.054 * g))) * s
+            bare_ = np.interp(t * long, np.linspace(0, long, 5), np.interp(np.linspace(0, 1, 5), (0, 0.4, 1), (ROOT, (0.054 if long_ else 0.057) * g, r_end if last else 0.054 * g))) * s
             r = np.full(m, bare_) if t * long > 0.36 * np.linalg.norm(e - a) or bone == 'forearm.' else np.where(inside, bare_ * 0.9, np.minimum(inward(solid, mid, dirs, most, 30), bare_ + 0.024 * s * ease(0.50, 0.15, np.linalg.norm(at - a) / (0.27 * s)))) * f      # past the armpit it is the arm's alone
             u = np.clip(t, 0, 1) if last or bone == 'upperarm.' else 1.0
             if bone == 'forearm.':
@@ -343,7 +343,7 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430, snug=False
                 near = math.exp(-((float(np.linalg.norm(at - e)) / (0.080 * s)) ** 2))
                 bent = near * np.clip(dirs @ unit(unit(a - e) + unit(wr - e)), 0, 1)
                 cross = cross * (1 + 2.5 * near)
-            hang = (0.030 if not long_ else 0.0 if snug else 0.040 if bone == 'forearm.' else 0.012) * u ** 1.4 * under
+            hang = (0.018 if not long_ else 0.0 if snug else 0.018 if bone == 'forearm.' else 0.008) * u ** 1.4 * under
             sunk = ((-0.0060, -0.0004, 0.0022)[i] if i < 3 else 0.0045) if bone == 'upperarm.' else 0.0060      # sewn on in a clean line round the shoulder
             lifted = 0.0016 if last and i >= len(rows) - 2 else 0.0
             P = mid + dirs * (r + (h + cross + hang + sunk + lifted) * min(1, f) * s)[:, None]
@@ -412,6 +412,29 @@ def faced(g, middle, where):
     return type(g)(g.V, T, N.reshape(-1, 3), K.ravel(), g.ramp, g.finish)
 
 
+def spanned(G, front, along, out, under, step, near):
+    """Rows of a lap, from the belt on to the thighs, that follow each other: each was found by a ray of its own, and in the corner between a belly and a thigh the rays
+    cross, so that the cloth lay folded back over itself in teeth. Rows out of their order are left out and the cloth goes straight over the corner, clear of what is under it."""
+    n = len(G)
+    for j in np.nonzero(front)[0]:
+        x = G[:, j] @ along
+        best = [(1, -1)] + [(0, -1)] * (n - 1)                          # the most rows, from the first to this one, that are in order
+        for i in range(1, n):
+            best[i] = max(((best[k][0] + 1, k) for k in range(i) if best[k][0] and x[i] - x[k] > step * (i - k)), default=(0, -1))
+        i = n - 1 if best[-1][0] else max(range(n), key=lambda q: best[q][0])
+        good = [i]
+        while best[i][1] >= 0:
+            i = best[i][1]
+            good.append(i)
+        good.sort()
+        lost = [i for i in range(good[-1]) if i not in good]
+        P = np.stack([np.interp(lost, good, G[good, j, c]) for c in range(3)], 1) if lost else np.zeros((0, 3))
+        for _ in range(8 if lost else 0):
+            P = P + out * np.clip(near - under.d(P.astype(F32)), 0, near * 2)[:, None]
+        G[lost, j] = P
+    return G
+
+
 def lap(p, cloth, hem=0.62, tris=1300, border=0.020):
     """Seated: from the belt over the thighs, sagging between them, and down past the knees: one tube of cloth that bends where the lap does,
     its folds running from the hips to the knees and falling from there."""
@@ -438,7 +461,7 @@ def lap(p, cloth, hem=0.62, tris=1300, border=0.020):
     mix = lambda u, v, k: unit(u * (1 - k) + v * k)                                                                 # noqa: E731
     long = float(np.linalg.norm(mid_d - mid_k))
     bend = mid_k + (over * -0.004 - along_ * 0.004) * s
-    spots = [(waist(1.082), ahead, 0.0), (waist(1.035), ahead, 0.1), (waist(0.990, 0.005), mix(ahead, over, 0.35), 0.25), (mid_h + along_ * 0.075 * s, mix(ahead, over, 0.72), 0.35)]
+    spots = [(waist(1.120 if hem <= 1 else 1.082), ahead, 0.0), (waist(1.035), ahead, 0.1), (waist(0.990, 0.005), mix(ahead, over, 0.35), 0.25), (mid_h + along_ * 0.075 * s, mix(ahead, over, 0.72), 0.35)]
     spots += [(mid_h + (mid_k - mid_h) * u, over, 0.45 + 0.25 * u) for u in np.linspace(0.36, 0.82, many(3))]
     spots += [(bend, mix(over, front, k), 0.75 + 0.1 * k) for k in (0.25, 0.58, 0.86)]
     spots += [(mid_k + fell * long * u, front, 0.85 + 0.15 * u) for u in (*np.linspace(0.34, 0.80, 2), 1 - (border + 0.002) * s / long, 1 - border * s / long, 1.0)]
@@ -455,7 +478,7 @@ def lap(p, cloth, hem=0.62, tris=1300, border=0.020):
         twist = 0.07 * np.sin(4 * t + 1.7 * which) * t
         c, z = np.cos(a + twist), np.sin(a + twist)
         dirs = np.outer(c, out) + np.outer(z, side)
-        r = inward(solid if i < 3 else alone, np.broadcast_to(q, dirs.shape), dirs, 0.36 * s * max(1.0, b)) - (0.020 if i == 0 else 0.0) * s
+        r = inward(solid if i < 3 else alone, np.broadcast_to(q, dirs.shape), dirs, 0.36 * s * max(1.0, b)) - ((0.026 if hem <= 1 else 0.020) if i == 0 else 0.0) * s
         if i < 3 and hem > 1:                                            # who is broad and leans in a long robe: his belt's front was found on his knees, and lay there
             r = np.minimum(r, 0.265 * s * b)
         elif i < 6 and hem > 1:                                          # and under the thighs it is on the seat, not on what falls to the feet
@@ -476,6 +499,9 @@ def lap(p, cloth, hem=0.62, tris=1300, border=0.020):
         soil = w['soil'] * 0.35 * np.clip(noise(P.astype(F32), 0.06, 11) + 0.1, 0, 1) * ease(0.4, 0.9, t)
         K.append(np.clip(0.58 + 28 * h + tone(P, 7) - soil - 0.35 * ease(0.2, 0.0, t) - 0.25 * ease(0.2, -0.6, c) + 0.10 * on, 0, 1))
     G = np.array(G)
+    top = 4 + many(3)
+    if hem <= 1:                                                     # a long robe's rows are held in above
+        G[:top] = spanned(G[:top], np.cos(a) > 0.05, unit(along_ - T[:3, 1]), unit(ahead + over), alone, 0.010 * s, 0.007 * s)
     m = len(a)
     middle = np.repeat([q for q, _, _ in spots], m, axis=0)
     g = grid(G, K, CLOTH[cloth], wrap=True, thick=0.0050 * s, inner=1, bands=[(len(spots) - 2, len(spots) - 1, w['edge'])] if border else (), away=middle)

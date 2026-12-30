@@ -494,6 +494,7 @@ def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, ski
     hand, and lends that too: it is in the file once. skin, hair: of heads.SKINS and heads.HAIRS, instead of what that head has.
     build: (how broad, how deep, how far the belly stands out in metres, how thick the limbs, and for a child the neck) against the body lent
     (figures.js, built()).
+    palm (districts/east_cast.py): the left hand is the lent body's right one, in a mirror.
     mien: (how broad, how high, how deep, how much broader at the jaw) the head against the one lent; years: how old its face is drawn, 0 to 1."""
     p.like = {**{k: v for k, v in (('body', body), ('head', head), ('limbs', limbs)) if v}, 'size': size, 'dye': [[P_.CLOTH[a][1][0], ramp_of(b)] for a, b in (dye or {}).items()], 'less': [P_.CLOTH[c][1][0] if c in P_.CLOTH else c for c in less], **({'holds': holds} if holds else {}), **({'plumb': P_.CLOTH[PLUMB[body]][1][0]} if body in PLUMB else {})}
     if build:
@@ -619,7 +620,8 @@ def telling(p, feet):
     h = p.s
     aim = [((0, -1, 0), (-0.35, 0.10, 0.9), 0.6), ((1, 0, 0), (0.5, 0.8, 0.2), 0.7)]
     both_ends(p, 'R', (((-0.24 * h, 0.70, 0.40), (0, -0.09, 0), aim), {}), (((-0.34 * h, 0.86, 0.42), (0, -0.09, 0), aim), {}))
-    rests(p, 'L', p.at('shin.L', 0.0, 0.085, -0.06) + np.array([0, p.lift, 0]), (-0.015, -0.085, 0), [((-1, 0, 0), (0, -1, 0.1), 0.8), ((0, -1, 0), (-0.1, -0.15, 1), 0.6)])
+    over = 0.132 if p.like['body'] == 'player-d0' else 0.158              # the fist lies on the cloth of the lap, not in it: a robe's is the thicker
+    rests(p, 'L', p.at('shin.L', 0.0, over, -0.05) + np.array([0, p.lift, 0]), (-0.015, -0.085, 0), [((-1, 0, 0), (0, -1, 0.1), 0.8), ((0, -1, 0), (-0.1, -0.15, 1), 0.6)])
     held(p, 'L', 'stone-cloth-cream', turn(join(cylinder(0.014, 0.17, (0, -0.085, 0), 9, 0.002)), 'x', 90), CREAM, 'plain', 0.9)
 
 

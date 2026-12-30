@@ -47,6 +47,12 @@ def moods(name: str, pose: dict, act: dict) -> list[dict]:
     return out
 
 
+def mirrored(pose: dict) -> dict:
+    """The same pose with left and right changed over."""
+    other = {'.L': '.R', '.R': '.L'}
+    return {b[:-2] + other[b[-2:]] if b[-2:] in other else b: (v[0], -v[1], -v[2]) for b, v in pose.items()}
+
+
 def middle(ramp: list) -> str:
     """The colour a cloth is known by (figures.js, lent())."""
     return ramp[min(1, len(ramp) - 1)][0]
@@ -65,6 +71,8 @@ def views(id_: str, cast: dict) -> list[tuple]:
         if like.get('body') == id_:
             there = [b != 'head' and not b.startswith('tail') and middle(g.ramp) not in less and not ('arms' in less and b.startswith(('upperarm', 'forearm', 'hand'))) and not ('feet' in less and b.startswith(('shin', 'foot'))) and not (b.startswith('hand') and g.finish not in FLESH) for b, _, g in rig.parts]
             out.append((there, moods(other, theirs, has.get('act') or {})))
+            if like.get('palm'):                                     # its right hand is that one's left as well
+                out.append((there, [mirrored(q) for q in moods(other, theirs, has.get('act') or {})]))
         if like.get('whole') == id_:
             out.append(([b.split('.')[0] not in less for b, _, _ in rig.parts], moods(other, theirs, has.get('act') or {})))
         if like.get('head') == id_:
