@@ -64,7 +64,6 @@ const FACE = `
 uniform vec4 fgHead; uniform float fgHeadPart; uniform vec4 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint; uniform float fgSize; uniform vec4 fgMien;
 varying float vFgPart;
 float fgGloss = 0.0;
-vec3 fgComb = vec3(0.0); float fgStrand = 0.0;                        // a dachshund's coat: the way its hairs lie, as the eye sees it, and how one stands off the next
 float fgFace(vec3 q, float px, inout vec3 paint) {
   float ew = fgAt[0].x; float wide = fgAt[0].y; float brow = fgAt[0].z; float old = fgAt[1].x; float smile = fgAt[1].y; float beard = fgAt[1].z; float red = fgAt[2].x; float bald = max(0.0, fgAt[2].y); float cap = max(0.0, -fgAt[2].y); float tall = fgAt[2].z;
   float ax = abs(q.x); float front = smoothstep(0.040, 0.062, q.z); float relief = 0.0;
@@ -224,7 +223,7 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
     return vec2(0.25 * h + 0.70 * c, 1.05 * h + 0.85 * c + 0.45 * grey + 0.22 * coat - 0.10);
   }
   if (kind == 53.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0034, px); float b = vlNoise(p * 55.0) - 0.5; return vec2(0.55 * h + 0.5 * b, 0.24 * h + 0.16 * b); }      // short and close: a sheen that breaks over the muscle
-  if (kind == 71.0 || kind == 72.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0022, px); float s = (vlNoise(p * vec3(430.0, 430.0, 95.0)) - 0.5) * fgFade(0.0026, px); return vec2(0.20 * h + 0.10 * s, 0.15 * h + 0.20 * s); }      // a dachshund's: short, close and flat on the body, so that what shines is the body under it
+  if (kind >= 71.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0022, px); float s = (vlNoise(p * vec3(430.0, 430.0, 95.0)) - 0.5) * fgFade(0.0026, px); return vec2(0.20 * h + 0.10 * s, 0.15 * h + 0.20 * s); }      // a dachshund's: short, close and flat on the body, so that what shines is the body under it
   if (kind == 68.0) {                                                 // a donkey's: short, laid back along the neck and the trunk and down the legs, with a pale tip here and there, worn in patches
     vec3 back = vec3(0.0, -0.45, -0.89); vec3 down = vec3(0.0, -1.0, 0.06); float leg = smoothstep(0.60, 0.52, p.y);
     float h = 0.0; float c = 0.0;
@@ -401,13 +400,7 @@ vec3 vlPaint = diffuseColor.rgb;`);
     f = need(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
   float h = fgUp.x * 0.0011;
-  vec3 sx = dFdx(-vViewPosition); vec3 sy = dFdy(-vViewPosition); vec3 fx = dFdx(vFg); vec3 fy = dFdy(vFg);
-  if (fgKind >= 71.0) {                                               // the way its hairs lie, from the shape it was made in to the one it has: the same steps along the skin in both
-    vec3 lie = fgKind == 73.0 ? vec3(0.022 + vFg.z, 0.0, vFg.x - 0.033) * vec3(-1.0, 0.0, 1.0) : vec3(0.0, -0.32, -1.0);
-    float a = dot(fx, fx); float b = dot(fx, fy); float c = dot(fy, fy); float p = dot(fx, lie); float q = dot(fy, lie);
-    vec3 way = (c * p - b * q) * sx + (a * q - b * p) * sy; way -= normal * dot(way, normal);
-    fgComb = way / max(length(way), 1e-9); fgStrand = fgUp.x + 0.75 * (vlNoise(vFg * (fgKind == 73.0 ? vec3(110.0) : vec3(210.0, 210.0, 30.0))) - 0.5) * fgFade(0.0048, fgPx) * smoothstep(0.30, 0.75, length(cross(normalize(vFgN), normalize(lie))));      // and locks of them, seen from further off
-  }
+  vec3 sx = dFdx(-vViewPosition); vec3 sy = dFdy(-vViewPosition);
   vec3 r1 = cross(sy, normal); vec3 r2 = cross(normal, sx);
   float det = dot(sx, r1);
   normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
@@ -422,8 +415,13 @@ float roughnessFactor = clamp(vVl.x / 255.0 - fgGloss, 0.08, 1.0);`);
   if (fgKind == 55.0 && fgSheen > 0.0) reflectedLight.directSpecular *= 0.8 * fgSheen;                 // the ring of light on combed hair, broken by its strands
   #if defined(VL_DAY) && NUM_DIR_LIGHTS > 0
   if (fgKind >= 71.0) {                                               // hair's two lights (Marschner, as Karis has it): a faint white one off its outside, moved toward the root, and a broad one from within, moved to the tip, of its own colour
+    // the way they lie, from the shape it was made in to the one it has: the same steps along the skin in both. All of it here, or everybody's light carried it along
+    vec3 fx = dFdx(vFg); vec3 fy = dFdy(vFg); vec3 lie = fgKind == 73.0 ? vec3(-0.022 - vFg.z, 0.0, vFg.x - 0.033) : vec3(0.0, -0.32, -1.0);
+    float a = dot(fx, fx); float b = dot(fx, fy); float c = dot(fy, fy); float p = dot(fx, lie); float q = dot(fy, lie);
+    vec3 way = (b * q - c * p) * dFdx(vViewPosition) + (b * p - a * q) * dFdy(vViewPosition); way -= normal * dot(way, normal); way /= max(length(way), 1e-9);
+    float lock = (vlNoise(vFg * (fgKind == 73.0 ? vec3(110.0) : vec3(210.0, 210.0, 30.0))) - 0.5) * fgFade(0.0048, fgPx) * smoothstep(0.30, 0.75, length(cross(normalize(vFgN), normalize(lie))));      // one of hairs that cling together, seen from further off
     vec3 to = directionalLights[0].direction; vec3 eye = normalize(vViewPosition);
-    float s = dot(fgComb, to) + dot(fgComb, eye) + 0.90 * fgStrand;
+    float s = dot(way, to) + dot(way, eye) + 0.75 * lock;
     float r = (s + 0.08) / 0.17; float t = (s - 0.16) / 0.36;
     float open = sqrt(clamp(dot(normal, to), 0.0, 1.0) * clamp(dot(normal, eye), 0.0, 1.0)); open *= 0.35 + 0.65 * pow(clamp(dot(normal, normalize(to + eye)), 0.0, 1.0), 5.0);
     float shine = mix(1.0, 0.55, smoothstep(0.42, 0.50, vVl.x / 255.0));
