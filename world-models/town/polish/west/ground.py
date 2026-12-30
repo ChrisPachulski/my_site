@@ -167,8 +167,8 @@ def clump(kind):
     return [tkit.merge([g.xf(M) for M in at]) for g in (*one, bud)]
 
 
-def meadow(m, r, taken, away):
-    """Grass in drifts, tall and short, and flowers among it that shut after hours."""
+def meadow(m, floor, r, taken, away):
+    """Grass in drifts, tall and short, and flowers among it that shut after hours. floor: the model that takes what is of the ground itself."""
     blades, tries, sown_ = [], 0, 0                                # sown_: with those left out where nobody comes near
     while sown_ < 720 and tries < 60000:
         tries += 1
@@ -212,13 +212,23 @@ def meadow(m, r, taken, away):
         lay(m, petal, head, at, 'day')
         lay(m, beds.EYES.get(petal, 'stone-petal-gold'), eye, at, 'day')
         lay(m, petal, bud, at, 'night')
-    m.add('stone-blade-grass', scatter(flora.card(1.0, 1), blades))
-    r2, about = tkit.rng('west-strew'), []
-    while len(about) < 110:                                         # and the ground's own swells, with what lies on it
+    # beside the ways the earth lies in low swells, a few tufts on each: they are one draw with the floor
+    r2, about = tkit.rng('west-swells'), []
+    for _ in range(9000):
         x, z = r2.uniform(-60, 26), r2.uniform(-31, 148)
-        if not taken(x, z) and 0.9 < away(x, z) < 7.0 and (z > 79 or z < -4.2 or r2.random() < 0.3):
+        if 1.9 < away(x, z) < 5.0 and not any(taken(x + a, z + b) for a in (-1.3, 0, 1.3) for b in (-1.3, 0, 1.3)) and all(math.hypot(x - a, z - b) > 6.0 for a, b in about):
             about.append((x, z))
-    detail.strew(m, about, 'west')
+            if len(about) == 14:
+                break
+    for k, (x, z) in enumerate(about):
+        high = 0.10 + 0.05 * r2.random()
+        S = place(x, -0.03, z, 360 * r2.random()) @ size(1.15 + 0.45 * r2.random(), high, 0.85 + 0.30 * r2.random())
+        floor.add('stone-earth', scatter(detail.swell(k % 2, 3), [S]))
+        for n in range(3):
+            q = 0.55 * r2.random()
+            p = S @ np.array([q * math.sin(2.1 * n + k), 1.0, q * math.cos(2.1 * n + k), 1.0])
+            blades.append(place(round(p[0] * 32) / 32, -0.055 + high * (1.0 - 1.1 * q * q), round(p[2] * 32) / 32, 30 * int(12 * r2.random())) @ size(0.52, 0.30 + 0.16 * r2.random(), 0.52))
+    m.add('stone-blade-grass', scatter(flora.card(1.0, 1), blades))
 
 
 # -- the trees' feet
@@ -289,11 +299,12 @@ def shaded(spots, step=0.68):
 
 
 def green(ways, taken):
-    m = tkit.Model('west-green')
+    """(what grows and lies along the ways, what of it is the ground's own)"""
+    m, floor = tkit.Model('west-green'), tkit.Model('west-floor')
     r = tkit.rng('west-green')
     line = np.array([(p[0], p[2]) for way in ways.values() for p, _ in along(way, 1.2)])
     away = lambda x, z: float(np.min(np.hypot(line[:, 0] - x, line[:, 1] - z)))
-    meadow(m, r, taken, away)
+    meadow(m, floor, r, taken, away)
     bushes(m, SHRUBS, 'field')
     litter(m, r)
     stones, tries = [[], []], 0
@@ -305,7 +316,7 @@ def green(ways, taken):
             stones[int(2 * r.random())].append(place(x, -0.047, z, 45 * int(8 * r.random())) @ size(s, s * 0.72, s * 0.9))
     for k, at in enumerate(stones):
         lay(m, 'stone-tufa', made(('west-stone', k), lambda k=k: flora.rough(ball(1.0, (0, 0.28, 0), 2), 0.42, 1.25, k + 3)), at)
-    return m
+    return m, floor
 
 
 # -- the keeper's small things, in the fold

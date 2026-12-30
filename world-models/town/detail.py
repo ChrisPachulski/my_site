@@ -585,42 +585,14 @@ def clods(r, spots):
     return tkit.Geo(np.array(V), np.array(L, dtype=np.int64), np.full(len(L) // 3, 3, dtype=np.int64))
 
 
-def fallen(k):
-    """A pace and a half of open ground as a summer leaves it: (clods, dry stalks, dry leaves), on y = 0."""
-    r = tkit.rng(('fallen', k))
-    spot = lambda q: (q * r.gauss(0, 1), q * r.gauss(0, 1))
-    earth = clods(r, [(*spot(0.42), q, q * (0.24 + 0.20 * r.random())) for q in (0.110, 0.095, 0.075, 0.060, 0.050, 0.042, 0.036, 0.030, 0.026)])
-    out = []
-    for count, wide_ in ((9, None), (7, 0.014)):
-        V, L = [], []
-        for _ in range(count):
-            x, z = spot(0.38)
-            a, long, wide = TAU * r.random(), 0.026 + 0.016 * r.random() if wide_ else 0.07 + 0.10 * r.random(), wide_ or 0.0036
-            up, curl = (0.012 + 0.016 * r.random(), 0.014 * r.random()) if wide_ else (0.012 + 0.012 * r.random(), 0.0)
-            d_, s, b, p = np.array([math.sin(a), 0, math.cos(a)]) * long, np.array([math.cos(a), 0, -math.sin(a)]) * wide, len(V), np.array([x, up, z])
-            V += [p - d_, p + s + [0, curl, 0], p + d_ + [0, 0.02 * r.random(), 0], p - s + [0, curl, 0]]      # a stalk, or a leaf curled along its rib
-            L += [b, b + 1, b + 2, b, b + 2, b + 3]
-        out.append(tkit.Geo(np.array(V), np.array(L, dtype=np.int64), np.full(len(L) // 3, 3, dtype=np.int64)))
-    return (earth, *out)
-
-
-def strew(m, spots, seed):
-    """The open ground's own small relief at spots of (x, z): clods the earth is broken into, and what lies among them."""
-    r = tkit.rng(('strew', seed))
-    for k in range(2):
-        at = [place(x, -0.03, z, 360 * r.random()) @ np.diag([q, 0.75 + 0.5 * r.random(), q, 1.0]) for x, z in spots[k::2] for q in (0.85 + 0.40 * r.random(),)]
-        for mat, g in zip(('stone-earth', 'stone-straw', 'stone-leaf-dry'), fallen(k)):
-            m.add(mat, scatter(g, at))
-
-
-def swell(k):
-    """A low swell of the open earth, its edge under it: a metre out from its middle and a metre high, before it is sized."""
-    r = tkit.rng(('swell', k))
+def swell(k, sides):
+    """A low swell of the open earth, its edge under it: a metre out from its middle and a metre high, before it is sized. Four faces a side."""
+    r, n = tkit.rng(('swell', k)), sides
     ring = lambda n, q, y, a: [(q * (1 + 0.16 * r.gauss(0, 1)) * math.sin(TAU * i / n + a), y * (0.80 + 0.4 * r.random()), q * (1 + 0.16 * r.gauss(0, 1)) * math.cos(TAU * i / n + a)) for i in range(n)]
-    V = [(0.08, 1.0, 0.05), *ring(5, 0.46, 0.74, 0.4), *ring(10, 1.0, -0.30, 0.1)]
-    L = [i for a in range(5) for i in (0, 1 + a, 1 + (a + 1) % 5)]
-    for a in range(5):
-        b, o, o1, o2 = 1 + (a + 1) % 5, 6 + 2 * a, 6 + (2 * a + 1) % 10, 6 + (2 * a + 2) % 10
+    V = [(0.08, 1.0, 0.05), *ring(n, 0.46, 0.74, 0.4), *ring(2 * n, 1.0, -0.30, 0.1)]
+    L = [i for a in range(n) for i in (0, 1 + a, 1 + (a + 1) % n)]
+    for a in range(n):
+        b, o, o1, o2 = 1 + (a + 1) % n, 1 + n + 2 * a, 1 + n + (2 * a + 1) % (2 * n), 1 + n + (2 * a + 2) % (2 * n)
         L += [1 + a, o, o1, 1 + a, o1, b, b, o1, o2]
     return tkit.Geo(np.array(V), np.array(L, dtype=np.int64), np.full(len(L) // 3, 3, dtype=np.int64))
 
@@ -668,10 +640,16 @@ def companies(big):
             size = (1.0 - 0.45 * q) * (0.85 + 0.3 * r.random())
             big.append(place(round(p[0] * 32) / 32, -0.055 + high * max(0.0, 1.0 - 1.1 * q * q), round(p[2] * 32) / 32, 30 * int(12 * r.random())) @ np.diag([0.40 + 0.24 * size, 0.24 + 0.34 * size, 0.40 + 0.24 * size, 1.0]))
         for n in range(1 + k % 2):
-            a, q = TAU * r.random(), 0.05 + 0.07 * r.random()
+            a, q = TAU * r.random(), 0.035 + 0.045 * r.random()
             p = S @ np.array([1.02 * math.sin(a), 0.0, 1.02 * math.cos(a), 1.0])
             stones.append((q, place(p[0], -0.05, p[2], 360 * r.random()) @ np.diag([q * 1.4, q * 0.8, q, 1.0])))
     return swells, stones
+
+
+def relief():
+    """[(a swell, [4x4])]: export_site.py lays each with the floor of the district it is in, and is one draw with it. Those at the wall's foot, where nobody comes near, are plainer."""
+    swells, _ = companies([])
+    return [(swell(0, 4), swells[:56:2]), (swell(1, 4), swells[1:56:2]), (swell(2, 3), swells[56:])]
 
 
 def weeds():
@@ -692,7 +670,7 @@ def weeds():
         small.append(place(5.02 * math.sin(a), 0, 55 + 5.02 * math.cos(a), r.random() * 360, 0.09 + 0.1 * r.random()))
     while len(big) < 455:
         x, z = r.uniform(-56, 54), r.uniform(-4, 80)
-        if not open_ground(x, z) or math.hypot(x, z) < 17.5:
+        if not open_ground(x, z) or math.hypot(x, z) < 17.5 or from_way(x, z) > 25.0:
             continue
         trail = min(abs(math.hypot(x, z) - 21.5), abs(z - 30.8) if abs(x) > 13 else 9.0, abs(abs(x) - 40.0))      # where feet go (finish.js, earth): nothing on it, little beside it
         if trail < 1.3 or r.random() > trail / 3.2 or trail > 9.0 and r.random() < 0.55:
@@ -725,20 +703,17 @@ def weeds():
     m.add('stone-bark', scatter(geo(tube([(0, 0.1, -1.0), (0, 0.1, 1.0)], 1.0, 3, caps=False)), litter))
     m.add('stone-blade-grass', scatter(flora.card(1.0), small))
     more = foot_growth(big)
-    swells, edges = companies(big)
-    more += edges
-    for k in range(2):
-        m.add('stone-earth', scatter(swell(k), swells[k::2]))
+    more += companies(big)[1]
     m.add('stone-blade-grass', scatter(flora.card(1.0, 1), big))      # one card each: the site lays it twice more, turned (batch.js, AGAIN)
     stones = []
     while len(stones) < 95:                                          # the ground has small ones of its own (finish.js, earth)
         x, z = r.uniform(-50, 50), r.uniform(4, 78)
-        if open_ground(x, z) and math.hypot(x, z) > 16.6:
+        if open_ground(x, z) and math.hypot(x, z) > 16.6 and from_way(x, z) > 1.5:      # feet have kicked them off the ways
             q = 0.03 + 0.15 * r.random() ** 4
             stones.append((q, place(x, -0.05, z, r.random() * 360) @ np.diag([q * 1.4, q * 0.8, q, 1.0])))
     stones += more
-    m.add('stone-tufa', scatter(seen(geo(ball(1.0, (0, 0.2, 0), 1)), lambda P: P[:, :, 1].max(axis=1) > 0.14), [M for q, M in stones if q > 0.07]))
-    m.add('stone-tufa', scatter(clods(tkit.rng('pebble'), [(0, 0, 1.15, 1.15)]), [M for q, M in stones if q <= 0.07]))      # the ground is so far up a small one that it is little more than its top
+    m.add('stone-tufa', scatter(seen(geo(ball(1.0, (0, 0.2, 0), 1)), lambda P: P[:, :, 1].max(axis=1) > 0.14), [M for q, M in stones if q > 0.045]))
+    m.add('stone-tufa', scatter(clods(tkit.rng('pebble'), [(0, 0, 1.15, 1.15)]), [M for q, M in stones if q <= 0.045]))      # the ground is so far up a small one that it is little more than its top
     shrubs = []
     for k, (x, z) in enumerate(((-17.2, 28.6), (-30.4, 25.8), (-40.5, 30.2), (-33, 19.5), (17.6, 29.4), (28.6, 26.2), (39.6, 29.6), (33.2, 19.0), (-44, 21), (44, 24), (-19.0, 19.5), (18.6, 20.6), (-48, 34), (48, 36), (41, 47), (-42, 44))):
         s = 0.42 + 0.34 * r.random()
