@@ -574,45 +574,6 @@ def foot_growth(big):
     return stones
 
 
-def clods(r, spots):
-    """Lumps of earth or small stones at spots of (x, z, half across, height): broken, four sided, each its own, their feet under the ground."""
-    V, L = [], []
-    for x, z, q, high in spots:
-        a, b, n = TAU * r.random(), len(V), 4
-        V += [(x + q * (0.80 + 0.45 * r.random()) * math.sin(a + TAU * i / n), -0.012, z + q * (0.80 + 0.45 * r.random()) * math.cos(a + TAU * i / n)) for i in range(n)]
-        V += [(x + q * s * math.sin(a + TAU / 4), high * (0.70 + 0.45 * r.random()), z + q * s * math.cos(a + TAU / 4)) for s in (0.40, -0.46)]
-        L += [b + i for i in (4, 0, 1, 4, 1, 2, 5, 2, 3, 5, 3, 0, 4, 2, 5, 5, 0, 4)]
-    return tkit.Geo(np.array(V), np.array(L, dtype=np.int64), np.full(len(L) // 3, 3, dtype=np.int64))
-
-
-def fallen(k):
-    """A pace and a half of open ground as a summer leaves it: (clods, dry stalks, dry leaves), on y = 0."""
-    r = tkit.rng(('fallen', k))
-    spot = lambda q: (q * r.gauss(0, 1), q * r.gauss(0, 1))
-    earth = clods(r, [(*spot(0.42), q, q * (0.24 + 0.20 * r.random())) for q in (0.110, 0.095, 0.075, 0.060, 0.050, 0.042, 0.036, 0.030, 0.026)])
-    out = []
-    for count, wide_ in ((9, None), (7, 0.014)):
-        V, L = [], []
-        for _ in range(count):
-            x, z = spot(0.38)
-            a, long, wide = TAU * r.random(), 0.026 + 0.016 * r.random() if wide_ else 0.07 + 0.10 * r.random(), wide_ or 0.0036
-            up, curl = (0.012 + 0.016 * r.random(), 0.014 * r.random()) if wide_ else (0.012 + 0.012 * r.random(), 0.0)
-            d_, s, b, p = np.array([math.sin(a), 0, math.cos(a)]) * long, np.array([math.cos(a), 0, -math.sin(a)]) * wide, len(V), np.array([x, up, z])
-            V += [p - d_, p + s + [0, curl, 0], p + d_ + [0, 0.02 * r.random(), 0], p - s + [0, curl, 0]]      # a stalk, or a leaf curled along its rib
-            L += [b, b + 1, b + 2, b, b + 2, b + 3]
-        out.append(tkit.Geo(np.array(V), np.array(L, dtype=np.int64), np.full(len(L) // 3, 3, dtype=np.int64)))
-    return (earth, *out)
-
-
-def strew(m, spots, seed):
-    """The open ground's own small relief at spots of (x, z): clods the earth is broken into, and what lies among them."""
-    r = tkit.rng(('strew', seed))
-    for k in range(2):
-        at = [place(x, -0.03, z, 360 * r.random()) @ np.diag([q, 0.75 + 0.5 * r.random(), q, 1.0]) for x, z in spots[k::2] for q in (0.85 + 0.40 * r.random(),)]
-        for mat, g in zip(('stone-earth', 'stone-straw', 'stone-leaf-dry'), fallen(k)):
-            m.add(mat, scatter(g, at))
-
-
 def weeds():
     """What grows and lies where nobody treads: along the feet of the walls, round the fountain's lowest step, and over the open
     ground, where it is grass in drifts, low scrub, stones, and a kerb where the paving stops."""
@@ -666,14 +627,14 @@ def weeds():
     more = foot_growth(big)
     m.add('stone-blade-grass', scatter(flora.card(1.0, 1), big))      # one card each: the site lays it twice more, turned (batch.js, AGAIN)
     stones = []
-    while len(stones) < 140:                                          # the ground has small ones of its own (finish.js, earth)
+    while len(stones) < 340:                                          # the ground has small ones of its own (finish.js, earth)
         x, z = r.uniform(-50, 50), r.uniform(4, 78)
         if open_ground(x, z) and math.hypot(x, z) > 16.6:
             q = 0.03 + 0.15 * r.random() ** 4
             stones.append((q, place(x, -0.05, z, r.random() * 360) @ np.diag([q * 1.4, q * 0.8, q, 1.0])))
     stones += more
-    m.add('stone-tufa', scatter(seen(geo(ball(1.0, (0, 0.2, 0), 1)), lambda P: P[:, :, 1].max(axis=1) > 0.14), [M for q, M in stones if q > 0.07]))
-    m.add('stone-tufa', scatter(clods(tkit.rng('pebble'), [(0, 0, 1.15, 1.15)]), [M for q, M in stones if q <= 0.07]))      # the ground is so far up a small one that it is little more than its top
+    for few, low in ((True, 0.14), (False, 0.34)):                      # the ground is that far up them: a small one is little more than its top
+        m.add('stone-tufa', scatter(seen(geo(ball(1.0, (0, 0.2, 0), 1)), lambda P: P[:, :, 1].max(axis=1) > low), [M for q, M in stones if (q > 0.07) == few]))
     shrubs = []
     for k, (x, z) in enumerate(((-17.2, 28.6), (-30.4, 25.8), (-40.5, 30.2), (-33, 19.5), (17.6, 29.4), (28.6, 26.2), (39.6, 29.6), (33.2, 19.0), (-44, 21), (44, 24), (-19.0, 19.5), (18.6, 20.6), (-48, 34), (48, 36), (41, 47), (-42, 44))):
         s = 0.42 + 0.34 * r.random()
