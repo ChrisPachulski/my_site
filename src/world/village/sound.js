@@ -13,9 +13,9 @@
 //
 // SOUNDS is what is in public/world/village/sound/, which scripts/build-village-sounds.mjs makes by the lengths given here. Every file comes out equally loud
 // there; how loud each is in the town is said in HEARD. spotsOf() has where they are, out of the plans; what moves is asked of the live thing each time
-// (the dragon's nostrils, the smith's arm, the pigeons, the wyrmling, the doors). A sound gets quieter by its distance and is gone at its reach, and lies to the side the
+// (the dragon's nostrils, the smith's arm, the pigeons, the wyrmling, the donkey, the drake aloft, the doors); one that is not there is not heard, and a beast that is stroked answers. A sound gets quieter by its distance and is gone at its reach, and lies to the side the
 // visitor has it on. One of them missing, or a browser that will not play, is silence and nothing else.
-import { FOUNTAIN, GROUND, PROPS, THINGS, TOWN } from './plan.js';
+import { FOUNTAIN, GROUND, PROPS, THINGS } from './plan.js';
 import { DISTRICTS } from './districts/index.js';
 import { INTERIORS } from './interiors/plan.js';
 
@@ -26,10 +26,9 @@ export const LAP = 0.2;                                                // a loop
 export const SOUNDS = {
   fountain: { modes: BOTH, loop: 11 },
   market: { modes: ['day'], loop: 13 },
-  pines: { modes: ['day'], loop: 12 },
+  pines: { modes: ['day'], loop: 10 },
   cicadas: { modes: ['day'], loop: 11 },
   oven: { modes: ['day'], loop: 11 },
-  cart: { modes: ['day'], loop: 7 },
   pigeons: { modes: ['day'], long: 9.8, stretch: [3, 5.5] },
   awning: { modes: ['day'], long: 11, stretch: [2.5, 5] },
   smith: { modes: ['day'], long: 6.6, parts: Array.from({ length: 6 }, (_, k) => [1.1 * k, 1.1 * k + 1.05]) },
@@ -54,14 +53,13 @@ export const HEARD = {
   crickets: { level: 0.2, near: 5, reach: 34, most: 2 },
   tavern: { level: 0.7, near: 4, reach: 30, most: 1 },
   torch: { level: 0.5, near: 2, reach: 16, most: 2 },
-  cart: { level: 0.5, near: 9, reach: 60, every: [50, 110] },
-  donkey: { level: 0.5, near: 9, reach: 60, every: [35, 90] },
+  donkey: { level: 0.45, near: 4, reach: 40, every: [35, 90] },
   pigeons: { level: 0.5, near: 4, reach: 34, every: [9, 24] },
   awning: { level: 0.4, near: 3, reach: 24, every: [7, 18] },
   smith: { level: 0.2, near: 3, reach: 18, every: [25, 60] },              // low, seldom, and by the smithy alone: it rings. Then at a blow he is seen to strike
   door: { level: 0.6, near: 3.5, reach: 30 },
-  dragon: { level: 0.7, near: 16, reach: 95, every: [6.6, 8.6] },          // while it holds still; else it is heard as it breathes out
-  wings: { level: 0.6, near: 16, reach: 110, every: [70, 170] },
+  dragon: { level: 0.7, near: 16, reach: 95, every: [6.6, 8.6] },          // where it is not seen to breathe; else it is heard as it breathes out
+  wings: { level: 0.6, near: 16, reach: 110, every: [7.5, 11] },           // for as long as the drake is aloft
   hatchling: { level: 0.4, near: 3, reach: 26, every: [18, 46] },
   owl: { level: 0.5, near: 14, reach: 85, every: [26, 70] },
 };
@@ -71,9 +69,7 @@ const OVER = 2.5;                                                      // second
 const BACK = 1.2;                                                      // and all of it to come up, after a silence
 const AWAY = 0.35;                                                     // and to go
 const TICK = 200;                                                      // ms between looks at what is due, whatever the frames do
-const ROAD = TOWN.z[1] + 7;                                            // the road past the gate, where the cart goes by
-const PASS = { half: 34, secs: 44 };                                   // how far to either side it is heard from, and how long it takes
-const OVERHEAD = { half: 62, high: 26, at: 4.4 };                       // wings that cross over the visitor: how far they come and go, and when in the file they are over them
+const ALOFT = 'drake-aloft';                                           // where the young dragon is that goes round over the town now and then (dragon.js), by its name in the scene: visible while it flies
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => { const t = clamp(x, 0, 1); return t * t * (3 - 2 * t); };
@@ -87,10 +83,8 @@ export function spotsOf(mode) {
   const roof = THINGS.find((t) => t.id === 'sky').night;
   const every = {
     fountain: [{ at: [FOUNTAIN.at[0], GROUND + 1.2, FOUNTAIN.at[1]] }],
-    market: all(['stall'], 1.4), pines: all(['pine'], 7), cicadas: all(['olive', 'old-olive', 'pine'], 4), oven: all(['oven', 'forge'], 1),
-    awning: all(['awning-pole'], 2.6), smith: all(['anvil'], 1),
-    cart: [{ at: [0, GROUND + 0.8, ROAD] }], donkey: [{ at: [0, GROUND + 1.2, ROAD] }],
-    crickets: all(['bush', 'bed', 'laurel', 'olive', 'old-olive'], 0.2), torch: all(['brazier', 'fire-basket', 'forge', 'oven'], 1.2),
+    market: all(['stall'], 1.4), pines: all(['pine'], 7), cicadas: all(['olive', 'old-olive', 'pine', 'cypress'], 4), oven: all(['oven', 'forge'], 1),
+    pigeons: all(['dovecote'], 6), awning: all(['awning-pole'], 2.6), smith: all(['anvil'], 1),    crickets: all(['bush', 'bed', 'laurel', 'olive', 'old-olive'], 0.2), torch: all(['brazier', 'fire-basket', 'forge', 'oven'], 1.2),
     owl: all(['cypress', 'pine'], 8),
     tavern: [{ at: [(tavern.room.x[0] + tavern.room.x[1]) / 2, GROUND + 1.2, tavern.door.mid], room: 'tavern' }],
     dragon: [{ at: [roof.at[0], roof.y[1] - 3, roof.at[1]] }],
@@ -158,8 +152,9 @@ export function makeSound(engine, { random = Math.random } = {}) {
   const last = {};                                                    // the part each played last
   let was = {};                                                       // what was seen of the live things: the dragon's breath, the doors
   let blows = makeBlows();
-  let struck = -99;
-  let breathed = -99;
+  const stroked = new WeakMap();                                      // a beast -> how often it had been stroked when last looked at
+  let worked = -99;                                                   // when the smith's arm was last seen to move
+  let stirred = -99;                                                  // when the dragon's chest was last seen to move
 
   // ---- the context, made at the first press and not before ----
 
@@ -217,7 +212,7 @@ export function makeSound(engine, { random = Math.random } = {}) {
   // ---- what is heard ----
 
   // at(): where it is now. key: which of a sound's places it is, for a steady one.
-  function play(name, at, { key = null, room = null, part = null, secs = null, rate = 1, fade = 0.02 } = {}) {
+  function play(name, at, { key = null, room = null, part = null, rate = 1, fade = 0.02 } = {}) {
     const buffer = files.get(name);
     if (!buffer) return null;
     const { loop } = SOUNDS[name];
@@ -235,7 +230,7 @@ export function makeSound(engine, { random = Math.random } = {}) {
     env.gain.setValueAtTime(0, t);
     env.gain.linearRampToValueAtTime(1, t + fade);
     const [from, to] = part ?? [0, buffer.duration];
-    const long = secs ?? (loop ? null : (to - from) / rate);
+    const long = loop ? null : (to - from) / rate;
     if (loop) {
       src.loop = true;
       src.loopStart = LAP / 2;
@@ -243,14 +238,14 @@ export function makeSound(engine, { random = Math.random } = {}) {
       src.start(t, LAP / 2 + random() * loop);
     } else src.start(t, from);
     if (long) {
-      const out = Math.min(long / 3, loop ? 3 : Math.max(fade, 0.08));
+      const out = Math.min(long / 3, Math.max(fade, 0.08));
       env.gain.setValueAtTime(1, t + long - out);
       env.gain.linearRampToValueAtTime(0, t + long);
       src.stop(t + long + 0.05);
     }
     src.onended = () => { voices.delete(voice); env.disconnect(); };
     voices.add(voice);
-    set(voice, 0.001);
+    set(voice, 0);
     return voice;
   }
   function release(voice, secs) {
@@ -270,9 +265,10 @@ export function makeSound(engine, { random = Math.random } = {}) {
     const { level, pan } = heard(voice.at(), h, v);
     const dull = voice.name === 'door' && inside() !== 'rotunda' ? 0 : dulled(inside(), voice.room, Math.max(doorOf(voice.room), doorOf(inside())));
     const t = ctx.currentTime;
-    voice.gain.gain.setTargetAtTime(h.level * level * through(dull), t, ease);
-    voice.pan.pan.setTargetAtTime(pan, t, ease);
-    voice.cut.frequency.setTargetAtTime(tone(dull), t, ease);
+    for (const [param, value] of [[voice.gain.gain, h.level * level * through(dull)], [voice.pan.pan, pan], [voice.cut.frequency, tone(dull)]]) {
+      if (ease) param.setTargetAtTime(value, t, ease);
+      else param.setValueAtTime(value, t);                            // a new one starts there, and does not slide to it
+    }
   }
   const playing = (name) => [...voices].some((k) => k.name === name && !k.over);
   const inReach = (name, at) => heard(at, HEARD[name], v).far < HEARD[name].reach;
@@ -288,38 +284,31 @@ export function makeSound(engine, { random = Math.random } = {}) {
     let room = most - mine.filter((k) => keep.has(k.key)).length;
     for (const key of want) if (room > 0 && !mine.some((k) => k.key === key)) {
       const { at, room: its } = spots[name][key];                       // kept by the voice: it fades on when the register's spots are gone
-      if (play(name, () => at, { key, room: its, fade: OVER })) room -= 1;
+      if (play(name, () => at, { key, room: its, fade: OVER, rate: most > 1 ? 0.95 + 0.1 * random() : 1 })) room -= 1;      // each at a pace of its own: two never come round together
     }
   }
   const xyz = ({ x, y, z }, more = 0) => [x, y + more, z];
   // Where the ones that come now and then are at this moment.
   function places(name) {
-    if (name === 'pigeons') return here.figures.filter((f) => f.actor.pose === 'flock' && f.geometry).map((f) => { const c = f.geometry.boundingSphere.center; const p = f.mesh.position; return [p.x + c.x, p.y + c.y, p.z + c.z]; });
+    if (name === 'pigeons') return [...here.figures.filter((f) => f.actor.pose === 'flock' && f.geometry).map((f) => { const c = f.geometry.boundingSphere.center; const p = f.mesh.position; return [p.x + c.x, p.y + c.y, p.z + c.z]; }), ...spots.pigeons.map((s) => s.at)];
     if (name === 'hatchling') return here.figures.filter((f) => f.actor.night.kind === 'wyrmling' || /^hatch/.test(f.actor.night.figure)).map((f) => xyz(f.mesh.position, 0.3));
     if (name === 'smith') { const f = here.figures.find((q) => q.id === 'smith'); return f ? [xyz(f.mesh.position, 1)] : spots.smith.map((s) => s.at); }
-    if (name === 'donkey') { const cart = [...voices].find((k) => k.name === 'cart' && !k.over); return cart ? [cart.at()] : spots.donkey.map((s) => s.at); }
+    if (name === 'donkey') return here.figures.filter((f) => f.actor.day.figure === 'donkey').map((f) => xyz(f.mesh.position, 1.2));
+    if (name === 'wings') return aloft() ? [aloft()] : [];
     if (name === 'dragon') { const nose = live('dragon')?.material?.uniforms.dgNose?.value; return nose ? [xyz(nose[0])] : spots.dragon.map((s) => s.at); }
     return spots[name].map((s) => s.at);
   }
+  const aloft = () => { const o = live(ALOFT); return o?.visible ? o.matrixWorld.elements.slice(12, 15) : null; };
   const live = (name) => engine.inspect().scene?.getObjectByName(name) ?? null;
-  // One of them, if any of its places is in reach. -> whether it was
-  function once(name) {
+  // One of them, if any of its places is in reach. from: the places to choose from. -> whether it was
+  function once(name, from_ = places(name)) {
     if (!files.get(name) || playing(name)) return false;
     const s = SOUNDS[name];
-    const t0 = ctx.currentTime;
     const rate = 0.97 + 0.06 * random();
-    if (name === 'wings') {
-      const way = random() * 2 * Math.PI;
-      const [cx, cz] = [v.x, v.z];
-      return !!play(name, () => { const k = ((ctx.currentTime - t0 - OVERHEAD.at) / OVERHEAD.at) * OVERHEAD.half; return [cx + Math.sin(way) * k, OVERHEAD.high, cz + Math.cos(way) * k]; }, { fade: 0.6 });
-    }
-    const near = places(name).filter((p) => inReach(name, p));
-    if (name === 'cart' && near.length) {
-      const way = random() < 0.5 ? 1 : -1;
-      return !!play(name, () => [way * PASS.half * (((ctx.currentTime - t0) / PASS.secs) * 2 - 1), GROUND + 0.8, ROAD], { secs: PASS.secs, fade: 4 });
-    }
+    const near = from_.filter((p) => inReach(name, p));
     if (!near.length) return false;
-    const at = near[Math.floor(random() * near.length)];
+    let at = near[Math.floor(random() * near.length)];
+    if (name === 'wings') return !!play(name, () => { at = aloft() ?? at; return at; }, { rate, fade: 0.6 });      // it goes with the drake
     let part = null;
     if (s.parts) {
       const k = (last[name] === undefined ? Math.floor(random() * s.parts.length) : (last[name] + 1 + Math.floor(random() * (s.parts.length - 1))) % s.parts.length);
@@ -338,22 +327,32 @@ export function makeSound(engine, { random = Math.random } = {}) {
       const { every } = HEARD[name];
       if (!every) continue;
       due[name] ??= t + between([0.15, 0.7], random) * every[0];
-      if (name === 'smith' && t - struck < 5) continue;                // his next blow is it (watch())
-      if (name === 'dragon' && t - breathed < 12) continue;
+      if (name === 'smith' && t - worked < 4) continue;                // he is at work: his next blow is it, though slow frames let some go by (watch())
+      if (name === 'dragon' && t - stirred < 4) continue;              // it breathes, however slowly the frames come: heard as it does (watch())
       if (t < due[name] || !files.get(name)) continue;
       due[name] = once(name) ? t + between(every, random) : t + 1.5;    // nobody near it: asked again soon
     }
   }
-  // What the town is seen to do: a blow, a breath out; and the doors, with how far each stands open.
+  // What the town is seen to do: a blow, a breath out, a beast that answers a hand; and the doors, with how far each stands open.
   function watch(dt) {
     const t = ctx.currentTime;
+    for (const f of here.figures) {
+      const times = f.gave?.() ?? 0;                                  // figures.js: how often it has been stroked
+      const name = f.actor[mode].figure === 'donkey' ? 'donkey' : mode === 'night' && /^hatch/.test(f.actor.night.figure) ? 'hatchling' : null;
+      if (name && times > (stroked.get(f) ?? 0)) once(name, [xyz(f.mesh.position, name === 'donkey' ? 1.2 : 0.3)]);
+      if (times) stroked.set(f, times);
+    }
     if (mode === 'day') {
       const turns = here.figures.find((f) => f.id === 'smith')?.turns;
-      if (turns && blows(turns, dt)) { struck = t; if (t >= due.smith && once('smith')) due.smith = t + between(HEARD.smith.every, random); }
+      const pose = turns?.reduce((sum, n) => sum + n, 0);
+      if (was.pose !== undefined && pose !== was.pose) worked = t;
+      was.pose = pose;
+      if (turns && blows(turns, dt) && t >= due.smith && once('smith')) due.smith = t + between(HEARD.smith.every, random);
     } else {
       const u = live('dragon')?.material?.uniforms;
       const breath = u?.dgBreath?.value ?? 0;
-      if (was.breath > 0.97 && breath < was.breath && !was.out) { was.out = true; breathed = t; once('dragon'); }
+      if (was.breath !== undefined && breath !== was.breath) stirred = t;
+      if (was.breath > 0.97 && breath < was.breath && !was.out) { was.out = true; once('dragon'); }
       if (breath < 0.5) was.out = false;
       was.breath = breath;
     }
@@ -376,7 +375,7 @@ export function makeSound(engine, { random = Math.random } = {}) {
     for (const name of Object.keys(due)) delete due[name];
     was = {};
     blows = makeBlows();
-    struck = breathed = -99;
+    worked = stirred = -99;
     fetchAll(Object.keys(spots));
   }
   function mix() {
@@ -386,6 +385,7 @@ export function makeSound(engine, { random = Math.random } = {}) {
     hinges();
     for (const name of Object.keys(spots)) if (HEARD[name].most) steady(name);
     nowAndThen();
+    for (const k of voices) if (k.name === 'wings' && !aloft()) release(k, 0.6);      // it has come down
     for (const k of voices) set(k);
     mixed = performance.now();
   }

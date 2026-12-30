@@ -810,8 +810,8 @@ turning it would draw those maps with every step.
 
 **The sound.** Nothing struck that rings on is heard in the town, but for the smith's hammer. Off until the HUD's button (or M) turns it on, and remembered on the device; until then no file is asked for and no `AudioContext` made, and after that only while walking.
 `sound.js` has all of it: `SOUNDS`, what each file is; `HEARD`, how loud, from how far and how often; `spotsOf()`, where, out of the plans. What moves is asked of the live thing: the dragon is heard as it breathes out,
-the smith, seldom and only near the smithy, as his arm comes down, a door as it opens, the pigeons and the wyrmling where they are. The cart, its donkey and the wings that cross over are heard and not seen: the cart goes by on the road past the gate.
-A register's files are fetched when it is on screen (753 kB by day, 581 after hours); a switch fades one into the other. Indoors the town is lower and has no top; with the tab hidden, the page asleep or walk mode over it fades
+the smith, seldom and only near the smithy, as his arm comes down, a door as it opens, the pigeons and the wyrmling where they are. The donkey is heard where it stands (the cast's figure `donkey`) and the beetle not at all; it and the hatchlings answer a hand (`gave()`, `figures.js`). The wings are the young drake's (`drake-aloft` in the scene), while it is visible. Who is not there is not heard.
+A register's files are fetched when it is on screen (684 kB by day, 581 after hours); a switch fades one into the other. Indoors the town is lower and has no top; with the tab hidden, the page asleep or walk mode over it fades
 and the context is suspended. A file that is missing, or a browser that refuses, is silence. The files are made by `node scripts/build-village-sounds.mjs --from <takes>`, which makes them equally loud and closes the loops
 (`--check` looks at them as they are); the takes are not in the repository. `tests/unit/village-sound.test.mjs` holds files, places and behaviour together.
 
