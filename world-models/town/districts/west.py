@@ -168,7 +168,8 @@ def own():
         out.append((west.of('rotunda').drum(), np.eye(4), None, 'drum-dress'))
     if west.wanted('green'):
         ground = west.of('ground')
-        out += [(ground.green(PATHS, taken), np.eye(4), None, 'west-green'), (ground.paths(PATHS), np.eye(4), None, 'west-paths')]
+        grown, floor = ground.green(PATHS, taken)
+        out += [(grown, np.eye(4), None, 'west-green'), (floor, np.eye(4), None, 'ground'), (ground.paths(PATHS), np.eye(4), None, 'west-paths')]
     if west.wanted('shade'):
         out.append((west.of('ground').shaded(STANDS), np.eye(4), None, 'west-shade'))
     thrift, often = west.of('thrift').thrift, collections.Counter(id(model) for model, *_ in out)
