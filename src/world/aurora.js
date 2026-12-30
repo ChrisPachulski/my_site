@@ -46,9 +46,10 @@ vec3 auSheet(vec3 d, vec2 to, float off, vec2 ends, float own, float t) {
     float df = f1 - f0; df = abs(df) < 1e-3 ? 1e-3 : df;
     float s0 = f0 / W; float s1 = (f0 + df) / W;
     float thick = 0.5 * step_ * (s1 / sqrt(1.0 + s1 * s1) - s0 / sqrt(1.0 + s0 * s0)) / df;
-    float r = r0 + step_ * clamp(-f0 / df, -0.3, 1.3);
+    float r = r0 + step_ * (abs(f0) + 0.002) / (abs(f0) + abs(f1) + 0.004);      ${'' /* where it goes through, and where it only comes near, a place that never leaps: it did where a fold turned, and the foot stood in stairs */}
     f0 = f1;
-    if (thick < 0.003) continue;
+    thick -= 0.003;                                                     ${'' /* the faintest left out by fading, not cut off */}
+    if (thick <= 0.0) continue;
     vec2 at = g * r; float x = at.x + own; float h = rise * r;
     if (h < ${fine ? '0.90' : '0.15'} || h > 5.0 || at.x < ends.x || at.x > ends.y) continue;
     float along = x + 0.35 * at.y; float haze = exp(-0.10 * max(r - off, 0.0));

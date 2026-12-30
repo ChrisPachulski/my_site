@@ -112,5 +112,5 @@ export const south = {
     notices: 'advertising-analytics-with-r',                            // two advertisements side by side
     drapery: 'product-level-analysis-with-r',                           // every length with its own tag
   },
-  lamps: { 'south-backs': 4, 'garden-crooks': 0.5, 'garden-dark': 2.3 },                 // two posts on black grass; what hangs a metre from an urn and two walls
+  lamps: { 'south-backs': 4, 'garden-crooks': 0.5, 'garden-dark': 2.3, 'garden-low': 1 },                 // two posts on black grass; what hangs a metre from an urn and two walls
 };

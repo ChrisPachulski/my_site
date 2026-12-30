@@ -453,7 +453,7 @@ class Model:
                     shades[i][j] = mean
         return shades
 
-    def finish(self, views=None, **bake):
+    def finish(self, views=None, smooth=(), **bake):
         args = kit.arguments()
         used = sorted({f[1] for f in self.faces})
         prop = kit.Prop(self.name, used, 14000)
@@ -510,14 +510,19 @@ class Model:
             tris += sum(len(p) - 2 for p in polys)
         print('TRIS', tris, flush=True)
         path = args['out'] or os.path.join(ROOT, 'public', 'world', 'village', self.name + '.glb')
-        write_glb(path, made)
+        write_glb(path, made, smooth)
         if args['preview']:
             preview(self.name, made, args['preview'], views or {'quarter': ((14, 1.6, 22), (0, 3, 0), 50)})
 
 
-def write_glb(path, made):
+NEAR = 12                                                      # of 255: shades at one place no further apart than this become one, the one between them
+
+
+def write_glb(path, made, smooth=()):
     """The .glb, written here and not by Blender's exporter: the 5.2 exporter gives the baked shade to a mesh's
-    first material only and white to the rest, and spends eight bytes a corner on it where four will do."""
+    first material only and white to the rest, and spends eight bytes a corner on it where four will do.
+    smooth: materials whose slopes the site works out itself, by place (batch.js, smoothed()): their triangles share
+    their corners, one for each place, or a few where the shade there is not one."""
     doc = {'asset': {'version': '2.0', 'generator': 'world-models/village/arch/_kit.py'}, 'scene': 0, 'scenes': [{'nodes': []}],
            'nodes': [], 'meshes': [], 'materials': [], 'accessors': [], 'bufferViews': [], 'buffers': []}
     body = bytearray()
@@ -545,12 +550,23 @@ def write_glb(path, made):
         mesh.calc_loop_triangles()
         shade = mesh.color_attributes['shade'].data
         parts = {}
+        ways, shades = {}, {}
+        shared = {i for i, m in enumerate(mesh.materials) if m.name in smooth}
         for t in mesh.loop_triangles:
-            n = tuple(round(v, 4) + 0.0 for v in (t.normal.x, t.normal.z, -t.normal.y))
+            if t.material_index in shared:
+                for loop in t.loops:
+                    at = (t.material_index, mesh.loops[loop].vertex_index)
+                    ways[at] = ways.get(at, Vector()) + t.normal * t.area
+                    shades.setdefault(at, set()).add(round(shade[loop].color[0] * 255))
+        one = {at: (min(s) + max(s)) // 2 for at, s in shades.items() if max(s) - min(s) <= NEAR}
+        for t in mesh.loop_triangles:
             corners, index = parts.setdefault(t.material_index, ({}, []))
             for loop in t.loops:
+                at = (t.material_index, mesh.loops[loop].vertex_index)
+                way = ways[at].normalized() if at in ways else t.normal
+                n = tuple(round(v, 4) + 0.0 for v in (way.x, way.z, -way.y))
                 p = mesh.vertices[mesh.loops[loop].vertex_index].co
-                key = (p.x, p.z, -p.y, *n, round(shade[loop].color[0] * 255))
+                key = (p.x, p.z, -p.y, *n, one.get(at, round(shade[loop].color[0] * 255)))
                 index.append(corners.setdefault(key, len(corners)))
         primitives = []
         for slot in sorted(parts):

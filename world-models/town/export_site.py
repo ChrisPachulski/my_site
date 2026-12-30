@@ -251,6 +251,18 @@ def earth(which, step):
     return [top_faces(tkit.geo(tkit.dice(tkit.block(x0, x1, -0.4, -0.03, z0, z1, bevel=0), step))) for x0, x1, z0, z1 in EARTH[which]]
 
 
+def swells(of):
+    """The open ground's swells (detail.py, relief()) as pieces of its floor. of(district): the group they go in, or None."""
+    out = []
+    for g, mats in detail.relief():
+        for T in mats:
+            x, z = T[0, 3], T[2, 3]
+            grp = None if bare(x, z) else of(region('', x, z))
+            if grp:
+                out.append(('ground', grp, 'shell', 'stone-earth', g, tkit.shift(0, GROUND, 0) @ T, True))
+    return out
+
+
 CUT = ('stone-frond', 'stone-sprig', 'stone-needle', 'stone-blade', 'stone-crown', 'lit-blaze', 'lit-fall', 'lit-spray', 'lit-splash')       # cards the shader cuts a shape out of: always laid, so each knows itself
 
 
@@ -321,6 +333,7 @@ def gather():
             p = M @ np.array([*at, 1.0])
             lamps.append((only or lay, [round(float(v), 2) for v in p[:3]], key, watts, name))
 
+    pieces += swells(lambda d: 'ground' if d == 'forecourt' else 'until-' + d)
     for model, M, only in layout.town():
         if model.name in SKIP or model.name.startswith('line-'):
             continue
@@ -453,6 +466,7 @@ def gather_district(which):
         take(street_line(), np.eye(4), None, 'line')
     for e in earth(which, 5.0):
         pieces.append(('ground', 'ground', 'shell', 'stone-earth', e, tkit.shift(0, GROUND, 0), False))
+    pieces += swells(lambda d: 'ground' if d == which else None)
     for name, (w, d, cx, cz, yaw, _, opt) in layout.HOUSES.items():
         if own.HOME.get(name) != which:
             shades(tkit.block(-w / 2, w / 2, 0, 4.4 + 3.1 * opt.get('floors', 1), -d / 2, d / 2, bevel=0), cx, cz, yaw)

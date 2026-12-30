@@ -74,8 +74,8 @@ const OPEN = {
 // aurora's three bands; and how strongly.
 const AIRS = { day: [['#f3ead9', 1], ['#5f9bd6', 1], ['#ffffff', 1]], night: [['#b45cff', 0.7], ['#ff4fc0', 0.6], ['#2fe3e6', 0.7]] };
 const SHINE = { day: 0.9, night: 2.4 };
-const HALO = { lantern: 1.5, porch: 1.6, ember: 1.7, fountain: 2.6, seal: 5 };    // metres across: the glow in the air round a light, by night
-const AIR = { lantern: 0.26, porch: 0.24, ember: 0.18, fountain: 0.3, seal: 0.3, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
+const HALO = { lantern: 1.5, porch: 1.6, ember: 1.7, fountain: 2.6, seal: 5, far: 2 };    // metres across: the glow in the air round a light, by night
+const AIR = { lantern: 0.26, porch: 0.24, ember: 0.18, fountain: 0.3, seal: 0.3, hearth: 0.08, far: 0.95 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
 const SEAL = [0, 14.03, 31.1];     // the seal in the pediment, by hand from civic.py ('lit-seal', py0 + 1.65 and ez1 - 0.26, and a hand before it): move both. Its light hangs over the forecourt, and a glow there lay on the great dragon's foot
 // What a lamp in the models' lists is out here (paint.js LIGHT); the rest of the list was for the boards.
 const LAMP = { 'lit-lamp': 'lantern', 'lit-fire': 'ember', 'lit-ember': 'ember', 'lit-water': 'fountain', 'lit-seal': 'seal', 'lit-window': 'shop' };
@@ -85,6 +85,7 @@ const ROAMS = ['vlShadow', 'vlShadowM', 'vlLampAt', 'vlLampOf', 'vlCell', 'vlGri
 const LAMP_SKIP = /^(table-|wisps)/;                                 // a candle on a table, a wisp: they glow, and light nothing
 const CASTS = new Set(['porch', 'drum', 'middle', 'west', 'east', 'south']);
 const LEAST = 0.0085;                                                // of the room through its door, a thing's half size over its distance: under this it is not drawn, 16 pixels on a screen 1080 tall
+const UNSEEN = 1 << 6;                                                // the layer of what the eye is not shown of the room, and its shadow maps are (mirror.js has the seventh)
 const FAR = ['backdrop'];                                            // what is behind the houses, painted by paint-<key>
 const COUNTRY = /^paint-(hill|grass)$/;                       // and what of that is past the wall: the rest stands in for the districts until they are here
 const files = (mode) => ['town-shell', 'town-' + mode, ...FAR];      // a visitor in one register fetches nothing of the other's dressing
@@ -535,7 +536,7 @@ async function build(ctx, world) {
   // ---- the air round the lights, the blind, the sign ----
 
   const distance = await painted;
-  group.add(...distance.map((d) => d.mesh), ...(day ? [] : [halos(ctx, glows), beam(ctx)]));
+  group.add(...distance.map((d) => d.mesh), ...(day ? [] : [halos(ctx, [...glows, ...afar(ctx, scenes['town-night'])]), beam(ctx)]));
   const blinds = blind(ctx);
   group.add(...blinds);
   const board = postSign(ctx);
@@ -559,6 +560,7 @@ async function build(ctx, world) {
       room.push({ o, built: child.name === 'shell', box: s.clone().expandByScalar(more), r: s.getSize(world3).length() / 2 + more });
     });
   }
+  scene.traverse((o) => { if (o.isLight && o.castShadow) o.shadow.camera.layers.mask |= UNSEEN; });      // three then asks this camera what casts, and not the eye's
   const apron = scene.getObjectByName('door-apron');
 
   // ---- the other districts, after it ----
@@ -745,12 +747,12 @@ async function build(ctx, world) {
     if (eye && !none) cone(eye);
     const far = eye ? Math.hypot(eye.x, eye.z - DOOR.to) : 0;
     const least = Math.min(1, Math.max(0, far - 6) / 12) * far * LEAST;    // from out on the piazza the small things in there are a few pixels, behind the columns
-    for (const { o, box, r } of room) o.layers.mask = !eye || (!none && r > least && boxInCone(box, eye)) ? 1 : 0;
+    for (const { o, box, r } of room) o.layers.mask = !eye || (!none && r > least && boxInCone(box, eye)) ? 1 : UNSEEN;
   }
   // Inside, with the door in the frame: the room's own walls and stairs that are not in it. three asks that of the ball round each, and most are long and thin.
   function trim() {
     masked = true;
-    for (const { o, box, built } of room) o.layers.mask = built && !sight.inView(box) ? 0 : 1;
+    for (const { o, box, built } of room) o.layers.mask = built && !sight.inView(box) ? UNSEEN : 1;
   }
   // Whether any of the doorway is in the frame.
   const clip = corner.map(() => new THREE.Vector4());
@@ -763,7 +765,7 @@ async function build(ctx, world) {
   const doorway = new THREE.Box3(new THREE.Vector3(-DOOR.half, 0, DOOR.to), new THREE.Vector3(DOOR.half, DOOR.h, DOOR.to + 0.1));
   const sight = makeSight(ctx, [...HIDES, ...DISTRICTS.flatMap((d) => d.hides)], mode);
   const hushed = [];
-  function placeFrame({ eye, walking, shadows, camera, held, lampOf }) {
+  function placeFrame({ eye, walking, camera, held, lampOf }) {
     const round = Math.hypot(eye.x, eye.z) > 15.5 && world.at?.out !== false;      // past the rotunda's wall, on any side of it; the back of a bay is as far out, and indoors
     const out = eye.z > DOOR.to - 0.3 || round;
     if (walking) rest();
@@ -790,9 +792,9 @@ async function build(ctx, world) {
     // Inside a building, with none of its openings in the view, nothing of the town is drawn.
     if (inside && !shows) for (const o of group.children) if (o.visible && o !== board.mesh && !/^inside-/.test(o.name)) { o.visible = false; hushed.push(o); }
     for (const m of blinds) m.visible = !out;
-    // Outdoors the room is drawn only where the door shows it, except on a frame that draws its shadow maps.
-    if (walking && !shadows && seen && !out) trim();
-    else mask(walking && !shadows && (round || eye.z > DOOR.to + 0.4) ? eye : null, eye.z <= DOOR.to + 0.4 || (out && sight.behind(doorway, eye)));
+    // Outdoors the room is drawn only where the door shows it, whatever else the frame has to do: the backs of its bays stand out through the drum's wall.
+    if (walking && seen && !out) trim();
+    else mask(walking && (round || eye.z > DOOR.to + 0.4) ? eye : null, eye.z <= DOOR.to + 0.4 || (out && sight.behind(doorway, eye)));
     if (!seen) return;
     for (const l of lights) l.w = 1;
     for (const h of held) {
@@ -1171,6 +1173,12 @@ async function shade({ THREE, renderer }, s, all, pace) {
   s.uniforms.vlShadowM.value.copy(bias.multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse));
 }
 
+// The lights out in the country (detail.py hillside(), 'lit-far') are nothing else: they light no ground, and are in the same draw.
+const afar = ({ THREE }, scene) => (scene.userData.lamps ?? []).filter(([, key]) => key === 'lit-far').map(([at, , wide], i) => {
+  const seen = new THREE.Vector3(...at);
+  return { kind: 'far', name: 'far-' + i, color: ['#ffae55', '#ff933c', '#ffc27a'][i % 3], pos: seen, seen, wide: wide / 10 };
+});
+
 // The glow in the air round each light: one mesh of quads turned to the eye. Not in the transparent
 // list, whose things are drawn after the blind is taken out: these would then show in a slit window.
 function halos({ THREE, rig }, lights) {
@@ -1183,7 +1191,7 @@ function halos({ THREE, rig }, lights) {
     const c = rig.color(l.color, l.seen.equals(l.pos) ? AIR[l.kind] : AIR.hearth);
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y], k) => {
       at.set(l.kind === 'seal' ? SEAL : l.seen.toArray(), (i * 4 + k) * 3);
-      uv.set([x, y, (l.kind === 'ember' ? -HALO.ember : HALO[l.kind]) / 2], (i * 4 + k) * 3);      // under nought: a fire's lies behind it, or its bowl, its logs and its own white foot are all one orange
+      uv.set([x, y, (l.kind === 'ember' ? -HALO.ember : l.wide ?? HALO[l.kind]) / 2], (i * 4 + k) * 3);      // under nought: a fire's lies behind it, or its bowl, its logs and its own white foot are all one orange
       color.set([c.r, c.g, c.b], (i * 4 + k) * 3);
     });
     index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);

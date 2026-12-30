@@ -560,7 +560,7 @@ def pergola(m):
     # after hours: a lantern inside each corner, on a chain
     for k, (sx, sz) in enumerate(((-1, -1), (1, 1), (1, -1), (-1, 1))):
         x, z = sx * (px - 0.75), sz * (pz - 0.15)
-        fronts.lantern(m, place(x, 2.36, z, 20 * k), 'night', 130.0 if k in (0, 3) else 0.0, size=0.78, kind=(1, 3, 1, 3)[k])
+        fronts.lantern(m, place(x, 2.36, z, 20 * k), 'night', 130.0 if k == 3 else 0.0, size=0.78, kind=(1, 3, 1, 3)[k])      # one gives light: a district may have fifty-six, and four stand low (LOW)
         m.add(IRON, tube([(x, 2.72, z), (x, 2.36, z)], 0.0055, 5), 'night')
 
 
@@ -667,7 +667,7 @@ def kerbs(m):
     earth = grid(dug, 40, 14)
     earth = square.facing(earth, 'y')
     lay(m, 'stone-soil', earth, [place((x0 + x1) / 2, 0, (z0 + z1) / 2, 180 * (k % 2)) for k, (x0, x1, z0, z1) in enumerate(BED)])
-    lay(m, 'stone-soil', square.made('coal', square.coal), [place(r.uniform(x0 + 0.5, x1 - 0.5), SOIL - 0.012, r.uniform(z0 + 0.5, z1 - 0.5), 360 * r.random(), q := 0.014 + 0.034 * r.random() ** 2) for x0, x1, z0, z1 in BED for _ in range(16)])
+    lay(m, 'stone-soil', square.made('coal', square.coal), [place(r.uniform(x0 + 0.5, x1 - 0.5), SOIL - 0.012, r.uniform(z0 + 0.5, z1 - 0.5), 360 * r.random(), q := 0.014 + 0.034 * r.random() ** 2) for x0, x1, z0, z1 in BED for _ in range(9)])
 
 
 @cache
@@ -852,6 +852,27 @@ def acanthus():
     return whole(walls.cards(Ms, 1.0, 'acanthus', shade, 0.95, (0, 1, 0), 0.6, which))
 
 
+@cache
+def acanthus_flower():
+    """(stem and hoods, lips) of a spike 1.5 m tall: ten rings of four hooded bracts, each ring turned past the one below, a pale lip hanging out from under each."""
+    r, V, L, lips, M = tkit.rng('acanthus flower'), [], [], [], []
+    for j in range(10):
+        y, q = 0.50 + 0.092 * j, 1.06 - 0.058 * j
+        for k in range(4):
+            a = TAU * (k + 0.5 * (j % 2)) / 4 + 0.25 * (r.random() - 0.5)
+            d, s = np.array([math.sin(a), 0, math.cos(a)]), np.array([math.cos(a), 0, -math.sin(a)])
+            at = lambda out, up, side: tuple(d * out * q + s * side * q + np.array([0, y + up * q, 0]))
+            b = len(V)
+            V += [at(0.012, 0.010, -0.086), at(0.084, -0.022, 0.0), at(0.012, 0.010, 0.086), at(0.090, 0.112, 0.0)]
+            L += [b, b + 3, b + 1, b + 1, b + 3, b + 2]
+            b = len(lips)
+            lips += [at(0.040, 0.004, 0.0), at(0.086, -0.012, 0.036), at(0.112, -0.052, 0.0), at(0.086, -0.012, -0.036)]
+            M += [b, b + 3, b + 2, b, b + 2, b + 1]
+    tri = lambda P, I: tkit.Geo(np.array(P, dtype=np.float64), np.array(I, dtype=np.int64), np.full(len(I) // 3, 3, dtype=np.int64))
+    stem = geo(tube([(0, 0, 0), (0.012, 0.7, 0.004), (0, 1.52, 0)], [0.020, 0.017, 0.006], 5, caps=False))
+    return merge([whole(stem), whole(tri(V, L))]), whole(tri(lips, M))
+
+
 def cabbage():
     """A cabbage as it grows, 0.62 m across: outer leaves flat on the earth, the next cupped, the heart shut."""
     def leaf(u, v):
@@ -965,6 +986,9 @@ def planting(m):
     m.add('stone-sprig-olive', scatter(sage, put['sage']))
     m.add('stone-sprig-box', scatter(thyme, put['thyme']))
     m.add('stone-sprig-acanthus', scatter(acanthus(), put['acanthus']))
+    spikes = [M @ place(0.13 * math.sin(2.4 * k + 2 * j), 0, 0.13 * math.cos(2.4 * k + 2 * j), 70 * k + 120 * j, 1.0 - 0.17 * j) @ rot('x', 3 + 3 * j) for k, M in enumerate(put['acanthus'][4:]) for j in range(2 if k % 3 else 1)]      # in the flowers' bed alone: by the gate one stands over them, and close to they are hoods of two sides
+    for mat, g in zip(('stone-petal-mauve', 'stone-petal-lip'), acanthus_flower()):
+        lay(m, mat, g, spikes)
     lay(m, 'stone-fruit-green', cabbage(), put['cabbage'])
     cards, leaf, canes, heads = rose_bush()
     every = put['rose0'] + put['rose1'] + put['rose2']
@@ -1262,6 +1286,17 @@ def crooks(m):
         fronts.lantern(m, C @ shift(0, 1.80, 0.29), 'night', 200.0, size=0.78, kind=(1, 3)[k])
 
 
+# Where a lantern stands after hours: (x, z), what it stands on, which kind, and the way the walk is from it. The third is on the paving before its kerb: on the kerb a column hid it from the bed across the walk, and its light had no lamp.
+LOW = ((-4.7, -2.743, 0.178, 1, (0, 1)), (-6.6, 2.743, 0.178, 3, (0, -1)), (4.8, -2.50, 0.013, 3, (0, 1)), (6.8, 2.743, 0.178, 1, (0, -1)))
+
+
+def low(m):
+    """After hours: lanterns set down along the walk, their light low over the paving and along the foot of the box."""
+    for k, (x, z, foot, kind, (ax, az)) in enumerate(LOW):
+        fronts.lantern(m, place(x, foot + (0.47 if kind == 1 else 0.56) * 0.70, z, 17 * k), 'night', 0.0, size=0.70, kind=kind)
+        m.light((x + 0.30 * ax, 0.52, z + 0.30 * az), 'lit-window', 60.0, 0.08, 'night')      # a pace out from it: at the flame it lit the stone it stands on and little else
+
+
 def own():
     from districts import south_garden
     M = place(*AT)
@@ -1271,6 +1306,8 @@ def own():
         for fn in fns:
             fn(m)
         out.append((m, M, None, group))
-    m = tkit.Model('garden-crooks')
-    crooks(m)
-    return [*out, (m, M, None, 'garden')]
+    for name, fn in (('garden-crooks', crooks), ('garden-low', low)):
+        m = tkit.Model(name)
+        fn(m)
+        out.append((m, M, None, 'garden'))
+    return out
