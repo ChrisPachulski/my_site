@@ -248,14 +248,22 @@ def pup(name, coat, size, rest):
     spec = companions.COATS.setdefault(name, {**companions.COATS[coat], 'size': size})
     del spec
     r, poses = companions.dachshund(name)
+    companions.held(r, rest)
+    big = {b: 1.22 if b in ('head', 'ear.L', 'ear.R', 'lids') else 1.11 if b == 'head~50' else 1.10 if 'paw' in b else 1.0 for b in r.bones}
     for i, (bone, mat, g) in enumerate(r.parts):                       # a pup's head and paws are ahead of the rest of it
-        grow = 1.30 if bone in ('head', 'jaw', 'ear.L', 'ear.R') else 1.14 if 'paw' in bone else 1.0
+        if hasattr(g, 'B'):                                            # one skin: each corner about its own bone
+            names = list(r.bones)
+            k = np.array([big[b] for b in names])[g.B][:, None]
+            at = np.array([r.bones['head' if big[b] > 1.105 else b][1] for b in names])[g.B]
+            g.V = at + (g.V - at) * k
+            continue
+        grow = big[bone]
         if grow > 1:
-            at = np.array(r.bones['head' if grow > 1.2 else bone][1])
+            at = np.array(r.bones['head' if grow > 1.105 else bone][1])
             M = np.diag([grow, grow, grow, 1.0])
             M[:3, 3] = at - at * grow
             r.parts[i] = (bone, mat, g.xf(M))
-    return r, poses[rest], poses['down'][rest]
+    return r, poses[rest], poses['down'][rest] + (0.125 if rest == 'lie' else 0.0)      # who sleeps does it on the blanket in their basket, not under it
 
 
 LIMBS = {'neck0': 'spine', 'neck1': 'chest', 'wing.L': 'upperarm.L', 'wing-fore.L': 'forearm.L', 'wing-hand.L': 'hand.L', 'wing.R': 'upperarm.R', 'wing-fore.R': 'forearm.R', 'wing-hand.R': 'hand.R', 'tail1': 'tail', 'tail2': 'tail2'}      # figures.js moves a person's bones: these are given their names
@@ -466,7 +474,7 @@ def cast(layer, at, only=None):
         out[name] = (r, place(x, 0, z, yaw), {named(b): v for b, v in pose.items()}, -low, {'act': {named(b): v for b, v in act.items()}, 'calm': calm, **more})
     if layer == 'day':
         sculpt.LEVEL = 0.27
-        for name, coat, size, rest in (('pup-red', 'dachshund-2', 0.86, 'lie'), ('pup-black', 'dachshund-1', 0.82, 'sit')):
+        for name, coat, size, rest in (('pup-red', 'dachshund-3', 0.86, 'lie'), ('pup-black', 'dachshund-1', 0.82, 'sit')):
             if only and name not in only:
                 continue
             r, pose, down = pup(name, coat, size, rest)

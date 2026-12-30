@@ -1,10 +1,11 @@
 // The companion's mind (SPEC.md, "Engine", 8): where the dachshund, or the wyrmling, is and what it is
 // doing. The same animal in both registers, so this outlives any one of them; figures.js draws it.
-// By Office hours it has two friends (plan.js, friend), who go where it goes: it answers, they keep it company.
+// By Office hours it has two friends (plan.js, friend), who go where it goes: it answers, they keep it company. Till it is called the three
+// lie together by the steps, and only its head turns to who comes up; the wyrmling is on its feet there, and turns all of itself.
 // No three and no DOM: the unit tests walk it.
 //
 //   makeCompanion(ground)   { at, update, press, meet, met }
-//   at                      { x, z, yaw, speed, mode, look, friends }: mode 'home' (not called yet),
+//   at                      { x, z, yaw, speed, mode, look, rest, friends }: mode 'home' (not called yet),
 //                           'follow', 'lead' (to a keeper not yet met) or 'sit' (told to stay)
 //   at.friends              [{ x, z, yaw, speed, look, rest, sniff }]: rest 'sit', 'lie' or null (on its feet),
 //                           sniff 0 to 1: how far its nose is to the ground
@@ -69,10 +70,11 @@ function walker(ground, at, r) {
 // One of the two that go along. It runs in the first one's tracks, a little to one side where there is room, and
 // where that one stops it finds a place of its own by it: clear of the visitor, of the other friend and of what is solid.
 function makeFriend(ground, actor, i) {
-  const at = { x: actor.at[0], z: actor.at[1], yaw: Math.atan2(actor.faces[0] - actor.at[0], actor.faces[1] - actor.at[1]), speed: 0, look: null, rest: i ? null : 'lie', sniff: 0 };
+  const at = { x: actor.at[0], z: actor.at[1], yaw: Math.atan2(actor.faces[0] - actor.at[0], actor.faces[1] - actor.at[1]), speed: 0, look: null, rest: 'lie', sniff: 0 };
   const { go, face, halt } = walker(ground, at, FRIEND.r);
   let place = null;                                                   // where it settles
-  let calm = i ? 0 : 9;                                                // how long it has been there
+  let calm = 0;                                                       // how long it has been there
+  let abed = true;                                                    // not called yet
   let nose = 0;
   const side = i ? 1 : -1;
   const free = (x, z) => ground.still(x, z) >= FRIEND.r + 0.06;
@@ -93,7 +95,8 @@ function makeFriend(ground, actor, i) {
   }
   function update(dt, lead, trail, v, pace, taken) {
     const near = Math.hypot(v.x - at.x, v.z - at.z);
-    at.look = near < 6 ? v : null;
+    at.look = near < 6 && lead.mode !== 'home' ? v : null;              // a chin on somebody's back stays there
+    if (abed && lead.mode !== 'home') [abed, calm] = [false, 0];
     if (lead.mode === 'home') halt();
     else if (lead.speed > 0.05) {                                       // in its tracks, beside them where that is open
       place = null;
@@ -119,7 +122,7 @@ function makeFriend(ground, actor, i) {
 
 export function makeCompanion(ground) {
   const home = actorAt('companion');
-  const at = { x: home.at[0], z: home.at[1], yaw: Math.atan2(home.faces[0] - home.at[0], home.faces[1] - home.at[1]), speed: 0, mode: 'home', look: null };
+  const at = { x: home.at[0], z: home.at[1], yaw: Math.atan2(home.faces[0] - home.at[0], home.faces[1] - home.at[1]), speed: 0, mode: 'home', look: null, rest: null };
   const { go, face, halt, forget } = walker(ground, at, FOLLOW.r);
   const friends = CAST.filter((a) => a.friend !== undefined).sort((a, b) => a.friend - b.friend).map((a, i) => makeFriend(ground, a, i));
   at.friends = friends.map((f) => f.at);
@@ -172,9 +175,10 @@ export function makeCompanion(ground) {
     still = gone > 0.004 || v.speed > 0.1 ? 0 : still + dt;
     const near = Math.hypot(v.x - at.x, v.z - at.z);
     at.look = near < 7 || at.mode === 'lead' ? v : null;
+    at.rest = at.mode === 'home' && ground.mode !== 'night' ? 'lie' : null;
     if (at.mode === 'home' || at.mode === 'sit') {
       halt();
-      if (near < 6 && near > 0.8 && at.mode === 'home') face(v.x, v.z, dt * 0.35);
+      if (near < 6 && near > 0.8 && at.mode === 'home' && !at.rest) face(v.x, v.z, dt * 0.35);
     } else if (!v.out) {
       at.mode = 'follow';
       if (go({ x: PORCH[0], z: PORCH[1] }, 9, dt)) face(0, 0, dt);
@@ -210,6 +214,7 @@ export function makeCompanion(ground) {
     press() {
       at.mode = at.mode === 'follow' || at.mode === 'lead' ? 'sit' : 'follow';
       still = 0;
+      at.rest = null;
       forget();
       return at.mode;
     },

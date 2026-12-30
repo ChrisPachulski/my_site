@@ -28,6 +28,7 @@ const CROWD = { still: 15, small: 20, gone: 55 };                       // those
                                                                        // gone: one who walks is then 24 pixels tall, and is not drawn
 const WALKERS = new WeakMap();                                        // a village's: where each who walks is
 const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
+const PADS = new WeakMap();                                           // a village's: the shade under its dogs, one draw for the three
 const STAND = 48;                                                     // and how many they may be
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -41,7 +42,7 @@ const wings = (fold, lift, sweep = 0) => Object.fromEntries([['R', -1], ['L', 1]
   ['wing-hand.' + side, [0, s * -150 * fold, s * 10 * fold]],
 ]));
 const BEAST = {
-  // A dachshund's poses come with it (companions.py puts its paws on the ground): stand, run, sit and lie, and how far each lets it down.
+  // A dachshund's poses come with it (dachshunds.py puts its paws on the ground): stand, run, sit and lie, and how far each lets it down.
   dog: { neck: ['neck'], tail: ['tail', 'tail2'], stride: 15, waits: 'sit' },
   wyrmling: {
     stand: { ...wings(0.45, 22), neck0: [-14, 0, 0], neck1: [-10, 0, 0], head: [18, 0, 0], tail1: [-8, -16, 0], tail2: [-10, -20, 0], tail3: [-8, -20, 0] },
@@ -53,7 +54,7 @@ const BEAST = {
 
 // What a figure's skin is: a number for the shader, how rough, how much it gives light of itself (60 is its own colour).
 const WEAR = {
-  plain: [50, 0.72], skin: [51, 0.52], nail: [50, 0.30], fur: [52, 0.86], coat: [53, 0.50], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], pleat: [63, 0.94], sleeve: [64, 0.94], hide: [57, 0.62],
+  plain: [50, 0.72], skin: [51, 0.52], nail: [50, 0.30], fur: [52, 0.86], coat: [53, 0.50], sleek: [71, 0.52], gloss: [71, 0.40], dusted: [72, 0.52], curled: [73, 0.52], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], pleat: [63, 0.94], sleeve: [64, 0.94], hide: [57, 0.62],
   scale: [58, 0.42], sail: [59, 0.7], eye: [60, 0.10], glow: [60, 0.10, 34], wet: [61, 0.24], metal: [62, 0.34], short: [68, 0.80], shell: [69, 0.26], wool: [70, 0.95], wood: [50, 0.8], lit: [50, 0.9, 72],
 };
 const FACE = `
@@ -222,6 +223,7 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
     return vec2(0.25 * h + 0.70 * c, 1.05 * h + 0.85 * c + 0.45 * grey + 0.22 * coat - 0.10);
   }
   if (kind == 53.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0034, px); float b = vlNoise(p * 55.0) - 0.5; return vec2(0.55 * h + 0.5 * b, 0.24 * h + 0.16 * b); }      // short and close: a sheen that breaks over the muscle
+  if (kind >= 71.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0022, px); float s = (vlNoise(p * vec3(430.0, 430.0, 95.0)) - 0.5) * fgFade(0.0026, px); return vec2(0.20 * h + 0.10 * s, 0.15 * h + 0.20 * s); }      // a dachshund's: short, close and flat on the body, so that what shines is the body under it
   if (kind == 68.0) {                                                 // a donkey's: short, laid back along the neck and the trunk and down the legs, with a pale tip here and there, worn in patches
     vec3 back = vec3(0.0, -0.45, -0.89); vec3 down = vec3(0.0, -1.0, 0.06); float leg = smoothstep(0.60, 0.52, p.y);
     float h = 0.0; float c = 0.0;
@@ -387,6 +389,12 @@ if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.345, 0.325), smoothstep(0.12, 0.55, fgAt[1].x) * max(temple, chin) * smoothstep(-0.22, 0.16, s.x + 0.6 * s.y));
     } fgSheen = max(0.0, 1.0 + 2.6 * s.x); }
 }
+if (fgKind >= 72.0) {                                                 // and dark hairs among the red ones, along the back
+  float dust = smoothstep(0.180, 0.232, vFg.y) * smoothstep(0.170, 0.070, vFg.z);
+  if (fgKind == 73.0) dust = smoothstep(-0.006, 0.050, 0.80 * (vFg.y - 0.178) + 0.60 * (length(vFg.xz - vec2(0.033, -0.022)) - 0.1276));      // asleep in a ring its ridge is the ring's own, up and out
+  dust *= (fgKind == 73.0 ? 1.25 : 1.0) * (0.30 + 0.70 * smoothstep(0.38, 0.66, 0.65 * vlNoise(vFg * 21.0) + 0.35 * vlNoise(vFg * 64.0 + 5.0)));
+  float near = fgFade(0.0011, fgPx); diffuseColor.rgb *= 1.0 - dust * mix(0.32, 0.68 * smoothstep(0.46, 0.74, vlNoise(vFg * vec3(1700.0, 1700.0, 300.0))), near);
+}
 diffuseColor.rgb *= max(0.25, 1.0 + fgUp.y);
 vec3 vlPaint = diffuseColor.rgb;`);
     f = need(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -397,15 +405,36 @@ vec3 vlPaint = diffuseColor.rgb;`);
   float det = dot(sx, r1);
   normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
 }`);
-    f = need(f, 'float roughnessFactor = vVl.x / 255.0;', 'float roughnessFactor = clamp(vVl.x / 255.0 - fgGloss, 0.08, 1.0);');
+    f = need(f, 'float roughnessFactor = vVl.x / 255.0;', `#ifdef VL_DAY
+if (fgKind >= 71.0) fgGloss = -0.26;                                  // nor does the sky stand in it as in lacquer
+#endif
+float roughnessFactor = clamp(vVl.x / 255.0 - fgGloss, 0.08, 1.0);`);
     f = need(f, '#include <aomap_fragment>', `#include <aomap_fragment>
 {
   float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));       // a normal that leans past the edge is as near it as one that does not: taken as none, it had the whole of the light in teeth
   if (fgKind == 55.0 && fgSheen > 0.0) reflectedLight.directSpecular *= 0.8 * fgSheen;                 // the ring of light on combed hair, broken by its strands
+  #if defined(VL_DAY) && NUM_DIR_LIGHTS > 0
+  if (fgKind >= 71.0) {                                               // hair's two lights (Marschner, as Karis has it): a faint white one off its outside, moved toward the root, and a broad one from within, moved to the tip, of its own colour
+    // the way they lie, from the shape it was made in to the one it has: the same steps along the skin in both. All of it here, or everybody's light carried it along
+    vec3 fx = dFdx(vFg); vec3 fy = dFdy(vFg); vec3 lie = fgKind == 73.0 ? vec3(-0.022 - vFg.z, 0.0, vFg.x - 0.033) : vec3(0.0, -0.32, -1.0);
+    float a = dot(fx, fx); float b = dot(fx, fy); float c = dot(fy, fy); float p = dot(fx, lie); float q = dot(fy, lie);
+    vec3 way = (b * q - c * p) * dFdx(vViewPosition) + (b * p - a * q) * dFdy(vViewPosition); way -= normal * dot(way, normal); way /= max(length(way), 1e-9);
+    float lock = (vlNoise(vFg * (fgKind == 73.0 ? vec3(110.0) : vec3(210.0, 210.0, 30.0))) - 0.5) * fgFade(0.0048, fgPx) * smoothstep(0.30, 0.75, length(cross(normalize(vFgN), normalize(lie))));      // one of hairs that cling together, seen from further off
+    vec3 to = directionalLights[0].direction; vec3 eye = normalize(vViewPosition);
+    float s = dot(way, to) + dot(way, eye) + 0.75 * lock;
+    float r = (s + 0.08) / 0.17; float t = (s - 0.16) / 0.36;
+    float open = sqrt(clamp(dot(normal, to), 0.0, 1.0) * clamp(dot(normal, eye), 0.0, 1.0)); open *= 0.35 + 0.65 * pow(clamp(dot(normal, normalize(to + eye)), 0.0, 1.0), 5.0);
+    float shine = mix(1.0, 0.55, smoothstep(0.42, 0.50, vVl.x / 255.0));
+    reflectedLight.directSpecular = directionalLights[0].color * vlSun * (vlSunny * open * shine) * (0.014 * exp(-0.5 * r * r) * vec3(0.86, 0.94, 1.0) + 0.050 * exp(-0.5 * t * t) * sqrt(diffuseColor.rgb));
+    reflectedLight.indirectSpecular *= 0.45;                           // hairs shade one another from the sky
+  }
+  #else
+  if (fgKind >= 71.0) reflectedLight.directSpecular *= mix(vec3(0.44, 0.55, 0.74), vec3(0.42), smoothstep(0.02, 0.16, dot(diffuseColor.rgb, vec3(0.33))));      // a black coat's gloss is the sky's, and cold
+  #endif
   if (fgKind == 52.0 || fgKind == 54.0 || fgKind == 56.0 || fgKind == 68.0 || fgKind == 70.0) reflectedLight.directSpecular *= 0.2;        // by the forge black fur shone white
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   // Fur and wool catch the light along their edge; blood shows through skin where it turns away.
-  if ((fgKind >= 52.0 && fgKind <= 56.0) || fgKind == 68.0 || fgKind == 70.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
+  if ((fgKind >= 52.0 && fgKind <= 56.0) || fgKind == 68.0 || fgKind == 70.0 || fgKind >= 71.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 || fgKind >= 71.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
   else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.17, 0.055, 0.035) * edge * edge + diffuseColor.rgb * (vec3(0.030, 0.012, 0.008) + FG_WASH * 0.9 * vec3(0.105, 0.072, 0.052));      // and by day what the paving throws back
   else if (fgKind == 60.0 || fgKind == 61.0 || fgKind == 69.0) {                       // a window's worth of sky in a wet eye, wherever the sun is
     vec3 r = reflect(-normalize(vViewPosition), normal);
@@ -1164,6 +1193,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   for (const { o, parent } of joints) (parent < 0 ? root : joints[parent].o).add(o);
   const orbs = ['orb0', 'orb1', 'orb2'].flatMap((name) => (rest.has(name) ? [{ o: rest.get(name).o, at: rest.get(name).o.position.clone() }] : []));      // lights that float over a hand
   const trunk = bones.find(([, parent]) => parent < 0)[0];
+  const halves = bones.flatMap(([name]) => { const [of, share] = name.split('~'); return share ? [{ o: rest.get(name).o, of: rest.get(of).o, share: share / 100 }] : []; });      // a bone between two turns a share of what the second does (dachshunds.py)
   const skin = new THREE.Matrix4();
   // The bones between two, each with its share of what the second has turned from where it is held (tailored()): the last turns as that does, the others lie on the line from the one's to its.
   const slings = rest.has('chest') && rest.has('forearm.R') && bones.length + EXTRA <= PARTS ? JOINTS.map(({ name, of, first, share }) => {
@@ -1171,9 +1201,19 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     share.forEach((w, k) => { turns[to + k * 16 + 15] = 1; });
     return { name, i: i * 16, of: bones.findIndex(([b]) => b === of) * 16, to, share, held: new THREE.Matrix4().makeRotationFromQuaternion(bentBy(THREE, rest.get(name).base).invert()).setPosition(at).multiply(new THREE.Matrix4().makeTranslation(at.negate())).elements };
   }) : [];
+  // A dachshund lies in a body of its own (dachshunds.py): of the two what is not wanted goes to a point, and takes no more drawing than its corners.
+  const laid = bones.findIndex(([name]) => name === 'laid');
+  const upright = laid < 0 || !poses ? [] : bones.flatMap(([name], i) => (/^(neck|head|head~50|ear\.[LR]|lids|laid)$/.test(name) ? [] : [i]));
+  const nap = { flat: false, breath: 0 };
   function settle() {
+    for (const { o, of, share } of halves) o.quaternion.identity().slerp(of.quaternion, share);
     root.updateMatrixWorld(true);
     joints.forEach(({ o, back }, i) => skin.multiplyMatrices(o.matrixWorld, back).toArray(turns, i * 16));
+    if (laid >= 0) {
+      turns[laid * 16 + 5] = 1 + 0.014 * nap.breath;
+      turns[laid * 16 + 13] = poses ? poses.down.lie : lift;
+      for (const i of nap.flat ? upright : poses ? [laid] : []) turns.fill(0, i * 16, i * 16 + 15);
+    }
     for (const { name, i, of, to, share, held: h } of slings) if (joined.has(name)) for (let c = 0; c < 16; c += 4) for (let r = 0; r < 3; r += 1) {      // written out: it is done for forty people a frame
       const a = turns[of + c + r]; const b = turns[i + r] * h[c] + turns[i + 4 + r] * h[c + 1] + turns[i + 8 + r] * h[c + 2] + (c === 12 ? turns[i + 12 + r] : 0);
       for (let k = 0; k < share.length; k += 1) turns[to + k * 16 + c + r] = a + (b - a) * share[k];
@@ -1319,11 +1359,18 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     mesh.position.set(at.x, height(at.x, at.z) + (moving ? Math.abs(Math.sin(step)) * (small ? 0.012 + 0.05 * bound : 0.03) * (1 + fast) : 0), at.z);
     mesh.rotation.y = at.yaw;
     regard(at.look ? eye : null, at.yaw, headY, dt, 9);
-    raise((kin.down?.sit ?? 0) * down.sit + (kin.down?.lie ?? 0) * down.lie);
+    nap.flat = down.lie > (kin.swap ?? 0.9);
+    const low = nap.flat ? 1 : down.lie;                               // in the body that lies nothing has moved yet, or its neck stood open under a head on its way up
+    raise((kin.down?.sit ?? 0) * down.sit * (nap.flat ? 0 : 1) + (kin.down?.lie ?? 0) * low);
     const now = {};
-    for (const name of bends) now[name] = between(between(between(kin.stand[name], kin.run[name], fast), kin.sit[name], down.sit), kin.lie?.[name], down.lie);
+    for (const name of bends) now[name] = between(between(between(kin.stand[name], kin.run[name], fast), kin.sit[name], down.sit), kin.lie?.[name], low);
     const p = (name) => now[name] ?? [0, 0, 0];
     const breath = Math.sin(s * (small ? 2.6 : 1.4));
+    nap.breath = breath;
+    const lids = kin.lie?.lids?.[0] ?? 0;
+    const awake = 1 - (lids / 96) * low;                          // who sleeps does not look up
+    const wink = Math.max(0, Math.sin(Math.min(1, (s % 4.7) / 0.17) * Math.PI));
+    turn('lids', [p('lids')[0] + (96 - p('lids')[0]) * wink, 0, 0]);
     turn('body', p('body'), 0.04 * fast * Math.sin(step * 2) + 0.16 * bound * Math.sin(step));
     turn('chest', p('chest'), 0.008 * breath - 0.22 * bound * Math.sin(step + 0.5), small ? 0.05 * fast * Math.sin(step) * (1 - bound) : 0);
     for (const [end, side, way] of [['fore', 'L', 1], ['hind', 'R', 1], ['fore', 'R', -1], ['hind', 'L', -1]]) {
@@ -1335,9 +1382,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const wag = at.look ? 1 : at.rest === 'lie' ? 0.12 : 0.35;
     kin.tail.forEach((name, i) => turn(name, p(name), 0, wag * ((small ? 0.62 : 0.36) / kin.tail.length ** 0.4) * Math.sin(s * (at.look && small ? 11 : 2.2) - i * 0.6), 0));
     const share = 0.55 / kin.neck.length;
-    for (const name of ['neck0', 'neck1', 'neck2', 'neck3', 'neck']) turn(name, p(name), kin.neck.includes(name) ? look.pitch * share * 0.8 + 0.02 * Math.sin(s * 1.3) + (at.sniff ?? 0) * 0.9 : 0, kin.neck.includes(name) ? look.yaw * share : 0);
+    for (const name of ['neck0', 'neck1', 'neck2', 'neck3', 'neck']) turn(name, p(name), kin.neck.includes(name) ? awake * look.pitch * share * 0.8 + 0.02 * Math.sin(s * 1.3) + (at.sniff ?? 0) * 0.9 : 0, kin.neck.includes(name) ? awake * look.yaw * share : 0);
     const tilt = small && at.look ? 0.20 * smooth(clamp(Math.sin(s * 0.7) * 3 - 1.7, 0, 1)) * (phase > 3 ? 1 : -1) : 0;    // the head to one side, at being spoken to
-    turn('head', p('head'), look.pitch * 0.5 + (at.sniff ?? 0) * 0.35, look.yaw * 0.45, 0.05 * Math.sin(s * 0.5) + tilt);
+    turn('head', p('head'), awake * look.pitch * 0.5 + (at.sniff ?? 0) * 0.35, awake * look.yaw * 0.45, awake * (0.05 * Math.sin(s * 0.5) + tilt));
     turn('jaw', [at.look && !small ? 5 : 0, 0, 0], small ? (0.03 + 0.20 * fast) * (0.6 + 0.4 * Math.sin(s * 9)) : at.look ? 0.05 * (1 + Math.sin(s * 3)) : 0);
     // Ears hang by their roots: they lag what the head does.
     const pull = 0.35 * fast + 0.40 * bound * Math.sin(step + 1.9) + tilt * 0.8 + (at.sniff ?? 0) * -0.7;
@@ -1370,6 +1417,44 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       all.spots.mesh.updateMatrixWorld = () => {};                     // laid in the town's own axes, wherever this one goes
       mesh.add(all.spots.mesh);
     }
+  }
+  // By day a dog has a shade of its own shape under it, drawn a little to where the sun throws it, and a darker spot under each foot that is down, or it hangs in
+  // the air. Lying it has two: one close about it where it touches the stone, and a softer one beside it from the sun. material.js's upright pillar is not for it
+  // (body, below): its shadow is a round spot at one side, and what lay on the ground beside that seemed to float.
+  let pads = null;
+  if (who.kind === 'dog' && mode === 'day' && poses) {
+    pads = PADS.get(ctx) ?? PADS.set(ctx, { used: 0, spots: underfoot(ctx, 15, 0.985) }).get(ctx);
+    if (!pads.used) {
+      pads.spots.mesh.updateMatrixWorld = () => {};                    // in the town's own axes
+      mesh.add(pads.spots.mesh);
+    }
+    pads = { spots: pads.spots, from: 5 * pads.used++, paws: ['fore-paw.L', 'fore-paw.R', 'hind-paw.L', 'hind-paw.R'].map((name) => bones.findIndex(([b]) => b === name)) };
+  }
+  function tread() {
+    if (!pads) return;
+    const { x: px, y: py, z: pz } = mesh.position;
+    const [sin, cos] = [Math.sin(mesh.rotation.y), Math.cos(mesh.rotation.y)];
+    const ground = height(px, pz);
+    const put = (i, a, b, wide, long, dark) => pads.spots.put(pads.from + i, px + a * cos + b * sin, ground, pz - a * sin + b * cos, mesh.rotation.y, wide, long, dark);
+    const { sit = 0 } = down ?? {};
+    const { x: sx, y: sy, z: sz } = uniforms.vlSunDir.value;           // how far from under it the sun lays the shade of what is so high, in its own axes
+    const thrown = (high) => [(-(sx * cos - sz * sin) / sy) * high, (-(sx * sin + sz * cos) / sy) * high];
+    if (nap.flat) {
+      const [a, b, wide, long] = poses.bed;
+      const [ta, tb] = thrown(0.10);
+      put(0, a, b, wide * 0.92, long, 0.95);
+      put(1, a + ta, b + tb, wide * 1.1, long * 0.96, 0.66);
+      for (const i of [2, 3, 4]) put(i, a, b, 0.01, 0.01, 0);
+      return;
+    }
+    const [ta, tb] = thrown(0.13);
+    put(0, ta, tb - 0.03 - 0.05 * sit, 0.115, 0.27 - 0.06 * sit, 0.72 - Math.min(0.3, (py - ground) * 4));
+    pads.paws.forEach((k, i) => {
+      const [, , [hx, , hz]] = bones[k];
+      const m = k * 16;
+      const at = (r) => turns[m + r] * hx + turns[m + 8 + r] * (hz + 0.022) + turns[m + 12 + r];
+      put(1 + i, at(0), at(2), 0.027, 0.038, 0.80 * clamp(1 - (at(1) + py - ground) / 0.05, 0, 1));
+    });
   }
   let first = 0;
   if (!way && actor.shade !== undefined) {
@@ -1474,6 +1559,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     else if (way) walk(t, dt, eye);
     else people(t, dt, eye);
     settle();
+    if (at) tread();
     shine?.at(turns);
   }
   // What an eye sees of it: nothing behind a house, and from further off fewer corners.
@@ -1525,7 +1611,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     settle();                                                          // it has joints the coarse one had not
     this.fill = null;
   }
-  return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;

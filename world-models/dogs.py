@@ -21,6 +21,7 @@ SCALE = 0.415                                               # of the town's dog:
 def cast(prop, name, pose, tris=760):
     """One dog as bronze: its rig's parts where the pose puts them, made one skin and thinned."""
     rig, poses = companions.dachshund(name)
+    companions.held(rig, pose)
     ways = rig.matrices(poses[pose])
     down = poses['down'].get(pose, 0.0)
     S = np.diag([SCALE, SCALE, SCALE, 1.0])
@@ -29,11 +30,14 @@ def cast(prop, name, pose, tris=760):
     for bone, material, g in rig.parts:
         if material in ('stone-eye', 'stone-skin'):
             continue
-        g = g.xf(S @ np.array(ways[bone]))
+        g = g.posed([ways[n] for n in rig.bones]).xf(S) if hasattr(g, 'B') else g.xf(S @ np.array(ways[bone]))
         spots = [bm.verts.new(v) for v in g.V]
         for t in g.L.reshape(-1, 3):
             if len(set(t.tolist())) == 3 and not bm.faces.get([spots[i] for i in t]):
                 bm.faces.new([spots[i] for i in t])
+    if pose == 'lie':                                       # that body is open where it meets the ground and the strap, and a cast is of solids
+        bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     mesh = bpy.data.meshes.new(pose)
     bm.to_mesh(mesh)
     bm.free()
