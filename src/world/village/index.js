@@ -764,15 +764,14 @@ async function build(ctx, world) {
     const seen = walking && (out || doorInFrame(camera));
     group.visible = seen;
     village.seen = seen;
-    // Nearest first, but the ground after all that stands on it, and the leaves after everything solid: what is hidden is then never shaded. By its nearest piece alone the
-    // ground came first wherever a clod lay at the visitor's feet, and what the walls hide of it was half a millisecond.
+    // Nearest first, the leaves after everything solid, the ground under them last: what is hidden is then never shaded.
     const meshes = stages.flatMap((s) => s.stood.children);
     if (seen) {
       if (!out) cone(eye);
       if (shows) sight(meshes, eye, out ? through : planes, camera, renderer.getSize(size).y, !!inside);
       for (const f of figures) if (f.box.h) f.show(eye, out ? sight.behind(f.around(), eye) || (!!through && !through.every((p) => p.dot(rel.subVectors(f.mesh.position, eye)) > -2.4)) : !inCone(rel.subVectors(f.mesh.position, eye), 2.4));
       const drawn = meshes.filter((m) => m.visible && !m.userData.soft);
-      for (const m of drawn) m.userData.near += { cards: 2e3, floor: 1e3 }[m.userData.sort] ?? 0;
+      for (const m of drawn) m.userData.near += m.userData.sort === 'cards' ? 1e3 : 0;
       drawn.sort((p, q) => p.userData.near - q.userData.near).forEach((m, i) => { m.renderOrder = -11 + (i / drawn.length) * 0.4; });
     }
     // Inside a building, with none of its openings in the view, nothing of the town is drawn.
