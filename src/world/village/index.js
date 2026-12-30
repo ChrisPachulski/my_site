@@ -513,6 +513,7 @@ async function build(ctx, world) {
       s.people.push(f.mesh);
       const alone = roams && await throng(ctx, own, [f], pace);         // drawn by itself, for the light it has of its own, but as the others are: a program for one took the card a quarter of a second
       if (alone) s.people.push(Object.assign(alone, { name: 'village-roamer' }));
+      if (alone) f.drawn = alone;
       if (!roams && f.box.h) for (const { geometry, paint: as, dyed } of f.likeness()) own_.pile('solid', 'cast').add({ geometry }, f.mesh.matrixWorld.clone().identity(), as, { kind: KIND.away, who: f, dyed });
       await pace();
     }
@@ -566,6 +567,7 @@ async function build(ctx, world) {
   // ---- the other districts, after it ----
 
   let gone = false;
+  let fur = null;
   let landing = null;
   const landed = [];
   // Its own slices: what is built while the visitor walks gives every frame its turn.
@@ -649,6 +651,8 @@ async function build(ctx, world) {
   // The rest of the town, the nearest first; then every district's shadows again, now that its neighbours stand.
   const rest = () => (landing ??= (async () => {
     await filled();
+    if (day && !fur) fur = await import('./fur.js').then(({ makeFur }) => makeFur(ctx, roamers.map((f) => ({ f, drawn: f.drawn })))).catch((e) => void console.warn('world: no fur', e));      // a trial
+    world.wake();
     for (let left = [...DISTRICTS]; left.length; left = left.slice(1)) {
       left.sort((p, q) => far(p) - far(q));
       await land(left[0]);
@@ -702,6 +706,7 @@ async function build(ctx, world) {
     flyers.update(dt, v);
     indoors.update(t, dt, v);
     for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);
+    fur?.update(v);
     for (const f of roamers) {
       const s = stageAt(f.mesh.position.x, f.mesh.position.z);
       for (const k of ROAMS) f.lit[k].value = s.uniforms[k].value;
