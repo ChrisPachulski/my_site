@@ -246,7 +246,8 @@ def main(out):
     wet = np.zeros((N_, N_))
     hh = P - D.HEAD
     rim = np.min([np.linalg.norm(hh - D.EYE * [s_, 1, 1], axis=1) for s_ in (-1, 1)], axis=0)
-    wet[on] = np.isin(bone, ['head', 'lids', 'head~50']) * ease(0.0118, 0.0100, rim) * ease(0.30, 0.16, col.mean(axis=1))
+    wet[on] = np.isin(bone, ['head', 'lids', 'head~50']) * ease(0.0150, 0.0125, rim) * ease(0.36, 0.22, col.mean(axis=1))
+    long = long * (1 - ease(0.05, 0.40, wet[on]))                # and the wet rim has no hair: dark, it shone grey
     # past each piece's edge what is nearest it, or its seams show
     left = on.copy()
     for _ in range(10):
