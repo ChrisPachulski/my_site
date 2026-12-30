@@ -7,6 +7,11 @@ export const STANDS = {
   'wall-walk': { at: [-40, 151.7], look: [-6, 60], y: 2 },
   'wall-corner': { at: [-62.66, 146], look: [0, 40], y: 0 },
   'wall-north': { at: [-20, -33.7], look: [10, 60], y: 4 },
+  // What lies beyond the walls, from the walk: over the fields to the hills, the mountains and the sky.
+  'far-west': { at: [-62.66, 60], look: [-200, 84], y: 16 },
+  'far-north': { at: [-20, -33.8], look: [10, -240], y: 20 },
+  'far-north-east': { at: [30, -33.8], look: [110, -200], y: 17 },
+  'far-south': { at: [-40, 151.8], look: [-90, 400], y: 20 },
   'wall-stair': { at: [-26, 144], look: [-14, 151], y: 3 },
   'behind-the-taverns': { at: [-50, 96], look: [-38, 50], y: 4 },
   // What has been built since.

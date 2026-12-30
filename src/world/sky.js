@@ -161,7 +161,7 @@ function stars(count, radius, seed) {
   geometry.setAttribute('size', new THREE.BufferAttribute(size, 1));
   const points = new THREE.Points(geometry, new THREE.ShaderMaterial({
     uniforms: { auMap: skyMap.soft },
-    vertexShader: 'attribute vec3 color; attribute float size; varying vec3 vColor;' + AURORA_READ + '\nvoid main() { vec3 lit = auroraAt(normalize(position)); vColor = color * (1.0 - 0.94 * smoothstep(0.03, 0.26, max(lit.g, lit.b))) * smoothstep(-0.02, 0.22, normalize(position).y); gl_PointSize = size; gl_Position = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.0); }',
+    vertexShader: 'attribute vec3 color; attribute float size; varying vec3 vColor;' + AURORA_READ + '\nvoid main() { vec3 lit = auroraAt(normalize(position)); vColor = color * (1.0 - 0.94 * smoothstep(0.03, 0.26, max(lit.g, lit.b))) * smoothstep(-0.02, 0.22, normalize(position).y); gl_PointSize = size; gl_Position = projectionMatrix * viewMatrix * vec4(position * 1.5 + cameraPosition, 1.0); }',
     fragmentShader: 'varying vec3 vColor; void main() { vec2 p = gl_PointCoord - 0.5; float r = length(p) * 2.0; float a = exp(-r * r * 4.5) + 0.35 * exp(-r * r * 40.0); if (a < 0.01) discard; gl_FragColor = vec4(vColor * a, a); \n#include <colorspace_fragment>\n}',
     transparent: true,
     depthWrite: false,
@@ -254,7 +254,7 @@ export function buildSky(ctx) {
   dome.name = 'sky-dome';
   group.add(dome);
   if (night) {
-    group.add(stars(5200, 380, 7));
+    group.add(stars(5200, 380, 7));                                   // drawn half as far again from the eye: past the mountains, whose far side is 420 m off from the town's wall
     // The sky's clock goes by the frames that are drawn: it stands while none is (engine.js SLEEP_S), and for whoever has asked for less motion.
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
     let last = 0;

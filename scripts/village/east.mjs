@@ -3,6 +3,7 @@ export const STANDS = {
   odeon: { at: [52.6, 18.9], look: [39.5, 12.4], y: 2.2 },            // 11, one row further in: its camera hung over the back wall
   'odeon-stage': { at: [41, 14], look: [52, 14], y: 1.4 },
   aqueduct: { at: [47, 88], look: [57, 40], y: 6 },
+  'far-east': { at: [54.6, 87.2], look: [200, 80], y: 14 },             // out through the aqueduct's arches
   'behind-the-forges': { at: [43, 96], look: [36, 50], y: 4 },
   'to-the-odeon': { at: [30, 34.6], look: [47, 14], y: 3 },
   tank: { at: [44.2, 61.6], look: [53, 66], y: 2.3 },
