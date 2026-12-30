@@ -1337,14 +1337,16 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     mesh.position.set(at.x, height(at.x, at.z) + (moving ? Math.abs(Math.sin(step)) * (small ? 0.012 + 0.05 * bound : 0.03) * (1 + fast) : 0), at.z);
     mesh.rotation.y = at.yaw;
     regard(at.look ? eye : null, at.yaw, headY, dt, 9);
-    raise((kin.down?.sit ?? 0) * down.sit + (kin.down?.lie ?? 0) * down.lie);
+    nap.flat = down.lie > (kin.swap ?? 0.9);
+    const low = nap.flat ? 1 : down.lie;                               // in the body that lies nothing has moved yet, or its neck stood open under a head on its way up
+    raise((kin.down?.sit ?? 0) * down.sit * (nap.flat ? 0 : 1) + (kin.down?.lie ?? 0) * low);
     const now = {};
-    for (const name of bends) now[name] = between(between(between(kin.stand[name], kin.run[name], fast), kin.sit[name], down.sit), kin.lie?.[name], down.lie);
+    for (const name of bends) now[name] = between(between(between(kin.stand[name], kin.run[name], fast), kin.sit[name], down.sit), kin.lie?.[name], low);
     const p = (name) => now[name] ?? [0, 0, 0];
     const breath = Math.sin(s * (small ? 2.6 : 1.4));
-    Object.assign(nap, { flat: down.lie > (kin.swap ?? 0.9), breath });
+    nap.breath = breath;
     const lids = kin.lie?.lids?.[0] ?? 0;
-    const awake = 1 - (lids / 96) * down.lie;                          // who sleeps does not look up
+    const awake = 1 - (lids / 96) * low;                          // who sleeps does not look up
     const wink = Math.max(0, Math.sin(Math.min(1, (s % 4.7) / 0.17) * Math.PI));
     turn('lids', [p('lids')[0] + (96 - p('lids')[0]) * wink, 0, 0]);
     turn('body', p('body'), 0.04 * fast * Math.sin(step * 2) + 0.16 * bound * Math.sin(step));
@@ -1394,7 +1396,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       mesh.add(all.spots.mesh);
     }
   }
-  // By day a dog has a shade of its own size under it, and a darker spot under each foot that is down, or it hangs in the air; lying, one as wide as it lies.
+  // By day a dog has a shade of its own shape under it, drawn a little to where the sun throws it, and a darker spot under each foot that is down, or it hangs in
+  // the air. Lying it has two: one close about it where it touches the stone, and a softer one beside it from the sun. material.js's upright pillar is not for it
+  // (body, below): its shadow is a round spot at one side, and what lay on the ground beside that seemed to float.
   let pads = null;
   if (who.kind === 'dog' && mode === 'day' && poses) {
     pads = PADS.get(ctx) ?? PADS.set(ctx, { used: 0, spots: underfoot(ctx, 15, 0.985) }).get(ctx);
@@ -1411,13 +1415,23 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const ground = height(px, pz);
     const put = (i, a, b, wide, long, dark) => pads.spots.put(pads.from + i, px + a * cos + b * sin, ground, pz - a * sin + b * cos, mesh.rotation.y, wide, long, dark);
     const { sit = 0 } = down ?? {};
-    if (nap.flat) put(0, poses.bed[0], poses.bed[1], poses.bed[2] * 1.05, poses.bed[3] * 1.05, 0.86);
-    else put(0, 0, -0.03 - 0.05 * sit, 0.085, 0.25 - 0.05 * sit, 0.50 - Math.min(0.2, (py - ground) * 3));
+    const { x: sx, y: sy, z: sz } = uniforms.vlSunDir.value;           // how far from under it the sun lays the shade of what is so high, in its own axes
+    const thrown = (high) => [(-(sx * cos - sz * sin) / sy) * high, (-(sx * sin + sz * cos) / sy) * high];
+    if (nap.flat) {
+      const [a, b, wide, long] = poses.bed;
+      const [ta, tb] = thrown(0.10);
+      put(0, a, b, wide * 0.92, long, 0.95);
+      put(1, a + ta, b + tb, wide * 1.1, long * 0.96, 0.66);
+      for (const i of [2, 3, 4]) put(i, a, b, 0.01, 0.01, 0);
+      return;
+    }
+    const [ta, tb] = thrown(0.13);
+    put(0, ta, tb - 0.03 - 0.05 * sit, 0.115, 0.27 - 0.06 * sit, 0.72 - Math.min(0.3, (py - ground) * 4));
     pads.paws.forEach((k, i) => {
       const [, , [hx, , hz]] = bones[k];
       const m = k * 16;
       const at = (r) => turns[m + r] * hx + turns[m + 8 + r] * (hz + 0.022) + turns[m + 12 + r];
-      put(1 + i, at(0), at(2), 0.027, 0.038, nap.flat ? 0 : 0.80 * clamp(1 - (at(1) + py - ground) / 0.05, 0, 1));
+      put(1 + i, at(0), at(2), 0.027, 0.038, 0.80 * clamp(1 - (at(1) + py - ground) / 0.05, 0, 1));
     });
   }
   let first = 0;
@@ -1575,7 +1589,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     settle();                                                          // it has joints the coarse one had not
     this.fill = null;
   }
-  return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0.22, r: 0.17 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
