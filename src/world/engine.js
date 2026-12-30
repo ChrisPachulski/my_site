@@ -31,6 +31,9 @@
 //   engine.asleep(), slept()            whether nobody has touched the page for SLEEP_S, and the milliseconds slept so far: what moves by itself
 //                                       stops meanwhile and leaves them out of its clock
 //   engine.resize()                     re-reads the host's size (a ResizeObserver also calls it)
+//   engine.hold(ratio)                  draws at this many device pixels to a CSS pixel, however slow or quick the frames (steady.js), for pictures and
+//                                       timings that are compared: the screen's own (2 at most), or a step under it; null lets it follow the frames again
+//   engine.ratio()                      device pixels to a CSS pixel, as last drawn
 //   engine.on(event, fn)                'frame' (stats), 'mode' (mode), 'error' (Error); returns an off()
 //   engine.stats()                      draw calls and triangles of the last scene pass, frames drawn
 //   engine.dispose()                    frees every GPU resource and removes the canvases
@@ -59,6 +62,8 @@ import { register, soften } from './shade.js';
 import { STATIONS, STATION_IDS } from './stations/index.js';
 import { content } from './content.js';
 import { pacing } from './pace.js';
+import { OPEN_MODAL } from '../lib/openModal.js';
+import { createSteady, createEasel, clock, dotsTo } from './steady.js';
 
 // What walk mode (walk.js, its own chunk) reads of the room, re-exported so it shares this chunk's modules.
 // So does the floor's (paving.js, mirror.js).
@@ -86,6 +91,7 @@ const FADE_MS = 520;                           // the page's mode transition (Ap
 const FADE_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';  // and its easing (styles.css, mode transition choreography)
 const BREATH = { period: 7000, fps: 10, depth: 0.12 };  // the halos' slow colour breath (storyboard SPEC: 7 s)
 const HANDS_OFF_MS = 1200;                       // no hand on the page for this long, and the card may be held up for the town (furnish())
+const REST_MS = 2000;                            // and this long, for each of the draws that hold it a quarter to half a second
 const SLEEP_S = 60;                              // this long with no hand on the mouse or the keys, and what moves by itself stands still until the next touch; 0: it never does
 const TOUCHES = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'focus'];
 const MAX_PIXEL_RATIO = 2;
@@ -479,8 +485,9 @@ async function made(renderer, yieldEach) {
 // root: what is to be drawn, of the scene or on its way into it. at(work): where the canvas is seen, when to run what draws the dots: just before a frame of
 // the room's in the same task (inFrame()), which covers them.
 // hush: awaited before each, one at a time while it says so (true): for what is made ahead, beside a page somebody reads. What holds the card longest (a material's
-// userData.long) is then left for last, until wanted() resolves; without that it is left undone.
-async function primed(renderer, root, scene, yieldEach, at = (work) => work(), hush = null, wanted = null) {
+// userData.long) is then left for last, and rest() awaited before each of it, false once somebody waits; without that it is left undone. No program made ahead spares
+// it: the browser says when one is linked (KHR_parallel_shader_compile), and the card makes its own code of it at the first draw.
+async function primed(renderer, root, scene, yieldEach, at = (work) => work(), hush = null, rest = null) {
   const gl = renderer.getContext();
   const kinds = new Map();
   root.traverse((o) => {
@@ -519,28 +526,34 @@ async function primed(renderer, root, scene, yieldEach, at = (work) => work(), h
     Object.assign(o, { frustumCulled, visible, children, onBeforeRender });
   };
   while (left.length && !gl.isContextLost()) {
-    const beside = await hush?.();
-    if (beside && left.every(({ o }) => o.material.userData.long)) {
-      if (!wanted) break;
-      await wanted();
-      continue;
-    }
+    let beside = await hush?.();
+    const last = beside && left.every(({ o }) => o.material.userData.long);
+    if (last && !rest) break;
+    if (last) beside = await rest();
     const most = beside ? 1 : round;
+    if (!beside) left.sort((a, b) => !!a.o.material.userData.long - !!b.o.material.userData.long);      // the short first
     const some = [];
     for (let i = 0; i < left.length && some.length < most;) {
-      if (!(beside && left[i].o.material.userData.long) && left[i].programs.every((p) => p.isReady())) some.push(...left.splice(i, 1));
+      const { long } = left[i].o.material.userData;
+      if (!(long && ((beside && !last) || some.length)) && left[i].programs.every((p) => p.isReady())) some.push(...left.splice(i, 1));
       else i += 1;
+      if (some.at(-1)?.o.material.userData.long) break;               // one that holds the card long goes alone: two at once are one stop of the page, twice as long
     }
     if (!some.length) {
       await new Promise((go) => setTimeout(go, 8));
       continue;
     }
-    for (const { programs } of some) for (const p of programs) p.getUniforms();      // asked while the card is free: after a dot the question waits for it
+    const swift = !beside && !!some[0].o.material.userData.long;          // somebody waits: the long ones one after another, a frame of the page's between, and the card waited for once, at the end
+    for (const { programs } of swift ? [...some, ...left.filter(({ programs }) => programs.every((p) => p.isReady()))] : some) for (const p of programs) p.getUniforms();      // asked while the card is free: after a dot the question waits for it
     let from = 0;
     await at(() => {
       from = performance.now();
       for (const { o } of some) dot(o);
     });
+    if (swift && left.some(({ o, programs }) => o.material.userData.long && programs.every((p) => p.isReady()))) {
+      gl.flush();
+      continue;
+    }
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     gl.flush();
     for (let t = 0; fence && t < 2500 && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED; t += 1) await new Promise((go) => setTimeout(go, 4));
@@ -965,6 +978,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   function applyRoom(r) {
     if (room && room !== r) room.gate.live = false;
     settle(r);
+    sharp(topRatio());                                                 // the register that goes keeps its dots at their own size
     room = r;
     if (r.door) r.door.k = r.annex && freeTo ? 0 : 1;
     const p = r.palette;
@@ -1242,19 +1256,63 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       if (advance(now) && room.mode === 'day') renderer.shadowMap.needsUpdate = true;  // the card casts the sun's one shadow and may be moving
       const moving = stepRail(now);
       if (place(now, moving) || moving) driven = true;
+      const turned = sharpen(now);
       if (!room.mirror.done) room.mirror.take();
       room.mirror.place(camera.position);
       for (const work of dots.splice(0)) work();
+      if (turned) cost.begin();
+      const part = drawnAt / topRatio();
+      if (part < 1) easel.share(part);
       renderer.render(room.scene, camera);
       last = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+      if (part < 1) easel.spread();
       room.glow.render();
+      if (turned) {
+        const drawn = drawnAt;
+        cost.end((at, ms, script) => steady.took(at, ms, drawn, script));
+      }
       frames += 1;
       emit('frame', last);
-      if (tweens.size || driven) request();
+      if (tweens.size || driven || steady.owed) request();
     } catch (e) {
       fail(e);
     }
   }
+  // The resolution follows the frames (steady.js), for who walks: the page's own room, the way in, the door and all that is still being built are drawn
+  // whole. The canvas keeps its size: fewer pixels are drawn in its corner and laid over the whole (createEasel()). True: this frame is one of a move, and is timed.
+  const steady = createSteady();
+  const cost = clock(renderer.getContext());
+  const easel = createEasel(renderer, { THREE, FullScreenQuad: rig.FullScreenQuad });
+  let drawnAt = 0;                                                   // the ratio in use; 0: to be set
+  const eye = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 0, at: 0 };
+  let steadyRoom = null;
+  function sharpen(now) {
+    // The last of a stride dies away over a second, too slow to see: that is standing.
+    const s = Math.max(1e-3, (now - eye.at) / 1000);
+    const moved = eye.pos.distanceTo(camera.position) > 0.08 * s || eye.quat.angleTo(camera.quaternion) > 0.01 * s || Math.abs(eye.fov - camera.fov) > 2 * s;
+    eye.at = now;
+    eye.pos.copy(camera.position);
+    eye.quat.copy(camera.quaternion);
+    eye.fov = camera.fov;
+    const door = !!room.annex && room.door?.k > 0;
+    const free = steadyRoom === room && freeTo === 1 && freeK === 1 && named === null && !door && room.mirror.done && stood(room) && !furnishing.size && !Object.keys(building).length;
+    if ((free || steady.held) && steady.steps > 1) easel.ask();
+    steadyRoom = room;
+    const html = document.documentElement;
+    const reads = steady.steps > 1 && (html.hasAttribute('data-walk-panel') || html.getAttribute('data-match') === 'open' || !!document.querySelector(OPEN_MODAL));
+    const ratio = steady.next(now, moved, free, reads);
+    sharp(easel.ready ? ratio : topRatio());
+    return moved && free && !reads && !steady.held;
+  }
+  // Whether the last of the town's districts is in: until then no frame is a measure.
+  const stood = (r) => !r.annex || (r.whole ||= !Object.values(r.annex.village?.waiting?.() ?? {}).some((n) => n > 0));
+  function sharp(ratio) {
+    if (drawnAt === ratio) return;
+    dotsTo(room?.scene, ratio / topRatio());
+    drawnAt = ratio;
+  }
+  const topRatio = () => renderer.getPixelRatio();                     // the canvas's own, as resize() set it
+
   const request = () => {
     if (!frameReq && !disposed) frameReq = requestAnimationFrame(draw);
   };
@@ -1288,6 +1346,9 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     const { w, h } = sized;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO));
     renderer.setSize(w, h, false);
+    steady.screen(topRatio(), performance.now());
+    drawnAt = 0;
+    sharp(topRatio());
     fitGen += 1;
     request();
   }
@@ -1380,6 +1441,8 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       if (lost && !disposed) fail(new Error('WebGL context did not recover'));
     }, 4000);
     generation += 1;
+    cost.stop(true);
+    easel.drop();
     breathing();
     for (const r of Object.values(rooms)) disposeRoom(r);
     for (const m of Object.keys(rooms)) delete rooms[m];
@@ -1474,11 +1537,9 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         const asked = ahead ? still(false).then(() => gone() || ask(renderer, root, r.scene)) : ask(renderer, root, r.scene);
         begun = begun.then(() => asked).then(() => (!gone() && room === r && (freeTo || ahead) ? primed(renderer, root, r.scene, pace?.yield, shown, still) : null)).catch(() => {});      // what fails here is asked for again below
       };
-      // And once the card is done with what was asked of it before: a question put to it meanwhile holds the page's thread until it is.
+      // And once the card is done with what was asked of it before, whoever waits: what is handed to it meanwhile holds the page's thread until it is, all of it in one stop.
       const hush = async () => {
-        let done = false;
-        begun.then(() => { done = true; });
-        while (careful() && !done) await pace.wait(50);
+        await begun;
         return still();
       };
       const annex = await make({ early, THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), yieldEach: pace?.yield, hush, prime });
@@ -1495,9 +1556,18 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
           await pace?.yield();
           if (gone()) break;
         }
-        // The big ones, a second and a half of the card's between them, wait for somebody who comes to walk: beside a page that is read each was a pause.
-        const wanted = async () => { while (careful()) await pace.wait(200); };
-        if (!gone() && room === r && (freeTo || ahead)) await primed(renderer, annex.group, r.scene, pace?.yield, shown, still, wanted);
+        // The big ones, a second and a half of the card's between them, go one at a time, each after a rest of its own: nobody has touched the page for a
+        // while, nor has the one before held it up. Who comes to walk sooner has what is left at once.
+        const rest = async () => {
+          const from = performance.now();
+          while (careful()) {
+            const left = REST_MS - (performance.now() - Math.max(touchedAt, from));
+            if (left <= 0) return true;
+            await pace.wait(Math.min(left + 10, 200));
+          }
+          return false;
+        };
+        if (!gone() && room === r && (freeTo || ahead)) await primed(renderer, annex.group, r.scene, pace?.yield, shown, still, rest);
       }
       if (gone()) {
         annex.dispose();
@@ -1638,6 +1708,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     if (first) return true;                                            // nothing is on the screen yet: the page's first frame draws the rest
     const pending = renderer.shadowMap.needsUpdate;
     renderer.shadowMap.needsUpdate = true;
+    sharp(topRatio());
     if (!r.mirror.done) r.mirror.take();
     renderer.render(r.scene, camera);
     r.glow.render();
@@ -1712,6 +1783,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     // The outgoing frame, held on the fade canvas while the other register comes up under it.
     if (room && !lost) {
       place();
+      sharp(topRatio());
       renderer.render(room.scene, camera);
       room.glow.render();
       fade.width = canvas.width;
@@ -1794,6 +1866,8 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     if (frameReq) cancelAnimationFrame(frameReq);
     if (breathTimer) clearInterval(breathTimer);
     clearTimeout(sleepTimer);
+    cost.stop();
+    easel.drop();
     for (const type of TOUCHES) window.removeEventListener(type, touch, { capture: true });
     fading?.cancel();
     tweens.clear();
@@ -1963,6 +2037,11 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       return pointer;
     },
     resize,
+    hold(to) {
+      steady.hold(to);
+      request();
+    },
+    ratio: () => drawnAt,
     on(event, fn) {
       listeners[event].add(fn);
       if (event === 'error' && failed) queueMicrotask(() => listeners.error.has(fn) && fn(failed));  // a listener that comes late still hears it

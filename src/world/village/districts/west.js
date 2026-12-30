@@ -27,11 +27,12 @@ const towers = [...WEST.map((z) => ({ at: [-62.2 + TOWER.d / 2, z], half: [TOWER
 
 // The flock by Office hours, the hatchlings after them: the same seven places in the fold.
 const FLOCK = [
-  [-49.7, 17.7, 250, 'ewe-graze', 'hatch-stretch'], [-53.3, 15.4, 75, 'ewe-stand', 'hatch-pounce'], [-51.7, 12.9, 200, 'ewe-graze', 'hatch-pounce'], [-45, 10.2, 330, 'ewe-graze', 'hatch-gold'],
-  [-47.4, 20, 20, 'ewe-stand', 'hatch-pounce'], [-48, 12.2, 205, 'ewe-stand', 'hatch-stretch'], [-44.4, 12.6, 150, 'ewe-graze', null],
+  [-49.7, 17.7, 250, 'ewe-graze', 'hatch-newt'], [-53.3, 15.4, 75, 'ewe-stand', 'hatch-ember'], [-51.7, 12.9, 200, 'ewe-graze', null], [-45, 10.2, 330, 'ewe-graze', null],
+  [-47.4, 20, 20, 'ewe-stand', 'hatch-lop'], [-48, 12.2, 205, 'ewe-stand', 'hatch-moth'], [-44.4, 12.6, 150, 'ewe-graze', null],
 ];
 // Where the seventh stood one lies asleep, curled up, and one drinks from a bowl the keeper has put down.
-const MORE = [[-44.44, 12.48, 288, 'hatch-asleep'], [-43.15, 16.6, 48, 'hatch-drink']];
+const MORE = [[-44.44, 12.48, 288, 'hatch-feeler'], [-43.15, 16.6, 48, 'hatch-antler'], [-48.376, 10.14, 30, 'hatch-ram'], [-39.05, 16.65, 72, 'hatch-hoopoe'], [-41.815, 17.48, 300, 'hatch-hatched']];
+const UP = [[-48.376, 10.14, 0.634], [-39.05, 16.65, 1.14], [-41.815, 17.48, 1.05]];      // three of them at a visitor's eye: on a board over the trough, on a perch by the way in (ground.py small()), in the keeper's arm
 const PERCH = [-40.1, 10.7];                                          // two bales, one on the other
 const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
 const nobody = (figure) => ({ kind: 'nobody', figure });
@@ -111,7 +112,7 @@ export const west = {
     ...[[-52, 52], [-48, 88], [-36, 118], [-44, 140], [-50, -12]].map((at) => ({ id: 'olive', at, r: 0.5 })),
   ],
   surfaces: [
-    { at: PERCH, half: [0.12, 0.12], y: 0.9 },
+    { at: PERCH, half: [0.12, 0.12], y: 0.9 }, ...UP.map(([x, z, y]) => ({ at: [x, z], half: [0.05, 0.05], y })),
     { at: [-63, 59], half: [0.88, 93.88], y: WALK.y },
     { at: [-2.4, -34], half: [61.4, 0.88], y: WALK.y },
     { at: [-36.4, 152], half: [26.8, 0.88], y: WALK.y },
@@ -149,12 +150,12 @@ export const west = {
     person('clerk', 10.95, -26.5, 285, 'point', 'clerk', 'fox-clerk'),
     person('laundress', -45.68, 59.05, 90, 'stand', 'laundress', 'mouse-laundress'),
     person('lookout', -49.95, 150.25, 63, 'stand', 'lookout', 'cat-watch'),
-    { ...kept('pup-red', -42.95, 18.75, 120, { kind: 'roman', figure: 'pup-red' }, nobody('hatch-stretch')), touch: false, stirs: true },         // F reads what their basket has to tell,
-    { ...kept('pup-black', -42.3, 18.2, 215, { kind: 'roman', figure: 'pup-black' }, nobody('hatch-stretch')), touch: false, stirs: true },       // so they wag at whoever comes up
+    { ...kept('pup-red', -42.95, 18.75, 120, { kind: 'roman', figure: 'pup-red' }, nobody('hatch-ember')), touch: false, stirs: true },         // F reads what their basket has to tell,
+    { ...kept('pup-black', -42.3, 18.2, 215, { kind: 'roman', figure: 'pup-black' }, nobody('hatch-ember')), touch: false, stirs: true },       // so they wag at whoever comes up
     person('treader', -10.083, -23.309, 100, 'hold', 'treader', 'badger-treader'),
-    ...FLOCK.map(([x, z, yaw, day, night], k) => kept('flock-' + (k + 1), x, z, yaw, { kind: 'roman', figure: day }, night ? { kind: 'folk', figure: night } : nobody('hatch-stretch'))),
+    ...FLOCK.map(([x, z, yaw, day, night], k) => kept('flock-' + (k + 1), x, z, yaw, { kind: 'roman', figure: day }, night ? { kind: 'folk', figure: night } : nobody('hatch-ember'))),
     ...MORE.map(([x, z, yaw, night]) => kept(night, x, z, yaw, nobody('ewe-stand'), { kind: 'folk', figure: night })),
-    kept('hatch-gate', ...PERCH, 80, nobody('ewe-stand'), { kind: 'folk', figure: 'hatch-stretch' }),
+    kept('hatch-gate', ...PERCH, 80, nobody('ewe-stand'), { kind: 'folk', figure: 'hatch-quartz' }),
   ],
   things: [
     { id: 'pups', at: [-42.75, 18.6], half: [0.6, 0.5], y: [0, 0.5] },      // after hours, the eggs

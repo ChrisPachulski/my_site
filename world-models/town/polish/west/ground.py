@@ -6,6 +6,7 @@ import math
 import bpy  # noqa: F401
 import numpy as np
 
+import detail
 import flora
 import sculpt
 import tkit
@@ -107,7 +108,7 @@ def wood(kind):
 
 # How each bush grows: its masses (x, y, z, half across, half high), its leaf, how many sprays, how tall and broad they are, and how much they climb.
 GROWN = {
-    'rosemary': ([(0.0, 0.42, 0.0, 0.32, 0.42), (0.26, 0.34, -0.12, 0.26, 0.34), (-0.24, 0.30, 0.14, 0.27, 0.32), (0.05, 0.26, 0.30, 0.26, 0.26)], 'stone-needle-rosemary', 150, 0.34, 0.66, 1.7),
+    'rosemary': ([(0.0, 0.42, 0.0, 0.32, 0.42), (0.26, 0.34, -0.12, 0.26, 0.34), (-0.24, 0.30, 0.14, 0.27, 0.32), (0.05, 0.26, 0.30, 0.26, 0.26)], 'stone-needle-rosemary', 80, 0.36, 0.64, 1.7),
     'rose': ([(0.0, 0.50, 0.0, 0.42, 0.34), (0.42, 0.42, 0.10, 0.36, 0.26), (-0.36, 0.46, -0.16, 0.38, 0.28), (0.02, 0.32, 0.40, 0.36, 0.26), (0.10, 0.76, -0.12, 0.30, 0.24)], 'stone-sprig-box', 160, 0.36, 0.95, 0.1),
 }
 
@@ -137,7 +138,7 @@ def bushes(m, spots, seed):
         if kind == 'box':
             continue
         for bx, by, bz, q, h in GROWN[kind][0]:
-            for n in range(6 if kind == 'rosemary' else 3):
+            for n in range(4 if kind == 'rosemary' else 3):
                 r_ = r if n < 3 else r2
                 a, u = TAU * r_.random(), 0.25 + 0.7 * r_.random()
                 c = math.sqrt(1 - u * u)
@@ -168,8 +169,8 @@ def clump(kind):
 
 def meadow(m, r, taken, away):
     """Grass in drifts, tall and short, and flowers among it that shut after hours."""
-    blades, tries = [], 0
-    while len(blades) < 720 and tries < 60000:
+    blades, tries, sown_ = [], 0, 0                                # sown_: with those left out where nobody comes near
+    while sown_ < 720 and tries < 60000:
         tries += 1
         x, z = r.uniform(-61, 27), r.uniform(-32.5, 150)
         sown = -4.2 <= z <= 79                                     # detail.py has sown there too
@@ -181,12 +182,17 @@ def meadow(m, r, taken, away):
             continue
         for n in range(2 + int(3 * r.random())):                    # a tussock: a tall one or two, and low growth about their feet
             wide, q = ((0.44, 0.36), (0.50, 0.46), (0.62, 0.27))[int(3 * r.random())] if n < 2 else ((0.62, 0.19), (0.70, 0.15))[n % 2]
-            blades.append(place(round((x + (0.10 if n < 2 else 0.27) * r.gauss(0, 1)) * 32) / 32, -0.047, round((z + (0.10 if n < 2 else 0.27) * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ size(wide, q, wide))
-    for _ in range(200):                                           # along the wall's foot
+            M = place(round((x + (0.10 if n < 2 else 0.27) * r.gauss(0, 1)) * 32) / 32, -0.047, round((z + (0.10 if n < 2 else 0.27) * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ size(wide, q, wide)
+            sown_ += 1
+            if d < 3.0 or n == 0:                                   # three metres off a tall one stands for the tussock
+                blades.append(M)
+    for k in range(200):                                           # along the wall's foot, half as thick where no way comes near it
         x, z = (-61.75 + 0.5 * r.random() ** 2, r.uniform(-30, 150)) if r.random() < 0.65 else (r.uniform(-60, 27), -32.85 + 0.5 * r.random() ** 2)
         if not taken(x, z):
-            blades.append(place(round(x * 32) / 32, -0.047, round(z * 32) / 32, 30 * int(12 * r.random())) @ size(0.55, (0.22, 0.32, 0.46)[int(3 * r.random())], 0.55))
-    kinds = (('stone-petal-red', ((-50.5, 33.0), (-41, 94), (-33.6, 109), (-52.5, -18), (-24.5, -10.5), (-45, 131), (-33, 38.0), (-52, 2)), 1.9),
+            M = place(round(x * 32) / 32, -0.047, round(z * 32) / 32, 30 * int(12 * r.random())) @ size(0.55, (0.22, 0.32, 0.46)[int(3 * r.random())], 0.55)
+            if k % 2 == 0 or away(x, z) < 3.0:
+                blades.append(M)
+    kinds = (('stone-petal-poppy', ((-50.5, 33.0), (-41, 94), (-33.6, 109), (-52.5, -18), (-24.5, -10.5), (-45, 131), (-33, 38.0), (-52, 2)), 1.9),
              ('stone-petal-white', ((-43.5, 30.5), (-55.6, 80.5), (-39, 126), (-30.5, -14), (18.5, -20.5), (-55, 45), (-42, -10), (-39.5, 107)), 1.7),
              ('stone-petal-gold', ((-47, 34.4), (-37.6, 111), (-54.8, 95.4), (-20, -24.6), (-33.5, 5), (-40.5, 142)), 1.7))
     for kind, (petal, spots, wide) in enumerate(kinds):
@@ -197,16 +203,26 @@ def meadow(m, r, taken, away):
                 px, pz = x + 1.4 * d * math.sin(a), z + 0.8 * d * math.cos(a)
                 if not taken(px, pz) and away(px, pz) > 1.1:
                     w = 0.8 + 0.6 * r.random()
-                    at.append(place(px, -0.03, pz, 360 * r.random()) @ size(w, 0.62 + 0.22 * r.random(), w))      # none higher than a step: feet go through them
+                    turn_, high = 360 * r.random(), 0.62 + 0.22 * r.random()
+                    at.append(place(px, -0.03, pz, turn_) @ (size(w, high, w) if kind else size(0.62 + 0.36 * high)))      # none higher than a step: feet go through them
                     if n % 2 == 0:                                  # and not by themselves: they come up in the grass
                         blades.append(place(round((px + 0.16 * r.gauss(0, 1)) * 32) / 32, -0.047, round((pz + 0.16 * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ size(0.50, 0.28 if n == 4 else 0.19, 0.50))
-        stalk, _, eye, bud = (made(('west-clump', k), lambda k=k: thin(clump(0)[k], 120) if k == 0 else clump(0)[k]) for k in range(4))
-        head = made(('west-heads', kind), lambda: clump(kind)[1])
+        if kind == 0:
+            stalk, head, eye, bud = (made(('west-poppies', k), lambda k=k: beds.poppies('west', 0.30, (0.215, 0.14, 0.19, 0.11, 0.23, 0.165, 0.13, 0.20))[k]) for k in range(4))
+        else:
+            stalk, _, eye, bud = (made(('west-clump', k), lambda k=k: thin(clump(0)[k], 120) if k == 0 else clump(0)[k]) for k in range(4))
+            head = made(('west-heads', kind), lambda: clump(kind)[1])
         lay(m, 'stone-leaf-box', stalk, at)
         lay(m, petal, head, at, 'day')
         lay(m, beds.EYES.get(petal, 'stone-petal-gold'), eye, at, 'day')
         lay(m, petal, bud, at, 'night')
     m.add('stone-blade-grass', scatter(flora.card(1.0, 1), blades))
+    r2, about = tkit.rng('west-strew'), []
+    while len(about) < 110:                                         # and the ground's own swells, with what lies on it
+        x, z = r2.uniform(-60, 26), r2.uniform(-31, 148)
+        if not taken(x, z) and 0.9 < away(x, z) < 7.0 and (z > 79 or z < -4.2 or r2.random() < 0.3):
+            about.append((x, z))
+    detail.strew(m, about, 'west')
 
 
 # -- the trees' feet
@@ -323,15 +339,44 @@ def small(flock, basket_at=(-42.95, 18.75), stool_at=(-40.95, 16.55, 25), perch=
     fronts.lantern(m, L @ shift(0.55, 2.60, 0), 'night', 143.0, kind=2)
     wall.hung(m, 'stone-cloth-brown', L @ shift(0, 1.62, 0.055) @ size(0.86, 0.86, 1))
     # after hours: the nests
-    twig = made('west-nest', lambda: join(*[tube([((0.42 + 0.13 * r.random()) * math.cos(a + t), 0.02 + 0.10 * r.random() + 0.03 * math.sin(3 * t + a), (0.42 + 0.13 * r.random()) * math.sin(a + t)) for t in (0.0, 0.3, 0.6, 0.9)], [0.017, 0.015, 0.012, 0.007], 3) for a in np.linspace(0, TAU, 23)[:-1]]))
-    bed = made('west-nest-bed', lambda: flora.rough(lathe([(0.0, 0.015), (0.30, 0.018), (0.42, 0.085), (0.50, 0.075), (0.58, 0.02), (0.60, -0.03)], 22), 0.05, 11, 5))
-    at = [place(x, -0.02, z, yaw + 60) for x, z, yaw in flock] + [place(basket_at[0], -0.02, basket_at[1], 30, 0.86)]
-    lay(m, 'stone-straw', bed, at, 'night')
-    lay(m, 'stone-bark', twig, at[:-1], 'night')                        # the basket needs none
+    def straws():
+        """A nest of straw, laid round and trodden down: every stalk a blade of two faces, the outer ones sticking out."""
+        q = np.random.default_rng(12)
+        V, F = [], []
+        for k in range(82):
+            a, u = q.uniform(0, TAU), q.uniform(0, 1)
+            far = 0.16 + 0.44 * u ** 0.7
+            up = 0.040 + 0.085 * math.exp(-((far - 0.47) / 0.10) ** 2) + q.uniform(-0.012, 0.022)
+            way = a + math.pi / 2 + q.normal(0, 0.45) + (0.5 if k % 3 else -0.5)
+            t, long = np.array([math.cos(way), q.normal(0.02, 0.14), math.sin(way)]), q.uniform(0.11, 0.24)
+            w = np.cross(t, [0, 1.0, 0]) * 0.0036 + np.array([0, 0.002, 0])
+            p = np.array([far * math.cos(a), up, far * math.sin(a)])
+            n = len(V)
+            V += [tuple(p - t * long - w), tuple(p - t * long + w), tuple(p + t * long + np.array([0, -0.018, 0]))]
+            F += [(n, n + 1, n + 2), (n, n + 2, n + 1)]
+        F = np.array(F)
+        return tkit.Geo(np.array(V), F.ravel(), np.full(len(F), 3))
+    twig = made('west-nest', lambda: join(*[tube([((0.50 + 0.10 * r.random()) * math.cos(a + t), 0.03 + 0.07 * r.random(), (0.50 + 0.10 * r.random()) * math.sin(a + t)) for t in (0.0, 0.25, 0.5)], [0.010, 0.009, 0.004], 3) for a in np.linspace(0, TAU, 14)[:-1]]))
+    bed = made('west-nest-bed', lambda: flora.rough(lathe([(0.0, 0.015), (0.28, 0.020), (0.42, 0.090), (0.50, 0.098), (0.565, 0.055), (0.59, -0.03)], 30), 0.022, 9, 5))
+    straw = made('west-nest-straw', straws)
+    at = [place(x, -0.02, z, yaw + 60) for k, (x, z, yaw) in enumerate(flock) if k not in (2, 3)]      # two of them sit higher
+    # and where three of them sit at a visitor's eye (west.js UP has the same heights): a board across the trough, a perch by the way in
+    P = place(-51.0 + 2.0 + 0.72 * math.cos(math.radians(30)), 0, 10.5 - 0.72 * math.sin(math.radians(30)), 30)
+    m.add('stone-wood-worn', geo(join(*[flora.rough(tkit.block(x - 0.095, x + 0.095, 0.600, 0.634, -0.52 - e, 0.50 + e, bevel=0.006), 0.006, 9, k) for k, (x, e) in enumerate(((-0.10, 0.02), (0.10, -0.03)))])).xf(P), 'night')
+    P = place(-39.05, 0, 16.65, 72)
+    m.add('stone-wood-worn', geo(join(flora.rough(lathe([(0, -0.2), (0.062, -0.2), (0.056, 0.5), (0.052, 1.10), (0, 1.10)], 9), 0.010, 5.0, 8), flora.rough(tkit.block(-0.25, 0.25, 1.10, 1.14, -0.22, 0.24, bevel=0.010), 0.007, 7, 2),
+                                      *[tube([(0, 0.80, 0.04 * s), (0, 0.96, 0.10 * s), (0, 1.11, 0.19 * s)], 0.018, 5) for s in (-1, 1)])).xf(P), 'night')
+    lay(m, 'stone-hay', bed, at, 'night')
+    lay(m, 'stone-hay', straw, [*at, *[M @ rot('y', a) for a in (137, 251, 304) for M in at], place(basket_at[0], -0.02, basket_at[1], 30) @ size(0.62, 1.0, 0.62)], 'night')
+    lay(m, 'stone-bark', twig, at, 'night')
+    # what they came out of: a piece or two of shell by each nest
+    from polish.west import litter
+    piece = made('west-shell-piece', lambda: litter.piece())
+    lay(m, 'stone-cloth-cream', piece, [M @ rot('y', 71 * k) @ shift(0.40 + 0.05 * (k % 3), 0.075, 0) @ rot('x', 160 * (k % 2) + 12) @ size(0.9 + 0.12 * (k % 3)) for k, M in enumerate([*at, *at[::2], *at[1::2]])], 'night')
     egg = made('west-egg', lathe, [(0, 0), (0.045, 0.012), (0.074, 0.050), (0.083, 0.090), (0.076, 0.134), (0.054, 0.176), (0.026, 0.200), (0, 0.207)], 22)
     spot = made('west-egg-spot', lambda: lathe([(0, 0.004), (0.010, 0.003), (0.013, 0.0)], 8))
     N = place(basket_at[0], 0.030, basket_at[1], 0)
-    for mat, x, z, tilt, yaw in (('stone-glaze-green', 0.03, 0.10, 12, 20), ('stone-glaze-honey', 0.12, -0.07, -20, 80), ('stone-glaze-blue', -0.11, -0.05, 16, 200)):
+    for mat, x, z, tilt, yaw in (('stone-glaze-green', -0.08, -0.215, 12, 20), ('stone-glaze-honey', -0.225, 0.02, -20, 80), ('stone-glaze-blue', 0.03, 0.225, 16, 200)):
         E = N @ shift(x, 0, z) @ rot('y', yaw) @ rot('z', tilt)
         lay(m, mat, egg, [E], 'night')
         dots = []

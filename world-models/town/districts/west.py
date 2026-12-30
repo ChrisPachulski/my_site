@@ -44,8 +44,10 @@ PEOPLE = {
     'shepherd': (-41.7, 17.3, 300), 'lookout': (-49.95, 150.25, 63), 'clerk': (10.95, -26.5, 285, (-0.59, 1.56, 0.47)), 'mason': (-3.6, -26.4, 24),
     'treader': (-10.083, -23.309, 100, 0.555), 'laundress': (-45.68, 59.05, 90),
     'ewe-graze': (-49.7, 17.7, 250), 'ewe-stand': (-53.3, 15.4, 75), 'pup-red': (-42.95, 18.75, 120), 'pup-black': (-42.30, 18.20, 215),
-    'hatch-stretch': (-49.7, 17.7, 100), 'hatch-pounce': (-53.3, 15.4, 75), 'hatch-gold': (-45.0, 10.2, 330), 'hatch-drink': (-43.15, 16.60, 48),
-    'hatch-asleep': (-44.44, 12.48, 288),                             # alone in the nest by the way in, curled up
+    'hatch-newt': (-49.7, 17.7, 250), 'hatch-ember': (-53.3, 15.4, 75), 'hatch-ram': (-48.376, 10.14, 30), 'hatch-hoopoe': (-39.05, 16.65, 72), 'hatch-lop': (-47.4, 20.0, 20),
+    'hatch-moth': (-48.0, 12.2, 205), 'hatch-antler': (-43.15, 16.60, 48), 'hatch-quartz': (-40.1, 10.7, 80),
+    'hatch-feeler': (-44.44, 12.48, 288),                             # alone in the nest by the way in, curled up
+    'hatch-hatched': (-41.815, 17.48, 300),                           # half out of its egg, in the keeper's arm
 }
 FLOCK = [(-49.7, 17.7, 250), (-53.3, 15.4, 75), (-51.7, 12.9, 200), (-45.0, 10.2, 330), (-47.4, 20.0, 20), (-48.0, 12.2, 205), (-44.4, 12.6, 150)]
 

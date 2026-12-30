@@ -223,7 +223,7 @@ async function run(browser, mode) {
   }
 
   // Who sleeps, or lies in a basket that tells a story, stirs when somebody comes up to it.
-  for (const id of ['sleeper', ...(mode === 'day' ? ['pup-red'] : ['hatch-asleep'])]) {
+  for (const id of ['sleeper', ...(mode === 'day' ? ['pup-red'] : ['hatch-feeler'])]) {
     const by = await page.evaluate((k) => {
       const f = window.__village.probe().figures.find((q) => q.id === k);
       for (let i = 0; f && i < 32; i += 1) {

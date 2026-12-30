@@ -28,7 +28,7 @@ test('every sound has its file, as long as the site takes it for, nothing else l
 
 test('each is steady or comes now and then, and has a place in the register it is heard in', () => {
   assert.deepEqual(Object.keys(HEARD).sort(), Object.keys(SOUNDS).sort());
-  const LIVE = ['pigeons', 'hatchling', 'wings', 'door'];               // where these are is asked of the town
+  const LIVE = ['pigeons', 'hatchling', 'donkey', 'wings', 'door'];               // where these are is asked of the town
   for (const mode of ['day', 'night']) for (const [name, spots] of Object.entries(spotsOf(mode))) {
     const h = HEARD[name];
     assert.ok(SOUNDS[name].modes.includes(mode));
@@ -81,7 +81,7 @@ test('each blow the smith is seen to strike is told, at 60 frames a second and a
 
 // ---- the whole of it, on a browser made of nothing ----
 
-function stage({ missing = [], refuse = false } = {}) {
+function stage({ missing = [], refuse = false, random } = {}) {
   const [attrs, on, asked, made] = [new Map(), {}, [], []];
   const param = (value) => ({ value, setTargetAtTime(v) { this.value = v; }, setValueAtTime(v) { this.value = v; }, linearRampToValueAtTime(v) { this.value = v; }, cancelScheduledValues() {} });
   const node = (more) => ({ connect: (to) => to, disconnect() {}, ...more });
@@ -104,11 +104,12 @@ function stage({ missing = [], refuse = false } = {}) {
   put('window', listen);
   put('AudioContext', AudioContext);
   put('fetch', async (url) => { const name = url.split('/').pop().replace('.m4a', ''); asked.push(name); return { ok: !missing.includes(name), status: 404, arrayBuffer: async () => ({ long: SOUNDS[name].long ?? SOUNDS[name].loop + 2 * LAP }) }; });
-  const engine = { mode: 'day', sleeps: false, inspect() { return { mode: this.mode, scene: { getObjectByName: () => null } }; }, asleep() { return this.sleeps; } };
+  const scene = {};                                                    // what is found in it, by name
+  const engine = { mode: 'day', sleeps: false, inspect() { return { mode: this.mode, scene: { getObjectByName: (name) => scene[name] ?? null } }; }, asleep() { return this.sleeps; } };
   const here = { figures: [], indoors: { here: () => null, probe: () => Object.fromEntries(INTERIORS.map((r) => [r.id, { open: 0 }])) } };
   const send = (type) => { for (const fn of on[type] ?? []) fn({}); };
   return {
-    engine, here, asked, made, send, sound: makeSound(engine),
+    engine, scene, here, asked, made, send, sound: makeSound(engine, { random }),
     press(now) { if (now) attrs.set('data-walk-sound', 'on'); else attrs.delete('data-walk-sound'); send('walk:sound'); },
     hide(now) { document.visibilityState = now ? 'hidden' : 'visible'; send('visibilitychange'); },
     restore() { for (const [k, d] of Object.entries(kept)) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; },
@@ -151,6 +152,86 @@ test('nothing is fetched or made before the press; then the register\'s own file
   s.sound.update(AT, s.here);
   assert.deepEqual(s.asked.slice(before).sort(), ofMode('night').filter((n) => !SOUNDS[n].modes.includes('day')));
   assert.ok(steady().length && steady().every((v) => v.mode === 'night'));
+});
+
+const heardNow = (s, name) => s.sound.probe().voices.filter((v) => v.name === name && !v.over).length;
+// The frames of a town, so many ms apart, for so long: each(seconds since the first) before every one of them.
+const frames = (s, ms, secs, each) => new Promise((done) => {
+  const t0 = performance.now();
+  const timer = setInterval(() => { const t = (performance.now() - t0) / 1000; each(t); s.sound.update(AT, s.here); if (t > secs) { clearInterval(timer); done(); } }, ms);
+});
+
+test('a dragon that breathes slowly is heard as it breathes out and not before; one that holds still, now and then', async (t) => {
+  const s = stage();
+  t.after(() => { s.sound.stop(); s.restore(); });
+  s.engine.mode = 'night';
+  const breath = { value: 0 };
+  s.scene.dragon = { material: { uniforms: { dgBreath: breath, dgNose: { value: [{ x: 3, y: 30, z: 32 }] } } } };
+  s.press(true);
+  s.sound.start();
+  let early = 0;
+  await frames(s, 200, 6, (q) => { breath.value = Math.min(1, q / 6); early = Math.max(early, heardNow(s, 'dragon')); });
+  assert.equal(early, 0, 'it was heard while it breathed in');
+  breath.value = 1;
+  s.sound.update(AT, s.here);
+  breath.value = 0.96;
+  s.sound.update(AT, s.here);
+  assert.equal(heardNow(s, 'dragon'), 1, 'and not as it breathed out');
+  s.engine.mode = 'day';                                              // and the same again, with its chest still
+  await frames(s, 100, 0.3, () => {});
+  s.engine.mode = 'night';
+  let still = 0;
+  await frames(s, 200, 6, (q) => { if (q > 3) still = Math.max(still, heardNow(s, 'dragon')); });
+  assert.equal(still, 1);
+});
+
+test('the smith at work is not heard between his blows, however many go unseen; one whose arm is still, now and then', async (t) => {
+  const s = stage({ random: () => 0 });                                // the first is due at once, near enough
+  t.after(() => { s.sound.stop(); s.restore(); });
+  const smith = { id: 'smith', turns: new Float32Array(16), actor: { pose: 'strike', day: { figure: 'caster' }, night: { figure: 'badger-smith' } }, mesh: { position: { x: AT.x + 2, y: 0, z: AT.z } } };
+  s.here.figures.push(smith);
+  s.press(true);
+  s.sound.start();
+  let heard_ = 0;
+  await frames(s, 100, 6, (q) => { smith.turns[0] = 0.01 * Math.sin(q); heard_ = Math.max(heard_, heardNow(s, 'smith')); });
+  assert.equal(heard_, 0, 'he was heard with no blow');
+  await frames(s, 100, 6, () => { heard_ = Math.max(heard_, heardNow(s, 'smith')); });
+  assert.equal(heard_, 1);
+});
+
+test('a donkey and a hatchling answer a hand, at once and once; the wings are heard only while the drake is aloft, and go with it', async (t) => {
+  const s = stage();
+  t.after(() => { s.sound.stop(); s.restore(); });
+  const beast = (figure, day) => { const f = { times: 0, id: figure, actor: { pose: 'stand', day: { kind: 'roman', figure: day ? figure : 'none' }, night: { kind: 'folk', figure: day ? 'beetle' : figure } }, mesh: { position: { x: AT.x + 2, y: 0, z: AT.z } }, gave: () => f.times }; return f; };
+  const [donkey, hatch] = [beast('donkey', true), beast('hatch-stretch', false)];
+  s.here.figures.push(donkey, hatch);
+  s.press(true);
+  s.sound.start();
+  for (const [mode, name, f] of [['day', 'donkey', donkey], ['night', 'hatchling', hatch]]) {
+    s.engine.mode = mode;
+    await frames(s, 60, 0.4, () => {});
+    assert.equal(heardNow(s, name), 0, name);
+    f.times = 1;
+    s.sound.update(AT, s.here);
+    s.sound.update(AT, s.here);
+    assert.equal(heardNow(s, name), 1, name);
+  }
+  assert.equal(heardNow(s, 'donkey'), 0, 'the beetle has the donkey\'s voice');
+  const drake = { visible: false, matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, AT.x - 20, 20, AT.z, 1] } };
+  s.scene['drake-aloft'] = drake;
+  let grounded = 0;
+  await frames(s, 100, 5.6, () => { grounded += heardNow(s, 'wings'); });
+  assert.equal(grounded, 0);
+  drake.visible = true;
+  await frames(s, 100, 3, () => {});
+  const wings = () => s.sound.probe().voices.find((v) => v.name === 'wings');
+  assert.ok(wings()?.pan < -0.4, 'it is not on the left');
+  drake.matrixWorld.elements[12] = AT.x + 20;
+  await frames(s, 100, 0.2, () => {});
+  assert.ok(wings()?.pan > 0.4, 'it did not go over to the right');
+  drake.visible = false;
+  await frames(s, 100, 0.2, () => {});
+  assert.equal(heardNow(s, 'wings'), 0, 'they beat on after it came down');
 });
 
 test('a file that is missing is one sound less, and a browser that refuses is a silent town', async (t) => {
