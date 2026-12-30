@@ -804,7 +804,8 @@ inside. Seen from inside, it is drawn in the doorway and nowhere else: a drum ro
 of it (`blind()`) is laid into the depth buffer before the town and taken out after it, so the slit windows still show
 the sky. The threshold's old apron (`door-apron`, `shell.js`) is hidden while walking, where the porch's paving lies. From
 outside, the room is drawn only where the door shows it (each mesh's box against the doorway's four planes, by
-`layers`), less what would be under some 16 pixels from there (`LEAST`), except on a frame that draws its shadow maps. From inside, with the door in the
+`layers`), less what would be under some 16 pixels from there (`LEAST`). The backs of its bays stand 0.66 m outside the drum's wall, so this holds on every frame;
+what is not shown still casts in the room's shadow maps, whose cameras see a layer more (`UNSEEN`). From inside, with the door in the
 view, the room's own walls and stairs are asked for by their boxes too (`trim()`). Outdoors the card is told the visitor stands at the door:
 turning it would draw those maps with every step.
 
