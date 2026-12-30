@@ -675,6 +675,24 @@ def drawn(total: np.ndarray, dirs: np.ndarray, on: np.ndarray, steps: int) -> np
     return out
 
 
+def landed(V: np.ndarray, s: dict, tree: BVHTree) -> tuple:
+    """The size and the shift that lay a coarse mesh of the same dog, whatever its units, on the fine skin; and how far off it then lies, mm: middle, most."""
+    span = lambda A: (A.min(axis=0), A.max(axis=0))                                      # noqa: E731
+    (a, b), (c, d) = span(V), span(s['V'])
+    k = float(np.linalg.norm(d - c) / np.linalg.norm(b - a))
+    t = (c + d) / 2 - k * (a + b) / 2
+    for _ in range(25):
+        P = V * k + t
+        Q = np.array([tree.find_nearest(Vector(p))[0] for p in P])
+        off = np.linalg.norm(Q - P, axis=1)
+        w = (off <= np.percentile(off, 85))[:, None]                                     # the nose and the lids were made anew, and pull no weight
+        mv, mq = (V * w).sum(axis=0) / w.sum(), (Q * w).sum(axis=0) / w.sum()
+        k = float((w * (V - mv) * (Q - mq)).sum() / (w * (V - mv) ** 2).sum())
+        t = mq - k * mv
+    off = np.array([tree.find_nearest(Vector(p))[3] for p in V * k + t])
+    return k, t, [round(float(np.median(off)), 2), round(float(off.max()), 2)]
+
+
 def baked(low: dict, s: dict, K: dict, dog: dict, tree: BVHTree, rng: np.random.Generator) -> tuple:
     """colour (no light in it), normal (red, green; in its blue, 1 less how wet) and comb (way on the sheet; length, 1 for FULL): fur.js's three, rows from the top."""
     m = sheeted(low)
@@ -1093,7 +1111,13 @@ def main(args: argparse.Namespace) -> None:
         low = s
         if args.low:
             raw = read(args.low)
-            low = {'V': (raw['V'] @ s['R'].T - s['base']) * s['size'], 'T': raw['T'], 'uv': raw['uv']}
+            k, t, off = landed(raw['V'] @ s['R'].T, s, tree)
+            told['low mesh'] = {'one unit of it in mm': round(k, 2), 'off the fine skin mm, middle and most': off}
+            low = {'V': raw['V'] @ s['R'].T * k + t, 'T': raw['T'], 'uv': raw['uv']}
+            for e in eyes:                                                               # the eyes once more, in the low mesh's own place and units
+                ball, cord = eyeball(e, dog), rim(e)
+                there = lambda A, k=k, t=t: ((A - t) / k) @ s['R']                       # noqa: E731
+                np.savez(os.path.join(args.out, args.dog + '-low-eye' + e['side'] + '.npz'), V=there(ball['V']), Q=ball['Q'], C=ball['C'], q=ball['q'], rim_V=there(cord['V']), rim_Q=cord['Q'])
             if volume(low['V'], low['T']) < 0:
                 low['T'], low['uv'] = low['T'][:, ::-1], None if low['uv'] is None else low['uv'][:, ::-1]
             low['N'] = normals(low['V'], low['T'])
