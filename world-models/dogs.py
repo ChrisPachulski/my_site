@@ -29,7 +29,7 @@ def cast(prop, name, pose, tris=760):
     for bone, material, g in rig.parts:
         if material in ('stone-eye', 'stone-skin'):
             continue
-        g = g.xf(S @ np.array(ways[bone]))
+        g = g.posed([ways[n] for n in rig.bones]).xf(S) if hasattr(g, 'B') else g.xf(S @ np.array(ways[bone]))
         spots = [bm.verts.new(v) for v in g.V]
         for t in g.L.reshape(-1, 3):
             if len(set(t.tolist())) == 3 and not bm.faces.get([spots[i] for i in t]):

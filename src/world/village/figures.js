@@ -41,7 +41,7 @@ const wings = (fold, lift, sweep = 0) => Object.fromEntries([['R', -1], ['L', 1]
   ['wing-hand.' + side, [0, s * -150 * fold, s * 10 * fold]],
 ]));
 const BEAST = {
-  // A dachshund's poses come with it (companions.py puts its paws on the ground): stand, run, sit and lie, and how far each lets it down.
+  // A dachshund's poses come with it (dachshunds.py puts its paws on the ground): stand, run, sit and lie, and how far each lets it down.
   dog: { neck: ['neck'], tail: ['tail', 'tail2'], stride: 15, waits: 'sit' },
   wyrmling: {
     stand: { ...wings(0.45, 22), neck0: [-14, 0, 0], neck1: [-10, 0, 0], head: [18, 0, 0], tail1: [-8, -16, 0], tail2: [-10, -20, 0], tail3: [-8, -20, 0] },
@@ -53,7 +53,7 @@ const BEAST = {
 
 // What a figure's skin is: a number for the shader, how rough, how much it gives light of itself (60 is its own colour).
 const WEAR = {
-  plain: [50, 0.72], skin: [51, 0.52], nail: [50, 0.30], fur: [52, 0.86], coat: [53, 0.50], sleek: [71, 0.54], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], pleat: [63, 0.94], sleeve: [64, 0.94], hide: [57, 0.62],
+  plain: [50, 0.72], skin: [51, 0.52], nail: [50, 0.30], fur: [52, 0.86], coat: [53, 0.50], sleek: [71, 0.52], gloss: [71, 0.40], dusted: [72, 0.52], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], pleat: [63, 0.94], sleeve: [64, 0.94], hide: [57, 0.62],
   scale: [58, 0.42], sail: [59, 0.7], eye: [60, 0.10], glow: [60, 0.10, 34], wet: [61, 0.24], metal: [62, 0.34], short: [68, 0.80], shell: [69, 0.26], wool: [70, 0.95], wood: [50, 0.8], lit: [50, 0.9, 72],
 };
 const FACE = `
@@ -222,7 +222,7 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
     return vec2(0.25 * h + 0.70 * c, 1.05 * h + 0.85 * c + 0.45 * grey + 0.22 * coat - 0.10);
   }
   if (kind == 53.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0034, px); float b = vlNoise(p * 55.0) - 0.5; return vec2(0.55 * h + 0.5 * b, 0.24 * h + 0.16 * b); }      // short and close: a sheen that breaks over the muscle
-  if (kind == 71.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0026, px); float b = vlNoise(p * 55.0) - 0.5; return vec2(0.24 * h + 0.10 * b, 0.22 * h + 0.10 * b); }      // a dachshund's: shorter still, and flat on the body
+  if (kind == 71.0 || kind == 72.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0022, px); float s = (vlNoise(p * vec3(430.0, 430.0, 95.0)) - 0.5) * fgFade(0.0026, px); return vec2(0.20 * h + 0.10 * s, 0.15 * h + 0.20 * s); }      // a dachshund's: short, close and flat on the body, so that what shines is the body under it
   if (kind == 68.0) {                                                 // a donkey's: short, laid back along the neck and the trunk and down the legs, with a pale tip here and there, worn in patches
     vec3 back = vec3(0.0, -0.45, -0.89); vec3 down = vec3(0.0, -1.0, 0.06); float leg = smoothstep(0.60, 0.52, p.y);
     float h = 0.0; float c = 0.0;
@@ -388,6 +388,10 @@ if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.345, 0.325), smoothstep(0.12, 0.55, fgAt[1].x) * max(temple, chin) * smoothstep(-0.22, 0.16, s.x + 0.6 * s.y));
     } fgSheen = max(0.0, 1.0 + 2.6 * s.x); }
 }
+if (fgKind == 72.0) {                                                 // and dark hairs among the red ones, along the back
+  float dust = smoothstep(0.195, 0.245, vFg.y) * smoothstep(0.150, 0.050, vFg.z) * (0.35 + 0.65 * smoothstep(0.30, 0.70, vlNoise(vFg * 17.0)));
+  float near = fgFade(0.0011, fgPx); diffuseColor.rgb *= 1.0 - dust * mix(0.24, 0.54 * smoothstep(0.46, 0.74, vlNoise(vFg * vec3(1700.0, 1700.0, 300.0))), near);
+}
 diffuseColor.rgb *= max(0.25, 1.0 + fgUp.y);
 vec3 vlPaint = diffuseColor.rgb;`);
     f = need(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -403,10 +407,11 @@ vec3 vlPaint = diffuseColor.rgb;`);
 {
   float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));       // a normal that leans past the edge is as near it as one that does not: taken as none, it had the whole of the light in teeth
   if (fgKind == 55.0 && fgSheen > 0.0) reflectedLight.directSpecular *= 0.8 * fgSheen;                 // the ring of light on combed hair, broken by its strands
+  if (fgKind >= 71.0) reflectedLight.directSpecular *= mix(vec3(0.44, 0.55, 0.74), vec3(0.42), smoothstep(0.02, 0.16, dot(diffuseColor.rgb, vec3(0.33))));      // a black coat's gloss is the sky's, and cold
   if (fgKind == 52.0 || fgKind == 54.0 || fgKind == 56.0 || fgKind == 68.0 || fgKind == 70.0) reflectedLight.directSpecular *= 0.2;        // by the forge black fur shone white
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   // Fur and wool catch the light along their edge; blood shows through skin where it turns away.
-  if ((fgKind >= 52.0 && fgKind <= 56.0) || fgKind == 68.0 || fgKind == 70.0 || fgKind == 71.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 || fgKind == 71.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
+  if ((fgKind >= 52.0 && fgKind <= 56.0) || fgKind == 68.0 || fgKind == 70.0 || fgKind >= 71.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 || fgKind >= 71.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
   else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.17, 0.055, 0.035) * edge * edge + diffuseColor.rgb * (vec3(0.030, 0.012, 0.008) + FG_WASH * 0.9 * vec3(0.105, 0.072, 0.052));      // and by day what the paving throws back
   else if (fgKind == 60.0 || fgKind == 61.0 || fgKind == 69.0) {                       // a window's worth of sky in a wet eye, wherever the sun is
     vec3 r = reflect(-normalize(vViewPosition), normal);
@@ -1165,6 +1170,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   for (const { o, parent } of joints) (parent < 0 ? root : joints[parent].o).add(o);
   const orbs = ['orb0', 'orb1', 'orb2'].flatMap((name) => (rest.has(name) ? [{ o: rest.get(name).o, at: rest.get(name).o.position.clone() }] : []));      // lights that float over a hand
   const trunk = bones.find(([, parent]) => parent < 0)[0];
+  const halves = bones.flatMap(([name]) => { const [of, share] = name.split('~'); return share ? [{ o: rest.get(name).o, of: rest.get(of).o, share: share / 100 }] : []; });      // a bone between two turns a share of what the second does (dachshunds.py)
   const skin = new THREE.Matrix4();
   // The bones between two, each with its share of what the second has turned from where it is held (tailored()): the last turns as that does, the others lie on the line from the one's to its.
   const slings = rest.has('chest') && rest.has('forearm.R') && bones.length + EXTRA <= PARTS ? JOINTS.map(({ name, of, first, share }) => {
@@ -1173,6 +1179,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     return { name, i: i * 16, of: bones.findIndex(([b]) => b === of) * 16, to, share, held: new THREE.Matrix4().makeRotationFromQuaternion(bentBy(THREE, rest.get(name).base).invert()).setPosition(at).multiply(new THREE.Matrix4().makeTranslation(at.negate())).elements };
   }) : [];
   function settle() {
+    for (const { o, of, share } of halves) o.quaternion.identity().slerp(of.quaternion, share);
     root.updateMatrixWorld(true);
     joints.forEach(({ o, back }, i) => skin.multiplyMatrices(o.matrixWorld, back).toArray(turns, i * 16));
     for (const { name, i, of, to, share, held: h } of slings) if (joined.has(name)) for (let c = 0; c < 16; c += 4) for (let r = 0; r < 3; r += 1) {      // written out: it is done for forty people a frame

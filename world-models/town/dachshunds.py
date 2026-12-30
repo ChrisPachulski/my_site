@@ -1,103 +1,147 @@
 # The three dachshunds by the steps: the owner's own, Ruby, Moose and Poppy, grown. All three are smooth. What tells them apart is said in
-# DOGS, dog by dog: the build, the head, the ears, the nose, the eyes, the coat and the collar. The body is one, in the rig's own units (1 is a dog 0.25 m
+# DOGS, dog by dog: the build, the head, the ears, the nose, the eyes, the coat and the collar. The body is one, in the rig's own units (1.2 is a dog 0.29 m
 # at the shoulder); a dog's own length, neck and head come of bent(), which moves what was made and its joints together.
+#
+# It is one skin: a corner goes with the bone it is by (hung()), and between two bones with one that turns a share of the way ('chest~33': a third of
+# what the chest turns; figures.js turns them too). So no joint of it opens, however it lies.
 #
 #   dachshund(name)   (rig, poses): poses has stand, run, sit and lie, each its own, and how far down the last two let it (figures.js)
 import math
 
 import numpy as np
+from mathutils import Euler, Matrix, Quaternion
 
 import cast as C
 import heads
 import sculpt
 import tkit
 from heads import ease, eye
-from sculpt import F32, Field, Skin, blend, both, carve, curve, ell, mirrored, mould, noise, path, within
+from sculpt import F32, Skin, blend, both, carve, curve, ell, mirrored, mould, noise, path, within
 
-HEAD = np.array([0.0, 0.350, 0.232])                                  # the head's joint
+HEAD = np.array([0.0, 0.306, 0.236])                                  # the head's joint
+BODY = 0.176                                                          # and how high the body's is
 TONES = 17                                                            # colours a dog has at most: a corner's place on them is told in steps of 16 of 255
 
 # size       of the whole dog
 # girth, tuck, longer, neck    how stout it is; how far its loin is drawn up; what its back has more than the breed's, and its neck, up and ahead
 # head, skull, dome, muzzle    how large its head; how wide its skull; how high its crown; its muzzle's length, width and depth
-# eye        [radius, how far round to the side it looks, the lids' opening, then its six colours: pupil, ring, iris dark and light, shade, white]
-# iris       how much of the ball it covers (an angle), and how far it looks ahead of the lids' middle (degrees)
-# ears       hang: the middle line of one from its root to its tip, half its width; flip: the right one lies turned inside out
+# eye        [the ball's radius, how far round to the side it looks, half the opening's width and height, its slant, then its six colours: pupil, ring, iris dark and light, shade, white]
+# ears       hang: the middle line of one from its root to its tip, half its width; flip: the right one is thrown back over itself
 # nose       its size, its two colours; rim: the lids' and lips' edge
-# coat       points: [body, its dark, its light in the sun, tan, tan's dark]; red: [body, back, belly, throat, the dusting]
+# coat       points: [body, its dark, its light in the sun, tan, tan's dark]; red: [body, back, belly, throat, the dark hairs]; wear: figures.js's finish for it
 DOGS = {
-    'dachshund-1': {                                                    # Ruby: stout, broad in the head, black and rust, one ear inside out
-        'size': 1.20, 'girth': 1.15, 'tuck': -0.008, 'longer': 0.000, 'neck': (-0.012, 0.000), 'head': 1.12,
-        'skull': 1.10, 'dome': 0.000, 'muzzle': (0.96, 1.16, 1.12),
-        'eye': (0.0124, 31, 0.0092, ('#050303', '#140a06', '#2c160c', '#54301a', '#1c120e', '#857a72')),
-        'ears': {'hang': [(0.0270, 0.0560, -0.012), (0.0470, 0.0570, -0.012), (0.0565, 0.0400, -0.008), (0.0590, 0.0040, 0.000), (0.0560, -0.0540, 0.008)], 'wide': 0.0360, 'flip': True},
-        'iris': (1.16, 5), 'nose': (1.14, [('#0c0a0b', '#0c0a10'), ('#322b2c', '#34303c')]), 'rim': '#0c0909',
-        'kind': 'points', 'coat': ('#201c1d', '#141112', '#363031', '#704a2e', '#4a2e1d'), 'collar': ('#3c0e0e', '#6e1a18', '#8e3029'),
+    'dachshund-1': {                                                    # Ruby: stout, broad in the head, black and rust, one ear thrown back
+        'size': 1.24, 'girth': 1.13, 'tuck': -0.006, 'longer': 0.000, 'neck': (-0.016, -0.004), 'head': 1.10,
+        'skull': 1.08, 'dome': 0.000, 'muzzle': (0.95, 1.14, 1.10),
+        'eye': (0.0112, 33, 0.0100, 0.0066, 6, ('#030202', '#0c0604', '#1c0e08', '#38200f', '#140d0a', '#4a3e38')),
+        'ears': {'hang': [(0.0270, 0.0400, -0.013), (0.0465, 0.0435, -0.013), (0.0530, 0.0300, -0.011), (0.0535, 0.0020, -0.006), (0.0510, -0.0310, -0.008)], 'wide': 0.0350, 'flip': True},
+        'nose': (1.10, [('#0a0a0b', '#0c0a10'), ('#2a2627', '#34303c')]), 'rim': '#0a0808',
+        'kind': 'points', 'coat': ('#0e0e12', '#08080a', '#23242b', '#6a4429', '#3c2417'), 'wear': 'gloss', 'collar': ('#3c0e0e', '#6e1a18', '#8e3029'),
     },
-    'dachshund-2': {                                                    # Moose: long and lean, a long narrow muzzle, cool chocolate, liver nose, amber eyes
-        'size': 1.18, 'girth': 0.94, 'tuck': 0.012, 'longer': 0.040, 'neck': (0.014, 0.004), 'head': 1.08,
-        'skull': 0.96, 'dome': -0.001, 'muzzle': (1.11, 0.94, 0.98),
-        'eye': (0.0112, 34, 0.0080, ('#0a0504', '#2c180d', '#5a381c', '#8a5e32', '#38221a', '#8c7a6e')),
-        'ears': {'hang': [(0.0260, 0.0530, -0.015), (0.0440, 0.0520, -0.015), (0.0530, 0.0340, -0.011), (0.0565, -0.0040, -0.004), (0.0540, -0.0560, 0.004)], 'wide': 0.0300, 'flip': False},
-        'iris': (1.12, 5), 'nose': (1.00, [('#2e1a17', '#2e1a17'), ('#7c564e', '#7c564e')]), 'rim': '#5a342c',
-        'kind': 'points', 'coat': ('#3a2a27', '#291c1a', '#554440', '#6a4833', '#483024'), 'collar': ('#0c3a42', '#1a5e6a', '#3c848c'),
+    'dachshund-2': {                                                    # Moose: long and lean, a long narrow muzzle, cool chocolate, liver nose, lighter eyes
+        'size': 1.22, 'girth': 0.95, 'tuck': 0.010, 'longer': 0.036, 'neck': (-0.008, 0.004), 'head': 1.06,
+        'skull': 0.95, 'dome': -0.002, 'muzzle': (1.12, 0.95, 0.98),
+        'eye': (0.0108, 35, 0.0096, 0.0058, 7, ('#070403', '#20120a', '#3e2816', '#64472b', '#2a1a14', '#5a4a40')),
+        'ears': {'hang': [(0.0250, 0.0380, -0.016), (0.0445, 0.0405, -0.016), (0.0505, 0.0270, -0.013), (0.0510, -0.0030, -0.007), (0.0485, -0.0340, -0.009)], 'wide': 0.0315, 'flip': False},
+        'nose': (1.00, [('#2e1a17', '#2e1a17'), ('#77534b', '#77534b')]), 'rim': '#35201b',
+        'kind': 'points', 'coat': ('#372b24', '#251c18', '#5c5048', '#69482f', '#452e20'), 'wear': 'sleek', 'collar': ('#0c3a42', '#1a5e6a', '#3c848c'),
     },
-    'dachshund-3': {                                                    # Poppy: the least of them, red gold, a round crown, great dark eyes, a fine muzzle
-        'size': 1.06, 'girth': 0.92, 'tuck': 0.010, 'longer': 0.008, 'neck': (-0.004, 0.000), 'head': 1.12,
-        'skull': 0.98, 'dome': 0.0045, 'muzzle': (1.10, 0.86, 0.90),
-        'eye': (0.0118, 38, 0.0094, ('#040202', '#0e0704', '#1e0f08', '#3a2012', '#1c120e', '#948a80')),
-        'ears': {'hang': [(0.0240, 0.0580, -0.016), (0.0430, 0.0650, -0.017), (0.0555, 0.0530, -0.012), (0.0590, 0.0240, -0.003), (0.0560, -0.0330, 0.006)], 'wide': 0.0300, 'flip': False},
-        'iris': (1.10, 11), 'nose': (0.94, [('#0c0a0b', '#0c0a10'), ('#322b2c', '#34303c')]), 'rim': '#160e0b',
-        'kind': 'red', 'coat': ('#8e5830', '#744424', '#ab7f50', '#b88e60', '#2e1e18'), 'collar': ('#1a1e28', '#323a4a', '#5a6474'),
+    'dachshund-3': {                                                    # Poppy: the least of them, red gold, a rounder crown, great dark eyes, a fine muzzle
+        'size': 1.10, 'girth': 0.92, 'tuck': 0.009, 'longer': 0.006, 'neck': (-0.012, -0.002), 'head': 1.10,
+        'skull': 0.97, 'dome': 0.0045, 'muzzle': (1.08, 0.86, 0.90),
+        'eye': (0.0118, 36, 0.0106, 0.0078, 5, ('#030202', '#080403', '#120905', '#241309', '#140d0a', '#6a5c52')),
+        'ears': {'hang': [(0.0270, 0.0425, -0.018), (0.0445, 0.0440, -0.017), (0.0535, 0.0360, -0.012), (0.0540, 0.0080, -0.006), (0.0510, -0.0260, -0.007)], 'wide': 0.0310, 'flip': False},
+        'nose': (0.92, [('#0a0a0b', '#0c0a10'), ('#2a2627', '#34303c')]), 'rim': '#1a100c',
+        'kind': 'red', 'coat': ('#845a38', '#6e492e', '#a37d56', '#ad8a64', '#35221a'), 'wear': 'dusted', 'collar': ('#1a1e28', '#323a4a', '#5a6474'),
     },
 }
 COATS = DOGS                                                          # the pups at the fold borrow one (districts/west_cast.py)
 
 
+# -- the bones, and those between them
+
+BETWEEN = [('chest', (33, 67)), ('neck', (33, 67)), ('head', (50,)), ('tail', (50,)), ('fore-low.L', (50,)), ('fore-low.R', (50,)), ('hind.L', (33, 67)), ('hind.R', (33, 67))]
+
+
+class Hide(Skin):
+    """A skin whose corners go with different bones: B has the number of each vertex's bone in its rig."""
+    __slots__ = ('B',)
+
+    def __init__(self, g, B):
+        super().__init__(g.V, np.asarray(g.L).reshape(-1, 3), g.N, g.K, g.ramp, g.finish)
+        self.B = B
+
+    def xf(self, M):
+        return Hide(super().xf(M), self.B)
+
+    def posed(self, W):
+        """This skin where W, a matrix a bone in the rig's order, puts it."""
+        W = np.array(W)[self.B]
+        V = np.einsum('nij,nj->ni', W[:, :3, :3], self.V) + W[:, :3, 3]
+        N = np.einsum('nij,nj->ni', W[np.asarray(self.L)][:, :3, :3], self.N)
+        return Skin(V, np.asarray(self.L).reshape(-1, 3), N, self.K, self.ramp, self.finish)
+
+
+class DogRig(C.Rig):
+    def matrices(self, pose):
+        """C.Rig's, and a bone between two ('chest~33') turned that share of its pose."""
+        out = {}
+        for b, (parent, head) in self.bones.items():
+            name, _, share = b.partition('~')
+            q = Euler([math.radians(v) for v in pose.get(name, (0, 0, 0))], 'XYZ').to_quaternion()
+            if share:
+                q = Quaternion().slerp(q, int(share) / 100)
+            L = Matrix.Translation(head) @ q.to_matrix().to_4x4() @ Matrix.Translation(-head)
+            out[b] = out[parent] @ L if parent else L
+        return out
+
+
 def dog_rig(name, dog):
-    r = C.Rig(name)
+    r = DogRig(name)
     size = dog['size']
 
     def b(n, up, *at):
-        p = bent(dog, np.array([at], dtype=float), up in ('head', 'neck') and n != 'neck')[0]
+        p = bent(dog, np.array([at], dtype=float), n == 'head' or up == 'head')[0]
         r.bone(n, up, tuple(float(v) * size for v in p))
-    b('body', None, 0, 0.190, -0.110)
-    b('chest', 'body', 0, 0.200, 0.010)
-    b('neck', 'chest', 0, 0.238, 0.132)
+        for share in dict(BETWEEN).get(n, ()):
+            r.bone('%s~%d' % (n, share), up, tuple(float(v) * size for v in p))
+    b('body', None, 0, BODY, -0.110)
+    b('chest', 'body', 0, 0.184, 0.004)
+    b('neck', 'chest', 0, 0.210, 0.128)
     b('head', 'neck', *HEAD)
-    b('jaw', 'head', 0, 0.352, 0.262)
-    b('tail', 'body', 0, 0.214, -0.232)
-    b('tail2', 'tail', 0, 0.232, -0.330)
+    b('tail', 'body', 0, 0.196, -0.226)
+    b('tail2', 'tail', 0, 0.212, -0.325)
     for sg, side in ((-1, 'R'), (1, 'L')):
-        b('ear.' + side, 'head', sg * 0.034, 0.402, 0.220)
-        b('fore.' + side, 'chest', sg * 0.052, 0.170, 0.120)
-        b('fore-low.' + side, 'fore.' + side, sg * 0.057, 0.098, 0.110)
-        b('fore-paw.' + side, 'fore-low.' + side, sg * 0.055, 0.030, 0.120)
-        b('hind.' + side, 'body', sg * 0.050, 0.186, -0.186)
-        b('hind-low.' + side, 'hind.' + side, sg * 0.060, 0.112, -0.150)
-        b('hind-paw.' + side, 'hind-low.' + side, sg * 0.058, 0.056, -0.208)
+        b('ear.' + side, 'head', sg * 0.036, HEAD[1] + 0.043, HEAD[2] - 0.013)
+        b('fore.' + side, 'chest', sg * 0.046, 0.146, 0.114)
+        b('fore-low.' + side, 'fore.' + side, sg * 0.050, 0.084, 0.092)
+        b('fore-paw.' + side, 'fore-low.' + side, sg * 0.047, 0.030, 0.108)
+        b('hind.' + side, 'body', sg * 0.042, 0.160, -0.180)
+        b('hind-low.' + side, 'hind.' + side, sg * 0.055, 0.098, -0.142)
+        b('hind-paw.' + side, 'hind-low.' + side, sg * 0.052, 0.052, -0.204)
     return r
 
 
 # -- one dog's own shape
 
 def bent(dog, P, head=False):
-    """Points of the common dog where this one has them. head: of its head, jaw and ears, which go with their joint and not with the neck."""
+    """Points of the common dog where this one has them. head: of its head and ears, which go with their joint and not with the neck."""
     P = np.array(P, dtype=float)
     up, on = dog['neck']
     out = P.copy()
-    if head:
-        h = (P - HEAD) * dog['head']
-        long, wide, deep = dog['muzzle']
-        m = ease(0.040, 0.085, (P - HEAD)[:, 2])
-        out[:, 0] = h[:, 0] * ((1 - m) * dog['skull'] + m * wide)
-        out[:, 1] = 0.014 + (h[:, 1] - 0.014) * (1 - m + m * deep) + dog['dome'] * np.exp(-((h[:, 2] - 0.006) / 0.034) ** 2) * ease(0.030, 0.072, h[:, 1])
-        out[:, 2] = h[:, 2] + (long - 1) * np.maximum(h[:, 2] - 0.050, 0)
-        return out + HEAD + [0, up, on]
-    k = ease(0.235, 0.335, P[:, 1]) * ease(0.06, 0.11, P[:, 2])
+    h = P - HEAD
+    long, wide, deep = dog['muzzle']
+    m = ease(0.040, 0.085, h[:, 2])
+    q = h * dog['head']
+    own = np.stack([q[:, 0] * ((1 - m) * dog['skull'] + m * wide),
+                    0.008 + (q[:, 1] - 0.008) * (1 - m + m * deep) + dog['dome'] * np.exp(-((q[:, 2] - 0.004) / 0.036) ** 2) * ease(0.024, 0.060, q[:, 1]),
+                    q[:, 2] + (long - 1) * np.maximum(q[:, 2] - 0.050, 0)], axis=1) + HEAD + [0, up, on]
+    if head is True:
+        return own
+    k = ease(0.215, 0.300, P[:, 1]) * ease(0.06, 0.12, P[:, 2])
     out[:, 1] += up * k
-    out[:, 2] += on * k - dog['longer'] * ease(0.070, -0.100, P[:, 2])
-    return out
+    out[:, 2] += on * k - dog['longer'] * ease(0.060, -0.100, P[:, 2])
+    return out if head is False else out + (own - out) * np.asarray(head(P))[:, None]
 
 
 def moved(dog, g, head):
@@ -124,83 +168,82 @@ def far(P, at, r):
     return (1 - np.linalg.norm(q, axis=1)) * min(r)
 
 
-CHEEK = ([-0.030, -0.010, 0.012, 0.036, 0.060, 0.090, 0.122, 0.150], [-0.004, 0.006, 0.0170, 0.0235, 0.0262, 0.0232, 0.0195, 0.0140])      # how high the tan stands on the side of a face, back to front
+def hairs(P, deep=0.0035):
+    """An edge between two colours as short hair makes it: how far it is off its line at each spot, metres."""
+    q = np.array(P, dtype=F32) * [1.0, 1.0, 0.35]
+    return deep * (0.65 * noise(q, 0.0032, 5) + 0.35 * noise(q, 0.0075, 6))
 
 
-def tans(P):
-    """The tan of a black and tan's head: how far inside it a spot is, metres. The cheek and the side of the muzzle; the spot over each eye."""
-    h = P - HEAD
-    side = np.minimum(np.interp(h[:, 2], *CHEEK) - h[:, 1], h[:, 2] + 0.016)
-    return side, far(h, (0.0158, 0.0560, 0.0520), (0.0060, 0.0200, 0.0066))
-
-
-LINE = [(0, 0.0012, 0.1330), (0.0105, -0.0026, 0.1260), (0.0190, -0.0006, 0.0920), (0.0258, 0.0010, 0.0600), (0.0282, -0.0030, 0.0480)]      # the mouth, from its middle to its left corner
+# How high the tan stands on the side of a face, back to front: it lies along the lips and the cheek, and the top of the muzzle is dark to the nose.
+CHEEK = ([-0.026, -0.010, 0.010, 0.030, 0.048, 0.070, 0.095, 0.122, 0.150], [-0.020, 0.000, 0.0080, 0.0125, 0.0135, 0.0125, 0.0115, 0.0095, 0.0070])
+SPOT = (0.0205, 0.0435, 0.0570)                                       # over the inner end of each eye, small and round: near here, on the skin
+LINE = [(0, -0.0072, 0.1290), (0.0072, -0.0092, 0.1230), (0.0128, -0.0128, 0.1020), (0.0172, -0.0140, 0.0780), (0.0218, -0.0112, 0.0570), (0.0246, -0.0060, 0.0460)]      # the mouth, from its middle to its left corner
 LIPS = both(path(curve(LINE, 4), 0.0))
 
 
-def painter(dog):
-    """paint(points, part): what colour the dog is at each spot of its common shape."""
+def painter(dog, spot):
+    """head(points), trunk(points): what colour the dog is at each spot of its common shape. spot: where the tan over its left eye is."""
     body, dark, light, tan, rust = (rgb(c) for c in dog['coat'])
     rim = rgb(dog['rim'])
+    flat = lambda c, P: np.tile(c, (len(P), 1))                          # noqa: E731
 
-    def points(P, part):
+    def feet(P, out):
+        """Nails, and the soles' dark."""
+        toe = np.where(P[:, 2] > 0, P[:, 2] - 0.112, P[:, 2] + 0.204)
+        return mix(out, rim * 0.7, ease(0.0455, 0.0480, toe) * (P[:, 1] < 0.014))
+
+    def points_head(P):
+        h, x = P - HEAD, np.abs(P[:, 0])
+        n, e = noise(P.astype(F32), 0.012, 3), hairs(P)
+        out = mix(flat(body, P), light, 0.30 * np.maximum(n, 0) + 0.45 * ease(0.075, 0.120, h[:, 2]) * ease(0.010, 0.020, h[:, 1]))      # grey hairs in the top of the muzzle
+        edge = np.interp(h[:, 2], *CHEEK) - h[:, 1] + e
+        warm = mix(flat(tan, P), rust, 0.55 * ease(0.060, 0.005, h[:, 2]) + 0.30 * np.maximum(n, 0) + 0.35 * ease(0.010, 0.0, edge))
+        out = mix(out, warm, ease(-0.0035, 0.0055, np.minimum(edge, h[:, 2] + 0.022 + e)))
+        out = mix(out, dark, 0.75 * ease(-0.004, -0.022, h[:, 1]) * ease(0.030, 0.0, h[:, 2]))                                   # the throat is dark again
+        return mix(out, tan * [1.40, 1.28, 0.95], ease(-0.0012, 0.0014, 0.0054 - np.linalg.norm(np.stack([x, h[:, 1], h[:, 2]], axis=1) - spot, axis=1) + 0.2 * e))
+
+    def points_trunk(P):
         x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
-        n = noise(P.astype(F32), 0.016, 3)
-        out = mix(np.tile(body, (len(P), 1)), light, 0.35 * np.maximum(n, 0) + 0.25 * ease(0.20, 0.27, y))
-        out = mix(out, dark, 0.5 * ease(0.17, 0.11, y))
-        soft = lambda m, w=0.0016: ease(-w, w, m)                        # noqa: E731
-        if part == 'head':
-            h = P - HEAD
-            side, brow = tans(P)
-            out = mix(out, light * 1.35, 0.35 * ease(0.070, 0.125, h[:, 2]) * ease(0.010, 0.022, h[:, 1]))      # the top of the muzzle has grey in it
-            warm = mix(np.tile(tan, (len(P), 1)), rust, 0.55 * ease(0.055, 0.0, h[:, 2]) + 0.3 * np.maximum(n, 0))
-            return mix(out, warm, np.maximum(soft(side), soft(brow, 0.0013)))
-        if part in ('neck', 'chest', 'body'):
-            out = mix(out, rust, 0.75 * ease(0.026, 0.010, x) * ease(0.290, 0.320, y) * ease(0.20, 0.22, z))
-            breast = np.where(z > 0.12, far(P, (0.030, 0.158, 0.196), (0.018, 0.020, 0.050)), -1.0)
-            out = mix(out, light * 1.7, 0.38 * ease(0.030, 0.006, x) * ease(0.165, 0.195, z) * ease(0.225, 0.19, y))      # silver hairs down the breastbone
-            out = mix(out, tan, 0.92 * soft(breast + 0.004 * n, 0.0050))
-            return mix(out, rust, 0.8 * ease(-0.228, -0.246, z) * ease(0.205, 0.185, y) * ease(0.040, 0.024, x))
-        if part == 'fore':
-            high = 0.080 + 0.034 * ease(0.060, 0.046, x) + 0.004 * n
-            out = mix(out, mix(np.tile(tan, (len(P), 1)), rust, 0.4 * np.maximum(n, 0)), soft(high - y, 0.006))
-        elif part == 'hind':
-            high = 0.062 + 0.050 * ease(0.056, 0.044, x) + 0.040 * ease(-0.170, -0.145, z) + 0.004 * n
-            out = mix(out, mix(np.tile(tan, (len(P), 1)), rust, 0.4 * np.maximum(n, 0)), soft(high - y, 0.006))
-        else:
-            return out
-        toe = z - (0.120 if part == 'fore' else -0.208)
-        out = mix(out, dark, 0.65 * ease(0.022, 0.034, toe) * ease(0.012, 0.020, y) * (y < 0.03))   # the pencil on the toes
-        return mix(out, rim * 0.6, ease(0.0475, 0.0500, toe) * (y < 0.016))                         # nails
+        n, e = noise(P.astype(F32), 0.016, 3), hairs(P, 0.008)
+        out = mix(flat(body, P), light, 0.22 * np.maximum(n, 0) + 0.20 * ease(0.19, 0.24, y))
+        out = mix(out, light * 1.5, 0.60 * ease(0.026, 0.006, x + 1.5 * e) * ease(0.18, 0.205, z) * ease(0.20, 0.17, y))                         # silver hairs down the breastbone
+        warm = mix(flat(tan, P), rust, 0.45 * np.maximum(n, 0) + 0.25)
+        breast = np.where(z > 0.15, far(P, (0.027, 0.138, 0.205), (0.0135, 0.0150, 0.040)), -1.0)
+        fore = np.where((z > 0.05) & (z < 0.19), 0.060 + 0.024 * ease(0.046, 0.034, x) - y, -1.0)
+        hind = np.where(z < -0.10, 0.056 + 0.050 * ease(0.050, 0.038, x) + 0.022 * ease(-0.17, -0.14, z) - y, -1.0)
+        vent = np.where(z < -0.20, np.minimum(0.030 - x, 0.186 - y), -1.0)
+        t = np.max([0.9 * ease(-0.005, 0.006, breast + e), ease(-0.008, 0.008, fore + e), ease(-0.008, 0.008, hind + e), 0.8 * ease(-0.005, 0.006, vent + e)], axis=0)
+        out = mix(out, warm, t)
+        toe = np.where(z > 0, z - 0.112, z + 0.204)
+        out = mix(out, dark, 0.6 * ease(0.022, 0.034, toe) * ease(0.012, 0.020, y) * (y < 0.03))                                 # the pencil on the toes
+        return feet(P, out)
 
-    def red(P, part):
+    def red_head(P):
         back, belly, throat, dust = dark, light, tan, rust
-        x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
-        n, wide = noise(P.astype(F32), 0.012, 3), noise(P.astype(F32), 0.040, 11)
-        out = mix(np.tile(body, (len(P), 1)), belly, 0.16 * np.maximum(n, 0))
-        if part == 'head':
-            h = P - HEAD
-            out = mix(out, throat, 0.55 * ease(0.020, -0.004, h[:, 1]) + 0.22 * ease(0.040, 0.052, x) * (h[:, 2] < 0.02))
-            out = mix(out, back, 0.55 * ease(0.034, 0.058, h[:, 1]) * ease(0.05, 0.0, h[:, 2]))
-            return mix(out, dust, 0.42 * ease(0.085, 0.128, h[:, 2]) * ease(0.008, 0.020, h[:, 1]))                      # darker toward the nose
-        if part in ('neck', 'chest', 'body'):
-            out = mix(out, belly, 0.85 * ease(0.165, 0.120, y))
-            out = mix(out, throat, 0.70 * ease(0.150, 0.225, z + 0.25 * np.minimum(0.22 - y, 0)))
-            out = mix(out, back, 0.70 * ease(0.215, 0.255, y + 0.006 * n))
-            patch = np.maximum(np.exp(-((z - 0.060) / 0.050) ** 2), 0.8 * np.exp(-((z + 0.090) / 0.045) ** 2))                # the dusting: over the shoulders, and past the middle of the back
-            return mix(out, dust, 0.85 * ease(0.196, 0.236, y + 0.014 * wide) * patch * ease(-0.4, 0.2, n + 0.9 * wide))
-        if part in ('fore', 'hind'):
-            out = mix(out, belly, 0.45 * ease(0.10, 0.04, y) + 0.3 * ease(0.056, 0.046, x))
-            toe = z - (0.120 if part == 'fore' else -0.208)
-            return mix(out, rim, ease(0.0475, 0.0500, toe) * (y < 0.016))
-        if part == 'tail':
-            return mix(out, dust, 0.55 * ease(-0.30, -0.44, z) + 0.35 * ease(-0.22, -0.30, z) * np.maximum(n + 0.4, 0))
-        return out
-    return points if dog['kind'] == 'points' else red
+        h, x = P - HEAD, np.abs(P[:, 0])
+        n = noise(P.astype(F32), 0.010, 3)
+        out = mix(flat(body, P), belly, 0.14 * np.maximum(n, 0) + 0.40 * ease(0.020, 0.028, x) * ease(0.026, 0.012, h[:, 1]) * ease(0.09, 0.05, h[:, 2]))
+        out = mix(out, throat, 0.50 * ease(0.002, -0.016, h[:, 1]))
+        out = mix(out, back, 0.55 * ease(0.030, 0.050, h[:, 1]) * ease(0.05, 0.0, h[:, 2]))
+        return mix(out, dust, 0.34 * ease(0.088, 0.128, h[:, 2]) * ease(0.004, 0.016, h[:, 1]))                                 # darker toward the nose
+
+    def red_trunk(P):
+        back, belly, throat, dust = dark, light, tan, rust
+        y, z = P[:, 1], P[:, 2]
+        n = noise(P.astype(F32), 0.014, 3)
+        out = mix(flat(body, P), belly, 0.14 * np.maximum(n, 0))
+        out = mix(out, belly, 0.85 * ease(0.135, 0.085, y) * ease(-0.150, -0.110, z) * ease(0.090, 0.055, z))
+        out = mix(out, throat, 0.62 * ease(0.150, 0.210, z) * ease(0.225, 0.170, y))
+        out = mix(out, throat, 0.55 * ease(0.010, 0.040, 0.68 * (z - 0.169) - 0.73 * (y - 0.247)) * ease(0.215, 0.235, y))                   # the front of the neck
+        out = mix(out, back, 0.75 * ease(0.190, 0.232, y + 0.006 * n))
+        out = mix(out, belly, 0.22 * ease(0.09, 0.03, y))
+        out = mix(out, dust, 0.55 * ease(-0.30, -0.44, z))
+        return feet(P, out)
+    return (points_head, points_trunk) if dog['kind'] == 'points' else (red_head, red_trunk)
 
 
-def dyed(parts, r, grow):
-    """The coat's parts, [(bone, skin, a colour a corner)], put on the rig on one ramp of TONES colours: the nearest to all that were asked for."""
+def dyed(parts, r, grow, wear):
+    """The coat's parts, [(the bone of each vertex, skin, a colour a corner)], put on the rig on one ramp of TONES colours: the nearest to all that were asked for."""
     every = np.concatenate([c for _, _, c in parts])
     each, at = np.unique(np.round(every * 85).astype(int), axis=0, return_inverse=True)
     n, seen_ = np.bincount(at.ravel()).astype(float), each / 85
@@ -217,38 +260,26 @@ def dyed(parts, r, grow):
     mid = mid[np.argsort(mid @ [0.3, 0.6, 0.1], kind='stable')]
     near = ((seen_[:, None] - mid[None]) ** 2).sum(axis=2).argmin(axis=1)
     hexed = ['#%02x%02x%02x' % tuple(int(round(v * 255)) for v in np.clip(c, 0, 1)) for c in mid]
+    at_ = {b: k for k, b in enumerate(r.bones)}
     ramp, place, i = [(c, c) for c in hexed], near[at.ravel()], 0
     for bone, g, c in parts:
-        r.add(bone, 'stone-fur-black', Skin(g.V, np.asarray(g.L).reshape(-1, 3), g.N, place[i:i + len(c)].astype(float), ramp, 'sleek').xf(grow))
+        r.add('body', 'stone-fur-black', Hide(Skin(g.V, np.asarray(g.L).reshape(-1, 3), g.N, place[i:i + len(c)].astype(float), ramp, wear).xf(grow), np.array([at_[b] for b in bone])))
         i += len(c)
 
 
 # -- the parts
 
-def under(f, cuts):
-    """f where every one of cuts [(a point, the way out)] allows; toward a cut it draws in, so that its edge lies under the next part, also when that turns."""
-    cuts = [(np.array(p, dtype=F32), np.array(n, dtype=F32) / np.linalg.norm(n)) for p, n in cuts]
-
-    def d(P):
-        out = f.d(P)
-        for p, n in cuts:
-            q = (P - p) @ n
-            out = np.maximum(out + 0.0050 * ease(-0.026, 0.0, q), q)
-        return out
-    return Field(d, f.lo, f.hi)
-
-
-def leaf(line, wide, tilt, paint, thick=0.0044, cup=0.007, cols=7, root=0.40):
-    """An ear: a leaf of skin along line (from its root), wide at its middle, its front edge curled a little out. tilt: the way its breadth runs, at the root and at
-    the tip. paint(u, v, out): a colour for a spot so far along and across, on its outer side or its inner. root: the share of its breadth that it begins with.
-    Gives (skin, colours)."""
+def leaf(line, wide, tilt, paint, thick=0.0040, cols=7, root=0.62, press=0.0, cup=0.0):
+    """An ear: a leaf of skin along line (from its root), widest below its middle. tilt: the way its breadth runs, at the root and at the tip. press: how far its
+    front edge leans in, on the cheek; cup: how far both edges stand off its middle. paint(u, v, out): a colour for a spot so far along and across, on its outer side or
+    its inner. root: the share of its breadth that it begins with. Gives (skin, colours, how far along each vertex is)."""
     P = np.array(curve(line, 10))
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
-    us = np.array([0, 0.08, 0.18, 0.30, 0.45, 0.60, 0.72, 0.82, 0.90, 0.955, 0.988, 1.0])
+    us = np.array([0, 0.08, 0.18, 0.31, 0.46, 0.60, 0.72, 0.815, 0.89, 0.945, 0.98, 0.996, 1.0])
     mid = np.stack([np.interp(us * s[-1], s, P[:, i]) for i in range(3)], axis=1)
     way = heads.one(np.gradient(mid, us, axis=0))
-    half = wide * np.where(us < 0.60, np.interp(us, [0, 0.08, 0.18, 0.30, 0.45, 0.60], [root, max(root, 0.54), max(root, 0.74), 0.90, 0.985, 1.0]), np.sqrt(np.maximum(0.0, 1 - ((us - 0.60) / 0.402) ** 2)))
-    vs = np.linspace(-1, 1, cols)
+    half = wide * np.where(us < 0.62, (root + (1 - root) * ease(0.05, 0.62, us)) * (0.50 + 0.50 * np.sqrt(np.clip(us / 0.20, 0, 1))), np.sqrt(np.maximum(0.0, 1 - ((us - 0.62) / 0.382) ** 2)))
+    vs = np.sin(np.linspace(-1, 1, cols) * math.pi / 2 * 0.92) / math.sin(math.pi / 2 * 0.92)
     G = np.zeros((len(us), cols, 3))
     for i, u in enumerate(us):
         t = np.array(tilt[0]) * (1 - u) + np.array(tilt[1]) * u
@@ -256,13 +287,16 @@ def leaf(line, wide, tilt, paint, thick=0.0044, cup=0.007, cols=7, root=0.40):
         n = np.cross(way[i], a)
         n = n * np.sign(n[0] if abs(n[0]) > 0.2 else 1.0)
         for k, v in enumerate(vs):
-            G[i, k] = mid[i] + a * half[i] * v + n * cup * ((v * v * (0.55 + 0.45 * v) - 0.25) * (0.35 + 0.65 * u) + 0.30 * math.sin(math.pi * v) * u)
+            soft = 0.0016 * math.sin(3.4 * v + 5 * u) * u + 0.0012 * math.sin(7 * v - 3 * u) * u                    # it hangs, and is never flat
+            G[i, k] = mid[i] + a * half[i] * v + n * (soft - press * (max(0.0, v) ** 3 * ease(0.0, 0.3, u) + 0.9 * max(0.0, -v) ** 3 * ease(0.2, 0.7, u)) + cup * v * v)
     du, dv = np.gradient(G, axis=0), np.gradient(G, axis=1)
     N = heads.one(np.cross(du, dv))
     N = N * np.sign(N[4, 3, 0])
-    bulk = thick * np.sqrt(np.maximum(0.0, 1 - vs[None, :] ** 4)) * np.sqrt(np.maximum(0.0, 1 - np.clip((us[:, None] - 0.7) / 0.3, 0, 1) ** 4)) + 0.0006
+    bulk = thick * (1.0 + 0.9 * ease(0.30, 0.0, us))[:, None] * np.sqrt(np.maximum(0.0, 1 - np.abs(vs[None, :]) ** 3)) * np.sqrt(np.maximum(0.0, 1 - np.clip((us[:, None] - 0.6) / 0.4, 0, 1) ** 3)) + 0.0004
     V = np.concatenate([(G + N * bulk[..., None] / 2).reshape(-1, 3), (G - N * bulk[..., None] / 2).reshape(-1, 3)])
-    M = np.concatenate([N.reshape(-1, 3), -N.reshape(-1, 3)])
+    # toward its edge a side turns round to the other
+    edge = heads.one(np.stack([dv[:, 0] * -1] + [dv[:, 0] * 0] * (cols - 2) + [dv[:, -1]], axis=1) + 1e-9) * (np.abs(vs) > 0.99)[None, :, None]
+    M = np.concatenate([heads.one(N + 0.9 * edge).reshape(-1, 3), heads.one(-N + 0.9 * edge).reshape(-1, 3)])
     col = np.concatenate([np.array([[paint(u, v, out) for v in vs] for u in us]).reshape(-1, 3) for out in (True, False)])
     F, c = [], cols
     for i in range(len(us) - 1):
@@ -272,23 +306,21 @@ def leaf(line, wide, tilt, paint, thick=0.0044, cup=0.007, cols=7, root=0.40):
     F = np.array(F)
     F = np.concatenate([F, F + len(us) * c])
     A = V[F]
-    face = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0])
-    F = F[np.linalg.norm(face, axis=1) > 1e-10]
+    F = F[np.linalg.norm(np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]), axis=1) > 1e-10]
     A = V[F]
     wrong = (np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0]) * M[F].mean(axis=1)).sum(axis=1) < 0
     F[wrong] = F[wrong][:, ::-1]
-    return Skin(V, F, M[F].reshape(-1, 3), np.zeros(len(F) * 3), None, 'sleek'), col[F].reshape(-1, 3)
+    return Skin(V, F, M[F].reshape(-1, 3), np.zeros(len(F) * 3), None, 'sleek'), col[F].reshape(-1, 3), np.tile(np.repeat(us, cols), 2)
 
 
-def opening(c, r, turn, open_):
-    n = np.array([math.sin(math.radians(turn)), 0, math.cos(math.radians(turn))])
-    return both(ell(np.array(c) + n * r * 0.95, (r * 0.97, open_, r), (0, turn, 0)))
-
-
-def lids(face, c, r, turn, open_):
-    """The skin round an eye, and the opening in it: nearly round, level, a dog's."""
-    face = blend(0.008, face, both(ell(c, r + 0.0024)))
-    return carve(face, opening(c, r, turn, open_), 0.0018)
+def opening(c, r, turn, wide, high, slant):
+    """The slit between an eye's lids: an almond, its outer end the higher by slant degrees. Where two balls meet, set one over the other."""
+    a, s = math.radians(turn), math.radians(slant)
+    n, x = np.array([math.sin(a), 0, math.cos(a)]), np.array([math.cos(a), 0, -math.sin(a)])
+    up = np.array([0, math.cos(s), 0]) - x * math.sin(s)
+    R = (wide * wide + high * high) / (2 * high)
+    at = np.array(c) + n * r * 0.92
+    return both(within(ell(at - up * (R - high), R), ell(at + up * (R - high * 0.92), R), 0.0004))
 
 
 def flipped(g, c):
@@ -298,15 +330,15 @@ def flipped(g, c):
 
 def collar(neck, dog):
     """A strap of dyed leather round the neck, and the bronze ring that hangs from it."""
-    at, along = np.array([0, 0.281, 0.1705]), heads.one(np.array([0, 0.070, 0.056]))
+    at, along = COLLAR
     fore = np.cross([1.0, 0, 0], along)
     turn = np.arange(22) * 2 * math.pi / 22
     out = np.outer(np.sin(turn), [1.0, 0, 0]) + np.outer(np.cos(turn), -fore)              # 0 is under the throat
     rows, normals = [], []
-    for off, lift, lean in ((-0.0080, 0.0004, -0.9), (-0.0066, 0.0034, -0.25), (0.0066, 0.0034, 0.25), (0.0080, 0.0004, 0.9)):
+    for off, lift, lean in ((-0.0080, 0.0014, -0.9), (-0.0066, 0.0048, -0.25), (0.0066, 0.0048, 0.25), (0.0080, 0.0014, 0.9)):
         r = np.full(22, 0.050)
         for _ in range(12):
-            r = r - neck.d((at + along * off + out * r[:, None]).astype(F32))
+            r = r - 0.8 * neck.d((at + along * off + out * r[:, None]).astype(F32))
         rows.append(at + along * off + out * (r + lift)[:, None])
         normals.append(heads.one(out + along * lean))
     V, N = np.concatenate(rows), np.concatenate(normals)
@@ -326,114 +358,169 @@ def collar(neck, dog):
     return [('stone-leather', strap), ('stone-bronze', hoop), ('stone-bronze', plate)]
 
 
+COLLAR = np.array([0, 0.2470, 0.1690]), heads.one(np.array([0, 0.074, 0.076]))      # where the strap goes round, and the way the neck runs there
+
+
 def dachshund(name):
     dog = DOGS[name]
     r = dog_rig(name, dog)
     size, girth, tuck = dog['size'], dog['girth'], dog['tuck']
     thick = 0.5 + 0.5 * girth
     grow = np.diag([size, size, size, 1.0])
-    paint, parts = painter(dog), []
+    parts = []
 
-    def add(bone, field, step, tris, part, light=None, whole=None, dear=None, lines=(), head=False, eps=0.004):
-        g = mould(field, step, tris, None, 'sleek', lines=[(f, 0.0) for f in lines], eps=eps, dear=dear, light=light, hold=0.0002 if head else 1.0)
-        T_ = np.asarray(g.L).reshape(-1, 3)
-        if whole is not None:                                          # the cut's own face is deep in the dog: only its rim is kept, which a bend may show
-            keep = whole.d(np.asarray(g.V)[T_].mean(axis=1).astype(F32)) > -0.0120
-            g = Skin(g.V, T_[keep], g.N.reshape(-1, 3, 3)[keep].reshape(-1, 3), g.K.reshape(-1, 3)[keep].ravel(), None, 'sleek')
-        parts.append((bone, moved(dog, g, head), paint(np.asarray(g.V, dtype=float), part)[np.asarray(g.L)]))
+    # the trunk: a long barrel hung low between short legs, the breastbone out ahead of them
+    trunk = path(curve([(0, 0.172, -0.212), (0, 0.178, -0.150), (0, 0.178 + tuck * 0.5, -0.060), (0, 0.174, 0.040), (0, 0.176, 0.116)], 5), [v * girth for v in sculpt.along([0.0480, 0.0570, 0.0560, 0.0640, 0.0620], 21)])
+    ribs = ell((0, 0.130 + 0.2 * tuck, 0.074), (0.0530 * girth, 0.0760, 0.1180))
+    belly = ell((0, 0.142 + tuck, -0.050), (0.0470 * girth, 0.0500 * girth, 0.1080))
+    keel = blend(0.02, ell((0, 0.134, 0.166), (0.0360 * girth, 0.0600, 0.0500)), ell((0, 0.150, 0.196), (0.0200 * girth, 0.0260, 0.0220)))
+    throat = path(curve([(0, 0.190, 0.100), (0, 0.226, 0.146), (0, 0.262, 0.184), (0, 0.292, 0.216)], 4), [v * thick for v in sculpt.along([0.0640, 0.0560, 0.0490, 0.0430], 13)])
+    root = path(curve([(0, 0.188, -0.200), (0, 0.202, -0.260), (0, 0.212, -0.325), (0, 0.221, -0.395), (0, 0.244, -0.462)], 4), sculpt.along([0.0290, 0.0165, 0.0126, 0.0088, 0.0034], 17))
+    # the legs: short; the front ones close at the elbow, bowed in to the wrist, the feet broad and a little turned out
+    shoulder = blend(0.02, ell((0.0400 * girth, 0.160, 0.112), (0.0260, 0.0500, 0.0400), (16, 0, 0)), path(curve([(0.0460, 0.146, 0.114), (0.0510, 0.112, 0.100), (0.0500, 0.084, 0.092)], 4), sculpt.along([0.0300, 0.0260, 0.0205], 9)))
+    fore = path(curve([(0.0500, 0.086, 0.092), (0.0485, 0.058, 0.099), (0.0470, 0.032, 0.108)], 4), sculpt.along([0.0205, 0.0178, 0.0165], 9))
+    thigh = blend(0.02, ell((0.0400 * thick, 0.146, -0.178), (0.0270, 0.0520, 0.0500)), path(curve([(0.0420, 0.160, -0.180), (0.0530, 0.126, -0.162), (0.0550, 0.098, -0.142)], 4), sculpt.along([0.0380, 0.0320, 0.0220], 9)))
+    shank = path(curve([(0.0550, 0.100, -0.143), (0.0555, 0.078, -0.176), (0.0520, 0.052, -0.204)], 4), sculpt.along([0.0220, 0.0172, 0.0125], 9))
+    heel = path([(0.0520, 0.052, -0.204), (0.0525, 0.026, -0.202)], [0.0125, 0.0140])
 
-    # the trunk: a long barrel, deep in the chest, its breastbone proud; neck and tail grow out of it. One solid, cut where the joints are
-    trunk = path(curve([(0, 0.188, -0.212), (0, 0.194, -0.150), (0, 0.194 + tuck * 0.6, -0.060), (0, 0.192, 0.040), (0, 0.194, 0.120)], 5), [v * girth for v in sculpt.along([0.0500, 0.0610, 0.0605, 0.0680, 0.0665], 21)])
-    ribs = ell((0, 0.150 + 0.3 * tuck, 0.080), (0.0520 * girth, 0.0720, 0.1050))
-    belly = ell((0, 0.152 + tuck, -0.050), (0.0480 * girth, 0.0520 * girth, 0.1050))
-    keel = ell((0, 0.166, 0.176), (0.0350 * girth, 0.0500, 0.0370))
-    haunch, blade = both(ell((0.0400 * girth, 0.170, -0.186), (0.0260, 0.0480, 0.0500))), both(ell((0.0420 * girth, 0.182, 0.118), (0.0270, 0.0560, 0.0440), (18, 0, 0)))
-    throat = path([(0, 0.212, 0.108), (0, 0.262, 0.150), (0, 0.312, 0.186), (0, 0.360, 0.216)], [0.0640 * thick, 0.0555 * thick, 0.0490 * thick, 0.0440])
-    ball = path([(0, 0.238, 0.132), (0, 0.312, 0.186), (0, 0.360, 0.216)], [0.0560 * thick, 0.0470 * thick, 0.0420])      # the neck's own foot, round about its joint
-    root = path([(0, 0.206, -0.205), (0, 0.222, -0.275), (0, 0.232, -0.330)], [0.0290, 0.0165, 0.0128])
-    whole = blend(0.030, trunk, belly, ribs, keel, haunch, blade, throat, root)
-    add('body', under(whole, [((0, 0, 0.026), (0, 0, 1)), ((0, 0, -0.252), (0, 0, -1))]), 0.0055, 1150, 'body', whole, whole)
-    waist = ell((0, 0.192, 0.010), (0.0655 * girth, 0.0640, 0.0560))       # round about the joint, for a back that is bent
-    add('chest', blend(0.0, under(whole, [((0, 0, -0.022), (0, 0, -1)), ((0, 0.274, 0.160), (0, 0.90, 0.43))]), waist), 0.0055, 1650, 'chest', whole, whole)
-    add('neck', blend(0.0, under(whole, [((0, 0.234, 0.146), (0, -0.90, -0.43))]), ball), 0.0048, 820, 'neck', whole)      # whole to its foot, which shows where the head is laid down
-    # the head
-    e, (er, turn, open_) = np.array([0.0276, 0.0405, 0.0490]), dog['eye'][:3]
-    h = blend(0.026, ell((0, 0.0370, -0.0100), (0.0450, 0.0440, 0.0520)), ell((0, 0.0430, 0.0230), (0.0370, 0.0310, 0.0340)), path([(0, 0.0250, 0.040), (0, 0.0178, 0.085), (0, 0.0142, 0.1210)], [0.0275, 0.0208, 0.0166]), both(ell((0.0290, 0.0150, 0.0060), (0.0180, 0.0250, 0.0320))))
-    h = blend(0.012, h, both(path([(0.0140, 0.0590, 0.045), (0.0310, 0.0530, 0.036)], [0.0070, 0.0070])), both(ell((0.0098, 0.0060, 0.1080), (0.0112, 0.0118, 0.0260))), both(path([(0.0275, 0.0270, 0.052), (0.0205, 0.0200, 0.082)], [0.0080, 0.0045])))
-    h = lids(h, e, er, turn, open_)
-    h = carve(h, LIPS.fat(0.0007), 0.0030)
+    def paw(x, z, s, out):
+        """A foot: a pad, and four toes arched over their nails."""
+        M = np.eye(4)
+        M[:3, :3] = sculpt.turned(0, out, 0)
+        M[:3, 3] = (x, 0, z)
+        toes = [ell((0.0108 * k * s, 0.0116, 0.0330 - 0.0036 * abs(k) ** 2), (0.0070 * s, 0.0112 * s, 0.0165 * s), (0, 9 * k, 0)) for k in (-1.42, -0.48, 0.48, 1.42)]
+        return blend(0.0045, path([(0, 0.0280, -0.002), (0.0004, 0.0180, 0.0170)], [0.0172 * s, 0.0186 * s]), *toes).through(M)
+    front, back = blend(0.010, fore, paw(0.0475, 0.110, 1.06, 11)), blend(0.010, shank, heel, paw(0.0530, -0.204, 0.90, 5))
+    legs = [both(blend(0.012, shoulder, front)), both(blend(0.012, thigh, back))]
+    main = blend(0.034, trunk, belly, ribs, keel, throat, root)
+    whole = blend(0.024, main, *legs)
+
+    # the head: a long wedge, the skull hardly raised over the muzzle; brows; the upper lip hung over the jaw
+    er, turn, wide, high, slant = dog['eye'][:5]
+    e = np.array([0.0282, 0.0318, 0.0455])
+    h = blend(0.026, ell((0, 0.0250, -0.0080), (0.0430, 0.0350, 0.0530)), ell((0, 0.0270, 0.0260), (0.0345, 0.0245, 0.0330)), path(curve([(0, 0.0170, 0.040), (0, 0.0115, 0.082), (0, 0.0090, 0.1200)], 4), sculpt.along([0.0260, 0.0192, 0.0158], 9)), both(ell((0.0270, 0.0060, 0.0040), (0.0185, 0.0245, 0.0340))))
+    h = blend(0.010, h, both(path(curve([(0.0125, 0.0455, 0.0500), (0.0215, 0.0480, 0.0470), (0.0315, 0.0445, 0.0370)], 3), sculpt.along([0.0050, 0.0062, 0.0050], 7))), both(path([(0.0280, 0.0190, 0.0480), (0.0200, 0.0130, 0.0780)], [0.0075, 0.0045])))
+    lip = both(path(curve([(0.0075, -0.0010, 0.1180), (0.0112, -0.0040, 0.1010), (0.0150, -0.0050, 0.0780), (0.0195, -0.0030, 0.0560)], 4), sculpt.along([0.0112, 0.0104, 0.0098, 0.0084], 13)))      # the pads the whiskers grow from, and the lip behind them
+    h = blend(0.011, h, lip)
+    fold = both(ell((0.0370, 0.0410, -0.0130), (0.0140, 0.0085, 0.0220), (0, 0, -18)))                          # where an ear grows out of the skull
+    h = blend(0.012, h, fold)
+    slit = opening(e, er, turn, wide, high, slant)
+    h = carve(blend(0.007, h, both(ell(e, er + 0.0016))), slit, 0.0014)
+    jaw = path(curve([(0, -0.0070, 0.030), (0, -0.0112, 0.066), (0, -0.0098, 0.1060)], 4), sculpt.along([0.0190, 0.0122, 0.0080], 9))
     H = np.eye(4)
     H[:3, 3] = HEAD
-    slit = opening(e, er, turn, open_).through(H)
-    rims, lips = both(ell(e, er + 0.0024)).through(H), LIPS.through(H)
-    edges = [lambda P: LIPS.d((P - HEAD).astype(F32)) - 0.0012, lambda P: slit.d(P) - 0.0010]
-    if dog['kind'] == 'points':
-        edges += [lambda P, i=i, w=w: (tans(P)[i] - w).astype(F32) for i, w in ((0, -0.0016), (0, 0.0016), (1, -0.0013), (1, 0.0013))]
-    head_ = paint
+    skull = blend(0.0012, carve(h, LIPS.fat(0.0005), 0.0030), jaw).through(H)
+    upper = blend(0.020, skull, throat)
+    slit, lips, eyes = slit.through(H), LIPS.through(H), both(ell(e, er + 0.0024)).through(H)
+    rim = rgb(dog['rim'])
 
-    def paint(P, part, coat=head_):                                    # noqa: F811  the mouth's line and the lids' edge, on the head's coat
-        out = coat(P, part)
-        if part != 'head':
-            return out
+    mine = lambda P: np.clip((throat.d(np.asarray(P, dtype=F32)) - skull.d(np.asarray(P, dtype=F32))) / 0.030 + 0.5, 0, 1)      # noqa: E731  how much of a spot is the head's own shape, not the neck's
+    on_head, on_trunk = painter(dog, heads.seat(h, [SPOT])[0][0])
+
+    def face(P):
         q = P.astype(F32)
-        return mix(out, rgb(dog['rim']) * 0.8, np.maximum(ease(0.0017, 0.0010, lips.d(q)), ease(0.0014, 0.0008, slit.d(q))))
-    add('head', h.through(H), 0.0026, 2500, 'head', None, None, lambda P: np.maximum(0.9 * np.clip(1 - rims.d(P) / 0.010, 0, 1), 0.7 * np.clip(1 - np.abs(lips.d(P)) / 0.006, 0, 1)), edges, True, 0.0020)
-    lower = within(path([(0, 0.0020, 0.048), (0, -0.0024, 0.085), (0, -0.0020, 0.1150)], [0.0165, 0.0126, 0.0094]), Field(lambda P: P[:, 1] - 0.0004, [-1] * 3, [1] * 3), 0.003)
-    add('jaw', lower.through(H), 0.0032, 260, 'head', head=True)
+        d = lips.d(q)
+        out = on_trunk(P)
+        out = out + (on_head(P) - out) * mine(P)[:, None]
+        out = mix(out, rim, np.maximum(0.68 * ease(0.0042, 0.0008, d), ease(0.0015, 0.0006, d)))             # the mouth, a soft dark line
+        return mix(out, rim * 0.8, ease(0.0024, 0.0006, slit.d(q)))
+
+    # -- which bone a spot goes with
+    def step(t, names):
+        """names, one after another as t goes from 0 to 1."""
+        return np.array(names)[np.clip((np.asarray(t) * len(names)).astype(int), 0, len(names) - 1)]
+
+    def hung(P):
+        x, y, z, q = P[:, 0], P[:, 1], P[:, 2], P.astype(F32)
+        side = np.where(x > 0, '.L', '.R')
+        out = step((z + 0.075) / 0.125, ['body', 'chest~33', 'chest~67', 'chest']).astype('U16')
+        up = 0.90 * (y - 0.210) + 0.43 * (z - 0.128)
+        n = step((up + 0.030) / 0.060, ['chest', 'neck~33', 'neck~67', 'neck']).astype('U16')
+        out = np.where((z > 0.05) & (n != 'chest'), n, out)
+        k = np.clip((throat.d(q) - skull.d(q)) / 0.018 + 0.5, 0, 1)
+        above = (P - COLLAR[0]) @ COLLAR[1] > 0.004                  # what is under the strap is never the head's
+        out = np.where((n == 'neck') & above, step(k, ['neck', 'head~50', 'head']), out)
+        tail = step((-0.216 - z) / 0.030, ['body', 'tail~50', 'tail']).astype('U16')
+        tail = np.where(z < -0.325, 'tail2', tail)
+        out = np.where((z < -0.216) & (y > 0.150) & (np.abs(x) < 0.03), tail, out)
+        for leg, at, limb, elbow, wrist_, wide in ((legs[0], z > 0.03, 'fore', 0.084, 0.031, 0.026), (legs[1], z < -0.10, 'hind', 0.096, 0.053, 0.040)):
+            own = np.clip((main.d(q) - leg.d(q)) / wide + 0.40, 0, 1) * at * ease(0.196, 0.150, y)
+            name = step(own, ['', 'fore'] if limb == 'fore' else ['', 'hind%s~33', 'hind%s~67', 'hind']).astype('U16')
+            half = limb == 'fore' and ((np.abs(y - elbow) < 0.007) | (y < elbow) & (own < 0.66)) & (own > 0.36)
+            name = np.where(half, 'fore-low%s~50', np.where((y < elbow) & (own > 0.5), limb + '-low', name))
+            name = np.where((y < wrist_) & (own > 0.5), limb + '-paw', name)
+            full = np.array([(n % sd if '%' in n else n + sd) if n else '' for n, sd in zip(name.tolist(), side.tolist())])
+            out = np.where(full != '', full, out)
+        return out
+
+    def add(field, step_, tris, tint, bones, cuts=(), light=None, dear=None, lines=(), head=False, hold=1.0, eps=0.003):
+        g = mould(field, step_, tris / sculpt.LEVEL * min(1.0, sculpt.LEVEL / 0.37), None, 'sleek', lines=[(f, 0.0) for f in lines], eps=eps, dear=dear, light=light, hold=hold)
+        T_ = np.asarray(g.L).reshape(-1, 3)
+        mid = np.asarray(g.V)[T_].mean(axis=1)
+        keep = np.ones(len(T_), dtype=bool)
+        for p, n in cuts:                                              # the face of a cut is inside the dog
+            keep &= (mid - np.array(p)) @ heads.one(np.array(n, dtype=float)) < -0.0002
+        g = Skin(g.V, T_[keep], g.N.reshape(-1, 3, 3)[keep].reshape(-1, 3), np.zeros(int(keep.sum()) * 3), None, 'sleek')
+        V = np.asarray(g.V, dtype=float)
+        parts.append((bones(V) if callable(bones) else [bones] * len(V), moved(dog, g, head), tint(V)[np.asarray(g.L)]))
+
+    def sliced(f, cuts):
+        def d(P):
+            out = f.d(P)
+            for p, n in cuts:
+                out = np.maximum(out, (P - np.array(p, dtype=F32)) @ heads.one(np.array(n, dtype=F32)).astype(F32))
+            return out
+        return sculpt.Field(d, f.lo, f.hi)
+    ring, way = COLLAR                                                 # head and trunk meet under the strap
+    cut = [(ring - way * 0.0030, -way)]
+    add(sliced(upper, cut), 0.0025, 1420, lambda P: face(P), hung, cut, upper, lambda P: np.maximum(np.clip(1 - eyes.d(P) / 0.010, 0, 1), 0.75 * np.clip(1 - np.abs(lips.d(P)) / 0.007, 0, 1)), [lambda P: slit.d(P) - 0.0008], mine, 0.0002, 0.0018)
+    wrist, hock = 0.050, 0.046
+    cut = [(ring + way * 0.0030, way)]
+    low = [((0, wrist - 0.002, 0), (0, -1, 0))]
+    add(sliced(whole, cut + low), 0.0050, 2080, on_trunk, hung, cut + low, whole)
+    for f, (x, z), y, tris, bone in ((front, (0.047, 0.110), wrist, 180, 'fore'), (back, (0.053, -0.20), hock, 170, 'hind')):
+        for side in 'LR':
+            top = [((0, wrist + 0.001, 0), (0, 1, 0))]
+            def which(V, bone=bone, side=side, y=y):                   # noqa: E306
+                return np.where(V[:, 1] < (0.031 if bone == 'fore' else 0.053), bone + '-paw.' + side, bone + '-low.' + side)
+            add(sliced(f if side == 'L' else mirrored(f), top), 0.0026, tris, on_trunk, which, top, f if side == 'L' else mirrored(f), eps=0.0020)
 
     def on(bone, material, g, head=True):
         r.add(bone, material, moved(dog, g, head).xf(grow))
-    on('jaw', 'stone-skin', mould(path(curve([(0, 0.0010, 0.050), (0, -0.0004, 0.090), (0, -0.0024, 0.113)], 3), 0.0092, ((0, 1, 0), 0.28)).through(H), 0.0030, 90, [('#a8485a', '#a8485a'), ('#d8788a', '#d8788a')], 'wet', lambda P: np.full(len(P), 0.6)))
     k, tone = dog['nose']
-    on('head', 'stone-fur-black', heads.snout((0, 0.0186, 0.1345), 0.0118 * k / dog['muzzle'][1], 0.0098 * k, 0.0086 * k, tone, 8, 330).xf(H))
+    on('head', 'stone-fur-black', heads.snout((0, 0.0132, 0.1318), 0.0120 * k / dog['muzzle'][1], 0.0096 * k, 0.0086 * k, tone, 10, 330).xf(H))
     for sg in (-1, 1):
-        g = eye((sg * e[0], e[1], e[2]), er, 'brown', (sg * (turn - dog['iris'][1]), 2), dog['iris'][0], 0.50)[1]
+        g = eye((sg * e[0], e[1], e[2]), er, 'brown', (sg * (turn - 7), 9), 1.02, 0.52)[1]
         at = np.array([[sg * e[0], e[1], e[2]]]) + HEAD                   # a ball stays a ball: it is moved, not bent
-        g = Skin(g.V, np.asarray(g.L).reshape(-1, 3), g.N, g.K, [(c, c) for c in dog['eye'][3]], 'eye').xf(H)
+        g = Skin(g.V, np.asarray(g.L).reshape(-1, 3), g.N, g.K, [(c, c) for c in dog['eye'][5]], 'eye').xf(H)
         r.add('head', 'stone-eye', Skin((g.V - at) * dog['head'] * (0.5 + 0.5 * dog['skull']) + bent(dog, at, True), np.asarray(g.L).reshape(-1, 3), g.N, g.K, g.ramp, 'eye').xf(grow))
     # the ears
-    outer = [rgb(c) for c in (dog['coat'][1], dog['coat'][0])] if dog['kind'] == 'points' else [rgb('#74401e'), rgb(dog['coat'][0])]
-    inner = {'dachshund-1': '#a8786c', 'dachshund-2': '#9c7064'}.get(name, '#a87c62')
+    outer = [rgb(c) for c in (dog['coat'][1], dog['coat'][0])] if dog['kind'] == 'points' else [rgb('#6a3e22'), rgb(dog['coat'][0])]
     ear = dog['ears']
 
-    def hide(u, v, out):
-        c = outer[1] + (outer[0] - outer[1]) * min(1.0, 0.35 + 0.9 * u)
-        if out:
+    def coat(u, v, out):
+        c = outer[1] + (outer[0] - outer[1]) * min(1.0, 0.10 + 0.7 * u)
+        return c if out else c * 0.82
+
+    def bare(u, v, out):
+        """An ear thrown back: its bare side is out, dark along the edges and where the tip has turned over again."""
+        c = coat(u, v, True)
+        if not out:
             return c
-        k = float(ease(0.95, 0.62, max(abs(v), (u - 0.5) * 2 * 0.98)))
-        return c + (rgb(inner) - c) * k
+        k = float(ease(0.96, 0.55, abs(v + 0.06 * math.sin(9 * u))) * ease(0.04, 0.20, u) * ease(0.80, 0.62, u + 0.10 * v))
+        return c + (rgb('#ab7f74') * (1 - 0.18 * abs(v)) - c) * k
     for side in 'LR':
-        if side == 'R' and ear['flip']:                                # turned back over itself: its bare side is out, black along the edge
-            g, c = leaf([(0.0300, 0.0450, -0.012), (0.0440, 0.0490, -0.020), (0.0555, 0.0380, -0.031), (0.0600, 0.0110, -0.041), (0.0560, -0.0290, -0.046)], 0.0290, ((-0.45, 0.25, 0.86), (-0.84, 0.1, 0.52)), lambda u, v, out: hide(u, v, not out and u > 0.25), cup=0.004, root=0.80)
+        if side == 'R' and ear['flip']:
+            g, c, u = leaf([(0.0370, 0.0370, -0.004), (0.0470, 0.0350, -0.016), (0.0510, 0.0290, -0.032), (0.0500, 0.0190, -0.049), (0.0465, 0.0060, -0.062)], 0.0265, ((0.05, 1.0, 0.30), (-0.10, 0.80, -0.55)), bare, root=0.72, cup=0.003)
         else:
-            g, c = leaf(ear['hang'], ear['wide'], ((-0.05, 0.10, 1.0), (-0.48, 0.05, 0.90)), hide)
+            g, c, u = leaf(ear['hang'], ear['wide'], ((-0.06, 0.06, 1.0), (-0.26, 0.04, 0.96)), coat, press=0.0065)
         g = g.xf(H)
         if side == 'R':
             g, c = flipped(g, c)
-        parts.append(('ear.' + side, moved(dog, g, True), c))
-    # the legs: short, the front ones a little bowed, the feet broad, toe by toe
-    fore_up = path(curve([(0.0480, 0.182, 0.122), (0.0550, 0.138, 0.116), (0.0565, 0.098, 0.110)], 4), sculpt.along([0.0330, 0.0290, 0.0232], 9))
-    fore_low = path(curve([(0.0565, 0.100, 0.110), (0.0560, 0.066, 0.112), (0.0550, 0.032, 0.119)], 4), sculpt.along([0.0232, 0.0196, 0.0178], 9))
-    thigh = blend(0.018, path([(0.0440, 0.184, -0.186), (0.0590, 0.114, -0.152)], [0.0420, 0.0250]), ell((0.0480, 0.152, -0.180), (0.0245, 0.0500, 0.0440)))
-    shank = path(curve([(0.0590, 0.114, -0.152), (0.0600, 0.088, -0.182), (0.0580, 0.058, -0.208)], 3), sculpt.along([0.0240, 0.0190, 0.0140], 7))
-    heel = path([(0.0580, 0.058, -0.208), (0.0575, 0.028, -0.204)], [0.0140, 0.0150])
-
-    def paw(x, z, s):
-        toes = [ell((x + 0.0100 * k * s, 0.0118, z + 0.0350 - 0.0036 * abs(k) ** 2), (0.0066 * s, 0.0112 * s, 0.0165 * s), (0, 9 * k, 0)) for k in (-1.42, -0.48, 0.48, 1.42)]
-        return blend(0.0045, path([(x, 0.0300, z), (x + 0.0005, 0.0185, z + 0.0190)], [0.0180 * s, 0.0178 * s]), *toes)
-    for ends, part in (((('fore.', fore_up, 0.0050, 300), ('fore-low.', fore_low, 0.0042, 260), ('fore-paw.', paw(0.0555, 0.120, 1.0), 0.0026, 620)), 'fore'), ((('hind.', thigh, 0.0050, 340), ('hind-low.', shank, 0.0042, 230), ('hind-paw.', blend(0.010, heel, paw(0.0575, -0.206, 0.90)), 0.0026, 580)), 'hind')):
-        leg = blend(0.010, *[f for _, f, _, _ in ends])
-        for bone, f, step, tris in ends:
-            light = blend(0.028, whole, leg) if bone in ('fore.', 'hind.') else leg
-            for side in 'LR':
-                flip = mirrored if side == 'R' else (lambda f: f)
-                add(bone + side, flip(f), step, tris, part, flip(light), eps=0.0022 if 'paw' in bone else 0.004)
-    # the tail: carried on the line of the back, a saber's curve
-    add('tail', blend(0.0, under(whole, [((0, 0, -0.226), (0, 0, 1))]), root.fat(-0.0020)), 0.0042, 250, 'tail', whole)
-    add('tail2', path(curve([(0, 0.232, -0.330), (0, 0.243, -0.400), (0, 0.268, -0.462)], 6), np.linspace(0.0128, 0.0036, 13).tolist()), 0.0040, 230, 'tail')
+        parts.append((np.where(u < 0.13, 'head', 'ear.' + side), moved(dog, g, True), c))
     for material, g in collar(throat, dog):
-        on('neck', material, g, False)
-    dyed(parts, r, grow)
+        on('neck', material, g, mine)
+    dyed(parts, r, grow, dog['wear'])
     return r, dog_poses(r, name)
 
 
@@ -441,7 +528,7 @@ def dachshund(name):
 
 def plant(r, pose, drop, z):
     """Turns each foreleg's three joints so its paw stands flat on the ground z ahead, the root let down by drop."""
-    s = r.bones['body'][1][1] / 0.190
+    s = r.bones['body'][1][1] / BODY
     for side in 'LR':
         names = ['fore' + n + side for n in ('.', '-low.', '-paw.')]
         sole = np.array([*r.bones[names[2]][1], 1.0])
@@ -465,23 +552,37 @@ def plant(r, pose, drop, z):
     return pose
 
 
+def rested(r, pose):
+    """How far down the root goes for a dog that lies so to have its trunk on the ground, in the rig's own units."""
+    W, names = r.matrices(pose), list(r.bones)
+    ways = [W[b] for b in names]
+    trunk = [k for k, b in enumerate(names) if b.split('~')[0] in ('body', 'chest')]
+    low = min(g.posed(ways).V[np.isin(g.B, trunk), 1].min() for _, _, g in r.parts if hasattr(g, 'B') and np.isin(g.B, trunk).any())
+    return -round(float(low) * BODY / r.bones['body'][1][1] + 0.003, 4)
+
+
 def dog_poses(r, name):
-    folded = lambda pitch: {b + side: (a, 0, 0) for side in 'LR' for b, a in (('hind.', -59 - pitch), ('hind-low.', 91), ('hind-paw.', -32))}      # noqa: E731  haunches down, the thigh along the ground, whatever the back does
-    ear = lambda a, b=0: {'ear.L': (a, 0, b), 'ear.R': (a, 0, -b)}
-    stand = {'neck': (-6, 0, 0), 'head': (8, 0, 0), 'tail': (-14, 0, 0), 'tail2': (-12, 0, 0), **ear(0)}
-    sit = {'body': (-28, 0, 0), 'chest': (8, 0, 0), 'neck': (4, 0, 0), 'head': (17, 0, 0), 'tail': (4, 0, 0), 'tail2': (2, 0, 0), **ear(0)}
-    lie = {'body': (0, 0, 0), 'chest': (-3, 0, 0), 'neck': (0, 0, 0), 'head': (5, 0, 0), 'tail': (-26, 22, 0), 'tail2': (2, 30, 0), **ear(0)}
-    ahead = 0.235
-    if name == 'dachshund-2':                                          # Moose: the chin down on whatever there is, or whoever
-        lie.update({'chest': (2, 0, 0), 'neck': (40, 0, 0), 'head': (-30, 0, 0), **ear(0, 8)})
-        ahead = 0.185
-    if name == 'dachshund-3':                                          # Poppy: round, nose to tail
-        lie.update({'body': (0, -20, 0), 'chest': (0, 44, 0), 'neck': (62, 56, 0), 'head': (-58, 58, 0), 'tail': (-26, -78, 0), 'tail2': (4, -76, 0), **ear(0, 10)})
-        ahead = 0.150
+    def folded(pitch):                                                 # haunches down, the thigh along the ground, whatever the back does
+        return {b + side: (a, 0, 0) for side in 'LR' for b, a in (('hind.', -62 - pitch), ('hind-low.', 92), ('hind-paw.', -30))}
+
+    def ear(a, b=0):
+        return {'ear.L': (a, 0, b), 'ear.R': (a, 0, -b)}
+    stand = {'neck': (-4, 0, 0), 'head': (6, 0, 0), 'tail': (-12, 0, 0), 'tail2': (-10, 0, 0), **ear(0)}
+    sit = {'body': (-27, 0, 0), 'chest': (9, 0, 0), 'neck': (2, 0, 0), 'head': (18, 0, 0), 'tail': (6, 0, 0), 'tail2': (4, 0, 0), **ear(0)}
+    lie = {'body': (-8, 0, 0), 'chest': (4, 0, 0), 'neck': (0, 0, 0), 'head': (8, 0, 0), 'tail': (-22, 22, 0), 'tail2': (-2, 30, 0), **ear(0)}
     run = {'neck': (20, 0, 0), 'head': (-16, 0, 0), 'tail': (-26, 0, 0), 'tail2': (-10, 0, 0), **ear(26, 16)}
-    s = r.bones['body'][1][1] / 0.190
+    ahead = 0.215
+    if name == 'dachshund-2':                                          # Moose: the chin down on whatever there is, or whoever
+        lie.update({'neck': (21, 0, 0), 'head': (-5, 0, 0), **ear(0, 2)})
+        ahead = 0.180
+    if name == 'dachshund-3':                                          # Poppy: round, nose to tail
+        lie.update({'body': (-7, -18, 0), 'chest': (0, 55, -5), 'neck': (45, 59, -10), 'head': (-30, 46, -16), 'tail': (-30, -58, 0), 'tail2': (-6, -52, 0), **ear(0, 2)})
+        ahead = 0.190
+    s = r.bones['body'][1][1] / BODY
+    down = rested(r, lie)
+    lie = plant(r, {**lie, **{b + side: (a, 0, 0) for side in 'LR' for b, a in (('hind.', -24), ('hind-low.', 54), ('hind-paw.', -40))}}, down, ahead)      # the hind feet are drawn in under the haunches
     return {
         'stand': stand, 'run': run,
-        'sit': plant(r, {**sit, **folded(-28)}, -0.080, 0.120), 'lie': plant(r, {**lie, **folded(0)}, -0.104, ahead),
-        'down': {'sit': round(-0.080 * s, 4), 'lie': round(-0.104 * s, 4)},
+        'sit': plant(r, {**sit, **folded(-27)}, -0.074, 0.110), 'lie': lie,
+        'down': {'sit': round(-0.074 * s, 4), 'lie': round(down * s, 4)},
     }

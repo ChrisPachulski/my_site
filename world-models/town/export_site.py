@@ -83,9 +83,10 @@ parts_.SKIN = True
 def left_out(name, x, z):
     return (name == 'bench' and abs(x) < 1.0) or (name == 'amphorae-9')
 GROUPS = {'rotunda': 'porch', 'fountain': 'middle', 'line': 'line', 'ground': 'ground', 'row-west': 'west', 'smithy': 'east', 'counting': 'east', 'bakery': 'east', 'schola': 'south', 'schola-porch': 'south', 'shrine': 'south'}
-STILL = ('eagle', 'great-dragon', 'hoard-drake')             # of the cast, those that stand as the boards pose them
-GRAIN = 0.0008                                               # metres
-SOFT = ('weave', 'fur', 'longfur', 'hair', 'hide', 'coat', 'sleek')
+STILL = ('eagle', 'great-dragon', 'hoard-drake')  # of the cast, those that stand as the boards pose them
+GRAIN = 0.0008                                    # metres
+SLEEK = ('sleek', 'gloss', 'dusted')              # the dachshunds' coats: smooth and close, so what is under them leans by nothing
+SOFT = ('weave', 'fur', 'longfur', 'hair', 'hide', 'coat', *SLEEK)
 NEAR, FAR = 0.6, 40.0
 R_NEAR, R_FAR = 10, 14
 
@@ -711,7 +712,7 @@ class Glb:
             q, m, k = Q[keep], M[keep], K[keep]
             lohi = [float(v) for v in q[:, :3].min(axis=0)], [float(v) for v in q[:, :3].max(axis=0)]
             if close:
-                twist = 8 if own[0]['finish'] == 'fur' else 4 if soft else 2                  # of a coat the shader draws the hairs: what is under them may lean by a few degrees
+                twist = 8 if own[0]['finish'] == 'fur' else 4 if soft and own[0]['finish'] not in SLEEK else 2                  # of a coat the shader draws the hairs: what is under them may lean by a few degrees
                 q, m, k = steps(q // int(step), np.int16), steps(np.trunc(m / twist), np.int8), steps(k, np.uint8)
                 own[0].update(grain=int(step), twist=twist, planes=True)
             elif self.pools is not None:
@@ -1022,25 +1023,30 @@ def figure(glb, id_, rig, M, pose, lift, more):
     held = [pose, *(more['poses'][k] for k in ('sit', 'lie') if k in more.get('poses', {}))]      # one who takes several keeps the light of the most open: a knee is not dark for having been bent
     W, *others = ({b: np.array(m) for b, m in rig.matrices(p).items()} for p in held)
     names = list(rig.bones)
-    tree, *trees = (tree_of([(g, w[b]) for b, _, g in rig.parts]) for w in (W, *others))
+    def worn(w):
+        """The parts where the matrices w put them; one whose corners go with bones of their own (dachshunds.py, Hide) is posed already."""
+        return [(g.posed([w[n] for n in names]), np.eye(4)) if hasattr(g, 'B') else (g, w[b]) for b, _, g in rig.parts]
+    tree, *trees = (tree_of(worn(w)) for w in (W, *others))
     by = {}
     for b, mat, g in rig.parts:
-        T, vi = W[b], g.L
-        P, R = g.V[vi], np.linalg.inv(W[b][:3, :3])
+        vi = g.L
+        P, own = g.V[vi], g.B[vi] if hasattr(g, 'B') else np.full(len(vi), names.index(b))
+        place = [[np.array(w[n]) for n in names] for w in (W, *others)]
+        back = [[np.linalg.inv(m[:3, :3]) for m in ms] for ms in place]
         K = np.zeros((len(P), 4))
         last = len(g.ramp) - 1
         fine = 16 if g.finish in SOFT else 8
         K[:, 2] = np.round(np.clip(g.K / max(1, last), 0, 1) * 255 / fine * 2) * fine / 2
-        K[:, 3] = names.index(b)
+        K[:, 3] = own
         memo, sky = {}, 64 if g.finish in SOFT else 32
         near, cell = (FEW, 0.006) if g.finish in ('hair', 'metal', 'nail') else (FINE, 0.003)      # of a lock of hair the ramp says most of what is dark
         at = np.round(np.concatenate([P / cell, g.N * 2], axis=1)).astype(int).tolist()
         for i in range(len(P)):
-            key = tuple(at[i])                                       # spots this near each other that face one way are shaded as one
+            o = own[i]
+            key = (o, *at[i])                                        # spots this near each other that face one way are shaded as one
             if key not in memo:
-                memo[key] = seen(tree, T[:3, :3] @ P[i] + T[:3, 3], g.N[i] @ R, near=near, far=WIDE)
-                for t, w in zip(trees, others):
-                    more_ = seen(t, w[b][:3, :3] @ P[i] + w[b][:3, 3], g.N[i] @ np.linalg.inv(w[b][:3, :3]), near=near, far=WIDE)
+                memo[key], *held_ = (seen(t, m[o][:3, :3] @ P[i] + m[o][:3, 3], g.N[i] @ r[o], near=near, far=WIDE) for t, m, r in zip((tree, *trees), place, back))
+                for more_ in held_:
                     memo[key] = tuple(max(p, q) for p, q in zip(memo[key], more_))
             K[i, 0] = round((0.25 + 0.75 * memo[key][0]) * 255 / fine) * fine
             K[i, 1] = round(memo[key][1] * 255 / sky) * sky

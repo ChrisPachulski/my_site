@@ -248,10 +248,17 @@ def pup(name, coat, size, rest):
     spec = companions.COATS.setdefault(name, {**companions.COATS[coat], 'size': size})
     del spec
     r, poses = companions.dachshund(name)
+    big = {b: 1.22 if b in ('head', 'ear.L', 'ear.R') else 1.11 if b == 'head~50' else 1.10 if 'paw' in b else 1.0 for b in r.bones}
     for i, (bone, mat, g) in enumerate(r.parts):                       # a pup's head and paws are ahead of the rest of it
-        grow = 1.30 if bone in ('head', 'jaw', 'ear.L', 'ear.R') else 1.14 if 'paw' in bone else 1.0
+        if hasattr(g, 'B'):                                            # one skin: each corner about its own bone
+            names = list(r.bones)
+            k = np.array([big[b] for b in names])[g.B][:, None]
+            at = np.array([r.bones['head' if big[b] > 1.105 else b][1] for b in names])[g.B]
+            g.V = at + (g.V - at) * k
+            continue
+        grow = big[bone]
         if grow > 1:
-            at = np.array(r.bones['head' if grow > 1.2 else bone][1])
+            at = np.array(r.bones['head' if grow > 1.105 else bone][1])
             M = np.diag([grow, grow, grow, 1.0])
             M[:3, 3] = at - at * grow
             r.parts[i] = (bone, mat, g.xf(M))
