@@ -1940,7 +1940,8 @@ export const SURFACE = `
 // One program with every finish in it is so long that a card is slow at any of it: each of a surface's programs has only the finishes it is for, and
 // a sort of thing is a material (material.js) and a draw call of its own. What stands is most of the town: walls, roofs, timber, cloth.
 const SORTS = {
-  floor: ['slab', 'paving', 'inlay', 'basalt', 'earth', 'hill'],
+  floor: ['slab', 'paving', 'inlay', 'basalt', 'earth'],
+  land: ['hill'],
   stone: ['marble', 'stone', 'water', 'window', 'bronze', 'brass', 'counter', 'seal', 'glaze', 'glass', 'phial', 'fruit', 'cap'],
   cards: ['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'],
   soft: ['blaze', 'mote', 'fall', 'spray', 'splash'],

@@ -315,7 +315,7 @@ const need = (source, find, put) => {
 };
 
 // uniforms: the register's (index.js makes them); o.parts: a figure's own turned parts (figures.js);
-// o.sort: which finishes it has (finish.js, SORTS): 'wall', 'floor' or 'stone'; 'cards', which leaves are cut out of; or 'soft', fire and falling water, laid over
+// o.sort: which finishes it has (finish.js, SORTS): 'wall', 'floor', 'land' or 'stone'; 'cards', which leaves are cut out of; or 'soft', fire and falling water, laid over
 // what is behind them (finish.js, CUTOUT).
 // o.smooth: the canvas has samples to smooth a cut edge with.
 export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o } = {}) {
