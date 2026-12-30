@@ -85,7 +85,7 @@ def left_out(name, x, z):
 GROUPS = {'rotunda': 'porch', 'fountain': 'middle', 'line': 'line', 'ground': 'ground', 'row-west': 'west', 'smithy': 'east', 'counting': 'east', 'bakery': 'east', 'schola': 'south', 'schola-porch': 'south', 'shrine': 'south'}
 STILL = ('eagle', 'great-dragon', 'hoard-drake')             # of the cast, those that stand as the boards pose them
 GRAIN = 0.0008                                               # metres
-SOFT = ('weave', 'fur', 'longfur', 'hair', 'hide', 'coat')
+SOFT = ('weave', 'fur', 'longfur', 'hair', 'hide', 'coat', 'sleek')
 NEAR, FAR = 0.6, 40.0
 R_NEAR, R_FAR = 10, 14
 
@@ -1019,9 +1019,10 @@ def write_layer(glb, pieces, tree):
 
 def figure(glb, id_, rig, M, pose, lift, more):
     """One of the cast: its parts as they were sculpted, each shaded where it is in the pose the figure holds."""
-    W = {b: np.array(m) for b, m in rig.matrices(pose).items()}
+    held = [pose, *(more['poses'][k] for k in ('sit', 'lie') if k in more.get('poses', {}))]      # one who takes several keeps the light of the most open: a knee is not dark for having been bent
+    W, *others = ({b: np.array(m) for b, m in rig.matrices(p).items()} for p in held)
     names = list(rig.bones)
-    tree = tree_of([(g, W[b]) for b, _, g in rig.parts])
+    tree, *trees = (tree_of([(g, w[b]) for b, _, g in rig.parts]) for w in (W, *others))
     by = {}
     for b, mat, g in rig.parts:
         T, vi = W[b], g.L
@@ -1038,6 +1039,9 @@ def figure(glb, id_, rig, M, pose, lift, more):
             key = tuple(at[i])                                       # spots this near each other that face one way are shaded as one
             if key not in memo:
                 memo[key] = seen(tree, T[:3, :3] @ P[i] + T[:3, 3], g.N[i] @ R, near=near, far=WIDE)
+                for t, w in zip(trees, others):
+                    more_ = seen(t, w[b][:3, :3] @ P[i] + w[b][:3, 3], g.N[i] @ np.linalg.inv(w[b][:3, :3]), near=near, far=WIDE)
+                    memo[key] = tuple(max(p, q) for p, q in zip(memo[key], more_))
             K[i, 0] = round((0.25 + 0.75 * memo[key][0]) * 255 / fine) * fine
             K[i, 1] = round(memo[key][1] * 255 / sky) * sky
         by.setdefault((mat, g.finish, tuple(g.ramp)), []).append((P, g.N, np.clip(K, 0, 255)))

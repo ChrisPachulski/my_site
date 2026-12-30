@@ -53,7 +53,7 @@ const BEAST = {
 
 // What a figure's skin is: a number for the shader, how rough, how much it gives light of itself (60 is its own colour).
 const WEAR = {
-  plain: [50, 0.72], skin: [51, 0.52], nail: [50, 0.30], fur: [52, 0.86], coat: [53, 0.50], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], pleat: [63, 0.94], sleeve: [64, 0.94], hide: [57, 0.62],
+  plain: [50, 0.72], skin: [51, 0.52], nail: [50, 0.30], fur: [52, 0.86], coat: [53, 0.50], sleek: [71, 0.54], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], pleat: [63, 0.94], sleeve: [64, 0.94], hide: [57, 0.62],
   scale: [58, 0.42], sail: [59, 0.7], eye: [60, 0.10], glow: [60, 0.10, 34], wet: [61, 0.24], metal: [62, 0.34], short: [68, 0.80], shell: [69, 0.26], wool: [70, 0.95], wood: [50, 0.8], lit: [50, 0.9, 72],
 };
 const FACE = `
@@ -222,6 +222,7 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
     return vec2(0.25 * h + 0.70 * c, 1.05 * h + 0.85 * c + 0.45 * grey + 0.22 * coat - 0.10);
   }
   if (kind == 53.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0034, px); float b = vlNoise(p * 55.0) - 0.5; return vec2(0.55 * h + 0.5 * b, 0.24 * h + 0.16 * b); }      // short and close: a sheen that breaks over the muscle
+  if (kind == 71.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0026, px); float b = vlNoise(p * 55.0) - 0.5; return vec2(0.24 * h + 0.10 * b, 0.22 * h + 0.10 * b); }      // a dachshund's: shorter still, and flat on the body
   if (kind == 68.0) {                                                 // a donkey's: short, laid back along the neck and the trunk and down the legs, with a pale tip here and there, worn in patches
     vec3 back = vec3(0.0, -0.45, -0.89); vec3 down = vec3(0.0, -1.0, 0.06); float leg = smoothstep(0.60, 0.52, p.y);
     float h = 0.0; float c = 0.0;
@@ -405,7 +406,7 @@ vec3 vlPaint = diffuseColor.rgb;`);
   if (fgKind == 52.0 || fgKind == 54.0 || fgKind == 56.0 || fgKind == 68.0 || fgKind == 70.0) reflectedLight.directSpecular *= 0.2;        // by the forge black fur shone white
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   // Fur and wool catch the light along their edge; blood shows through skin where it turns away.
-  if ((fgKind >= 52.0 && fgKind <= 56.0) || fgKind == 68.0 || fgKind == 70.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
+  if ((fgKind >= 52.0 && fgKind <= 56.0) || fgKind == 68.0 || fgKind == 70.0 || fgKind == 71.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 || fgKind == 71.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
   else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.17, 0.055, 0.035) * edge * edge + diffuseColor.rgb * (vec3(0.030, 0.012, 0.008) + FG_WASH * 0.9 * vec3(0.105, 0.072, 0.052));      // and by day what the paving throws back
   else if (fgKind == 60.0 || fgKind == 61.0 || fgKind == 69.0) {                       // a window's worth of sky in a wet eye, wherever the sun is
     vec3 r = reflect(-normalize(vViewPosition), normal);

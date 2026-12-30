@@ -466,7 +466,7 @@ def cast(layer, at, only=None):
         out[name] = (r, place(x, 0, z, yaw), {named(b): v for b, v in pose.items()}, -low, {'act': {named(b): v for b, v in act.items()}, 'calm': calm, **more})
     if layer == 'day':
         sculpt.LEVEL = 0.27
-        for name, coat, size, rest in (('pup-red', 'dachshund-2', 0.86, 'lie'), ('pup-black', 'dachshund-1', 0.82, 'sit')):
+        for name, coat, size, rest in (('pup-red', 'dachshund-3', 0.86, 'lie'), ('pup-black', 'dachshund-1', 0.82, 'sit')):
             if only and name not in only:
                 continue
             r, pose, down = pup(name, coat, size, rest)

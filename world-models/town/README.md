@@ -55,7 +55,8 @@ to keep such faces there costs 0.1 to 0.4 ms a frame. `build-village-models.mjs 
 | `forecourt.py` | The cast: who stands where in each register, their pose, and the work they do over and over. By Office hours seven Romans and three dachshunds; after hours seven animal folk and the wyrmling. |
 | `people.py` | A person: body, hands reached to what they work at, tunic, toga, cloak, apron, made in the pose they hold. |
 | `heads.py` | Heads: the Romans', and cat, boar, mouse, badger, raccoon and fox. `THROAT` says how each kind's coat lies on its throat (`collar()`, on the head's bone); the neck has a coat of its own under it (`people.bust()`), so that nothing gapes when a chin is lifted. |
-| `companions.py` | The dachshunds (`COATS` is the one place their coats are set) and the wyrmling. |
+| `dachshunds.py` | The three dachshunds, grown and smooth: one body, and in `DOGS` what makes each of them itself: build, head, ears, nose, eyes, coat, collar. |
+| `companions.py` | The wyrmling, and what the sleepers and hatchlings share with it. |
 | `sculpt.py` | What those are sculpted with: solids as distance fields, blended and carved, then skinned (`mould()`) with normals from the solid itself. The lion's mask and the olive's bole are made with it too. |
 | `flora.py` | The trees. See below. |
 | `detail.py` | What use and time have put on the forecourt: shop goods, climbers, strings of lamps, the porch's carving, the lion's mask on each face of the basin (`lion()`), weeds, and the twigs and grass under the trees. |
