@@ -362,7 +362,7 @@ def hide(V, T, N, F, marks):
     near = {j for e, v in by.items() if len(v) == 2 and keep[v[0]] != keep[v[1]] for j in e}
     for side, a in ((1, ring[1]), (-1, ring[3])):           # and from under each ear down to the strap, so the head can open
         add(way(V, E, d, a, [j for j in near if V[j, 0] * side > 0]))
-    return cut, keep
+    return cut, keep, thin | keep
 
 
 def unwrapped(V, T, cut):
@@ -705,7 +705,7 @@ def main(name, source, litres, out):
             soles.append(W[m].mean(axis=0) * [1, 0, 1])
     head_z, crown = nose[2] - 0.13, W[:, 1].max()
     ears = lambda m: (np.abs(m[:, 0]) > 0.026) & (m[:, 1] > c[1] - 0.02) & (np.abs(m[:, 2] - head_z) < 0.055)      # noqa: E731
-    cut, inside = hide(W, U, N, F, {'under': line, 'tail': tip, 'soles': soles, 'ears': ears, 'ring': (c, n)})
+    cut, inside, ear = hide(W, U, N, F, {'under': line, 'tail': tip, 'soles': soles, 'ears': ears, 'ring': (c, n)})
     flat = unwrapped(W, U, cut)
     flat, sheet, of = packed(W, U, flat)
     # how true it lies: the two ways a triangle is stretched, against the sheet's own scale
@@ -725,7 +725,7 @@ def main(name, source, litres, out):
         'skin': {'POSITION': fl(W[i]), 'NORMAL': fl(N[i]), 'TEXCOORD_0': fl(np.stack([apart[:, 1] / 65535, 1 - apart[:, 2] / 65535], axis=1)), 'indices': index.ravel()},
         'collar': {'POSITION': fl(P), 'NORMAL': fl(CN), 'indices': Q},
     }, {'eyes': balls, 'sheet': sheet, 'collar': {'at': c.round(5).tolist(), 'way': n.round(4).tolist()}})
-    np.savez(os.path.join(out, name + '-skin.npz'), V=W, T=U, uv=flat, inside=inside, of=of, eye=at, look=look, ring=c, ring_way=n, nose=nose, cut=np.array(sorted(cut)), paint=np.where(np.isin(np.arange(len(W)), U[inside])[:, None], [0.3, 0.6, 0.85], [0.72, 0.56, 0.44]))
+    np.savez(os.path.join(out, name + '-skin.npz'), corner=i, sheet_at=np.stack([apart[:, 1] / 65535, 1 - apart[:, 2] / 65535], axis=1), index=index.ravel(), strap=P, strap_t=Q, balls=json.dumps(balls), sheet=sheet, V=W, T=U, uv=flat, inside=inside, ear=ear, of=of, eye=at, look=look, ring=c, ring_way=n, nose=nose, cut=np.array(sorted(cut)), paint=np.where(np.isin(np.arange(len(W)), U[inside])[:, None], [0.3, 0.6, 0.85], [0.72, 0.56, 0.44]))
     print('SKIN %d corners, %d triangles, open rings %d, %.2f litres' % (len(W), len(U), len(loop_of(U)), volume(W, U) * 1000))
 
 
