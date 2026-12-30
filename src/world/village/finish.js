@@ -96,6 +96,22 @@ ${TABLED}
 float vlSq(float x) { return x * x; }                                  ${'' /* pow() of what may be under nought is no number at all on some cards */}
 ${'' /* How far out of an old olive's bark a rope stands, 0 in the cleft beside it. */}
 float vlRope(vec2 w) { return abs(2.0 * (0.74 * vlN2(w * vec2(9.0, 1.1)) + 0.26 * vlN2(w * vec2(19.0, 2.7) + 7.0)) - 1.0); }
+#ifdef VL_OF_WALL
+${'' /* A round wall that is no drum: laid round it, or its courses jump sideways where it turns through 45 degrees. T is which way along is; centre is x, z and how far out */}
+${'' /* its face is. Asked by the two finishes that such a wall has, and of all the town only near it: asked of every spot, it was 0.4 ms of a frame in the street. */}
+void vlRound(vec3 q, vec3 wn, vec3 qx, vec3 qy, inout float along, inout vec2 u, inout vec2 ux, inout vec2 uy, inout vec3 T) {
+  vec3 centre = vec3(46.5, 14.0, 9.0);                                 ${'' /* the odeon's back */}
+  #ifdef VL_DAY
+  if (q.x < 36.8) return;
+  #else
+  if (q.x < 0.0) { if (abs(q.x + 5.1) > 3.2 || abs(q.z - 82.8) > 3.2) return; centre = vec3(-5.1, 82.8, 2.5); }      ${'' /* the library's stair tower */}
+  else if (q.x < 36.8) return;
+  #endif
+  vec2 o_ = q.xz - centre.xy; float out_ = length(o_); if (abs(out_ - centre.z) > 0.7) return;
+  o_ /= out_; if (abs(dot(o_, normalize(wn.xz))) <= 0.9) return;
+  along = atan(o_.y, o_.x) * centre.z; T = vec3(-o_.y, 0.0, o_.x); u = vec2(along, q.y); ux = vec2(dot(qx, T), qx.y); uy = vec2(dot(qy, T), qy.y);
+}
+#endif
 float vlF2(vec2 p) { return 0.56 * vlN2(p) + 0.29 * vlN2(p * 2.13 + 7.1) + 0.15 * vlN2(p * 4.37 + 3.7); }
 #ifdef VL_CUT
 ${'' /* A twig of paired leaves: p from its foot, dir the way it grows. Each side is one row of leaves, found from where a spot would meet the stem. x how much is covered, y how far along its leaf, z the leaf's own number. */}
@@ -196,13 +212,6 @@ export const SURFACE = `
   vec2 u = side ? vec2(along, q.y) : q.xz;
   vec3 qx = dFdx(q); vec3 qy = dFdy(q);
   vec2 ux = side ? vec2(abs(wn.x) > abs(wn.z) ? qx.z : qx.x, qx.y) : qx.xz; vec2 uy = side ? vec2(abs(wn.x) > abs(wn.z) ? qy.z : qy.x, qy.y) : qy.xz;   ${'' /* never across a corner, where a map would blur */}
-  vec3 level = side && abs(wn.x) > abs(wn.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);      ${'' /* which way along is */}
-  ${'' /* A round wall that is no drum: laid round it, or its courses jump sideways where it turns through 45 degrees. centre is x, z and how far out its face is. */}
-  vec3 centre = q.x > 34.0 ? vec3(46.5, 14.0, 9.0) : vec3(-5.1, 82.8, 2.5);      ${'' /* the odeon's back and, after hours, the library's stair tower */}
-  if (side && ${is('ashlar', 'infill')} && abs(length(q.xz - centre.xy) - centre.z) < 0.7) {
-    vec2 o_ = normalize(q.xz - centre.xy);
-    if (abs(dot(o_, normalize(wn.xz))) > 0.9) { along = atan(o_.y, o_.x) * centre.z; level = vec3(-o_.y, 0.0, o_.x); u = vec2(along, q.y); ux = vec2(dot(qx, level), qx.y); uy = vec2(dot(qy, level), qy.y); }
-  }
   float fine = 1.0 - smoothstep(0.002, 0.012, px);
   vlNear = 1.0 - smoothstep(0.010, 0.030, px);
   float mid = 1.0 - smoothstep(0.008, 0.05, px);
@@ -337,6 +346,7 @@ export const SURFACE = `
     vlRipple = vec3(vlN2(q.xz * 3.1) - 0.5, 0.0, vlN2(q.xz * 3.1 + 19.0) - 0.5) * mix(0.060, 0.022, pool);
     #endif
   } else if (${is('plaster', 'dado', 'infill', 'fresco')}) {
+    if (${is('infill')} && side) { vec3 T_ = vec3(0.0); vlRound(q, wn, qx, qy, along, u, ux, uy, T_); }
     ${'' /* Limewash over a trowelled wall: clouds, the trowel's undulation, rain below sills and courses, damp at */}
     ${'' /* the foot, and here and there the coat gone from the brick under it (Pompeii, Ostia). */}
     ${'' /* Which house it is (world-models/town/layout.py HOUSES): 1 to 4 the street's, 5 the library, 6 the taverns' row, 7 forge, 8 counting house, 9 bakery. */}
@@ -456,7 +466,8 @@ export const SURFACE = `
     float wild = abs(q.x) < 18.0 && q.z > -20.0 && q.z < 31.6 ? 0.0 : 1.0;
     bool duct = abs(q.x - 57.4) < 1.75; vec2 c = q.xz - vec2(46.5, 14.0); float rr = length(c); bool bowl = rr < 10.0 && q.y < 3.2;
     bool rim = !duct && (q.x < -60.8 || q.z < -32.6 || q.z > 150.6);
-    vec3 T = level; vec3 up_ = side ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+    vec3 T = !side || abs(wn.x) <= abs(wn.z) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); if (side) vlRound(q, wn, qx, qy, along, u, ux, uy, T);
+    vec3 up_ = side ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
     vec2 m = vec2(0.0); vec2 h = vec2(9.0); float who = 0.5; float d = 9.0; vec2 g = vec2(0.0); vec2 p = vec2(0.0);
     bool one = vVlOwn.z > 0.0 && abs(vVlOwn.z - 0.5) > 0.0006 && max(vVlOwn.z, vVlOwn.w) < 1.3 && vlTall(q.y) < 1.4;      ${'' /* a half of 0.5 is what a shape over two metres is given (bundle.js), whatever its size */}
     bool ring = false;
