@@ -1194,7 +1194,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     camera.near = NEAR;
     if (room.annex) {
       if (fk > 0 && pose.pos.z > DOOR_Z) camera.near = NEAR_OUT;
-      room.annex.place({ eye: pose.pos, walking: fk > 0, shadows: renderer.shadowMap.needsUpdate, camera, held: room.pool?.held.point ?? [], lampOf: (h) => room.pool.data[h.i]?.lamp });
+      room.annex.place({ eye: pose.pos, walking: fk > 0, camera, held: room.pool?.held.point ?? [], lampOf: (h) => room.pool.data[h.i]?.lamp });
     }
     const { w, h } = size();
     const aspect = w / h;
@@ -1484,7 +1484,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // null when the context was lost or the engine disposed while it built.
   // The annex: what stands outside the door, built by make (village/index.js) into a register for walk
   // mode alone, so the page without it carries none of it. make(ctx) resolves
-  //   { group, lights, place({ eye, walking, shadows, camera, held, lampOf }), dispose() }      ctx.prime(root): resolves once root can be drawn without a wait
+  //   { group, lights, place({ eye, walking, camera, held, lampOf }), dispose() }      ctx.prime(root): resolves once root can be drawn without a wait
   // ctx.early(root): the card begins on root's programs now, and make goes on. ctx.hush(): awaited before what holds the card
   // group joins the scene; lights ([{ name, color, candela, distance, pos }]) join the pool's points,
   // scored only while walking; place() runs with every placed frame, before it is drawn (held: the
