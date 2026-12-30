@@ -4,6 +4,7 @@
 #
 # In the town's frame, y = 0 the open ground, the footways FOOT over it. A thing a visitor would walk into has its solid in
 # src/world/village/districts/south.js. A hundred cards, eighty figs and forty pegs are a card, a fig and a peg laid by matrix (lay()).
+import itertools
 import math
 
 import bpy  # noqa: F401
@@ -718,13 +719,23 @@ def road_and_verge(road, green):
 
 # -- what hangs across
 
+# What each line's things are dyed, one after another: a third of them undyed at most, never two large ones of those together, and no large one on the first line, which is what the piazza sees.
+DYED = (
+    'red cream teal violet ochre red cream blue raw green ochre',
+    'violet ochre cream red cream teal raw ochre blue red',
+    'blue cream ochre teal red raw violet green cream',
+    'red cream violet ochre blue red raw teal',
+    'cream ochre blue cream red violet teal raw ochre red',
+)
+
+
 def line_across(span, kind='laundry', seed=0, sag=0.5):
     """What hangs over the street from wall to wall, on one rope: a wash by day, pegged; after hours glass bulbs in sockets."""
     m = tkit.Model('line-%s-%s' % (kind, (seed,)))
     r = tkit.rng(('line', seed))
     at = lambda t: (-span / 2 + span * t, -sag * 4 * t * (1 - t), 0.0)       # noqa: E731
     lay(m, IRON, proto('line-ring', lambda: torus(0.030, 0.006, 10, 5).xf(rot('y', 90))), [shift(*at(t)) for t in (0.0, 1.0)])
-    load = walls.pegged(r, span - 1.0)
+    load = [(*it[:4], 'stone-wash-' + hue, *it[5:]) for it, hue in zip(walls.pegged(r, span - 1.0), itertools.cycle(DYED[seed].split()))]
     down = walls.laden(span, sag, [(kind_, x + 0.5, *more) for kind_, x, *more in load])      # after hours the lamps' own cord hangs in its stead
     far = seed > 0                                                                            # the first is what one sees coming from the piazza; the others are seen past it, or from the paving five metres under them
     n = 20 if far else 32

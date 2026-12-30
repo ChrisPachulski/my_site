@@ -44,7 +44,6 @@ import { clouds, ranges } from './distance.js';
 import { sortOf } from './finish.js';
 import { skyClock } from '../aurora.js';
 import { makeFigure, throng } from './figures.js';
-import { makeDragon } from './dragon.js';
 import { makeFlyers } from './flyers.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
@@ -85,6 +84,7 @@ const ROAMS = ['vlShadow', 'vlShadowM', 'vlLampAt', 'vlLampOf', 'vlCell', 'vlGri
 const LAMP_SKIP = /^(table-|wisps)/;                                 // a candle on a table, a wisp: they glow, and light nothing
 const CASTS = new Set(['porch', 'drum', 'middle', 'west', 'east', 'south']);
 const LEAST = 0.0085;                                                // of the room through its door, a thing's half size over its distance: under this it is not drawn, 16 pixels on a screen 1080 tall
+const UNSEEN = 1 << 6;                                                // the layer of what the eye is not shown of the room, and its shadow maps are (mirror.js has the seventh)
 const FAR = ['backdrop'];                                            // what is behind the houses, painted by paint-<key>
 const COUNTRY = /^paint-(hill|grass)$/;                       // and what of that is past the wall: the rest stands in for the districts until they are here
 const files = (mode) => ['town-shell', 'town-' + mode, ...FAR];      // a visitor in one register fetches nothing of the other's dressing
@@ -301,6 +301,7 @@ async function build(ctx, world) {
   const scenes = {};
   const drawnMaps = (world.maps ??= detailMaps(ctx));                    // the same for both registers
   const pace = async () => { if (yieldEach) await yieldEach(); };
+  const beasts = day ? null : import('./dragon.js').catch(() => null);  // the dragons' code: a visitor by day never fetches it, and one it does not reach has a roof without a dragon
   const coming = Promise.all(files(mode).map(async (name) => {
     const path = pathOf(name);
     scenes[name] = path && (await rig.loadGlb(path, rawOf(name)));
@@ -407,11 +408,12 @@ async function build(ctx, world) {
 
   const doors = {};                                                   // the leaves of the buildings that are walked into (interiors/index.js)
   let dragon = null;                                                  // after hours, on the Workshop's roof
-  const flyers = makeFlyers(ctx, { day, sun });                       // what is in the air, and what roosts
+  const dragons = await beasts;
+  const flyers = makeFlyers(ctx, { day, sun, makeDrakes: dragons?.makeDrakes });                       // what is in the air, and what roosts
   early(flyers.group);
   for (const name of files(mode)) {
     for (const top of scenes[name].children) {
-      if (top.name === 'sky' && !day && (dragon = await sliced(makeDragon(ctx, top), pace))) continue;
+      if (top.name === 'sky' && !day && (!dragons || (dragon = await sliced(dragons.makeDragon(ctx, top), pace)))) continue;
       if (/^door-/.test(top.name)) doors[top.name] = top;
       if (/^(part|lay|fig|door)-/.test(top.name)) continue;
       if (!FAR.includes(name)) top.traverse((o) => { if (o.isMesh) heaps.pile('solid', top.name).add(o, o.matrixWorld, paintOf(o), { gone: o.userData.gone }); });
@@ -543,6 +545,7 @@ async function build(ctx, world) {
       room.push({ o, built: child.name === 'shell', box: s.clone().expandByScalar(more), r: s.getSize(world3).length() / 2 + more });
     });
   }
+  scene.traverse((o) => { if (o.isLight && o.castShadow) o.shadow.camera.layers.mask |= UNSEEN; });      // three then asks this camera what casts, and not the eye's
   const apron = scene.getObjectByName('door-apron');
 
   // ---- the other districts, after it ----
@@ -729,12 +732,12 @@ async function build(ctx, world) {
     if (eye && !none) cone(eye);
     const far = eye ? Math.hypot(eye.x, eye.z - DOOR.to) : 0;
     const least = Math.min(1, Math.max(0, far - 6) / 12) * far * LEAST;    // from out on the piazza the small things in there are a few pixels, behind the columns
-    for (const { o, box, r } of room) o.layers.mask = !eye || (!none && r > least && boxInCone(box, eye)) ? 1 : 0;
+    for (const { o, box, r } of room) o.layers.mask = !eye || (!none && r > least && boxInCone(box, eye)) ? 1 : UNSEEN;
   }
   // Inside, with the door in the frame: the room's own walls and stairs that are not in it. three asks that of the ball round each, and most are long and thin.
   function trim() {
     masked = true;
-    for (const { o, box, built } of room) o.layers.mask = built && !sight.inView(box) ? 0 : 1;
+    for (const { o, box, built } of room) o.layers.mask = built && !sight.inView(box) ? UNSEEN : 1;
   }
   // Whether any of the doorway is in the frame.
   const clip = corner.map(() => new THREE.Vector4());
@@ -747,7 +750,7 @@ async function build(ctx, world) {
   const doorway = new THREE.Box3(new THREE.Vector3(-DOOR.half, 0, DOOR.to), new THREE.Vector3(DOOR.half, DOOR.h, DOOR.to + 0.1));
   const sight = makeSight(ctx, [...HIDES, ...DISTRICTS.flatMap((d) => d.hides)], mode);
   const hushed = [];
-  function placeFrame({ eye, walking, shadows, camera, held, lampOf }) {
+  function placeFrame({ eye, walking, camera, held, lampOf }) {
     const round = Math.hypot(eye.x, eye.z) > 15.5 && world.at?.out !== false;      // past the rotunda's wall, on any side of it; the back of a bay is as far out, and indoors
     const out = eye.z > DOOR.to - 0.3 || round;
     if (walking) rest();
@@ -774,9 +777,9 @@ async function build(ctx, world) {
     // Inside a building, with none of its openings in the view, nothing of the town is drawn.
     if (inside && !shows) for (const o of group.children) if (o.visible && o !== board.mesh && !/^inside-/.test(o.name)) { o.visible = false; hushed.push(o); }
     for (const m of blinds) m.visible = !out;
-    // Outdoors the room is drawn only where the door shows it, except on a frame that draws its shadow maps.
-    if (walking && !shadows && seen && !out) trim();
-    else mask(walking && !shadows && (round || eye.z > DOOR.to + 0.4) ? eye : null, eye.z <= DOOR.to + 0.4 || (out && sight.behind(doorway, eye)));
+    // Outdoors the room is drawn only where the door shows it, whatever else the frame has to do: the backs of its bays stand out through the drum's wall.
+    if (walking && seen && !out) trim();
+    else mask(walking && (round || eye.z > DOOR.to + 0.4) ? eye : null, eye.z <= DOOR.to + 0.4 || (out && sight.behind(doorway, eye)));
     if (!seen) return;
     for (const l of lights) l.w = 1;
     for (const h of held) {

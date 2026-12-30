@@ -143,22 +143,39 @@ async function run(browser, mode) {
   const rotunda = await from(0, 8, Math.PI, 'floor');
   check('and in the rotunda', !rotunda || rotunda.cut < 2000, rotunda ? Math.round(rotunda.cut) + ' Hz' : 'out of reach');
 
-  // What is seen is what is heard: the dragon each time it breathes out. The smith is heard seldom.
-  const [who, x, z, yaw, secs, least, most] = mode === 'day' ? ['smith', 18, 47, -Math.PI / 2, 2 * HEARD.smith.every[1], 1, 6] : ['dragon', 0, 48, 0, 30, 3, 5];
+  // What is heard is what is seen: the smith, seldom, at a blow; the dragon each time it breathes out. Both are looked at frame by frame, as sound.js does.
+  const [who, x, z, yaw, secs, how] = mode === 'day' ? ['smith', 18, 47, -Math.PI / 2, 2 * HEARD.smith.every[1], 'strikes'] : ['dragon', 0, 48, 0, 50, 'breathes out'];
   await put(x, z, yaw);
   const seen = await page.evaluate(async ([name, ms, steady]) => {
-    const [starts, twice, kinds] = [[], new Set(), new Set()];
+    const { makeBlows } = await import('/src/world/village/sound.js');
+    const [starts, does, twice, kinds] = [[], [], new Set(), new Set()];
+    const blows = makeBlows();
     let was = false;
+    let [breath, out, last] = [0, false, performance.now()];
+    const off = window.__world.on('frame', () => {
+      const t = performance.now();
+      const { scene, annex } = window.__world.inspect();
+      if (name === 'smith') { if (blows(annex.village.figures.find((f) => f.id === name).turns, Math.min(0.2, (t - last) / 1000))) does.push(t / 1000); } else {
+        const now = scene.getObjectByName(name).material.uniforms.dgBreath.value;
+        if (breath > 0.97 && now < breath && !out) { out = true; does.push(t / 1000); }
+        if (now < 0.5) out = false;
+        breath = now;
+      }
+      last = t;
+    });
     await window.__watch(ms, 50, () => {
       const now = window.__village.probe().sound.voices.filter((v) => !v.over && !steady.includes(v.name)).map((v) => v.name);
       now.forEach((k, i) => { kinds.add(k); if (now.indexOf(k) !== i) twice.add(k); });
       if (now.includes(name) && !was) starts.push(performance.now() / 1000);
       was = now.includes(name);
     });
-    return { starts, twice: [...twice], kinds: kinds.size };
+    off();
+    const from = performance.now() / 1000 - ms / 1000 + 1;
+    return { starts: starts.filter((t) => t > from), does, twice: [...twice], kinds: kinds.size };
   }, [who, secs * 1000, STEADY]);
-  const gaps = seen.starts.slice(1).map((t, i) => (t - seen.starts[i]).toFixed(1)).join(', ');
-  check('the ' + who + ' is heard ' + least + ' to ' + most + ' times in ' + secs + ' s', seen.starts.length >= least && seen.starts.length <= most, seen.starts.length + (gaps && ', ' + gaps + ' s apart'));
+  const apart = seen.starts.map((t) => Math.min(99, ...seen.does.map((d) => Math.abs(t - d))));
+  const often = mode === 'day' ? seen.starts.length >= 1 && seen.starts.length <= 6 : seen.starts.length >= seen.does.length - 1;
+  check('the ' + who + ' is heard as it ' + how + ', and at no other time', often && apart.every((d) => d < 0.4), 'in ' + secs + ' s seen ' + seen.does.length + ' times, heard ' + seen.starts.length + ', ' + apart.map((d) => d.toFixed(2)).join(' ') + ' s from it');
   check('no single sound is heard twice at once', seen.kinds > 0 && !seen.twice.length, seen.kinds + ' of them heard' + (seen.twice.length ? ', twice: ' + seen.twice.join(' ') : ''));
 
   const hide = (h) => page.evaluate((q) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (q ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); }, h);

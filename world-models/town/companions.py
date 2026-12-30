@@ -299,10 +299,11 @@ def laid(rig, bones, ways, heights, end):
     return pose
 
 
-def wyrmling(name, size=0.42, frill=1.0, crest=1.0, sails=None):
+def wyrmling(name, size=0.42, frill=1.0, crest=1.0, sails=None, plain=False, eye_r=0.044, iris=None):
     """cast.py's dragon, joint for joint, with a young one's skin on it: plates lapped along the back and the limbs, small at the head and
     broad at the shoulder, wide ones across the throat and the belly, ringed horns, ribbed wings. frill, crest: how wide and
-    how tall they are, of the companion's; sails: the colours of its fins and wings."""
+    how tall they are, of the companion's; sails: the colours of its fins and wings. plain: without horns, frills and the crest on its neck
+    (polish/west/litter.py gives each of its own); eye_r: how big its eyes are; iris: their colours."""
     from polish.folk import bar, lay
     r = C.dragon(name, size)
     r.parts = []
@@ -343,7 +344,7 @@ def wyrmling(name, size=0.42, frill=1.0, crest=1.0, sails=None):
                 P, N = heads.seat(f, np.stack([a * w, np.full(5, c[1]), np.full(5, c[2])], 1), 0.0, 5)
                 P, N = heads.seat(f, P, lift, 3)
                 rows.append(P)
-            K = np.array([[1.6] * 5, [2.75] * 5, [1.0] * 5]) - 0.5 * np.abs(np.linspace(-1, 1, 5)) ** 3
+            K = np.array([[2.45] * 5, [3.0] * 5, [2.0] * 5] if plain else [[1.6] * 5, [2.75] * 5, [1.0] * 5]) - 0.5 * np.abs(np.linspace(-1, 1, 5)) ** 3
             out.append(lay(np.array(rows), K, HIDE, 'scale', away=np.mean(rows, axis=(0, 1)) - N.mean(axis=0) * 0.2))
         from polish.folk import together
         r.add(bone, 'stone-scale-gold', together(out).xf(grow))
@@ -378,7 +379,7 @@ def wyrmling(name, size=0.42, frill=1.0, crest=1.0, sails=None):
     c = np.array([0, 1.475, 0.985])
     H = np.eye(4)
     H[:3, 3] = c
-    e, er = np.array([0.078, 0.030, 0.075]), 0.044
+    e, er = np.array([0.078, 0.030, 0.075]), eye_r
     h = blend(0.05, ell((0, 0.010, -0.010), (0.112, 0.100, 0.130)), path([(0, -0.010, 0.08), (0, -0.034, 0.20), (0, -0.040, 0.275)], [0.082, 0.058, 0.047], ((0, 1, 0), 0.80)), both(ell((0.030, -0.016, 0.285), (0.024, 0.024, 0.030))))
     h = blend(0.018, h, both(path([(0.036, 0.078, 0.158), (0.084, 0.098, 0.092), (0.114, 0.078, -0.010)], [0.013, 0.027, 0.018])), both(ell((0.086, -0.030, 0.0), (0.040, 0.040, 0.060))), path([(0, 0.052, 0.140), (0, 0.022, 0.240)], [0.016, 0.011]))
     h = carve(h, both(path([(0.034, 0.004, 0.318), (0.044, -0.004, 0.300)], [0.0085, 0.0060])), 0.005)
@@ -392,17 +393,18 @@ def wyrmling(name, size=0.42, frill=1.0, crest=1.0, sails=None):
         hole = np.linalg.norm((np.stack([x, y, z], 1) - np.array([0.039, 0.000, 0.310]) * k_) / (np.array([0.010, 0.011, 0.016]) * k_), axis=1)
         return 1.25 - 0.85 * ease(0.030, 0.062, y) + 1.2 * ease(-0.018, -0.034, y) + 0.35 * noise(P, 0.03, 3) + 0.35 * ease(0.10, 0.17, z) - 1.8 * np.clip(1.4 - hole, 0, 1)
     long = lambda P: (0.0130 + 0.0110 * ease(0.09, 0.0, P[:, 2])) * ease(0.180, 0.155, P[:, 2]) * (P[:, 1] > 0.071)      # noqa: E731
-    parts = heads.creature(HIDE, 'stone-scale-teal', h.through(M), tint, tuple(e * k_ + [0, 0.1, 0]), er * k_, (38, 0.0155, 0.0245), None, [], long, lambda P: heads.one(P - np.array([0, 0.09, 0.19])) + [0, 0.1, -0.4], None, n=int(140 * share), tris=2100, finish='scale', seed=6, ear=(), rough=0, thick=0.92, jitter=0.05, stand=0.10, fall=0.0, wide=1.15, pupil=0.50, slit=0.42, out_=22, look=(0, 2), heavy=1.2, bib=None, jowl=None, ringed=heads.FIRE, neck=None)
+    parts = heads.creature(HIDE, 'stone-scale-teal', h.through(M), tint, tuple(e * k_ + [0, 0.1, 0]), er * k_, (38, 0.0155, 0.0245), None, [], long, lambda P: heads.one(P - np.array([0, 0.09, 0.19])) + [0, 0.1, -0.4], None, n=int(140 * share), tris=2100, finish='scale', seed=6, ear=(), rough=0, thick=0.92, jitter=0.05, stand=0.10, fall=0.0, wide=1.15, pupil=0.50, slit=0.42, out_=22, look=(0, 2), heavy=1.2, bib=None, jowl=None, ringed=iris or heads.FIRE, neck=None)
     for m, g in parts:
         if m == 'stone-eye':
             g.finish = 'glow'
         r.add('head', m, g.xf(grow @ H @ np.linalg.inv(M)))
     HORN = [('#3a3034', '#1c161e'), ('#8a7a68', '#5a4c50'), ('#efe4cc', '#b4a49c')]
-    for sg in (-1, 1):
+    for sg in () if plain else (-1, 1):
         for pts_, rr, n in (([(0.052, 0.078, -0.066), (0.076, 0.150, -0.150), (0.088, 0.250, -0.225), (0.080, 0.335, -0.245)], 0.028, 7 if share > 0.8 else 5), ([(0.092, 0.036, -0.076), (0.128, 0.066, -0.150), (0.150, 0.112, -0.205)], 0.019, 2), ([(0.100, -0.040, -0.02), (0.128, -0.056, -0.066), (0.140, -0.050, -0.112)], 0.013, 1)):
             r.add('head', 'stone-horn', heads.horn([(sg * x, y, z) for x, y, z in pts_], rr, HORN, n, 6 if share > 0.8 else 5, tip=0.003).xf(grow @ H))
     k = np.array([(sg, i) for sg in (-1, 1) for i in range(3)], dtype=float)      # three spikes along each brow
-    r.add('head', 'stone-horn', heads.blades(np.stack([k[:, 0] * (0.070 + 0.018 * k[:, 1]), 0.108 - 0.006 * k[:, 1], 0.104 - 0.044 * k[:, 1]], 1), np.stack([k[:, 0] * 0.35, np.ones(6), -np.ones(6)], 1), np.stack([k[:, 0] * 0.5, np.full(6, 0.6), np.ones(6)], 1), 0.046, 0.021, 0.008, 1.0, HORN, 'plain').xf(grow @ H))
+    if not plain:
+        r.add('head', 'stone-horn', heads.blades(np.stack([k[:, 0] * (0.070 + 0.018 * k[:, 1]), 0.108 - 0.006 * k[:, 1], 0.104 - 0.044 * k[:, 1]], 1), np.stack([k[:, 0] * 0.35, np.ones(6), -np.ones(6)], 1), np.stack([k[:, 0] * 0.5, np.full(6, 0.6), np.ones(6)], 1), 0.046, 0.021, 0.008, 1.0, HORN, 'plain').xf(grow @ H))
     jaw = blend(0.02, path([(0, -0.076, -0.010), (0, -0.083, 0.140), (0, -0.077, 0.292)], [0.060, 0.050, 0.037], ((0, 1, 0), 0.62)))
     under = lambda P: np.clip(2.35 + 0.4 * noise(P.astype(F32), 0.05, 3) - 1.2 * ease(-0.068, -0.052, P[:, 1]), 0, 3)      # noqa: E731
     g = mould(jaw, 0.0085, 420, HIDE, 'scale', lambda P: under(P) - 0.5)
@@ -428,7 +430,7 @@ def wyrmling(name, size=0.42, frill=1.0, crest=1.0, sails=None):
                 bm_rows.append((p, w + (p - w) * 0.22 * math.sin(math.pi * u)))
         bm_rows.append((a[-1], t[-1]))
         r.add(bone, 'stone-membrane', sheet([[p + (w - p) * v for v in np.linspace(0, 1, 5)] for p, w in bm_rows], thick, SAIL, tint).xf(grow))
-    for sg in (-1, 1):
+    for sg in () if plain else (-1, 1):
         at = lambda *q: tuple(np.array([sg * q[0], q[1], q[2]]) + c)
         root = [at(0.088, 0.020 - 0.022 * k, -0.045 - 0.004 * k) for k in range(5)]
         tips = [at(0.190, 0.075, -0.130), at(0.215, 0.020, -0.120), at(0.205, -0.045, -0.095), at(0.165, -0.095, -0.060), at(0.110, -0.110, -0.030)]
@@ -439,6 +441,8 @@ def wyrmling(name, size=0.42, frill=1.0, crest=1.0, sails=None):
             r.add('head', 'stone-scale-teal', bar([a, (a + b) / 2, a + (b - a) * 1.07], [0.0085, 0.0062, 0.0010], 3, [0.6, 1.0, 1.9], HIDE, 'scale').xf(grow))
     back = [(1.560, 0.905, 'neck3'), (1.430, 0.790, 'neck2'), (1.260, 0.672, 'neck1'), (1.060, 0.545, 'neck0'), (0.935, 0.330, 'body'), (0.905, 0.110, 'body'), (0.830, -0.130, 'body'), (0.800, -0.360, 'body')]
     for k, (y, z, bone) in enumerate(back):
+        if plain and k < 3:
+            continue
         tall = (0.165 - 0.006 * k) * crest
         lean = (-0.55, 0.85) if k < 4 else (-0.35, 0.94)
         way = np.array([0, lean[1], lean[0]])

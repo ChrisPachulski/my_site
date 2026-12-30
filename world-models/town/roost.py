@@ -21,6 +21,28 @@ APART = 1.0
 AT = {'dove': (-1.0, 60.0, 120.0), 'hen': (-40.0, 60.0, 52.0)}        # over everything, where nothing shades them, and over no house that is walked into (interiors/hollow.py); flyers.js takes it off again
 
 
+def young_head():
+    """The skull and the upper jaw, about the joint of the neck, z along the snout. The great dragon had this one too, before it was made an old one (polish/temple.py)."""
+    S = sculpt
+    both = S.both
+    skull = S.blend(0.22, S.ell((0, 0.10, 0.12), (0.50, 0.47, 0.74)), S.path([(0, 0.10, 0.6), (0, 0.04, 1.30), (0, -0.02, 1.95), (0, -0.08, 2.40)], [0.42, 0.29, 0.23, 0.17]),
+                    S.slab((-0.20, -0.20, 0.5), (0.20, 0.27, 2.10), 0.08), S.ell((0, 0.09, 2.22), (0.25, 0.17, 0.30)))
+    brow = both(S.path([(0.30, 0.34, -0.35), (0.42, 0.47, 0.10), (0.44, 0.48, 0.52), (0.30, 0.33, 1.02), (0.17, 0.27, 1.6)], [0.10, 0.15, 0.145, 0.09, 0.05]))
+    cheek = both(S.ell((0.36, -0.12, 0.16), (0.21, 0.36, 0.50)))
+    lip = both(S.path([(0.36, -0.20, 0.55), (0.30, -0.24, 1.2), (0.25, -0.22, 1.8), (0.12, -0.24, 2.36), (0.0, -0.27, 2.52)], [0.09, 0.085, 0.09, 0.10, 0.10]))
+    nose = both(S.ell((0.16, 0.20, 2.28), (0.12, 0.10, 0.17)))
+    f = S.blend(0.10, skull, brow, cheek, lip, nose)
+    f = S.carve(f, both(S.ell((0.50, 0.25, 0.66), (0.13, 0.115, 0.20))), 0.05)
+    return S.carve(f, both(S.path([(0.20, 0.20, 2.46), (0.13, 0.20, 2.20)], [0.055, 0.03])), 0.04)
+
+
+def young_jaw():
+    S = sculpt
+    side = S.both(S.path([(0.34, -0.26, 0.05), (0.30, -0.36, 0.5), (0.22, -0.37, 1.2), (0.13, -0.35, 1.85), (0.0, -0.32, 2.20)], [0.17, 0.17, 0.13, 0.12, 0.12]))
+    floor = S.path([(0, -0.36, 0.1), (0, -0.44, 0.9), (0, -0.40, 1.9)], [0.24, 0.20, 0.13], flat=((0, 1, 0), 0.55))
+    return S.blend(0.12, side, floor, S.ell((0, -0.46, 2.06), (0.11, 0.13, 0.17)))
+
+
 def drake_shape():
     with open(os.path.join(tkit.kit.ROOT, 'src', 'world', 'village', 'dragon.js'), encoding='utf-8') as f:
         text = f.read().split('/* DRAKE */')[1].split('/* DRAKE ends */')[0]
@@ -69,7 +91,7 @@ def drake():
     skin(S.blend(0.07, trunk, *more, *limbs), 0.024, 800, [(gold, 1.0)], eps=0.024)
     # the head: the great one's, younger: a shorter snout, a rounder skull, the mouth shut
     young = H @ np.diag([1.10, 1.12, 0.88, 1.0])
-    skin(S.blend(0.05, temple.head_solid(), temple.jaw_solid()), 0.045, 340, [(lambda P: -0.40 - P[:, 1], 1.0)], eps=0.04, dear=lambda P: 0.7 * (P[:, 2] > 0.2), M=young)
+    skin(S.blend(0.05, young_head(), young_jaw()), 0.045, 340, [(lambda P: -0.40 - P[:, 1], 1.0)], eps=0.04, dear=lambda P: 0.7 * (P[:, 2] > 0.2), M=young)
 
     def lay(mat, shapes, M=None):
         g = tkit.merge([geo(s) for s in shapes])

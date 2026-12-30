@@ -94,6 +94,24 @@ ${ROW_WINDOW}
 #endif
 ${TABLED}
 float vlSq(float x) { return x * x; }                                  ${'' /* pow() of what may be under nought is no number at all on some cards */}
+${'' /* How far out of an old olive's bark a rope stands, 0 in the cleft beside it. */}
+float vlRope(vec2 w) { return abs(2.0 * (0.74 * vlN2(w * vec2(9.0, 1.1)) + 0.26 * vlN2(w * vec2(19.0, 2.7) + 7.0)) - 1.0); }
+#ifdef VL_OF_WALL
+${'' /* A round wall that is no drum: laid round it, or its courses jump sideways where it turns through 45 degrees. T is which way along is; centre is x, z and how far out */}
+${'' /* its face is. Asked by the two finishes that such a wall has, and of all the town only near it: asked of every spot, it was 0.4 ms of a frame in the street. */}
+void vlRound(vec3 q, vec3 wn, vec3 qx, vec3 qy, inout float along, inout vec2 u, inout vec2 ux, inout vec2 uy, inout vec3 T) {
+  vec3 centre = vec3(46.5, 14.0, 9.0);                                 ${'' /* the odeon's back */}
+  #ifdef VL_DAY
+  if (q.x < 36.8) return;
+  #else
+  if (q.x < 0.0) { if (abs(q.x + 5.1) > 3.2 || abs(q.z - 82.8) > 3.2) return; centre = vec3(-5.1, 82.8, 2.5); }      ${'' /* the library's stair tower */}
+  else if (q.x < 36.8) return;
+  #endif
+  vec2 o_ = q.xz - centre.xy; float out_ = length(o_); if (abs(out_ - centre.z) > 0.7) return;
+  o_ /= out_; if (abs(dot(o_, normalize(wn.xz))) <= 0.9) return;
+  along = atan(o_.y, o_.x) * centre.z; T = vec3(-o_.y, 0.0, o_.x); u = vec2(along, q.y); ux = vec2(dot(qx, T), qx.y); uy = vec2(dot(qy, T), qy.y);
+}
+#endif
 float vlF2(vec2 p) { return 0.56 * vlN2(p) + 0.29 * vlN2(p * 2.13 + 7.1) + 0.15 * vlN2(p * 4.37 + 3.7); }
 #ifdef VL_CUT
 ${'' /* A twig of paired leaves: p from its foot, dir the way it grows. Each side is one row of leaves, found from where a spot would meet the stem. x how much is covered, y how far along its leaf, z the leaf's own number. */}
@@ -200,7 +218,7 @@ export const SURFACE = `
   float wide = 1.0 - smoothstep(0.05, 0.32, px);
   float up = q.y - (q.z < 31.3 ? 0.0 : -0.45);
   vec3 k = vec3(1.0);
-  float hgt = 0.0;
+  float hgt = 0.0; vec2 slope = vec2(0.0);                             ${'' /* a finish gives its height, or the height's slope from this pixel to the next */}
   float dirt = 0.0;                                                  ${'' /* how much of the street's dirt it takes at its foot */}
   float run = 0.0;                                                   ${'' /* and of the rain's, down its face */}
 
@@ -328,6 +346,7 @@ export const SURFACE = `
     vlRipple = vec3(vlN2(q.xz * 3.1) - 0.5, 0.0, vlN2(q.xz * 3.1 + 19.0) - 0.5) * mix(0.060, 0.022, pool);
     #endif
   } else if (${is('plaster', 'dado', 'infill', 'fresco')}) {
+    if (${is('infill')} && side) { vec3 T_ = vec3(0.0); vlRound(q, wn, qx, qy, along, u, ux, uy, T_); }
     ${'' /* Limewash over a trowelled wall: clouds, the trowel's undulation, rain below sills and courses, damp at */}
     ${'' /* the foot, and here and there the coat gone from the brick under it (Pompeii, Ostia). */}
     ${'' /* Which house it is (world-models/town/layout.py HOUSES): 1 to 4 the street's, 5 the library, 6 the taverns' row, 7 forge, 8 counting house, 9 bakery. */}
@@ -447,8 +466,8 @@ export const SURFACE = `
     float wild = abs(q.x) < 18.0 && q.z > -20.0 && q.z < 31.6 ? 0.0 : 1.0;
     bool duct = abs(q.x - 57.4) < 1.75; vec2 c = q.xz - vec2(46.5, 14.0); float rr = length(c); bool bowl = rr < 10.0 && q.y < 3.2;
     bool rim = !duct && (q.x < -60.8 || q.z < -32.6 || q.z > 150.6);
-    vec3 T = !side || abs(wn.x) <= abs(wn.z) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); vec3 up_ = side ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
-    if (bowl && side && rr > 8.4) { along = atan(c.y, c.x) * 9.0; T = vec3(-c.y, 0.0, c.x) / rr; u = vec2(along, q.y); ux = vec2(dot(qx, T), qx.y); uy = vec2(dot(qy, T), qy.y); }
+    vec3 T = !side || abs(wn.x) <= abs(wn.z) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); if (side) vlRound(q, wn, qx, qy, along, u, ux, uy, T);
+    vec3 up_ = side ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
     vec2 m = vec2(0.0); vec2 h = vec2(9.0); float who = 0.5; float d = 9.0; vec2 g = vec2(0.0); vec2 p = vec2(0.0);
     bool one = vVlOwn.z > 0.0 && abs(vVlOwn.z - 0.5) > 0.0006 && max(vVlOwn.z, vVlOwn.w) < 1.3 && vlTall(q.y) < 1.4;      ${'' /* a half of 0.5 is what a shape over two metres is given (bundle.js), whatever its size */}
     bool ring = false;
@@ -467,7 +486,8 @@ export const SURFACE = `
     } else if (rim && q.y < 0.0 && (abs(q.x + 62.12) < 0.07 || abs(q.z + 33.12) < 0.07 || abs(q.z - 151.12) < 0.07)) { one = true; who = 0.45; }      ${'' /* the wall's lowest course (civic.py footing()) is stones already */}
     else if (rim ? q.y > 5.05 && q.y < 5.28 || q.y > 5.925 && q.y < 6.08 : duct && (q.y > 5.79 && q.y < 6.16 || q.y > 9.18 && q.y < 9.62)) {      ${'' /* a string, an impost, a coping: one stone high */}
       who = vlLaid(vec2(along, 500.0), 1000.0, 1.35, 0.62, m, h); p = vec2(along - m.x, 0.0); h.y = 9.0; one = false;
-    } else if (one || bowl && rr < 9.0 && q.y < 1.72 && c.x > -0.6) { one = true; d = bowl ? 9.0 : vlArris(q.y); who = vVlOwn.z > 0.0 ? vVlSeed.x : 0.4; }
+    } else if (one || bowl && rr < 9.0 && q.y < 1.72 && c.x > -0.6 && !(wn.x < -0.9 && c.x < 0.3)) {      ${'' /* its rows are stones already; its end walls are laid */}
+      one = true; d = bowl ? 9.0 : vlArris(q.y); who = vVlOwn.z > 0.0 ? vVlSeed.x : 0.4; }
     else {
       vec2 w = u; w.y += wild * (0.07 * (vlN2(vec2(along * 0.13, 2.0)) - 0.5) + 0.012 * vlN2(vec2(along * 1.9, 7.0)));      ${'' /* no bed runs true for long */}
       float small_ = duct && side && q.y > 9.45 ? 1.0 : 0.0;             ${'' /* the channel's walls on top: rubble, as it came */}
@@ -886,11 +906,12 @@ export const SURFACE = `
   } else if (${is('gnarl')}) {
     ${'' /* An old olive's: grey ropes that wind round one another, deep dark clefts between them, and fine cracks along each. */}
     float turn_ = vlBend(wn, qx, qy) * mid; vec2 w = vec2(along + 0.42 * q.y + 0.10 * (vlN2(u * 2.1) - 0.5), q.y);
-    float ropes = abs(2.0 * (0.74 * vlN2(w * vec2(9.0, 1.1)) + 0.26 * vlN2(w * vec2(19.0, 2.7) + 7.0)) - 1.0); float cleft = (1.0 - smoothstep(0.0, 0.34, ropes)) * wide;
+    float ropes = vlRope(w); float cleft = (1.0 - smoothstep(0.0, 0.34, ropes)) * wide;
     float hair = (1.0 - smoothstep(0.04, 0.30, abs(2.0 * vlN2(w * vec2(61.0, 6.0)) - 1.0))) * mid;
     float ridge = vlMap(vlMapB, VL_ROCK, u / 0.6, ux / 0.6, uy / 0.6); vlRise += 0.010 * vlLast;
     k *= (0.90 + 0.9 * ridge) * mix(vec3(0.82, 0.84, 0.84), vec3(1.16, 1.10, 1.00), vlF2(u * 1.3)) * (1.0 - 0.46 * cleft * (0.45 + 0.55 * vlN2(u * 3.3 + 9.0))) * (1.0 - 0.30 * hair) * (1.0 - 0.60 * smoothstep(-2.0, -22.0, turn_)) * (1.0 + 0.22 * smoothstep(4.0, 26.0, turn_));
-    hgt = 0.030 * smoothstep(0.0, 0.5, ropes) - 0.004 * hair;
+    ${'' /* its slope by the pattern itself: taken from pixel to pixel, two by two, a lantern beside it drew every rope as a row of black stitches */}
+    if (px < 0.026) { vec2 wx = vec2(ux.x + 0.42 * ux.y, ux.y); vec2 wy = vec2(uy.x + 0.42 * uy.y, uy.y); slope = 0.030 * (vec2(smoothstep(0.0, 0.5, vlRope(w + wx)), smoothstep(0.0, 0.5, vlRope(w + wy))) - smoothstep(0.0, 0.5, ropes)); }
     dirt = 0.5;
   } else if (${is('frond', 'sprig', 'needle', 'broad', 'blade')}) {
     #ifdef VL_CUT
@@ -901,7 +922,7 @@ export const SURFACE = `
     bool silver = ${is('sprig')};                                    ${'' /* an olive leaf's back is pale, and nothing in its crown is black */}
     if (silver) vlDeep = mix(0.62, vlDeep, 0.55);
     k = vec3(vlDeep) * mix(vec3(0.80, 0.90, 0.94), vec3(1.10, 1.05, 0.92), vlNoise(q * 1.1)) * (0.78 + 0.40 * vVlSeed.x);
-    if (kind == ${FINISH.needle}.0) k = vec3(vlDeep) * mix(vec3(0.84, 0.90, 0.70), vec3(0.98, 0.99, 0.74), vlNoise(q * 0.9)) * (0.88 + 0.22 * vVlSeed.x) * mix(0.50, 1.0, smoothstep(-0.35, 0.30, dot(wn, normalize(cameraPosition - q))));      ${'' /* the roof's sunny side, seen from under it, is the back of it */}
+    if (kind == ${FINISH.needle}.0) k = vec3(vlDeep) * mix(vec3(0.84, 0.90, 0.70), vec3(0.98, 0.99, 0.74), vlNoise(q * 0.9)) * (0.88 + 0.22 * vVlSeed.x) * mix(0.74, 1.0, smoothstep(-0.35, 0.30, dot(wn, normalize(cameraPosition - q))));      ${'' /* the roof's sunny side, seen from under it, is the back of it */}
     if (silver && !gl_FrontFacing) k *= vec3(1.10, 1.14, 1.24);
     } else {
     k = vec3(vlDeep) * mix(vec3(0.62, 0.76, 0.78), vec3(1.18, 1.08, 0.86), vlNoise(q * 1.1)) * (0.66 + 0.60 * vVlSeed.x);
@@ -1391,7 +1412,7 @@ export const SURFACE = `
     bool hung = kind == ${FINISH.hung}.0; bool spread = !hung && q.y > 2.2;                                              ${'' /* an awning, and not a cloth on a table or a sack */}
     if (hung) {                                                         ${'' /* washed often and dried in the sun: a number of its own for how often, palest where the light falls on it, creased from the tub, some of it still wet at the hem */}
       float years = fract(vVlSeed.x * 7.3 + 0.21); float below = vVlOwn.z; float cloud = vlF2(u * 2.1 + 9.0 * years);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.55, 0.46), (0.03 + 0.27 * years) * mix(0.6, 1.4, cloud));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.60, 0.55, 0.46), (0.01 + 0.07 * years) * mix(0.6, 1.4, cloud));
       float a = abs(vlN2(u * 11.0 + 5.0 * vlN2(u * 4.0)) - 0.5); float b = abs(vlN2(vec2(u.x * 7.0 + u.y * 5.0, u.y * 9.0 - u.x * 4.0) + 31.0 * years) - 0.5);
       hgt += 0.012 * vlF2(u * 5.0 + 3.0 * years) * wide - (0.0004 * (1.0 - smoothstep(0.0, 0.30, a)) + 0.0007 * (1.0 - smoothstep(0.0, 0.26, b))) * smoothstep(0.35, 0.65, cloud) * mid; k *= 1.0 - 0.04 * (1.0 - smoothstep(0.0, 0.14, min(a, b))) * mid;
       k *= 1.0 - 0.20 * step(0.62, vVlSeed.x) * smoothstep(0.45, 1.05, below + 0.12 * cloud); k *= 0.90 + 0.16 * cloud;
@@ -1408,7 +1429,7 @@ export const SURFACE = `
     #ifdef VL_DAY
     if (spread && q.z > 32.0 && q.z < 80.0) {                              ${'' /* years of sun on the shops' awnings, each its own number of them: bleached on top, most along the middle, less down the valance; a tide mark where rain has stood */}
       float years = vlH2(vec2(floor((q.z - 37.7) / 6.17), 3.0 + step(0.0, q.x))); float cloud = vlF2(q.xz * vec2(1.1, 0.7) + 7.0);
-      float gone = (abs(wn.y) > 0.35 ? 1.0 : 0.55) * (0.26 + 0.30 * years) * mix(0.75, 1.25, cloud); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.49, 0.41), clamp(gone, 0.0, 0.62));
+      float gone = (abs(wn.y) > 0.35 ? 1.0 : 0.55) * (0.08 + 0.14 * years) * mix(0.75, 1.25, cloud); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.56, 0.49, 0.41), clamp(gone, 0.0, 0.62));
       float stood = abs(cloud - 0.56); k *= 1.0 - 0.16 * (1.0 - smoothstep(0.004, 0.022, stood)) * mid - 0.07 * smoothstep(0.56, 0.62, cloud);
     }
     #endif
@@ -1905,6 +1926,7 @@ export const SURFACE = `
   vlRise *= vlNear * 0.44 * clamp(px / 0.0030, 0.05, 1.0);                ${'' /* and nearer than the map has texels for, its slope is theirs, in squares */}
   vlRise /= 1.0 + length(vlRise) / max(0.34 * px, 1e-6);                  ${'' /* a steep little edge is worn round; without a limit every pit had a black wall */}
   vlHigh = hgt * (1.0 - smoothstep(0.006, 0.026, px));                ${'' /* past that a slope is thinner than a pixel, and crawls */}
+  vlRise += slope / (1.0 + length(slope) / max(0.55 * px, 1e-6)) * (1.0 - smoothstep(0.006, 0.026, px));
   }
 }`;
 
@@ -2216,10 +2238,10 @@ float vlCov = 0.0;
       ${'' /* Needles leave the twig all along its last hand's breadth: each is followed back to where it started. */}
       float ang = atan(off_x, along_ + 0.075); float r = length(vec2(off_x, along_ + 0.075)) - 0.020;
       ang -= 0.55 * ang * smoothstep(0.05, R, r) * (0.4 + 0.6 * abs(ang));      ${'' /* and bows a little toward the tip */}
-      float many_ = 27.0 / off_;
+      float many_ = 34.0 / off_;
       float v = ang * many_ / 2.3 + h * 9.0; float id = floor(v); float w = vlH2(vec2(id, float(i) + sd * 60.0));
       float len = R * (0.66 + 0.34 * w) * (0.62 + 0.38 * cos(ang * 1.25));
-      float half_ = 0.0046 * off_ * (1.0 - 0.72 * r / len);
+      float half_ = 0.0040 * off_ * (1.0 - 0.72 * r / len);
       float c = clamp((half_ - abs(fract(v) - 0.5 + 0.35 * (w - 0.5)) * 2.3 / many_ * r) / px + 0.5, 0.0, 1.0) * clamp((len - r) / px + 0.5, 0.0, 1.0) * step(abs(ang), 0.98);
       float body = clamp((R * (0.26 + 0.70 * vlN2(vec2(ang * 5.0 + sd * 40.0, float(i) * 3.0 + sd * 9.0))) * cos(ang * 0.9) * max(0.62, smoothstep(0.010, 0.040, far)) - r) / px + 0.5, 0.0, 1.0) * step(abs(ang), 1.3);      ${'' /* from far off it is whole */}
       float twig = clamp((0.0085 * (1.0 - along_ / (R * 0.7)) - abs(off_x)) / px + 0.5, 0.0, 1.0) * step(along_, R * 0.6);
@@ -2257,7 +2279,7 @@ float vlCov = 0.0;
       float h = vlH2(vec2(id + 1.0, l * 7.0 + sd * 70.0)); float g = fract(h * 17.3); float e = fract(h * 53.1);
       float edge_ = abs(2.0 * (id + 0.5) / n - 1.0);
       float tall = low_ ? (0.16 + 0.26 * h) * (1.0 - 0.4 * edge_) : (heads_ ? 0.46 + 0.52 * h : 0.30 + 0.68 * h * (0.5 + 0.5 * g)) * (1.0 - 0.34 * edge_ * edge_);
-      if (t > tall) continue;
+      if (t > tall || !heads_ && t < 0.11 * edge_ * edge_) continue;           ${'' /* round at its root, as it stands on the ground, not cut off along a line */}
       float r = t / tall; float at_ = 0.5 + 0.30 * (g - 0.5) + 0.44 * (e - 0.5) * r * r;                 ${'' /* each bends over toward its tip */}
       float w = (0.0046 + 0.0024 * g) * thick_ * (1.0 - 0.80 * r) + 0.0008;
       float ear_ = heads_ ? smoothstep(0.17, 0.14, tall - t) * smoothstep(0.0, 0.04, tall - t) : low_ || e < 0.74 ? 0.0 : smoothstep(0.17, 0.12, tall - t) * smoothstep(0.0, 0.07, tall - t);
