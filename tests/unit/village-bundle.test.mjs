@@ -199,7 +199,7 @@ test('every finish is drawn by one program, and by one that has it', () => {
   const chain = [...SURFACE.matchAll(/^ {2}(?:\} else )?if \(\((kind == [^()]*)\)\) \{/gm)].flatMap(([, k]) => [...k.matchAll(/kind == (\d+)\.0/g)].map(([, n]) => Number(n)));
   assert.ok(chain.length > 30);
   for (const kind of chain) {
-    for (const sort of ['wall', 'floor', 'stone', 'cards', 'soft']) {
+    for (const sort of ['wall', 'floor', 'land', 'stone', 'cards', 'soft']) {
       const has = new RegExp('^ {2}(?:\\} else )?if \\(.*kind == ' + kind + '\\.0', 'm').test(surfaceOf(sort));
       if (sort === sortOf(kind)) assert.ok(has, sort + ' lacks finish ' + kind);
     }
