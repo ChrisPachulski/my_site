@@ -592,7 +592,8 @@ const part_ = (name, seated) => (/arm/.test(name) ? 'sleeve' : seated && name ==
 // A ball that shines is round, whatever its file has: [centre, radius] of the spots given, if they are a ball's.
 function ballOf(THREE, spots) {
   const box = new THREE.Box3().setFromPoints(spots); const mid = box.getCenter(new THREE.Vector3()); const r = spots.reduce((n, p) => n + p.distanceTo(mid), 0) / spots.length;
-  return spots.length > 11 && spots.every((p) => Math.abs(p.distanceTo(mid) - r) < 0.06 * r) ? [mid, r] : null;
+  const { x, y, z } = box.getSize(new THREE.Vector3());               // and not a hoop's, which are all as far from its middle too
+  return spots.length > 11 && Math.min(x, y, z) > 0.8 * Math.max(x, y, z) && spots.every((p) => Math.abs(p.distanceTo(mid) - r) < 0.06 * r) ? [mid, r] : null;
 }
 // A tunic is one surface from the breast down the arm. It comes as two, a yoke laid over the arm as its first wearer holds it and a sleeve set on; so both are cut back from the joint, the yoke by a
 // ball about it and the sleeve straight across, and between the two rims a new shoulder is drawn: from each spot of the one to that of the other, leaving each the way its cloth goes. Its rows turn
