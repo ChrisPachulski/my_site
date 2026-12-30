@@ -103,7 +103,8 @@ void main() {
     vec3 c = texture2D(fuColour, root).rgb; float bare = smoothstep(0.0016, 0.0006, len);
     c *= mix(mix(0.80 + 0.10 * size, 1.26, vH) * mix(1.0, 0.70 + 0.60 * hair.g, (1.0 - smoothstep(0.7, 2.6, foot)) * (1.0 - 0.36 * size)), 1.0, bare);
     vec3 sum = fuLit(c, n, normalize(vT - n * dot(vT, n) + n * 0.22), eye, mix(vH, 0.7, bare), vMore.x, vMore.y, (hair.g - 0.5) * 0.34 * (1.0 - 0.4 * size) + bump.x * 0.2);
-    if (wet > 0.0) { vec3 back = reflect(-eye, n); sum += wet * (fuSeen(back) * (0.05 + 0.5 * pow(1.0 - max(dot(n, eye), 0.0), 4.0)) + fuSun * vlSun * vMore.y * 0.10 * pow(max(dot(back, vlSunDir), 0.0), 90.0)); }
+    if (wet > 0.0 && vH == 0.0) {                                    // the skin is wet, not the hairs on it: they went grey
+      vec3 back = reflect(-eye, n); sum += wet * (fuSeen(back) * (0.05 + 0.5 * pow(1.0 - max(dot(n, eye), 0.0), 4.0)) + fuSun * vlSun * vMore.y * 0.10 * pow(max(dot(back, vlSunDir), 0.0), 90.0)); }
     gl_FragColor = vec4(sum, a * fuFade);
   }
   #include <tonemapping_fragment>
