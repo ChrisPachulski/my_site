@@ -6,12 +6,15 @@
 //     POSITION in steps of scene extras.grain metres; NORMAL, its fourth byte how much light reaches the spot; TEXCOORD_0; JOINTS_0 and WEIGHTS_0 (four bones, by the rig's
 //     own order); _COMB (four signed bytes: the way the hair lies along the skin; its length, 1 for scene extras.full metres; -1: this is an eyeball, and TEXCOORD_0 is
 //     where on it, round the way it looks); _SIT and _LIE, how far a corner is moved before its bones when the dog sits and lies; _SITN and _LIEN, NORMAL as it is then
-//     scene extras  sheet: metres the sheet is wide; full; grain; joints and poses, which its figure takes on (figures.js, adopt())
+//     _SIT's fourth number is how much closer than on the body the sheet's texels lie there, in thousandths: twice as close on the head
+//     scene extras  sheet: metres the sheet is wide, on the body; full; grain; joints and poses, which its figure takes on (figures.js, adopt())
 //   <name>-colour.webp    sRGB, no light in it
 //   <name>-normal.webp    tangent space, +Y up; in place of its blue, which follows from the rest, 1 less how wet the skin is (lid rims)
 //   <name>-comb.webp      red, green: the way the hair lies on the sheet, +Y up, 0.5 is none; blue: its length, 1 for full
-// world-models/town/dog_body.py makes the skin, dog_move.py its bones and shapes, dog_pack.py these files.
-// The bones are the figure's (f.turns). What the town's own file has for the dog is not drawn once this is there.
+// and four more as <name>-lying, the body it lies in: its _SIT is how far its ribs go with a breath, and it has six bones of its own (BEDDED). The one takes the other's place when the
+// dog is all but down (figures.js, nap.flat).
+// world-models/town/dog_body.py makes the skin, dog_move.py its bones and shapes, dog_lie.py the lying one, dog_pack.py these files.
+// The bones of the one that stands are the figure's (f.turns). What the town's own file has for the dog is not drawn once this is there.
 //
 // Shells: the skin drawn some times over in one instanced draw, each copy further out. A hair is a spot of one tile (strands()) that every copy looks up where the hair's root is,
 // so that the hair leans the way it is combed. From inside to outside they are blended in the order they are drawn.
@@ -54,8 +57,9 @@ float fuSunny(vec3 p) { vec3 s = (vlShadowM * vec4(p, 1.0)).xyz; return all(grea
 
 const SKIN_V = `${BONES}
 attribute float layer; uniform float fuLayers; uniform float fuFull; uniform float fuFade;
-varying vec2 vUv_; varying vec3 vW; varying vec3 vN; varying vec3 vT; varying vec2 vMore; flat varying float vH; flat varying float vEye;
+varying vec2 vUv_; varying vec3 vW; varying vec3 vN; varying vec3 vT; varying vec2 vMore; flat varying float vH; flat varying float vEye; flat varying float vClose;
 void main() {
+  vClose = _sit.w * 0.001;
   mat4 s = fuSkin(), m = modelMatrix * s; vec4 w4 = fuWay4(); vH = layer / fuLayers; vEye = step(_comb.w, -0.5);
   if (vEye > 0.5 && layer > 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vN = normalize(mat3(m) * w4.xyz); vT = normalize(mat3(m) * fuCombed() + 1e-6);
@@ -83,7 +87,7 @@ vec3 fuEye(vec2 q, vec3 n, vec3 x, vec3 y, vec3 eye, float sunny) {
 }`;
 const SKIN_F = `${LIGHT}${EYE}
 uniform sampler2D fuColour; uniform sampler2D fuNormal; uniform sampler2D fuComb; uniform sampler2D fuHair; uniform float fuFull; uniform float fuSheet; uniform float fuTile; uniform float fuFade; uniform float fuLayers;
-varying vec2 vUv_; varying vec3 vW; varying vec3 vN; varying vec3 vT; varying vec2 vMore; flat varying float vH; flat varying float vEye;
+varying vec2 vUv_; varying vec3 vW; varying vec3 vN; varying vec3 vT; varying vec2 vMore; flat varying float vH; flat varying float vEye; flat varying float vClose;
 void main() {
   vec3 eye = normalize(cameraPosition - vW); vec3 n = normalize(vN);
   vec3 px = dFdx(vW), py = dFdy(vW); vec2 ux = dFdx(vUv_), uy = dFdy(vUv_); float det = ux.x * uy.y - ux.y * uy.x;
@@ -93,13 +97,13 @@ void main() {
   } else {
     vec3 comb = texture2D(fuComb, vUv_).rgb; float len = comb.b * fuFull; vec2 way = vec2(comb.r, 1.0 - comb.g) * 2.0 - vec2(1.0);
     if (vH > 0.0 && len < 0.0006) discard;
-    vec2 cell = vUv_ * fuTile * ${CELLS}.0; float foot = length(vec4(dFdx(cell), dFdy(cell))) * 0.7;      // hairs to a pixel
-    float reach = len * 0.92 / fuSheet; vec2 root = vUv_ - way * (reach * vH);
+    float tile = fuTile / vClose; vec2 cell = vUv_ * tile * ${CELLS}.0; float foot = length(vec4(dFdx(cell), dFdy(cell))) * 0.7;      // hairs to a pixel
+    float reach = len * 0.92 * vClose / fuSheet; vec2 root = vUv_ - way * (reach * vH);
     // looked up along the hair as far as from one copy to the next, or its copies stood apart as a row of dots
     // and hairs too thin for a pixel are looked up as locks of two, four and more: the tile again at half the scale, one size going over into the next
     float size = clamp(log2(max(foot, 0.01) / 0.40), 0.0, 2.0); float k = floor(size); float less = exp2(-k);
-    vec2 along = way * (reach * fuTile * 0.9 / fuLayers); vec2 over = vec2(-way.y, way.x) * (max(foot, 0.10) * 0.8 / ${CELLS}.0);
-    vec4 hair = mix(textureGrad(fuHair, root * fuTile * less + 0.37 * k, along * less, over * less), textureGrad(fuHair, root * fuTile * less * 0.5 + 0.37 * (k + 1.0), along * less * 0.5, over * less * 0.5), size - k);
+    vec2 along = way * (reach * tile * 0.9 / fuLayers); vec2 over = vec2(-way.y, way.x) * (max(foot, 0.10) * 0.8 / ${CELLS}.0);
+    vec4 hair = mix(textureGrad(fuHair, root * tile * less + 0.37 * k, along * less, over * less), textureGrad(fuHair, root * tile * less * 0.5 + 0.37 * (k + 1.0), along * less * 0.5, over * less * 0.5), size - k);
     foot *= exp2(-size);
     float a = 1.0;
     if (vH > 0.0) {
@@ -188,24 +192,76 @@ export async function makeFur(ctx, dogs) {
   return {
     list,
     update(eye) {
-      for (const { f, skin, cards } of list) {
+      for (const { f, up, bed } of list) {
         const { x, y, z } = f.mesh.position;
         const far = eye ? Math.hypot(eye.x - x, (eye.y ?? y) - y, eye.z - z) : 99;
-        skin.visible = f.mesh.visible;
-        cards.renderOrder = (skin.renderOrder = -10 - Math.min(far, 90) / 100) + 0.0001;      // the furthest first: hair of the one before it lies over it
-        cards.visible = skin.visible && far < 5;
-        skin.material.uniforms.fuRest.value.set(f.nap.sit, f.nap.lie, f.nap.breath);
+        for (const coat of [up, bed]) {
+          if (!coat) continue;
+          const { skin, cards } = coat;
+          skin.visible = f.mesh.visible && (coat === bed) === (!!bed && f.nap.flat);
+          cards.renderOrder = (skin.renderOrder = -10 - Math.min(far, 90) / 100) + 0.0001;      // the furthest first: hair of the one before it lies over it
+          cards.visible = skin.visible && far < 5;
+        }
+        up.uniforms.fuRest.value.set(f.nap.sit, f.nap.lie, f.nap.breath);
+        if (bed?.skin.visible) bed.stir(f.nap);
       }
     },
   };
 }
 
+const BEDDED = ['laid', 'head', 'ear.L', 'ear.R', 'tail', 'lids'];
+// What moves of one that lies: its matrices, and stir(nap), which writes them.
+function bedded(THREE, { joints, head: h }) {
+  const parts = new Float32Array(32 * 16);
+  const [left, , ahead] = [0, 1, 2].map((k) => new THREE.Vector3(h[0][k], h[1][k], h[2][k]));
+  const at = joints.map(([, ...p]) => new THREE.Vector3(...p));
+  const q = new THREE.Quaternion();
+  const one = new THREE.Quaternion();
+  const all = BEDDED.map(() => new THREE.Matrix4());
+  const [there, back] = [new THREE.Matrix4(), new THREE.Matrix4()];
+  const put = (i, from, ...turns) => {
+    q.identity();
+    for (const [axis, by] of turns) q.multiply(one.setFromAxisAngle(axis, by));
+    there.makeRotationFromQuaternion(q).setPosition(at[i]).multiply(back.makeTranslation(-at[i].x, -at[i].y, -at[i].z));
+    all[i].multiplyMatrices(all[from], there);
+  };
+  const y = new THREE.Vector3(0, 1, 0);
+  const stir = (nap, rest) => {
+    put(1, 0, [y, nap.yaw], [left, nap.pitch], [ahead, nap.roll]);
+    put(2, 1, [ahead, nap.ears]);
+    put(3, 1, [ahead, -nap.ears]);
+    put(4, 0, [y, 0.35 * nap.wag]);
+    put(5, 1, [left, nap.lids]);
+    all.forEach((m, i) => m.toArray(parts, i * 16));
+    rest.set(nap.breath, 0, 0);
+  };
+  return { parts, stir };
+}
+
+const files = (THREE, rig, name) => Promise.all([rig.loadGlb(__FUR_MODELS__[name], 'world/fur/' + name + '.glb'), picture(THREE, name + '-colour', true), picture(THREE, name + '-normal'), picture(THREE, name + '-comb')]);
+
 async function furred({ THREE, rig }, { f, drawn }, name, hair, fuSun) {
-  const [model, colour, normal, comb] = await Promise.all([rig.loadGlb(__FUR_MODELS__[name], 'world/fur/' + name + '.glb'), picture(THREE, name + '-colour', true), picture(THREE, name + '-normal'), picture(THREE, name + '-comb')]);
-  if (!model) return null;
+  const [stands, lies] = await Promise.all([files(THREE, rig, name), __FUR_MODELS__[name + '-lying'] ? files(THREE, rig, name + '-lying') : [null]]);
+  if (!stands[0]) return null;
+  const up = clad(THREE, f, stands, hair, fuSun, f.turns);
+  let bed = null;
+  if (lies[0]) {
+    const { parts, stir } = bedded(THREE, lies[0].userData);
+    bed = clad(THREE, f, lies, hair, fuSun, parts);
+    bed.stir = (nap) => stir(nap, bed.uniforms.fuRest.value);
+  }
+  // In one step: its own joints, its own skin, and nothing of the old one.
+  f.adopt(stands[0].userData, lies[0]?.userData.poses);
+  for (const coat of [up, bed]) if (coat) f.mesh.add(coat.skin, coat.cards);
+  drawn.layers.mask = 0;
+  return { f, up, bed };
+}
+
+// One body in its coat: { skin, cards, uniforms }.
+function clad(THREE, f, [model, colour, normal, comb], hair, fuSun, parts) {
   const { sheet, full, grain } = model.userData;
   const lit = Object.fromEntries(['vlSun', 'vlSunDir', 'vlSky', 'vlEarth', 'vlShadow', 'vlShadowM'].map((k) => [k, f.lit[k]]));
-  const uniforms = { ...lit, fuSun, vlParts: { value: f.turns }, fuColour: { value: colour }, fuNormal: { value: normal }, fuComb: { value: comb }, fuHair: { value: hair }, fuFull: { value: full }, fuSheet: { value: sheet }, fuTile: { value: sheet / (HAIR * CELLS) }, fuLayers: { value: 1 }, fuWide: { value: 0.0016 }, fuFade: { value: 1 }, fuRest: { value: new THREE.Vector3() }, fuGrain: { value: grain } };
+  const uniforms = { ...lit, fuSun, vlParts: { value: parts }, fuColour: { value: colour }, fuNormal: { value: normal }, fuComb: { value: comb }, fuHair: { value: hair }, fuFull: { value: full }, fuSheet: { value: sheet }, fuTile: { value: sheet / (HAIR * CELLS) }, fuLayers: { value: 1 }, fuWide: { value: 0.0016 }, fuFade: { value: 1 }, fuRest: { value: new THREE.Vector3() }, fuGrain: { value: grain } };
   const part = (node, g, vertexShader, fragmentShader, side, depthWrite) => {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side, transparent: true, depthWrite, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
     Object.assign(m, { name: 'fur-' + node, frustumCulled: false, visible: false, renderOrder: node === 'skin' ? -10 : -9.9 });
@@ -236,9 +292,5 @@ async function furred({ THREE, rig }, { f, drawn }, name, hair, fuSun) {
     const k = Math.min(1, Math.max(0, (FAR - d) / (FAR - NEAR)));
     uniforms.fuFade.value = k * k * (3 - 2 * k);
   };
-  // In one step: its own joints, its own skin, and nothing of the old one.
-  f.adopt(model.userData);
-  f.mesh.add(skin, cards);
-  drawn.layers.mask = 0;
-  return { f, skin, cards };
+  return { skin, cards, uniforms };
 }

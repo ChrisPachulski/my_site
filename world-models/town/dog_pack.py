@@ -1,5 +1,6 @@
 # A dog made by dog_body.py and dog_move.py, packed for src/world/village/fur.js.
 #   blender --background --factory-startup --python dog_pack.py -- NAME MOVED.glb SOURCE.glb OUT [MAPS]
+# or, for one that lies (dog_lie.py): NAME NAME-lying-moved.glb LYING-SOURCE.glb OUT [MAPS], and its files are <name>-lying
 # Writes OUT/<name>.glb and OUT/{colour,normal,comb}.ppm, 1024 square. MAPS: a folder with <name>-colour.png, -normal.png, -comb.png in the skin's own sheet; what is not there is made
 # here, plainly: the source's own colours, a comb by bone, locks along it.
 import json
@@ -15,7 +16,7 @@ import numpy as np                                          # noqa: E402
 from mathutils import Vector                                # noqa: E402
 from mathutils.bvhtree import BVHTree                       # noqa: E402
 from dachshunds import DogRig                               # noqa: E402
-from dog_body import DOGS, SIZE, ease, load, stood, tree, unit      # noqa: E402
+from dog_body import DOGS, HEAD, SIZE, ease, load, pieces, stood, tree, unit      # noqa: E402
 from dog_move import rigid                                  # noqa: E402
 
 N_ = 1024
@@ -62,36 +63,55 @@ def spread(M, left, times):
 def main(name, moved, source, out, maps=None):
     parts, ex = opened(moved)
     a, T = parts['skin']
+    lies = '_WAY' in a                                      # a body made lying: it has one shape, and its hair's way with it
+    shapes = ('_SIT',) if lies else ('_SIT', '_LIE')
+    also = [k + n for k in shapes for n in ('', 'N')]
     order = [b[0] for b in ex['bones']]
     rig = DogRig(name)
-    big = (DOGS[name]['litres'] / SIZE) ** (1 / 3)          # all of it at the size dog_body.py works at, and grown as it is written
+    big = 1.0 if lies else (DOGS[name]['litres'] / SIZE) ** (1 / 3)      # all of it at the size dog_body.py works at, and grown as it is written
     for b, up, head in ex['bones']:
         rig.bone(b, order[up] if up >= 0 else None, [v / big for v in head])
     for x, _ in parts.values():
-        for k in ('POSITION', '_SIT', '_LIE'):
+        for k in ('POSITION', *shapes):
             x[k] = x[k] / big
     ex['eyes'] = [{**e, 'at': [v / big for v in e['at']], 'r': e['r'] / big} for e in ex['eyes']]
     V, NV, uv, J, W = a['POSITION'], a['NORMAL'], a['TEXCOORD_0'], a['JOINTS_0'], a['WEIGHTS_0'] / 255
     n = len(V)
+    # how much closer than on the body the texels lie, by the sheet's pieces: the hair's size and length go by it
+    of, u3 = pieces(T, uv[T]), uv[T]
+    real = np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1) * big ** 2
+    e1, e2 = u3[:, 1] - u3[:, 0], u3[:, 2] - u3[:, 0]
+    drawn = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0])
+    dense = np.ones(n)
+    for i in range(of.max() + 1):
+        dense[T[of == i]] = round(math.sqrt(drawn[of == i].sum() / real[of == i].sum()) * ex['sheet'], 2)
+    print('CLOSER', sorted(set(dense.tolist())))
     root = [b.split('~')[0].split('.')[0] for b in order]
     part = lambda *names: (W * np.isin(np.array(root)[J], names)).sum(axis=1)      # noqa: E731
 
-    # the hair, by the bones a corner goes with
-    way, long = np.zeros((n, 3)), np.zeros(n)
-    for k in range(4):
-        w = np.array([COMB.get(root[j], ((0, 0, -1), 0.0))[0] for j in J[:, k]], dtype=float)
-        w[:, 0] *= np.sign(V[:, 0])
-        way += unit(w) * W[:, k:k + 1]
-        long += W[:, k] * np.array([COMB.get(root[j], ((0, 0, -1), 0.0))[1] for j in J[:, k]])
-    way = unit(way - NV * (way * NV).sum(axis=1, keepdims=True))
-    nose = V[V[:, 2].argmax()]
-    snout = V[:, 2] - nose[2]
-    long *= 1 - 0.55 * part('head') * ease(-0.080, -0.030, snout)
-    at_eye = np.min([np.linalg.norm(V - np.array(e['at']) - np.array(e['look']) * e['r'] * 0.8, axis=1) for e in ex['eyes']], axis=0)
-    bare = np.maximum(part('head') * ease(0.0115, 0.0085, at_eye), part('head') * ease(-0.0125, -0.0095, snout) * ease(nose[1] - 0.012, nose[1] - 0.009, V[:, 1]))
-    bare = np.maximum(bare, ease(0.0035, 0.0015, V[:, 1]) * ease(-0.5, -0.8, NV[:, 1]))
-    long *= 1 - bare
-    long *= 1 - 0.55 * part('head') * ease(0.022, 0.011, at_eye)
+    if lies:
+        H, nose = np.array(ex['head']), np.array(ex['nose'])
+        way, long = a['_WAY'][:, :3], a['_WAY'][:, 3]
+        at_eye = np.min([np.linalg.norm(V - np.array(e['at']) - np.array(e['look']) * e['r'] * 0.8, axis=1) for e in ex['eyes']], axis=0) if ex['eyes'] else np.ones(n)
+        long = long * (1 - ease(0.0115, 0.0085, at_eye)) * (1 - 0.55 * ease(0.022, 0.011, at_eye))
+        bare = ease(0.0006, 0.0, long)
+    else:
+        # the hair, by the bones a corner goes with
+        way, long = np.zeros((n, 3)), np.zeros(n)
+        for k in range(4):
+            w = np.array([COMB.get(root[j], ((0, 0, -1), 0.0))[0] for j in J[:, k]], dtype=float)
+            w[:, 0] *= np.sign(V[:, 0])
+            way += unit(w) * W[:, k:k + 1]
+            long += W[:, k] * np.array([COMB.get(root[j], ((0, 0, -1), 0.0))[1] for j in J[:, k]])
+        way = unit(way - NV * (way * NV).sum(axis=1, keepdims=True))
+        nose = V[V[:, 2].argmax()]
+        snout = V[:, 2] - nose[2]
+        long *= 1 - 0.55 * part('head') * ease(-0.080, -0.030, snout)
+        at_eye = np.min([np.linalg.norm(V - np.array(e['at']) - np.array(e['look']) * e['r'] * 0.8, axis=1) for e in ex['eyes']], axis=0)
+        bare = np.maximum(part('head') * ease(0.0115, 0.0085, at_eye), part('head') * ease(-0.0125, -0.0095, snout) * ease(nose[1] - 0.012, nose[1] - 0.009, V[:, 1]))
+        bare = np.maximum(bare, ease(0.0035, 0.0015, V[:, 1]) * ease(-0.5, -0.8, NV[:, 1]))
+        long *= 1 - bare
+        long *= 1 - 0.55 * part('head') * ease(0.022, 0.011, at_eye)
 
     # every texel's spot on the skin; the first row is the top one, as the file's own v goes
     G, B3 = np.full((N_, N_), -1), np.zeros((N_, N_, 3))
@@ -136,7 +156,11 @@ def main(name, moved, source, out, maps=None):
 
     # the source's own colours, from the nearest spot of it; under the strap, what is round it
     SV, ST, suv, px = load(source)
-    SV, _ = stood(SV, ST)
+    if lies:                                                # as it was turned to lie level, and set down on its middle's spot
+        SV = SV * ex['source']['scale'] @ np.array(ex['source']['turn']).T
+        SV += (V.min(axis=0) + V.max(axis=0) - SV.min(axis=0) - SV.max(axis=0)) / 2
+    else:
+        SV, _ = stood(SV, ST)
     bvh, h = tree(SV, ST), px.shape[0]
     col = np.zeros((len(P), 3))
     for i, p in enumerate(P):
@@ -149,7 +173,7 @@ def main(name, moved, source, out, maps=None):
         s = suv[t, 0] * (1 - b1 - b2) + suv[t, 1] * b1 + suv[t, 2] * b2
         col[i] = px[min(h - 1, max(0, int(s[1] * h))), min(h - 1, max(0, int(s[0] * h)))]
     ring, up = np.array(ex['collar']['at']) / big, np.array(ex['collar']['way'])
-    band = (np.abs((P - ring) @ up) < DOGS[name]['strap_wide'] * 1.15) & (np.linalg.norm(P - ring, axis=1) < 0.08)
+    band = (np.abs((P - ring) @ up) < ex.get('under', DOGS[name]['strap_wide'] * 1.15)) & (np.linalg.norm(P - ring, axis=1) < 0.08)
     lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)                         # noqa: E731
     back = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)  # noqa: E731
     col = lin(col) * DOGS[name].get('dim', 0.55)                                                            # the town's sun is as strong as the one the source was lit by
@@ -168,7 +192,7 @@ def main(name, moved, source, out, maps=None):
         to = hole & (m > 0.5)
         colour[to] = sums[to] / m[to][:, None]
         hole &= ~to
-    rim = (ease(0.0135, 0.0100, at(at_eye)) * at(part('head')))[:, None]
+    rim = (ease(0.0135, 0.0100, at(at_eye)) * (1 if lies else at(part('head'))))[:, None]
     colour[on] = colour[on] * (1 - rim) + np.array([0.10, 0.065, 0.05]) * rim      # the lids' edge is dark on all three, whatever was painted there
     furry = ease(0.0006, 0.0030, at(long))[:, None]
     colour[on] = colour[on] * (1 + 0.045 * np.clip(lock, -2, 2)[:, None] * furry)
@@ -176,7 +200,7 @@ def main(name, moved, source, out, maps=None):
     comb[on] = np.concatenate([(flat * [1, -1]) * 0.5 + 0.5, (at(long) * (1 - ease(1.25, 1.0, np.abs((P - ring) @ up) / (DOGS[name]['strap_wide'] / 2 + 0.0008)) * (np.linalg.norm(P - ring, axis=1) < 0.08)) / FULL)[:, None]], axis=1)      # none under the strap; green: up the sheet
     high, wet = np.zeros((N_, N_)), np.zeros((N_, N_))
     high[on] = lock * furry[:, 0]
-    wet[on] = at(bare) * at(part('head')) * 0.7
+    wet[on] = at(bare) * (1 if lies else at(part('head'))) * 0.7
     left = spread([colour, comb, high, wet], on, 10)
     mean = col.mean(axis=0)
     colour[~left], comb[~left] = mean, [0.5, 0.5, 0.0]
@@ -194,7 +218,7 @@ def main(name, moved, source, out, maps=None):
     spot = np.array([px_ + z / 2, py + z / 2]) / N_
     made = {'colour': colour, 'normal': normal, 'comb': comb}
     for k_ in made:
-        path = os.path.join(maps, name + '-' + k_ + '.png') if maps else ''
+        path = os.path.join(maps, name + ('-lying-' if lies else '-') + k_ + '.png') if maps else ''
         if maps and os.path.exists(path):
             im = bpy.data.images.load(path)
             im.colorspace_settings.name = 'Non-Color'
@@ -207,19 +231,21 @@ def main(name, moved, source, out, maps=None):
             f.write(b'P6 %d %d 255\n' % (N_, N_) + (np.clip(made[k_], 0, 1) * 255 + 0.5).astype(np.uint8).tobytes())
 
     # all that is one mesh on the site: skin, strap, eyeballs, lids
-    all_ = [{'p': V, 'n': NV, 'uv': uv, 'j': J, 'w': a['WEIGHTS_0'], 'way': way, 'long': long, 't': T, **{k: a[k] for k in ('_SIT', '_SITN', '_LIE', '_LIEN')}}]
+    all_ = [{'p': V, 'n': NV, 'uv': uv, 'j': J, 'w': a['WEIGHTS_0'], 'way': way, 'long': long, 't': T, 'dense': dense, **{k: a[k] for k in also}}]
     s, st = parts['collar']
     m = len(s['POSITION'])
     out_ = np.clip(unit(s['POSITION'] - ring) @ np.eye(3), -1, 1)
     s['POSITION'] = s['POSITION'] + unit(out_ - (out_ @ up)[:, None] * up) * 0.0018      # over the hair on either side
-    all_.append({'p': s['POSITION'], 'n': s['NORMAL'], 'uv': np.tile(spot, (m, 1)), 'j': s['JOINTS_0'], 'w': s['WEIGHTS_0'], 'way': np.zeros((m, 3)), 'long': np.zeros(m), 't': st, **{k: s[k] for k in ('_SIT', '_SITN', '_LIE', '_LIEN')}})
-    skull = part('head') > 0.985
-    skull &= (W * (np.array(order)[J] == 'head')).sum(axis=1) > 0.985
+    all_.append({'p': s['POSITION'], 'n': s['NORMAL'], 'uv': np.tile(spot, (m, 1)), 'j': s['JOINTS_0'], 'w': s['WEIGHTS_0'], 'way': np.zeros((m, 3)), 'long': np.zeros(m), 't': st, 'dense': np.ones(m), **{k: s[k] for k in also}})
+    skull = np.zeros(n, dtype=bool) if lies else (part('head') > 0.985) & ((W * (np.array(order)[J] == 'head')).sum(axis=1) > 0.985)
 
     def ridden(p, nn, bone, **more):
         """What rides on the head, with the little that the head is out of its bone's place in a shape."""
         m, o = len(p), {}
-        for k in ('_SIT', '_LIE'):
+        for k in shapes:
+            if lies:
+                o[k], o[k + 'N'] = p * 0, nn
+                continue
             R, t = rigid(V[skull], V[skull] + a[k][skull])
             shut = math.radians(ex['poses'][k[1:].lower()].get('lids', (0, 0, 0))[0]) if bone == 'lids' else 0.0
             c_, s_, pin = math.cos(shut), math.sin(shut), np.array(rig.bones['lids'][1])
@@ -227,7 +253,7 @@ def main(name, moved, source, out, maps=None):
             on_ = (p - pin) @ S.T + pin
             o[k], o[k + 'N'] = (on_ @ R.T + t - pin) @ S + pin - p, nn @ S.T @ R.T @ S
         j = np.zeros((m, 4), dtype=int); j[:, 0] = order.index(bone)
-        return {'p': p, 'n': nn, 'j': j, 'w': np.tile([255, 0, 0, 0], (m, 1)), 'way': np.tile([0, -1.0, 0.2], (m, 1)), **o, **more}
+        return {'p': p, 'n': nn, 'j': j, 'w': np.tile([255, 0, 0, 0], (m, 1)), 'way': np.tile([0, -1.0, 0.2], (m, 1)), 'dense': np.full(m, HEAD), **o, **more}
     for e in ex['eyes']:
         mid, r, look = np.array(e['at']), e['r'], np.array(e['look'])
         right = unit(np.cross([0, 1, 0], look)); up_ = np.cross(look, right)
@@ -279,12 +305,15 @@ def main(name, moved, source, out, maps=None):
                 got[i] += 0.0 if hit else 0.45 if d[1] < 0 and o[1] / max(-d[1], 1e-6) < 0.25 else 1.0
         return got / len(ray)
     ps = ex['poses']
-    ao = {'n': light(ps['stand'], 0, None), '_SITN': light(ps['sit'], ps['down']['sit'] / big, '_SIT'), '_LIEN': light(ps['lie'], ps['down']['lie'] / big, '_LIE')}
+    ao = {'n': light({}, 0, None)} if lies else {'n': light(ps['stand'], 0, None), '_SITN': light(ps['sit'], ps['down']['sit'] / big, '_SIT'), '_LIEN': light(ps['lie'], ps['down']['lie'] / big, '_LIE')}
 
     # ribbons of a few hairs where the outline is seen against something else
     f = V[T]
     area = np.linalg.norm(np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]), axis=1)
     want = {'ear': 2.2, 'neck': 1.3, 'chest': 1.2, 'body': 1.0, 'tail': 4.0, 'tail2': 5.0, 'hind': 1.5, 'fore': 1.0, 'head': 0.5}
+    if lies:
+        ao['_SITN'] = ao['n']
+        want.update(laid=1.0)
     much = area * np.array([want.get(root[j], 0.0) for j in J[T[:, 0], 0]]) * (long[T].min(axis=1) > 0.004)
     many = 1300
     pick = q.choice(len(T), many, p=much / much.sum())
@@ -292,11 +321,11 @@ def main(name, moved, source, out, maps=None):
     b = np.stack([1 - r1, r1 * (1 - r2), r1 * r2], axis=1)
     mix = lambda A: (A[T[pick]] * b[..., None]).sum(axis=1)      # noqa: E731
     first = T[pick, 0]
-    cards = {k: mix(one[k]) for k in ('p', 'uv', 'way', '_SIT', '_LIE')}
-    cards.update({k: unit(mix(one[k])) for k in ('n', '_SITN', '_LIEN')})
+    cards = {k: mix(one[k]) for k in ('p', 'uv', 'way', *shapes)}
+    cards.update({k: unit(mix(one[k])) for k in ('n', *(s + 'N' for s in shapes))})
     cards['way'] = unit(unit(cards['way']) + q.normal(size=(many, 3)) * 0.18)
-    cards.update(j=J[first], w=a['WEIGHTS_0'][first], long=mix(long[:, None])[:, 0] * q.uniform(0.9, 1.5, many))
-    for k in ('p', '_SIT', '_LIE'):                         # a root goes with one corner's bones, so it keeps to that corner's shape too
+    cards.update(j=J[first], w=a['WEIGHTS_0'][first], long=mix(long[:, None])[:, 0] * q.uniform(0.9, 1.5, many), dense=np.ones(many))
+    for k in ('p', *shapes):                                # a root goes with one corner's bones, so it keeps to that corner's shape too
         cards[k] = cards[k] if k == 'p' else one[k][first]
     ca = {k: v[first] for k, v in ao.items()}
 
@@ -318,22 +347,24 @@ def main(name, moved, source, out, maps=None):
         n = len(m['p'])
         four = lambda x, w: np.concatenate([x, np.broadcast_to(np.asarray(w, dtype=float).reshape(-1, 1), (n, 1))], axis=1)      # noqa: E731
         i8 = lambda x: np.round(np.clip(x, -1, 1) * 127).astype(np.int8)      # noqa: E731
-        i16 = lambda x: four(np.round(x * big / GRAIN), 0).astype(np.int16)      # noqa: E731
+        i16 = lambda x, w=0: four(np.round(x * big / GRAIN), w).astype(np.int16)      # noqa: E731
         attr = {
             'POSITION': put(i16(m['p']), 'VEC4', 5122), 'NORMAL': put(i8(four(m['n'], ao['n'])), 'VEC4', 5120, norm=True),
             'TEXCOORD_0': put(np.round(np.clip(m['uv'], 0, 1) * 65535).astype(np.uint16), 'VEC2', 5123, norm=True),
             'JOINTS_0': put(m['j'].astype(np.uint8), 'VEC4', 5121), 'WEIGHTS_0': put(m['w'].astype(np.uint8), 'VEC4', 5121, norm=True),
             '_COMB': put(i8(four(m['way'], m['long'] / FULL)), 'VEC4', 5120, norm=True),
-            **{k: put(i16(m[k]), 'VEC4', 5122) for k in ('_SIT', '_LIE')}, **{k: put(i8(four(m[k], ao[k])), 'VEC4', 5120, norm=True) for k in ('_SITN', '_LIEN')},
+            **{k: put(i16(m[k], np.round(m['dense'] * 1000) if k == '_SIT' else 0), 'VEC4', 5122) for k in shapes}, **{k + 'N': put(i8(four(m[k + 'N'], ao[k + 'N'])), 'VEC4', 5120, norm=True) for k in shapes},
         }
         return {'attributes': attr, **({'mode': 0} if index is None else {'indices': put(index.astype(np.uint16).ravel(), 'SCALAR', 5123, 34963)})}
     meshes = [{'name': 'skin', 'primitives': [prim(one, ao, F)]}, {'name': 'cards', 'primitives': [prim(cards, ca)]}]
     extras = {'grain': GRAIN, 'bones': order, 'joints': [[up, *head] for _, up, head in ex['bones']], 'poses': ps, 'sheet': ex['sheet'], 'full': FULL, 'skin': [0, F.size, 0], 'cards': [0, many, 0]}
+    if lies:
+        extras['head'] = ex['head']                         # to its left, up and ahead, as its rows' columns
     doc = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0, 1], 'extras': extras}], 'nodes': [{'mesh': 0, 'name': 'skin'}, {'mesh': 1, 'name': 'cards'}], 'meshes': meshes, 'accessors': access, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}]}
     head = json.dumps(doc, separators=(',', ':')).encode()
     head += b' ' * (-len(head) % 4)
     blob += b'\0' * (-len(blob) % 4)
-    with open(os.path.join(out, name + '.glb'), 'wb') as f:
+    with open(os.path.join(out, name + ('-lying' if lies else '') + '.glb'), 'wb') as f:
         f.write(struct.pack('<III', 0x46546C67, 2, 28 + len(head) + len(blob)) + struct.pack('<II', len(head), 0x4E4F534A) + head + struct.pack('<II', len(blob), 0x004E4942) + blob)
     print('PACKED', len(blob), 'bytes,', len(one['p']), 'corners,', len(F), 'triangles; light', {k: v.mean().round(2) for k, v in ao.items()}, 'hair mm', (long.max() * 1000).round(1))
 

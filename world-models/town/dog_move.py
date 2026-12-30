@@ -21,11 +21,9 @@ DOGS = {
         'fore': (0.142, 0.098), 'fore-low': (0.090, 0.068), 'fore-paw': (0.027, 0.080),
         'hind': (0.158, -0.172), 'hind-low': (0.096, -0.150), 'hind-paw': (0.058, -0.212),
         'tail': (0.196, -0.200), 'tail2': (0.128, -0.229), 'tail_long': (0.150, 0.085), 'breast': 0.075, 'rump': (0.030, 0.112, -0.204), 'sit': (0.056, -0.128, 7),
-        # the ring at the rump, the root bone, the ribs, the neck's joint and the head's: how far from its middle, how high, how far the back leans out, then how much further than the ring the way turns in, and up
-        'curl': {'out': (0.090, 0.098, 0.102, 0.102, 0.100), 'up': (0.052, 0.056, 0.058, 0.058, 0.052), 'roll': (62, 58, 46, 26, 14), 'turn': (0, 0, 0, 8, 30), 'pitch': (0, 0, 0, -4, -5),
-                 'legs': {'fore': 28, 'fore-low': -92, 'fore-paw': 40, 'hind': -46, 'hind-low': 80, 'hind-paw': -20}, 'under': {'fore.L': -26, 'fore.R': -8, 'hind.L': -16, 'hind.R': -4}, 'chin': 0.010, 'tail_from': 4, 'tail_out': (0.104, 0.126, 0.140), 'tail_up': (0.050, 0.020, 0.008)},
+        'couch': {'low': (0.003, 0.003, -0.006), 'fore': (0.150, 0.010), 'hind': (-0.160, 0.022), 'neck': 24, 'head': 8, 'tail': 42, 'lids': 0},
     },
-    # couch: a dog that lies on its belly. low: how far its breastbone, its loin and its rump are over the ground; fore, hind: where the soles of its feet come, ahead, and how far out; chin: how high it is
+    # couch: how it lies down on its belly, where the body that was made lying (dog_lie.py) takes its place. low: how far its breastbone, its loin and its rump are over the ground; fore, hind: where the soles of its feet come, ahead, and how far out; chin: how high it is
     # laid, and how far the nose points down; tail: to which side it is laid; lids: how far they are shut
     'ruby': {
         'body': (0.158, -0.118), 'chest': (0.162, 0.000), 'neck': (0.156, 0.113), 'head': (0.233, 0.138), 'ear': (0.274, 0.150),
@@ -87,6 +85,15 @@ class Body:
             x = (out[n + '.L'][0] - out[n + '.R'][0]) / 2
             out[n + '.L'][0], out[n + '.R'][0] = x, -x
         return out
+
+    def slab(self, t):
+        """Across the tail, t from its second joint (0) to its tip (1): (its middle there, half its thickness)."""
+        a, b = self.J['tail2'], self.V[self.V[:, 2].argmin()]
+        way = unit(b - a)
+        far = (self.V - a) @ way / np.linalg.norm(b - a)
+        P = self.V[(np.abs(far - t) < 0.12) & (self.V[:, 2] < self.J['tail'][2] + 0.01) & (np.abs(self.V[:, 0]) < 0.022) & (np.linalg.norm(self.V - a - far[:, None] * (b - a), axis=1) < 0.030)]
+        mid = (P.min(axis=0) + P.max(axis=0)) / 2 * [0, 1, 1]
+        return mid, float(np.median(np.linalg.norm((P - mid) - ((P - mid) @ way)[:, None] * way, axis=1)))
 
     def between(self, none, all_, soft=3):
         """A field over the skin, 0 where none, 1 where all_, and as even as it can be from one to the other."""
@@ -366,8 +373,9 @@ def poses(body, drop=0.0):
         goals += [('hind-paw.' + side, a, (a[0] + s * 0.010, 0, own['sit'][1]), (0.3, 1, 0.8)), ('hind-paw.' + side, b, (b[0] + s * 0.016, l * math.sin(lean), own['sit'][1] + l * math.cos(lean)), (0.3, 1, 0.2))]
         free += [(n + '.' + side, 0) for n in ('fore', 'fore-low', 'fore-paw', 'hind', 'hind-low', 'hind-paw')] + [('hind.' + side, 2)]
     sit, lift = solved(body, sit, lift, goals, free, stiff=0.05)
-    end = body.V[body.V[:, 2].argmin()]                             # and the tail along the ground behind
-    goals = [('tail', J['tail2'], (0, 0.012, 0), (0, 1, 0)), ('tail2', end, (0.02, 0.005, 0), (1, 1, 0)), ('tail2', (J['tail2'] + end) / 2, (0.006, 0.007, 0), (1, 1, 0))]
+    end = body.V[body.V[:, 2].argmin()]                                    # and the tail along the ground behind
+    (a, ra), (b, rb), (c, rc) = (body.slab(t) for t in (0.0, 0.45, 0.85))  # on its own thickness, not pressed flat
+    goals = [('tail', a, (0, ra + 0.001, 0), (0, 1, 0)), ('tail2', c, (0.018, rc + 0.001, 0), (1, 1, 0)), ('tail2', b, (0.006, rb + 0.001, 0), (1, 1, 0))]
     sit, _ = solved(body, sit, lift, goals, [('tail', 0), ('tail2', 0), ('tail2', 1)], free_lift=False, stiff=0.02)
     tilt = sit['body'][0] + sit['chest'][0]
     sit.update({'neck': (-16 - tilt, 0, 0), 'head': (14, 0, 0)})
@@ -377,100 +385,9 @@ def poses(body, drop=0.0):
 def sat(body):
     """How much each corner of one that sits stays with its bones: the feet, the head and the breast do; the haunch, the flank and the root of the tail are the skin's own."""
     W, at = body.W, {b: i for i, b in enumerate(ORDER)}
-    firm = sum(W[:, at[b]] for b in ORDER if b.split('~')[0].split('.')[0] in ('head', 'neck', 'ear', 'fore', 'fore-low', 'fore-paw', 'hind-paw', 'tail2', 'chest') and '~' not in b)
+    firm = sum(W[:, at[b]] for b in ORDER if b.split('~')[0].split('.')[0] in ('head', 'neck', 'ear', 'fore', 'fore-low', 'fore-paw', 'hind-paw', 'tail', 'tail2', 'chest') and '~' not in b)
     knee = sum(W[:, at[b + s]] for b in ('hind.', 'hind-low.') for s in 'LR')
     return 0.004 + 1.5 * ease(0.5, 1.0, firm) + 0.06 * knee
-
-
-def bend(pts, n=60):
-    """A soft line through pts, evenly walked: (spots, how far along each is, its way)."""
-    P = np.array(pts, dtype=float)
-    k = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
-    m = np.gradient(P, k, axis=0)
-    out = []
-    for t in np.linspace(0, k[-1], n * 4):
-        i = min(int(np.searchsorted(k, t, side='right')) - 1, len(k) - 2)
-        h = k[i + 1] - k[i]
-        u = (t - k[i]) / h
-        out.append((2 * u**3 - 3 * u**2 + 1) * P[i] + (u**3 - 2 * u**2 + u) * h * m[i] + (3 * u**2 - 2 * u**3) * P[i + 1] + (u**3 - u**2) * h * m[i + 1])
-    out = np.array(out)
-    k = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(out, axis=0), axis=1))])
-    s = np.linspace(0, k[-1], n)
-    C = np.stack([np.interp(s, k, out[:, j]) for j in range(3)], axis=1)
-    return C, s, unit(np.gradient(C, s, axis=0))
-
-
-def curled(body):
-    """One asleep in a ring, on its hip and its elbow, its nose at the root of its tail and the tail round its nose. Its spine is laid along the ring, its left side in."""
-    V, W, J, own = body.V, body.W, body.J, body.own['curl']
-    at = {b: i for i, b in enumerate(ORDER)}
-    part = lambda *roots: sum(W[:, i] for b, i in at.items() if b.split('~')[0].split('.')[0] in roots)      # noqa: E731
-    Q = body.posed({b + '.' + side: (a, 0, own['under'].get(b + '.' + side, 0)) for side in 'LR' for b, a in own['legs'].items()})
-
-    def frames(T, U):
-        T = unit(T)
-        X = unit(np.cross(U, T))
-        return np.stack([X, np.cross(T, X), T], axis=2)
-
-    def look(s, S, A):
-        return np.stack([np.interp(s, S, A[..., j]) for j in range(A.shape[-1])], axis=-1)
-    # as it stands: the middle line from the rump up the neck to the head's joint
-    C0, S, T0 = bend([(0, 0.158, -0.235), (0, 0.158, -0.120), (0, 0.147, -0.020), (0, 0.150, 0.050), J['neck'] + [0, 0.006, 0.004], J['head']])
-    w = ease(S[-1] - 0.110, S[-1], S)[:, None]             # the head looks ahead, whatever way the neck goes up to it
-    F0 = frames(T0 * (1 - w) + np.array([0, -0.10, 1.0]) * w, np.array([0, 1.0, 0]))
-    # where each corner is on it: what is the head's or an ear's at its end, what is a leg's where the leg goes in
-    near = np.linalg.norm(V[:, None] - C0[None], axis=2).argmin(axis=1)
-    s = S[near]
-    top = S[-1]
-    trunk = ease(0.0, 0.9, part('chest', 'body', 'tail', 'tail2', 'neck'))
-    head = part('head', 'ear', 'lids')
-    s = s * (1 - head) + top * head
-    of = lambda p: S[np.linalg.norm(C0 - p, axis=1).argmin()]      # noqa: E731
-    for limb, root in ((part('fore', 'fore-low', 'fore-paw'), of(np.array([0, 0.15, J['fore.L'][2]- 0.010]))), (part('hind', 'hind-low', 'hind-paw'), of(np.array([0, 0.158, J['hind.L'][2] + 0.010])))):
-        s = s * (1 - limb) + root * limb
-    for _ in range(12):
-        s = 0.5 * s + 0.5 * mean_of(s[:, None], body.E, len(V))[:, 0]
-    s = np.where(head > 0.9, top, s)
-    # the ring: a, degrees round it, is nought where the root bone is, and the root bone stays where it stood
-    knots = np.array([S[0], of(np.array([0, 0.158, -0.120])), of(np.array([0, 0.150, 0.050])), of(J['neck']), top])
-    row = lambda k: np.interp(S, knots, own[k])      # noqa: E731
-    soft_ = lambda v: np.convolve(np.pad(v, 6, mode='edge'), np.ones(13) / 13, mode='valid')      # noqa: E731
-    out, up, roll, turn, pitch = (soft_(row(k)) for k in ('out', 'up', 'roll', 'turn', 'pitch'))
-    a = np.concatenate([[0], np.cumsum(np.diff(S) / ((out[1:] + out[:-1]) / 2))])
-    a = np.degrees(a) - np.degrees(np.interp(knots[1], S, a))
-    rad = np.radians
-    mid = np.array([np.interp(knots[1], S, out), 0, J['body'][2]])
-
-    def ring(a, out, up):
-        return mid + np.stack([-out * np.cos(rad(a)), up, out * np.sin(rad(a))], axis=-1)
-
-    def turned(a, turn, pitch, roll):
-        h = rad(a + turn)
-        T = np.stack([np.sin(h) * np.cos(rad(pitch)), np.sin(rad(pitch)), np.cos(h) * np.cos(rad(pitch))], axis=-1)
-        O = np.stack([-np.cos(h), 0 * h, np.sin(h)], axis=-1)
-        return frames(T, np.cos(rad(roll))[..., None] * np.array([0, 1.0, 0]) + np.sin(rad(roll))[..., None] * O)
-    C1, F1 = ring(a, out, up), turned(a, turn, pitch, roll)
-
-    def laid(Q, s, S, C0, F0, C1, F1):
-        q = np.einsum('nji,nj->ni', look(s, S, F0.reshape(-1, 9)).reshape(-1, 3, 3), Q - look(s, S, C0))
-        return np.einsum('nij,nj->ni', look(s, S, F1.reshape(-1, 9)).reshape(-1, 3, 3), q) + look(s, S, C1)
-    P = laid(Q, s, S, C0, F0, C1, F1)
-    chin = W[:, at['head']] > 0.97
-    P[:, 1] += head * (own['chin'] - P[chin, 1].min())                    # the chin on the ground; the ears lie as they fall
-    # the tail has a line of its own, on round the ring the other way
-    tip = V[V[:, 2].argmin()]
-    c0, z, t0 = bend([J['tail'], (0, 0.166, -0.222), (0, J['tail2'][1], J['tail2'][2]), (0, 0.085, -0.240), tip], 40)
-    f0 = frames(t0, np.array([0, 0.3, -1.0]))
-    n = np.linalg.norm(V[:, None] - c0[None], axis=2).argmin(axis=1)
-    go = z / z[-1]
-    r = np.interp(go, [0, 0.3, 1], own['tail_out'])
-    b = a[0] + own['tail_from'] - np.degrees(np.concatenate([[0], np.cumsum(np.diff(z) / ((r[1:] + r[:-1]) / 2))]))
-    c1 = ring(b, r, np.interp(go, [0, 0.35, 1], own['tail_up']))
-    f1 = frames(np.gradient(c1, z, axis=0), np.array([0, 1.0, 0]))
-    t = ease(0.35, 0.95, part('tail', 'tail2'))[:, None]
-    P = P * (1 - t) + laid(V, z[n], z, c0, f0, c1, f1) * t
-    hold = 0.006 + 1.5 * ease(0.6, 0.98, part('head', 'lids')) + 0.10 * ease(0.5, 1, part('hind-paw', 'fore-paw')) + 0.35 * t[:, 0] + 0.02 * trunk
-    return P, hold, mid
 
 
 def couched(body):
@@ -518,34 +435,6 @@ def rigid(A, B):
     U, _, Vt = np.linalg.svd((A - a).T @ (B - b))
     R = Vt.T @ np.diag([1, 1, np.sign(np.linalg.det(Vt.T @ U.T))]) @ U.T
     return R, b - R @ a
-
-
-def lying(body, X):
-    """The bones of one that lies as X: its head to the hair where X has it, for its eyes go with that bone; the rest near, so that the way there is short."""
-    W, V, J = body.W, body.V, body.J
-    at = {b: i for i, b in enumerate(ORDER)}
-
-    def spot(bone, p, much, least=0.6):
-        m = W[:, at[bone]] > least
-        R, t = rigid(V[m], X[m])
-        return (bone, p, R @ p + t, (much,) * 3)
-    h = J['head']
-    goals = [spot('head', h + np.array(o), 3, 0.98) for o in ((0, 0, 0.12), (0.04, 0.03, 0), (-0.04, 0.03, 0), (0, -0.03, 0.03))]
-    goals += [spot('chest', J['chest'] + np.array(o), 0.12) for o in ((0, 0, 0.06), (0.04, -0.03, 0.03), (-0.04, -0.03, 0.03))]
-    goals += [spot('body', J['body'] + np.array(o), 0.12) for o in ((0, 0, -0.06), (0.03, 0, -0.03), (-0.03, 0, -0.03))]
-    pose = {'body': (0, 0, -40), 'chest': (0, 60, 0), 'neck': (20, 40, 0), 'head': (-20, 40, 0), 'tail': (30, 0, 0), 'tail2': (10, 0, 0)}
-    pose.update({b + '.' + side: (a, 0, 0) for side in 'LR' for b, a in body.own['curl']['legs'].items()})
-    pose, lift = solved(body, pose, -0.10, goals, [(b, k) for b in ('body', 'chest', 'neck', 'head') for k in range(3)], stiff=0.02)
-    free = [('tail', 0), ('tail', 1), ('tail2', 0), ('tail2', 1)] + [(n + '.' + s, k) for s in 'LR' for n, ks in (('fore', (0, 2)), ('fore-low', (0,)), ('fore-paw', (0,)), ('hind', (0, 2)), ('hind-low', (0,)), ('hind-paw', (0,)), ('ear', (0, 2))) for k in ks]
-    goals = []
-    for n in ('tail', 'tail2'):
-        goals.append(spot(n, J[n] + [0, -0.05, -0.01], 0.5, 0.5))
-    for s in 'LR':
-        for n, o in (('fore-low', (0, -0.03, 0)), ('fore-paw', (0, -0.02, 0.02)), ('hind-low', (0, -0.02, -0.02)), ('hind-paw', (0, -0.04, 0.02)), ('ear', (0, -0.05, 0))):
-            goals.append(spot(n + '.' + s, J[n + '.' + s] + np.array(o), 0.4, 0.5))
-    pose, lift = solved(body, pose, lift, goals, free, free_lift=False, stiff=0.05)
-    pose['lids'] = (96, 0, 0)
-    return pose, lift
 
 
 def shape(body, X, pose, lift, V=None, W=None, T=None):
@@ -620,16 +509,10 @@ def grounded(body, sit, lie):
         off['sits, forepaw ' + side] = sit[on('fore-paw.' + side)][:, 1].min()
         off['sits, hind foot ' + side] = sit[on('hind-paw.' + side)][:, 1].min()
         off['sits, rump ' + side] = sit[(x * s > 0.012) & (z < -0.15) & (y > body.J['hind-low.L'][1] - 0.016) & (W[:, at['tail']] < 0.3)][:, 1].min()
-    if lie is not None:
-        if 'couch' in body.own:
-            off.update({'lies, ' + n: lie[m][:, 1].min() for n, m in bearing(body)[1].items()})
-            off.update({'lies, paw ' + side: lie[on('fore-paw.' + side)][:, 1].min() for side in 'LR'}, **{'lies, breastbone': lie[(np.abs(x) < 0.02) & (z > 0.02) & (z < 0.09)][:, 1].min()})
-        else:
-            off['lies, elbow'] = lie[(x < 0) & on('chest', 'fore.R')][:, 1].min()
-            off['lies, ribs'] = lie[on('chest~50')][:, 1].min()
-            off['lies, haunch'] = lie[(x < 0) & (z < -0.12) & (y > 0.08)][:, 1].min()
+    off.update({'lies, ' + n: lie[m][:, 1].min() for n, m in bearing(body)[1].items()})
+    off.update({'lies, paw ' + side: lie[on('fore-paw.' + side)][:, 1].min() for side in 'LR'}, **{'lies, breastbone': lie[(np.abs(x) < 0.02) & (z > 0.02) & (z < 0.09)][:, 1].min()})
     off = {n: v * 1000 for n, v in off.items()}
-    low = {'sits, lowest': sit[:, 1].min() * 1000, **({} if lie is None else {'lies, lowest': lie[:, 1].min() * 1000})}
+    low = {'sits, lowest': sit[:, 1].min() * 1000, 'lies, lowest': lie[:, 1].min() * 1000}
     print('GROUND', body.name, {n: round(float(v), 1) for n, v in {**off, **low}.items()})
     bad = [n for n, v in off.items() if v > (3.0 if n.startswith('lies') else 4.0)] + [n for n, v in low.items() if v < -3.0]
     if bad:
@@ -660,22 +543,14 @@ def main(name, where):
     sits, lies = bearing(body)
     out['sit0'], out['sit'] = sat0, seat if max(seat[m, 1].min() for m in sits.values()) < 0.003 else set_down(body, seat, sat(body), sits, sat0)
     print('MENDED sit, moved %.1f mm at the most, %.2f litres (standing %.2f)' % (np.linalg.norm(out['sit'] - out['sit0'], axis=1).max() * 1000, volume(out['sit'], body.T) * 1000, volume(body.V, body.T) * 1000))
-    if 'couch' in body.own:
-        out['lie0'], hold, P['lie'], down['lie'] = couched(body)
-        out['lie'] = set_down(body, mended(body, out['lie0'], hold), hold, lies, out['lie0'])
-        print('MENDED lie, %.2f litres, lowest %.1f mm' % (volume(out['lie'], body.T) * 1000, out['lie'][:, 1].min() * 1000))
-    if 'curl' in body.own:
-        out['lie0'], hold, mid = curled(body)
-        out['lie'] = mended(body, out['lie0'], hold)
-        print('MENDED lie, %.2f litres, lowest %.1f mm' % (volume(out['lie'], body.T) * 1000, out['lie'][:, 1].min() * 1000))
+    out['lie0'], hold, P['lie'], down['lie'] = couched(body)
+    out['lie'] = set_down(body, mended(body, out['lie0'], hold), hold, lies, out['lie0'])
+    print('MENDED lie, %.2f litres, lowest %.1f mm' % (volume(out['lie'], body.T) * 1000, out['lie'][:, 1].min() * 1000))
     low = {k: float(min(v[:, 1].min() for n, v in out.items() if n[:-1] == k)) for k in ('walk', 'trot', 'run')}
     rise = max(0.0, -low['walk'])                                   # it goes that much higher on its legs, or its paws went into the ground
     print('GAIT', gait, 'lowest mm', {k: round(v * 1000, 1) for k, v in low.items()})
     held = {'sit': (P['sit'], down['sit'], out['sit'])}
-    if 'lie' in out:
-        if 'curl' in body.own:
-            P['lie'], down['lie'] = lying(body, out['lie'])
-        held['lie'] = (P['lie'], down['lie'], out['lie'])
+    held['lie'] = (P['lie'], down['lie'], out['lie'])
     d, offsets = body.d, {}
     strap, st = d['strap'], d['strap_t']
     who = body.T[carried(body, strap, body.V)[1]]
@@ -689,9 +564,9 @@ def main(name, where):
     for k in held:
         for t in (0.35, 0.7):
             out['%s-%02d' % (k, t * 100)] = body.posed(mix(P['stand'], P[k], t), down[k] * t, body.V + offsets[k][0][0] * t)
-    grounded(body, out['sit'], out.get('lie'))
+    grounded(body, out['sit'], out['lie'])
     # where it lies, for its shade: the middle and half the width and length; how fast its legs go round, radians a metre: as far as a paw on the ground is carried back
-    lo, hi = (out['lie'] if 'lie' in out else out['stand'])[:, [0, 2]].min(axis=0), (out['lie'] if 'lie' in out else out['stand'])[:, [0, 2]].max(axis=0)
+    lo, hi = out['lie'][:, [0, 2]].min(axis=0), out['lie'][:, [0, 2]].max(axis=0)
     bed = [round(float(v), 4) for v in (*(lo + hi) / 2, *(hi - lo) / 2)]
     leg = body.J['fore.L'][1]
     pace = round(math.pi / (2 * leg * math.sin(FOLD)) / (1 - 0.55 * 0.375), 2)

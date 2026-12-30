@@ -1205,7 +1205,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   // A dachshund lies in a body of its own (dachshunds.py): of the two what is not wanted goes to a point, and takes no more drawing than its corners.
   const laid = bones.findIndex(([name]) => name === 'laid');
   const upright = laid < 0 || !poses ? [] : bones.flatMap(([name], i) => (/^(neck|head|head~50|ear\.[LR]|lids|laid)$/.test(name) ? [] : [i]));
-  const nap = { flat: false, breath: 0, sit: 0, lie: 0 };              // sit, lie: how far into each, for a skin with a shape of its own there (fur.js)
+  // sit, lie: how far into each, for a skin with a shape of its own there; pitch, yaw, roll: how its head is turned from there; ears, wag, lids: what those do (fur.js)
+  const nap = { flat: false, breath: 0, sit: 0, lie: 0, pitch: 0, yaw: 0, roll: 0, ears: 0, wag: 0, lids: 0 };
   function settle() {
     for (const { o, of, share } of halves) o.quaternion.identity().slerp(of.quaternion, share);
     root.updateMatrixWorld(true);
@@ -1361,7 +1362,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     mesh.position.set(at.x, height(at.x, at.z) + (moving ? Math.abs(Math.sin(step)) * (small ? 0.012 + 0.05 * bound : 0.03) * (1 + fast) : 0), at.z);
     mesh.rotation.y = at.yaw;
     regard(at.look ? eye : null, at.yaw, headY, dt, 9);
-    nap.flat = !kin.whole && down.lie > (kin.swap ?? 0.9);
+    nap.flat = (!kin.whole || !!kin.lies) && down.lie > (kin.swap ?? 0.9);
     const low = nap.flat ? 1 : down.lie;                               // in the body that lies nothing has moved yet, or its neck stood open under a head on its way up
     [nap.sit, nap.lie] = [down.sit * (1 - low), low];
     raise((kin.down?.sit ?? 0) * (kin.whole ? nap.sit : down.sit * (nap.flat ? 0 : 1)) + (kin.down?.lie ?? 0) * low + (kin.gait?.rise ?? 0) * Math.min(1, fast / 0.3));
@@ -1400,6 +1401,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     ears.swing += ears.speed * Math.min(dt, 0.04);
     turn('ear.L', p('ear.L'), -look.pitch * 0.4, 0, clamp(ears.swing, -0.3, 1.1) * 0.8);
     turn('ear.R', p('ear.R'), -look.pitch * 0.4, 0, -clamp(ears.swing, -0.3, 1.1) * 0.8);
+    if (kin.lies) Object.assign(nap, { pitch: awake * look.pitch * 0.9, yaw: awake * look.yaw * 0.9, roll: awake * (0.05 * Math.sin(s * 0.5) + tilt), ears: clamp(ears.swing, -0.1, 0.3) * 0.8 + 0.12 * smooth(clamp(Math.sin(s * 0.9) * Math.sin(s * 0.23) * 6 - 4.6, 0, 1)), wag: wag * Math.sin(s * (at.look ? 11 : 2.2)), lids: ((p('lids')[0] + (96 - p('lids')[0]) * wink) * Math.PI) / 180 });
     const beat = fast * 0.42 * Math.sin(step * 1.2) + 0.035 * Math.sin(s * 1.4);
     turn('wing.L', p('wing.L'), 0, 0, beat);
     turn('wing.R', p('wing.R'), 0, 0, -beat);
@@ -1608,8 +1610,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
     });
   }
-  // The joints and the poses of a body that is drawn by somebody else (fur.js): own { joints, poses }, in the order of these bones; whole: it stands and lies in the one skin.
-  function adopt(own) {
+  // The joints and the poses of a body that is drawn by somebody else (fur.js): own { joints, poses }, in the order of these bones; lying { bed, lids }: it lies in another, which
+  // takes over when the first is all but down.
+  function adopt(own, lying) {
     own.joints.forEach(([parent, ...head], i) => {
       const from = parent < 0 ? [0, 0, 0] : own.joints[parent].slice(1);
       const { o, back } = joints[i];
@@ -1618,7 +1621,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       rest.get(bones[i][0]).y = o.position.y;
       bones[i] = [bones[i][0], parent, head];
     });
-    Object.assign(kin, own.poses, { whole: true });
+    Object.assign(kin, own.poses, { whole: true }, lying && { lies: true, swap: 0.93, bed: lying.bed, lie: { ...own.poses.lie, lids: [lying.lids, 0, 0] } });
     bends = bent();
     headY = bones.find(([name]) => name === 'head')[2][1];
     box.h = top = kin.top;

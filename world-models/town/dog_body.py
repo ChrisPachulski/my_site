@@ -29,12 +29,16 @@ def ease(a, b, x):
 
 # All is worked out at Poppy's size, and grown to the dog's own at the end.
 SIZE = 5.0
+LEG = 0.052                                                 # metres over the ground where a leg is cut off for the sheet
+HEAD, EARS = 2.0, 1.3                                       # how much closer the sheet's texels lie on the head, and inside the ears, than on the body
 
 
 # What a dog's own source needs told, in metres at that size. strap: whether a face's colour (0 to 1) is the collar's. eye: half the opening's width and height.
 DOGS = {
-    'poppy': {'strap': lambda c: (c[:, 2] > c[:, 0] * 1.02) & (c[:, 2] > 0.22), 'eye': (0.0082, 0.0066, 0.0102), 'strap_wide': 0.0088, 'litres': 5.0},
+    'poppy': {'strap': lambda c: (c[:, 2] > c[:, 0] * 1.02) & (c[:, 2] > 0.22), 'eye': (0.0082, 0.0066, 0.0102), 'strap_wide': 0.0088, 'litres': 5.0,
+              'flaps': (0.027, -0.112, -0.078, -0.020)},
     # eye_at: where one is from the nose's tip, for whom no dark spot tells it. belly: a lump to take off: how far either side, from and to along the body, and up to what height
+    # flaps: two folds on the throat that are the tool's: how far either side, from and to behind the nose's tip, and from what depth under it down
     'ruby': {'strap': lambda c: (c[:, 0] > c[:, 1] * 1.7) & (c[:, 2] > c[:, 1] * 0.95) & (c[:, 0] > 0.22), 'eye': (0.0082, 0.0066, 0.0102), 'eye_at': (0.0248, 0.0311, -0.0596),
              'strap_wide': 0.0110, 'litres': 6.8, 'under_wide': 0.0175, 'dim': 0.80, 'belly': (0.020, -0.128, -0.030, 0.112)},
     'moose': {'strap': lambda c: (c[:, 2] > c[:, 0] * 1.15) & (c[:, 1] > c[:, 0] * 1.05), 'eye': (0.0080, 0.0062, 0.0100), 'eye_at': (0.0246, 0.0314, -0.0602),
@@ -388,13 +392,81 @@ def way(V, E, cost, a, b):
     raise ValueError('no way')
 
 
+def eared(V, T, F, bvh, box, s, out=np.array([1.0, 0, 0])):
+    """The ears: what is thin and hangs off the head, in the box, on side s; out: to the left of the head. Gives (0 for the rest, 1 for the side toward the head, 2 for the other), what is an ear, and the edges' faces."""
+    m = V[T].mean(axis=1)
+    thin = np.zeros(len(T), dtype=bool)
+    for i in np.nonzero(box)[0]:
+        hit = bvh.ray_cast(Vector(m[i] - F[i] * 0.0008), Vector(-F[i]), 0.020)
+        thin[i] = hit[0] is not None and F[hit[2]] @ F[i] < -0.2
+    by = {}
+    for i, t in enumerate(T.tolist()):
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            by.setdefault((min(a, b), max(a, b)), []).append(i)
+    pairs = np.array([v for v in by.values() if len(v) == 2])
+
+    def settled(on, times):
+        for _ in range(times):
+            k = np.zeros(len(T))
+            np.add.at(k, pairs[:, 0], on[pairs[:, 1]]); np.add.at(k, pairs[:, 1], on[pairs[:, 0]])
+            on = np.where(k >= 2, True, np.where(k <= 1, False, on)) & box
+        return on
+    thin = settled(thin, 6)
+    link = {}
+    for a, b in pairs.tolist():
+        link.setdefault(a, []).append(b); link.setdefault(b, []).append(a)
+
+    def patches(on):
+        left, out = set(np.nonzero(on)[0].tolist()), []
+        while left:
+            st = [left.pop()]
+            got = list(st)
+            while st:
+                for j in link.get(st.pop(), []):
+                    if j in left:
+                        left.discard(j); st.append(j); got.append(j)
+            out.append(got)
+        return sorted(out, key=len)
+
+    def whole(on, few):
+        """The largest patch of it, with no small holes."""
+        out = np.zeros(len(T), dtype=bool)
+        got = patches(on)
+        if got:
+            out[got[-1]] = True
+        for p in patches(~out):
+            if len(p) < few:
+                out[p] = True
+        return out
+    kind = np.zeros(len(T), dtype=int)                      # 0 the rest, 1 inside an ear, 2 the other side of it
+    for side in (-1, 1):
+        ear = whole(thin & (s == side), 60)
+        at_ = m[ear].mean(axis=0)
+        flat = np.linalg.svd(m[ear] - at_, full_matrices=False)[2][2]
+        flat = flat * np.sign(flat @ out) * -side           # toward the head
+        face = F @ flat
+        for _ in range(3):                                  # which way it looks, as a whole and not triangle by triangle
+            k = np.zeros(len(T)); c_ = np.zeros(len(T))
+            np.add.at(k, pairs[:, 0], face[pairs[:, 1]]); np.add.at(k, pairs[:, 1], face[pairs[:, 0]]); np.add.at(c_, pairs.ravel(), 1)
+            face = 0.5 * face + 0.5 * k / np.maximum(c_, 1)
+        inner = whole(ear & (face > 0.05), 40) & ear
+        outer = whole(ear & ~inner, 40) & ear & ~inner
+        kind[inner], kind[outer] = 1, 2
+        for p in patches(ear & (kind == 0)):                # what is left over goes to what it touches most
+            to = [kind[j] for i in p for j in link.get(i, []) if j not in p]
+            kind[p] = np.bincount(to, minlength=3).argmax() if to else 0
+        print('EAR', side, 'inside', int(((kind == 1) & (s == side)).sum()), 'outside', int(((kind == 2) & (s == side)).sum()))
+    return kind, thin | (kind > 0), by
+
+
 def hide(V, T, N, F, marks):
-    """The edges the skin is cut along: the throat, the belly and under the tail; up the inside of each leg to it; round the inside of each ear."""
+    """The edges the skin is cut along: the throat, the belly and under the tail; up the inside of each leg to it, and round each leg; each ear at its root and along its rim."""
     E = edges(T)
     d = np.linalg.norm(V[E[:, 0]] - V[E[:, 1]], axis=1)
     mid, n = V[E].mean(axis=1), unit(N[E].mean(axis=1))
     at = lambda p: int(np.linalg.norm(V - p, axis=1).argmin())      # noqa: E731
     cut = set()
+    bvh = tree(V, T)
 
     def add(path):
         for i, j in zip(path, path[1:]):
@@ -418,75 +490,20 @@ def hide(V, T, N, F, marks):
         s = np.sign(p[0])
         inner = d * (1 + 9 * np.maximum(0, n[:, 0] * s + 0.55) ** 2 * 4)
         add(way(V, E, inner, at(p), spine))
-    # the ears: what is thin and hangs off the head. The side toward the head is a piece of its own; the other stays on the skull by its root
-    bvh = tree(V, T)
-    m = V[T].mean(axis=1)
-    box = marks['ears'](m)
-    thin = np.zeros(len(T), dtype=bool)
-    for i in np.nonzero(box)[0]:
-        hit = bvh.ray_cast(Vector(m[i] - F[i] * 0.0008), Vector(-F[i]), 0.020)
-        thin[i] = hit[0] is not None and F[hit[2]] @ F[i] < -0.2
-    s = np.sign(m[:, 0])
-    by = {}
-    for i, t in enumerate(T.tolist()):
-        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
-            by.setdefault((min(a, b), max(a, b)), []).append(i)
-    pairs = np.array([v for v in by.values() if len(v) == 2])
-
-    def settled(on, times):
-        for _ in range(times):
-            k = np.zeros(len(T))
-            np.add.at(k, pairs[:, 0], on[pairs[:, 1]]); np.add.at(k, pairs[:, 1], on[pairs[:, 0]])
-            on = np.where(k >= 2, True, np.where(k <= 1, False, on)) & box
-        return on
-    thin = settled(thin, 6)
-    inner = np.zeros(len(T), dtype=bool)
-    for side in (-1, 1):
-        ear = thin & (s == side)
-        q = m[ear] - m[ear].mean(axis=0)
-        flat = np.linalg.svd(q, full_matrices=False)[2][2]
-        flat = flat * np.sign(flat[0]) * -side              # toward the head
-        far = (m - m[ear].mean(axis=0)) @ flat
-        lie = m - far[:, None] * flat
-        back = np.nonzero(ear & (F @ flat < -0.1))[0]
-        for i in np.nonzero(box & (s == side) & (F @ flat > 0))[0]:
-            j = back[np.linalg.norm(lie[back] - lie[i], axis=1).argmin()]
-            inner[i] = np.linalg.norm(lie[j] - lie[i]) < 0.005 and 0 < far[i] - far[j] < 0.026
-    inner = settled(inner, 8)
-    left, keep = set(np.nonzero(inner)[0].tolist()), np.zeros(len(T), dtype=bool)      # the largest patch a side
-    link = {}
-    for a, b in pairs.tolist():
-        link.setdefault(a, []).append(b); link.setdefault(b, []).append(a)
-    patches = []
-    while left:
-        st = [left.pop()]
-        got = list(st)
-        while st:
-            for j in link.get(st.pop(), []):
-                if j in left:
-                    left.discard(j); st.append(j); got.append(j)
-        patches.append(got)
-    for side in (-1, 1):
-        own = [p for p in patches if s[p[0]] == side]
-        if own:
-            keep[max(own, key=len)] = True
-    left = set(np.nonzero(~keep)[0].tolist())               # and no holes in it
-    while left:
-        st = [left.pop()]
-        got = list(st)
-        while st:
-            for j in link.get(st.pop(), []):
-                if j in left:
-                    left.discard(j); st.append(j); got.append(j)
-        if len(got) < 60:
-            keep[got] = True
+    for p in marks['legs']:                                 # and round each leg, so that the sheet can be filled
+        level = d * (1 + (np.abs(mid[:, 1] - p[1]) / 0.005) ** 1.5)
+        hits = [bvh.ray_cast(Vector(p), Vector(w), 0.06)[0] for w in ((1, 0, 0), (0, 0, 1), (-1, 0, 0), (0, 0, -1))]
+        ring_ = [at(np.array(h)) for h in hits]
+        for a, b in zip(ring_, ring_[1:] + ring_[:1]):
+            add(way(V, E, level, a, [b]))
+    kind, thin, by = eared(V, T, F, bvh, marks['ears'](V[T].mean(axis=1)), np.sign(V[T].mean(axis=1)[:, 0]))
     for e, v in by.items():
-        if len(v) == 2 and keep[v[0]] != keep[v[1]]:
+        if len(v) == 2 and kind[v[0]] != kind[v[1]]:
             cut.add(e)
-    near = {j for e, v in by.items() if len(v) == 2 and keep[v[0]] != keep[v[1]] for j in e}
+    near = {j for e, v in by.items() if len(v) == 2 and kind[v[0]] != kind[v[1]] for j in e}
     for side, a in ((1, ring[1]), (-1, ring[3])):           # and from under each ear down to the strap, so the head can open
         add(way(V, E, d, a, [j for j in near if V[j, 0] * side > 0]))
-    return cut, keep, thin | keep
+    return cut, kind == 1, thin
 
 
 def unwrapped(V, T, cut):
@@ -629,44 +646,82 @@ def overlap(uv, n=700):
     return float((hits > 1).sum() / max((hits > 0).sum(), 1))
 
 
-def packed(V, T, uv, sheet=1024, pad=10):
-    """Every piece at its true size, turned to lie low, in rows. Gives (uv, metres the sheet is wide, the piece of each triangle)."""
+def grown(m, r):
+    """A mask, r cells wider all round."""
+    out = m.copy()
+    y, x = np.mgrid[-r:r + 1, -r:r + 1]
+    ok = x * x + y * y <= (r + 0.3) ** 2
+    h, w = m.shape
+    for dy, dx in zip(y[ok].tolist(), x[ok].tolist()):
+        out[max(dy, 0):h + min(dy, 0), max(dx, 0):w + min(dx, 0)] |= m[max(-dy, 0):h + min(-dy, 0), max(-dx, 0):w + min(-dx, 0)]
+    return out
+
+
+SPOTS = np.array([(i / 12, j / 12, 1 - (i + j) / 12) for i in range(13) for j in range(13 - i)])
+
+
+def nested(shapes, k, sheet, pad, cells=256, turns=24):
+    """Each shape (triangles, in metres of its own) laid by its real outline as low as it goes, k sheets to a metre. Gives [(turn, shift)], or None where they do not go in."""
+    r = max(1, math.ceil(pad / 2 / (sheet / cells)))
+    full, f, out = np.zeros((cells, cells)), 2 * cells, []
+    for q in shapes:
+        best = None
+        there = np.fft.rfft2(full, (f, f))
+        for a in range(turns):
+            c, s = math.cos(a * 2 * math.pi / turns), math.sin(a * 2 * math.pi / turns)
+            R = np.array([[c, -s], [s, c]])
+            p = q @ R * k * cells
+            lo = p.reshape(-1, 2).min(axis=0)
+            at = (SPOTS @ (p - lo)).reshape(-1, 2).astype(int)
+            w, h = at.max(axis=0) + 1 + 2 * r
+            if w > cells or h > cells:
+                continue
+            m = np.zeros((h, w), dtype=bool)
+            m[at[:, 1] + r, at[:, 0] + r] = True
+            m = grown(m, r)
+            hit = np.fft.irfft2(there * np.conj(np.fft.rfft2(m.astype(float), (f, f))), (f, f))[:cells - h + 1, :cells - w + 1]
+            free = np.argwhere(hit < 0.5)
+            if len(free):
+                mark = (free[:, 0] + h) * cells + free[:, 1]
+                i = mark.argmin()
+                if best is None or mark[i] < best[0]:
+                    best = (mark[i], free[i], m, R, lo)
+        if best is None:
+            return None
+        _, (y, x), m, R, lo = best
+        full[y:y + m.shape[0], x:x + m.shape[1]] += m
+        out.append((R, (np.array([x, y]) + r - lo) / cells))
+    return out
+
+
+def packed(V, T, uv, dense, sheet=1024, pad=10, orders=30):
+    """Every piece laid by its outline, dense(its triangles) times as large as the plainest. Gives (uv, metres the sheet is wide where dense is 1, the piece of each triangle)."""
     of = pieces(T, uv)
     real = np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1)
     a, b = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
     drawn = np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])
-    boxes, uv = [], uv.copy()
-    for i in range(of.max() + 1):
-        m = of == i
-        q = uv[m] * math.sqrt(real[m].sum() / drawn[m].sum())
-        f = q.reshape(-1, 2)
-        best = min(range(0, 180, 3), key=lambda g: np.ptp(f @ [math.cos(math.radians(g)), math.sin(math.radians(g))]) * np.ptp(f @ [-math.sin(math.radians(g)), math.cos(math.radians(g))]))
-        c, s = math.cos(math.radians(best)), math.sin(math.radians(best))
-        q = q @ np.array([[c, -s], [s, c]])
-        if np.ptp(q[..., 1]) > np.ptp(q[..., 0]):
-            q = q[..., ::-1] * [1, -1]
-        q = q - q.reshape(-1, 2).min(axis=0)
-        boxes.append((m, q, *q.reshape(-1, 2).max(axis=0)))
-    boxes.sort(key=lambda b_: -b_[3])
-
-    def rows(k, put=False):
-        p = pad / sheet
-        x, y, tall = p, p, 0.0
-        for m, q, w, h in boxes:
-            if x + w * k + p > 1:
-                x, y, tall = p, y + tall + p, 0.0
-            if x + w * k + p > 1 or y + h * k + p > 1:
-                return False
-            if put:
-                uv[m] = q * k + [x, y]
-            x, tall = x + w * k + p, max(tall, h * k)
-        return True
-    lo, hi = 0.05, 20.0
-    for _ in range(40):
-        mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if rows(mid) else (lo, mid)
-    rows(lo, True)
-    return uv, 1 / lo, of
+    masks = [of == i for i in range(of.max() + 1)]
+    shapes = [uv[m] * math.sqrt(real[m].sum() / drawn[m].sum()) * dense(m) for m in masks]
+    spare = np.array([[[0, 0], [1, 0], [1, 1]], [[0, 0], [1, 1], [0, 1]]]) * 48 / sheet      # a square for the strap's leather (dog_pack.py)
+    size = [np.prod(np.ptp(q.reshape(-1, 2), axis=0)) for q in shapes]
+    luck, best = np.random.default_rng(4), (0.0, None, None)
+    for turn in range(orders):
+        order = sorted(range(len(shapes)), key=lambda i: -size[i] * (luck.uniform(0.35, 1.6) if turn else 1.0))
+        lay = lambda k: nested([shapes[i] for i in order] + [spare / k], k, sheet, pad)      # noqa: E731, B023
+        lo, hi = best[0] * 1.004 or 0.3, 3.0
+        got = lay(lo)
+        if got is None:
+            continue
+        while hi / lo > 1.004:
+            mid = min((lo + hi) / 2, lo * 1.25)
+            it = lay(mid)
+            lo, hi, got = (mid, hi, it) if it else (lo, mid, got)
+        best = (lo, order, got)
+    k, order, got = best
+    uv = uv.copy()
+    for i, (R, by) in zip(order, got):
+        uv[masks[i]] = shapes[i] @ R * k + by
+    return uv, 1 / k, of
 
 
 def strapped(V, T, ring_at, ring_n, wide, thick=0.0016, n=40):
@@ -792,18 +847,24 @@ def main(name, source, litres, out):
     under = (np.abs(q) < own.get('under_wide', own['strap_wide'] * 0.95)) & (r < 0.075)
     V = filled(V, E, under)
     V = smooth(V, E, np.where(under, 1.0, 0.0), 4)
-    # lumps that are the tool's: where the strap pushed the skin up at the withers, two flaps under the jaw, the painted eyes' balls
-    N = normals(V, T)[0]
-    x, y, z = V.T
-    q = (V - c) @ n
-    flaps = (np.abs(x) < 0.034) & (z > c[2] + 0.028) & (z < nose[2] - 0.050) & (y > c[1] - 0.020) & (y < nose[1] - 0.012) & ((N[:, 1] < 0.35) | (N[:, 2] > 0.3))
-    flank = (np.abs(x) > 0.020) & (z < -0.045) & (z > -0.165) & (y > 0.095) & (y < 0.165)
-    withers = (np.abs(x) < 0.040) & (q < 0) & (np.linalg.norm(V[:, 1:] - V[np.where((np.abs(x) < 0.01) & (N[:, 1] > 0.5) & (q < -0.006) & (z < c[2]), z, -9).argmax()][1:], axis=1) < 0.026) & (N[:, 1] > 0.1)
-    for lump, times in ((flaps, 60), (withers, 40), (flank, 14)):
-        V = V + (mean_smooth(V, E, times) - V) * soft(lump, E, 4)[:, None]
+    # lumps that are the tool's: two flaps on the throat, the painted eyes' balls, where the strap pushed the skin up at the withers
+    if 'flaps' in own:
+        half, back, front, under_ = own['flaps']
+        at_ = V - nose
+        lump = (np.abs(V[:, 0]) < half) & (at_[:, 2] > back) & (at_[:, 2] < front) & (at_[:, 1] < under_) & ((V - c) @ n > 0.010)
+        V = filled(V, E, lump)
+        print('FLAPS', int(lump.sum()), 'corners')
     for s in (-1, 1):
         V = filled(V, E, np.linalg.norm(V - at * [s, 1, 1], axis=1) < 0.0085)
         V = V + (mean_smooth(V, E, 5) - V) * soft(np.linalg.norm(V - at * [s, 1, 1], axis=1) < 0.013, E, 2)[:, None]
+    shape = V.copy()                                                # from here on the head stays where it is: that is the dog's likeness
+    N = normals(V, T)[0]
+    x, y, z = V.T
+    q = (V - c) @ n
+    flank = (np.abs(x) > 0.020) & (z < -0.045) & (z > -0.165) & (y > 0.095) & (y < 0.165)
+    withers = (np.abs(x) < 0.040) & (q < 0) & (np.linalg.norm(V[:, 1:] - V[np.where((np.abs(x) < 0.01) & (N[:, 1] > 0.5) & (q < -0.006) & (z < c[2]), z, -9).argmax()][1:], axis=1) < 0.026) & (N[:, 1] > 0.1)
+    for lump, times in ((withers, 40), (flank, 14)):
+        V = V + (mean_smooth(V, E, times) - V) * soft(lump, E, 4)[:, None]
 
     if 'belly' in own:                                              # as a dog has it that is clothed in the town
         half, back, front, under_ = own['belly']
@@ -818,11 +879,15 @@ def main(name, source, litres, out):
     much = much * (1 - 0.90 * ease(0.040, 0.022, V[:, 1]))
     before = V.copy()
     V = smooth(V, E, np.clip(much, 0.12, 1), 10)
+    off = V - shape
+    far = np.linalg.norm(off, axis=1)
+    most = 0.00006 + 0.00016 * ease(0.035, 0.070, dface) + 0.020 * ease(0.026, 0.010, (V - c) @ n)
+    V = shape + off * np.minimum(1, most / np.maximum(far, 1e-9))[:, None]
     print('SMOOTHED by %.2f mm, at the most %.1f; %.2f litres' % (np.linalg.norm(V - before, axis=1).mean() * 1000, np.linalg.norm(V - before, axis=1).max() * 1000, volume(V, T) * 1000))
     whole = tree(V, T)
 
     # fewer triangles, the face and the feet dearer
-    dear = 0.28 + 0.45 * ease(0.150, 0.070, dface) + 0.45 * ease(0.045, 0.025, V[:, 2] - V[:, 2].min()) + 0.55 * ease(0.050, 0.025, V[:, 1]) + 0.35 * ease(0.044, 0.052, np.abs(V[:, 0])) * ease(0.17, 0.19, V[:, 1])
+    dear = 0.24 + 0.40 * ease(0.150, 0.070, dface) + 0.60 * ease(0.062, 0.050, dface) + 0.45 * ease(0.045, 0.025, V[:, 2] - V[:, 2].min()) + 0.55 * ease(0.050, 0.025, V[:, 1]) + 0.50 * ease(0.044, 0.052, np.abs(V[:, 0])) * ease(0.17, 0.19, V[:, 1])
     W, U = thinned(V, T, dear, own.get('tris', 7650))
     U = tidied(W, U)
     for s in (1, -1):
@@ -853,15 +918,24 @@ def main(name, source, litres, out):
         for front in (True, False):
             m = low & (W[:, 0] * s > 0) & ((W[:, 2] > W[:, 2].mean() - 0.02) == front)
             soles.append(W[m].mean(axis=0) * [1, 0, 1])
-    head_z, crown = nose[2] - 0.13, W[:, 1].max()
+    legs = []
+    for p in soles:                                                 # the middle of each leg, a hand's breadth under the belly's line
+        m = W[(np.abs(W[:, 1] - LEG) < 0.006) & (np.abs(W[:, 0] - p[0]) < 0.028) & (np.abs(W[:, 2] - p[2]) < 0.045) & (W[:, 0] * p[0] > 0)]
+        legs.append(np.array([(m[:, 0].min() + m[:, 0].max()) / 2, LEG, (m[:, 2].min() + m[:, 2].max()) / 2]))
+    head_z = nose[2] - 0.13
     ears = lambda m: (np.abs(m[:, 0]) > 0.026) & (m[:, 1] > c[1] - 0.02) & (np.abs(m[:, 2] - head_z) < 0.055)      # noqa: E731
-    cut, inside, ear = hide(W, U, N, F, {'under': line, 'tail': tip, 'soles': soles, 'ears': ears, 'ring': (c, n)})
+    cut, inside, ear = hide(W, U, N, F, {'under': line, 'tail': tip, 'soles': soles, 'legs': legs, 'ears': ears, 'ring': (c, n)})
     flat = unwrapped(W, U, cut)
-    flat, sheet, of = packed(W, U, flat)
-    # how true it lies: the two ways a triangle is stretched, against the sheet's own scale
-    S, over, _ = stretch(W, U, flat)
-    lying = max(overlap(flat[of == i]) for i in range(of.max() + 1))
-    print('SHEET %.3f m wide, %.2f mm a texel at 1024; pieces %s; turned over %d; one on another %.4f; stretch 5%%, half, 95%%: %s, %s' % (sheet, sheet / 1.024, np.bincount(of).tolist(), sum(min(over[of == i].sum(), (~over[of == i]).sum()) for i in range(of.max() + 1)), lying, np.percentile(S[:, 1], [5, 50, 95]).round(2), np.percentile(S[:, 0], [5, 50, 95]).round(2)))
+    over_ring = (W[U].mean(axis=1) - c) @ n > 0
+    dense = lambda m: 1.0 if over_ring[m].mean() < 0.5 else EARS if inside[m].mean() > 0.5 else HEAD      # noqa: E731
+    flat, sheet, of = packed(W, U, flat, dense)
+    # how true it lies: the two ways a triangle is stretched, against its piece's own scale
+    all_ = range(of.max() + 1)
+    S = np.concatenate([stretch(W, U[of == i], flat[of == i])[0] for i in all_])
+    turned = sum(min(o.sum(), (~o).sum()) for o in (stretch(W, U[of == i], flat[of == i])[1] for i in all_))
+    e1, e2 = flat[:, 1] - flat[:, 0], flat[:, 2] - flat[:, 0]
+    print('SHEET %.3f m wide; mm a texel at 1024: body %.2f, head %.2f; %.0f%% used; pieces %s; turned over %d; one on another %.4f; stretch 5%%, half, 95%%: %s, %s' % (
+        sheet, sheet / 1.024, sheet / 1.024 / HEAD, 50 * np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum(), np.bincount(of).tolist(), turned, overlap(flat, 1400), np.percentile(S[:, 1], [5, 50, 95]).round(2), np.percentile(S[:, 0], [5, 50, 95]).round(2)))
 
     P, Q = strapped(W, U, c + [0, 0, 0], n, own['strap_wide'])
     key = np.concatenate([U.reshape(-1, 1), np.round(flat.reshape(-1, 2) * 65535).astype(int)], axis=1)
@@ -878,7 +952,7 @@ def main(name, source, litres, out):
     put_glb(os.path.join(out, name + '-skin.glb'), {
         'skin': {'POSITION': fl(W[i]), 'NORMAL': fl(N[i]), 'TEXCOORD_0': fl(np.stack([apart[:, 1] / 65535, 1 - apart[:, 2] / 65535], axis=1)), 'indices': index.ravel()},
         'collar': {'POSITION': fl(P), 'NORMAL': fl(CN), 'indices': Q},
-    }, {'eyes': balls, 'sheet': sheet, 'collar': {'at': c.round(5).tolist(), 'way': n.round(4).tolist()}})
+    }, {'eyes': balls, 'sheet': sheet, 'closer': {'head': HEAD, 'ears inside': EARS}, 'collar': {'at': c.round(5).tolist(), 'way': n.round(4).tolist()}})
     np.savez(os.path.join(out, name + '-skin.npz'), corner=i, sheet_at=np.stack([apart[:, 1] / 65535, 1 - apart[:, 2] / 65535], axis=1), index=index.ravel(), strap=P, strap_t=Q, balls=json.dumps(balls), sheet=sheet, V=W, T=U, uv=flat, inside=inside, ear=ear, of=of, eye=at, look=look, ring=c, ring_way=n, nose=nose, cut=np.array(sorted(cut)), paint=np.where(np.isin(np.arange(len(W)), U[inside])[:, None], [0.3, 0.6, 0.85], [0.72, 0.56, 0.44]))
     print('SKIN %d corners, %d triangles, open rings %d, %.2f litres' % (len(W), len(U), len(loop_of(U)), volume(W, U) * 1000))
 
