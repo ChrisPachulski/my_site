@@ -253,6 +253,9 @@ def fixed(names):
 ORDER = fixed(ORDER)
 
 
+FOLD = 0.50                                                 # radians: the swing of a leg at a walk; it folds no further at a run
+
+
 def solved(body, pose, lift, goals, free, free_lift=True, stiff=0.01):
     """The pose with the joints of free turned, and the root let up or down, until the spots of goals are where they are wanted: [(bone, spot at rest, where to, weight each way)]."""
     r = body.rig
@@ -290,8 +293,8 @@ def soles(body, end, side):
     return np.array([x, 0, np.percentile(z, 12)]), np.array([x, 0, np.percentile(z, 85)])
 
 
-def stride(step, speed, stand, run):
-    """The walk as figures.js has it (beast()), at a moment of its step."""
+def stride(step, speed, stand, run, gait):
+    """The walk as figures.js has it (beast()), at a moment of its step; gait: how much each of a leg's three joints folds as it comes forward, a share of its swing up to FOLD."""
     fast = min(max(0.25 + speed / 8, 0), 1)
     swing = 0.42 + 0.4 * min(max(speed / 6, 0), 1)
     t = min(max((fast - 0.55) / 0.35, 0), 1)
@@ -306,8 +309,21 @@ def stride(step, speed, stand, run):
     for end, side, way in (('fore', 'L', 1), ('hind', 'R', 1), ('fore', 'R', -1), ('hind', 'L', -1)):
         beat = step + (math.pi * (1 - bound) if way < 0 else 0) + (bound * 2.4 if end == 'hind' else 0) + (0.35 * bound if side == 'R' else 0)
         more(end + '.' + side, swing * math.sin(beat))
-        more(end + '-low.' + side, swing * 0.9 * max(0, math.cos(beat)) * (1 if end == 'fore' else -0.6))
-        more(end + '-paw.' + side, swing * 0.5 * max(0, math.cos(beat)))
+        for joint, share in zip(('.', '-low.', '-paw.'), gait[end]):
+            more(end + joint + side, min(swing, FOLD) * share * max(0, math.cos(beat)))
+    return out
+
+
+def folds(body, high=0.016, toes=14):
+    """How a leg folds to pass over the ground: its paw so high at the middle of its way, its toes hanging a little. As shares of the swing at a walk, for stride()."""
+    out, swing = {}, math.degrees(FOLD)
+    for end, start in (('fore', (-20, 45, 20)), ('hind', (-20, 40, -20))):
+        a, b = soles(body, end, 'L')
+        l = b[2] - a[2]
+        names = [end + n + 'L' for n in ('.', '-low.', '-paw.')]
+        up = high + l * math.sin(math.radians(toes))
+        pose, _ = solved(body, {n: (v, 0, 0) for n, v in zip(names, start)}, 0.0, [(names[2], a, (a[0], up, a[2] - 0.004), (0, 1, 0.5)), (names[2], b, (b[0], high, a[2] - 0.004 + l * math.cos(math.radians(toes))), (0, 1, 0))], [(n, 0) for n in names], free_lift=False, stiff=0.01)
+        out[end] = [round(pose[n][0] / swing, 3) for n in names]
     return out
 
 
@@ -540,16 +556,18 @@ def main(name, where):
         if gap < 0.003:
             break
         drop += gap
+    gait = folds(body)
     out = {'stand': body.posed(P['stand'])}
     for k, speed in (('walk', 0.9), ('trot', 2.0), ('run', 5.0)):
-        for i, a in enumerate((0.0, math.pi / 2, math.pi)):
-            out['%s%d' % (k, i)] = body.posed(stride(a, speed, P['stand'], P['run']))
+        for i, a in enumerate(np.arange(8) * math.pi / 4):
+            out['%s%d' % (k, i)] = body.posed(stride(a, speed, P['stand'], P['run'], gait))
     out['sit0'], out['sit'] = sat0, seat
     print('MENDED sit, moved %.1f mm at the most, %.2f litres (standing %.2f)' % (np.linalg.norm(out['sit'] - out['sit0'], axis=1).max() * 1000, volume(out['sit'], body.T) * 1000, volume(body.V, body.T) * 1000))
     if 'curl' in body.own:
         out['lie0'], hold, mid = curled(body)
         out['lie'] = mended(body, out['lie0'], hold)
         print('MENDED lie, %.2f litres, lowest %.1f mm' % (volume(out['lie'], body.T) * 1000, out['lie'][:, 1].min() * 1000))
+    print('GAIT', gait, 'lowest mm', {k: round(float(min(v[:, 1].min() for n, v in out.items() if n[:-1] == k) * 1000), 1) for k in ('walk', 'trot', 'run')})
     held = {'sit': (P['sit'], down['sit'], out['sit'])}
     if 'lie' in out:
         P['lie'], down['lie'] = lying(body, out['lie'])
@@ -585,7 +603,7 @@ def main(name, where):
     parent = lambda b: ORDER.index(body.rig.bones[b][0]) if body.rig.bones[b][0] else -1      # noqa: E731
     put_glb(os.path.join(where, name + '-moved.glb'), {'skin': skin, 'collar': collar}, {
         'bones': [[b, parent(b), [round(float(v), 5) for v in body.rig.bones[b][1]]] for b in ORDER],
-        'poses': {**{k: {b: [round(float(v), 2) for v in a] for b, a in p.items()} for k, p in P.items()}, 'down': {k: round(v, 5) for k, v in down.items()}},
+        'poses': {**{k: {b: [round(float(v), 2) for v in a] for b, a in p.items()} for k, p in P.items()}, 'down': {k: round(v, 5) for k, v in down.items()}, 'gait': {**gait, 'most': FOLD}},
         'eyes': json.loads(str(d['balls'])), 'sheet': float(d['sheet'])})
     C = np.array([[.80, .35, .30], [.35, .65, .85], [.45, .80, .45], [.90, .75, .35], [.65, .45, .80], [.95, .60, .70], [.45, .75, .75], [.70, .70, .70]])
     paint = body.W @ np.array([C[i * 5 % 8] * (0.75 + 0.25 * (i % 3) / 2) for i in range(len(ORDER))])
