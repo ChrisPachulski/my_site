@@ -447,13 +447,14 @@ function thinned({ THREE }, geometry, steps, bones = [], neck = null, quick = fa
   const light = (i) => C.getX(i) + C.getY(i) + C.getZ(i);
   const to = new Uint32Array(P.count);
   const trim = new Uint8Array(P.count); if (neck) for (let i = 0; i < P.count; i += 1) if (A.getZ(i) === WEAR.pleat[0] && P.getY(i) > neck[1] - 0.20 && P.getY(i) < neck[1] + 0.08 && Math.hypot(P.getX(i), P.getZ(i) - neck[2]) < 0.16) trim[i] = 1;
-  // Round the eyes the cells grow five times slower: in a body's own the skin of a face closed over them, from six metres on.
+  // Round the eyes (1) the cells grow five times slower: in a body's own the skin of a face closed over them, from six metres on. The rest of a head (2) has them half as wide:
+  // in whole ones a mouth went askew at five metres, a muzzle's whiskers ran together into white blots and the clerk's spectacles were gone.
   const face = new Uint8Array(P.count);
   if (head >= 0) {
     const eyes = [[0, 0, 0, 0], [0, 0, 0, 0]];                         // left and right: the sum of its corners, and how many
     const its = (i) => B.getX(i) === head;
     for (let i = 0; i < P.count; i += 1) if (its(i) && A.getZ(i) === WEAR.eye[0]) { const e = eyes[P.getX(i) > 0 ? 1 : 0]; e[0] += P.getX(i); e[1] += P.getY(i); e[2] += P.getZ(i); e[3] += 1; }
-    for (let i = 0; i < P.count; i += 1) if (its(i)) face[i] = eyes.some(([x, y, z, n]) => n && Math.hypot(P.getX(i) - x / n, P.getY(i) - y / n, P.getZ(i) - z / n) < 0.030) ? 1 : 0;
+    for (let i = 0; i < P.count; i += 1) if (its(i)) face[i] = eyes.some(([x, y, z, n]) => n && Math.hypot(P.getX(i) - x / n, P.getY(i) - y / n, P.getZ(i) - z / n) < 0.030) ? 1 : 2;
   }
   // Writing somebody holds, plain and all but black, stays whole: its lines are thinner than any cell.
   const ink = Uint8Array.from({ length: P.count }, (_, i) => (A.getZ(i) === WEAR.plain[0] && /^hand/.test(bones[B.getX(i)]) && Math.max(C.getX(i), C.getY(i), C.getZ(i)) < 0.03 ? 1 : 0));
@@ -472,7 +473,7 @@ function thinned({ THREE }, geometry, steps, bones = [], neck = null, quick = fa
     for (let n = 0; n < order.length; n += 1) {
       const i = order[n];
       if (ink[i]) { group[i] = stands.length; stands.push(-1 - i); continue; }
-      const by = face[i] ? step * 0.2 : A.getY(i) > 60 || trim[i] ? Math.min(step, 0.02) : step;      // a light keeps its shape, and so does the edge of a neckline
+      const by = face[i] ? step * (face[i] === 1 ? 0.2 : 0.5) : A.getY(i) > 60 || trim[i] ? Math.min(step, 0.02) : step;      // a light keeps its shape, and so does the edge of a neckline
       const key = ((cell(P.getX(i), by) * 1024 + cell(P.getY(i), by)) * 1024 + cell(P.getZ(i), by)) * 4096 + own[i];
       let g = first.get(key);
       if (g === undefined) { first.set(key, g = stands.length); stands.push(n < seams.length ? -1 - i : i); }
