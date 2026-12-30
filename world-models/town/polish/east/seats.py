@@ -84,9 +84,12 @@ def left_behind(m):
     trades.lay(m, 'shell', by)
     trades.finished(m)
     lay(m, 'stone-fruit-red', market.made('apple'), [at_row(-37, 1, 0.50, -0.44) @ shift(-0.08, 0.13, 0.06), at_row(-33, 0, 0.62, 0.7) @ shift(0, 0.03, 0), at_row(40, 2, 0.30) @ shift(0, 0.03, 0)])
-    cloak = [(0.02, 0.48), (0.028, 0.34), (0.024, 0.16), (0.020, 0.02), (-0.03, -0.045), (-0.16, -0.05), (-0.30, -0.02)]
+    # over the edge of its row: flat on the seat, round the nose, and down the front in folds; its folds lift off the stone (they went into it, and the stone came through)
+    cloak = [(0.012, 0.47), (0.012, 0.31), (0.012, 0.15), (0.010, 0.045), (-0.018, -0.030), (-0.075, -0.056), (-0.20, -0.058), (-0.33, -0.050)]
     for deg, k, mat, seed in ((-13, 1, 'stone-cloth-red', 'left'), (35, 3, 'stone-cloth-blue', 'left2')):
-        m.add(mat, geo(square.drape([(y, z - 0.02) for y, z in cloak], 0.62, 3.4, 0.026, seed, 0.009, 19)).xf(at_row(deg, k, 0.004, y=0.018) @ rot('y', 180) @ size(1, 1, -1)))
+        g = geo(square.drape([(y, -z) for y, z in cloak], 0.62, 3.4, 0.040, seed, 0.009, 19, lie=lambda t: 0.10 + 0.90 * max(0.0, (t - 0.42) / 0.58)))
+        g.V[:, 2] += g.V[:, 0] ** 2 / (2 * (R0 + TREAD * k))              # and round with the row
+        m.add(mat, g.xf(at_row(deg, k, 0.0) @ rot('y', 180)))
     F = at_row(22, 0, 0.42, -0.1) @ rot('y', 40)
     ribs = [(0.02 * math.sin(a), 0.004 + 0.003 * (i % 2), 0.02 * math.cos(a)) for i, a in enumerate(np.linspace(-1.0, 1.0, 19))]
     m.add('stone-petal-violet', square.soft(yards.quads(np.array([[(x * q, y, z * q) for x, y, z in ribs] for q in (1.0, 7.0, 13.0)]), out=(0, 1, 0))).xf(F))
