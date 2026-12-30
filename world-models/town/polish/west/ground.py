@@ -6,6 +6,7 @@ import math
 import bpy  # noqa: F401
 import numpy as np
 
+import detail
 import flora
 import sculpt
 import tkit
@@ -191,7 +192,7 @@ def meadow(m, r, taken, away):
             M = place(round(x * 32) / 32, -0.047, round(z * 32) / 32, 30 * int(12 * r.random())) @ size(0.55, (0.22, 0.32, 0.46)[int(3 * r.random())], 0.55)
             if k % 2 == 0 or away(x, z) < 3.0:
                 blades.append(M)
-    kinds = (('stone-petal-red', ((-50.5, 33.0), (-41, 94), (-33.6, 109), (-52.5, -18), (-24.5, -10.5), (-45, 131), (-33, 38.0), (-52, 2)), 1.9),
+    kinds = (('stone-petal-poppy', ((-50.5, 33.0), (-41, 94), (-33.6, 109), (-52.5, -18), (-24.5, -10.5), (-45, 131), (-33, 38.0), (-52, 2)), 1.9),
              ('stone-petal-white', ((-43.5, 30.5), (-55.6, 80.5), (-39, 126), (-30.5, -14), (18.5, -20.5), (-55, 45), (-42, -10), (-39.5, 107)), 1.7),
              ('stone-petal-gold', ((-47, 34.4), (-37.6, 111), (-54.8, 95.4), (-20, -24.6), (-33.5, 5), (-40.5, 142)), 1.7))
     for kind, (petal, spots, wide) in enumerate(kinds):
@@ -202,16 +203,26 @@ def meadow(m, r, taken, away):
                 px, pz = x + 1.4 * d * math.sin(a), z + 0.8 * d * math.cos(a)
                 if not taken(px, pz) and away(px, pz) > 1.1:
                     w = 0.8 + 0.6 * r.random()
-                    at.append(place(px, -0.03, pz, 360 * r.random()) @ size(w, 0.62 + 0.22 * r.random(), w))      # none higher than a step: feet go through them
+                    turn_, high = 360 * r.random(), 0.62 + 0.22 * r.random()
+                    at.append(place(px, -0.03, pz, turn_) @ (size(w, high, w) if kind else size(0.62 + 0.36 * high)))      # none higher than a step: feet go through them
                     if n % 2 == 0:                                  # and not by themselves: they come up in the grass
                         blades.append(place(round((px + 0.16 * r.gauss(0, 1)) * 32) / 32, -0.047, round((pz + 0.16 * r.gauss(0, 1)) * 32) / 32, 30 * int(12 * r.random())) @ size(0.50, 0.28 if n == 4 else 0.19, 0.50))
-        stalk, _, eye, bud = (made(('west-clump', k), lambda k=k: thin(clump(0)[k], 120) if k == 0 else clump(0)[k]) for k in range(4))
-        head = made(('west-heads', kind), lambda: clump(kind)[1])
+        if kind == 0:
+            stalk, head, eye, bud = (made(('west-poppies', k), lambda k=k: beds.poppies('west', 0.30, (0.215, 0.14, 0.19, 0.11, 0.23, 0.165, 0.13, 0.20))[k]) for k in range(4))
+        else:
+            stalk, _, eye, bud = (made(('west-clump', k), lambda k=k: thin(clump(0)[k], 120) if k == 0 else clump(0)[k]) for k in range(4))
+            head = made(('west-heads', kind), lambda: clump(kind)[1])
         lay(m, 'stone-leaf-box', stalk, at)
         lay(m, petal, head, at, 'day')
         lay(m, beds.EYES.get(petal, 'stone-petal-gold'), eye, at, 'day')
         lay(m, petal, bud, at, 'night')
     m.add('stone-blade-grass', scatter(flora.card(1.0, 1), blades))
+    r2, about = tkit.rng('west-strew'), []
+    while len(about) < 110:                                         # and the ground's own swells, with what lies on it
+        x, z = r2.uniform(-60, 26), r2.uniform(-31, 148)
+        if not taken(x, z) and 0.9 < away(x, z) < 7.0 and (z > 79 or z < -4.2 or r2.random() < 0.3):
+            about.append((x, z))
+    detail.strew(m, about, 'west')
 
 
 # -- the trees' feet

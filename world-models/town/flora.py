@@ -284,7 +284,7 @@ def stone_pine(h=11.0, seed=0):
                 e = R * (0.17 + 0.09 * r.random())
                 tip = hub + Vector((e * math.sin(c), 0, e * math.cos(c)))
                 tip.y = roof(math.hypot(tip.x - fork.x, tip.z - fork.z)) - h * (0.036 + 0.010 * r.random()) + tier
-                twigs.append(limb([hub.lerp(end, 0.12), hub.lerp(tip, 0.55) - Vector((0, 0.09, 0)), tip], [0.042, 0.028, 0.012], 3, 2))
+                twigs.append(limb([hub.lerp(end, 0.12), hub.lerp(tip, 0.55) - Vector((0, 0.09, 0)), tip], [0.058, 0.040, 0.016], 3, 2))
                 q = h * (0.066 + 0.026 * r.random())
                 pads.append(sculpt.ell((tip.x, tip.y + 0.05, tip.z), (q * 0.94, q * 0.42, q * 0.94)))
             pads.append(sculpt.ell((hub.x, hub.y + h * 0.052, hub.z), (h * 0.084, h * 0.034, h * 0.084)))
@@ -305,9 +305,9 @@ def stone_pine(h=11.0, seed=0):
     crown = ruffled(sculpt.blend(0.05, *pads), 0.075, 0.46, tkit.h(seed))
     trunk = sculpt.blend(0.17, *grown)
     trunk = trunk.shifted(lambda P: 0.018 * sculpt.noise(P * np.array([1, 0.30, 1], dtype=np.float32), 0.16, 5) + 0.012 * sculpt.noise(P * np.array([1, 0.45, 1], dtype=np.float32), 0.07, 9))      # plates of bark, long ones
-    m.add('stone-needle-pine', sow(crown.shifted(lambda P: np.full(len(P), 0.40, dtype=np.float32)), 260, lambda p: 0.66, lambda P, N: N * [0.5, 0.2, 0.5] + np.array([0, 0.45, 0]), wide=1.75, seed=('pine-in', seed), step=0.22, reach=0.40, sink=0.10, swing=80))      # what is behind the needles is more of them, larger and dark
+    m.add('stone-needle-pine', sow(crown.shifted(lambda P: np.full(len(P), 0.40, dtype=np.float32)), 200, lambda p: 0.66, lambda P, N: N * [0.5, 0.2, 0.5] + np.array([0, 0.45, 0]), wide=1.75, seed=('pine-in', seed), step=0.22, reach=0.40, sink=0.10, swing=80, keep=lambda P, N: np.clip(0.6 + 0.9 * N[:, 1], 0.25, 1.0)))      # what is behind the needles is more of them, larger and dark
     m.add('stone-needle-pine', sow(crown, 900, lambda p: 0.48, lambda P, N: N * [0.62, 0.35, 0.62] + np.array([0, 0.72, 0]), wide=1.28, seed=('pine', seed), step=0.18, reach=0.55, sink=0.13, swing=62, keep=lambda P, N: np.clip(0.92 + 0.55 * N[:, 1], 0.62, 1.0)))
-    m.add('stone-bark', sculpt.mould(trunk, 0.058, 2500))
+    m.add('stone-bark', sculpt.mould(trunk, 0.058, 1900))
     m.add('stone-bark', tkit.merge(twigs))
     return m
 

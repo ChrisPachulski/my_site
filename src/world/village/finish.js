@@ -94,6 +94,8 @@ ${ROW_WINDOW}
 #endif
 ${TABLED}
 float vlSq(float x) { return x * x; }                                  ${'' /* pow() of what may be under nought is no number at all on some cards */}
+${'' /* How far out of an old olive's bark a rope stands, 0 in the cleft beside it. */}
+float vlRope(vec2 w) { return abs(2.0 * (0.74 * vlN2(w * vec2(9.0, 1.1)) + 0.26 * vlN2(w * vec2(19.0, 2.7) + 7.0)) - 1.0); }
 float vlF2(vec2 p) { return 0.56 * vlN2(p) + 0.29 * vlN2(p * 2.13 + 7.1) + 0.15 * vlN2(p * 4.37 + 3.7); }
 #ifdef VL_CUT
 ${'' /* A twig of paired leaves: p from its foot, dir the way it grows. Each side is one row of leaves, found from where a spot would meet the stem. x how much is covered, y how far along its leaf, z the leaf's own number. */}
@@ -194,13 +196,20 @@ export const SURFACE = `
   vec2 u = side ? vec2(along, q.y) : q.xz;
   vec3 qx = dFdx(q); vec3 qy = dFdy(q);
   vec2 ux = side ? vec2(abs(wn.x) > abs(wn.z) ? qx.z : qx.x, qx.y) : qx.xz; vec2 uy = side ? vec2(abs(wn.x) > abs(wn.z) ? qy.z : qy.x, qy.y) : qy.xz;   ${'' /* never across a corner, where a map would blur */}
+  vec3 level = side && abs(wn.x) > abs(wn.z) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);      ${'' /* which way along is */}
+  ${'' /* A round wall that is no drum: laid round it, or its courses jump sideways where it turns through 45 degrees. centre is x, z and how far out its face is. */}
+  vec3 centre = q.x > 34.0 ? vec3(46.5, 14.0, 9.0) : vec3(-5.1, 82.8, 2.5);      ${'' /* the odeon's back and, after hours, the library's stair tower */}
+  if (side && ${is('ashlar', 'infill')} && abs(length(q.xz - centre.xy) - centre.z) < 0.7) {
+    vec2 o_ = normalize(q.xz - centre.xy);
+    if (abs(dot(o_, normalize(wn.xz))) > 0.9) { along = atan(o_.y, o_.x) * centre.z; level = vec3(-o_.y, 0.0, o_.x); u = vec2(along, q.y); ux = vec2(dot(qx, level), qx.y); uy = vec2(dot(qy, level), qy.y); }
+  }
   float fine = 1.0 - smoothstep(0.002, 0.012, px);
   vlNear = 1.0 - smoothstep(0.010, 0.030, px);
   float mid = 1.0 - smoothstep(0.008, 0.05, px);
   float wide = 1.0 - smoothstep(0.05, 0.32, px);
   float up = q.y - (q.z < 31.3 ? 0.0 : -0.45);
   vec3 k = vec3(1.0);
-  float hgt = 0.0;
+  float hgt = 0.0; vec2 slope = vec2(0.0);                             ${'' /* a finish gives its height, or the height's slope from this pixel to the next */}
   float dirt = 0.0;                                                  ${'' /* how much of the street's dirt it takes at its foot */}
   float run = 0.0;                                                   ${'' /* and of the rain's, down its face */}
 
@@ -447,8 +456,7 @@ export const SURFACE = `
     float wild = abs(q.x) < 18.0 && q.z > -20.0 && q.z < 31.6 ? 0.0 : 1.0;
     bool duct = abs(q.x - 57.4) < 1.75; vec2 c = q.xz - vec2(46.5, 14.0); float rr = length(c); bool bowl = rr < 10.0 && q.y < 3.2;
     bool rim = !duct && (q.x < -60.8 || q.z < -32.6 || q.z > 150.6);
-    vec3 T = !side || abs(wn.x) <= abs(wn.z) ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 0.0, 1.0); vec3 up_ = side ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
-    if (bowl && side && rr > 8.4) { along = atan(c.y, c.x) * 9.0; T = vec3(-c.y, 0.0, c.x) / rr; u = vec2(along, q.y); ux = vec2(dot(qx, T), qx.y); uy = vec2(dot(qy, T), qy.y); }
+    vec3 T = level; vec3 up_ = side ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
     vec2 m = vec2(0.0); vec2 h = vec2(9.0); float who = 0.5; float d = 9.0; vec2 g = vec2(0.0); vec2 p = vec2(0.0);
     bool one = vVlOwn.z > 0.0 && abs(vVlOwn.z - 0.5) > 0.0006 && max(vVlOwn.z, vVlOwn.w) < 1.3 && vlTall(q.y) < 1.4;      ${'' /* a half of 0.5 is what a shape over two metres is given (bundle.js), whatever its size */}
     bool ring = false;
@@ -467,7 +475,8 @@ export const SURFACE = `
     } else if (rim && q.y < 0.0 && (abs(q.x + 62.12) < 0.07 || abs(q.z + 33.12) < 0.07 || abs(q.z - 151.12) < 0.07)) { one = true; who = 0.45; }      ${'' /* the wall's lowest course (civic.py footing()) is stones already */}
     else if (rim ? q.y > 5.05 && q.y < 5.28 || q.y > 5.925 && q.y < 6.08 : duct && (q.y > 5.79 && q.y < 6.16 || q.y > 9.18 && q.y < 9.62)) {      ${'' /* a string, an impost, a coping: one stone high */}
       who = vlLaid(vec2(along, 500.0), 1000.0, 1.35, 0.62, m, h); p = vec2(along - m.x, 0.0); h.y = 9.0; one = false;
-    } else if (one || bowl && rr < 9.0 && q.y < 1.72 && c.x > -0.6) { one = true; d = bowl ? 9.0 : vlArris(q.y); who = vVlOwn.z > 0.0 ? vVlSeed.x : 0.4; }
+    } else if (one || bowl && rr < 9.0 && q.y < 1.72 && c.x > -0.6 && !(wn.x < -0.9 && c.x < 0.3)) {      ${'' /* its rows are stones already; its end walls are laid */}
+      one = true; d = bowl ? 9.0 : vlArris(q.y); who = vVlOwn.z > 0.0 ? vVlSeed.x : 0.4; }
     else {
       vec2 w = u; w.y += wild * (0.07 * (vlN2(vec2(along * 0.13, 2.0)) - 0.5) + 0.012 * vlN2(vec2(along * 1.9, 7.0)));      ${'' /* no bed runs true for long */}
       float small_ = duct && side && q.y > 9.45 ? 1.0 : 0.0;             ${'' /* the channel's walls on top: rubble, as it came */}
@@ -886,11 +895,12 @@ export const SURFACE = `
   } else if (${is('gnarl')}) {
     ${'' /* An old olive's: grey ropes that wind round one another, deep dark clefts between them, and fine cracks along each. */}
     float turn_ = vlBend(wn, qx, qy) * mid; vec2 w = vec2(along + 0.42 * q.y + 0.10 * (vlN2(u * 2.1) - 0.5), q.y);
-    float ropes = abs(2.0 * (0.74 * vlN2(w * vec2(9.0, 1.1)) + 0.26 * vlN2(w * vec2(19.0, 2.7) + 7.0)) - 1.0); float cleft = (1.0 - smoothstep(0.0, 0.34, ropes)) * wide;
+    float ropes = vlRope(w); float cleft = (1.0 - smoothstep(0.0, 0.34, ropes)) * wide;
     float hair = (1.0 - smoothstep(0.04, 0.30, abs(2.0 * vlN2(w * vec2(61.0, 6.0)) - 1.0))) * mid;
     float ridge = vlMap(vlMapB, VL_ROCK, u / 0.6, ux / 0.6, uy / 0.6); vlRise += 0.010 * vlLast;
     k *= (0.90 + 0.9 * ridge) * mix(vec3(0.82, 0.84, 0.84), vec3(1.16, 1.10, 1.00), vlF2(u * 1.3)) * (1.0 - 0.46 * cleft * (0.45 + 0.55 * vlN2(u * 3.3 + 9.0))) * (1.0 - 0.30 * hair) * (1.0 - 0.60 * smoothstep(-2.0, -22.0, turn_)) * (1.0 + 0.22 * smoothstep(4.0, 26.0, turn_));
-    hgt = 0.030 * smoothstep(0.0, 0.5, ropes) - 0.004 * hair;
+    ${'' /* its slope by the pattern itself: taken from pixel to pixel, two by two, a lantern beside it drew every rope as a row of black stitches */}
+    if (px < 0.026) { vec2 wx = vec2(ux.x + 0.42 * ux.y, ux.y); vec2 wy = vec2(uy.x + 0.42 * uy.y, uy.y); slope = 0.030 * (vec2(smoothstep(0.0, 0.5, vlRope(w + wx)), smoothstep(0.0, 0.5, vlRope(w + wy))) - smoothstep(0.0, 0.5, ropes)); }
     dirt = 0.5;
   } else if (${is('frond', 'sprig', 'needle', 'broad', 'blade')}) {
     #ifdef VL_CUT
@@ -901,7 +911,7 @@ export const SURFACE = `
     bool silver = ${is('sprig')};                                    ${'' /* an olive leaf's back is pale, and nothing in its crown is black */}
     if (silver) vlDeep = mix(0.62, vlDeep, 0.55);
     k = vec3(vlDeep) * mix(vec3(0.80, 0.90, 0.94), vec3(1.10, 1.05, 0.92), vlNoise(q * 1.1)) * (0.78 + 0.40 * vVlSeed.x);
-    if (kind == ${FINISH.needle}.0) k = vec3(vlDeep) * mix(vec3(0.84, 0.90, 0.70), vec3(0.98, 0.99, 0.74), vlNoise(q * 0.9)) * (0.88 + 0.22 * vVlSeed.x) * mix(0.50, 1.0, smoothstep(-0.35, 0.30, dot(wn, normalize(cameraPosition - q))));      ${'' /* the roof's sunny side, seen from under it, is the back of it */}
+    if (kind == ${FINISH.needle}.0) k = vec3(vlDeep) * mix(vec3(0.84, 0.90, 0.70), vec3(0.98, 0.99, 0.74), vlNoise(q * 0.9)) * (0.88 + 0.22 * vVlSeed.x) * mix(0.74, 1.0, smoothstep(-0.35, 0.30, dot(wn, normalize(cameraPosition - q))));      ${'' /* the roof's sunny side, seen from under it, is the back of it */}
     if (silver && !gl_FrontFacing) k *= vec3(1.10, 1.14, 1.24);
     } else {
     k = vec3(vlDeep) * mix(vec3(0.62, 0.76, 0.78), vec3(1.18, 1.08, 0.86), vlNoise(q * 1.1)) * (0.66 + 0.60 * vVlSeed.x);
@@ -1560,11 +1570,16 @@ export const SURFACE = `
     k *= 1.0 + 0.95 * knot - 0.30 * smoothstep(0.09, 0.20, knot);
     float tended = under ? 0.0 : smoothstep(8.5, 3.0, length((vec2(abs(q.x), q.z) - vec2(20.0, 28.2)) * vec2(0.80, 1.25)) + 2.6 * (b - 0.5) + 1.2 * (a - 0.5));      ${'' /* the beds round the two olives by the porch are watered: dark earth, and grass that is green in summer */}
     k *= mix(vec3(1.0), vec3(0.66, 0.60, 0.52), 0.75 * tended);
-    float grass = smoothstep(0.46, 0.58, 0.21 * tended + a + 0.9 * knot + 0.46 * (b - 0.5) + 0.35 * clod + 0.34 * (tuss - 0.5) * wide - 0.55 * path + (under ? 0.0 : 0.035 - 0.30 * way));
+    vec2 lean_ = q.xz + 0.16 * vec2(vlN2(q.xz * 9.0), vlN2(q.zx * 9.0 + 4.0)); float hair_ = vlN2(vec2(lean_.x * 0.8 + lean_.y * 0.6, 0.8 * lean_.y - 0.6 * lean_.x) * vec2(88.0, 41.0));
+    vec2 lee_ = q.xz + 0.045 * normalize(vlSunDir.xz); float rise_ = (tuss - 0.6 * vlN2(lee_ * vec2(7.0, 9.0)) - 0.4 * vlN2(lee_ * vec2(29.0, 23.0))) * (under ? 0.0 : (1.0 - 0.75 * path) * (1.0 - smoothstep(0.010, 0.030, px)));      ${'' /* lit on the side of each tuft and clod that the sun is on, dark in its lee */}
+    float sward = 0.21 * tended + a + 0.9 * knot + 0.46 * (b - 0.5) + 0.35 * clod + 0.55 * (tuss - 0.5) * wide - 0.55 * path + (under ? 0.0 : 0.035 - 0.30 * way);
+    float grass = smoothstep(0.46, 0.58, sward);
+    if (!under) { float thick_ = smoothstep(0.30, 0.78, sward); float tuft2 = 0.62 * tuss + 0.38 * hair_; grass = mix(smoothstep(0.38, 0.70, sward), smoothstep(0.80 - 0.62 * thick_, 0.94 - 0.62 * thick_, tuft2) * smoothstep(0.02, 0.12, thick_), wide); }      ${'' /* tufts, more of them or fewer: it has no edge anywhere */}
+    k *= 1.0 + clamp(1.5 * rise_, -0.42, 0.40);
     #ifdef VL_DAY
     if (under) grass *= 0.30 + 0.50 * smoothstep(0.55, 0.70, a);          ${'' /* between the slabs mostly sand, as in the joints cut in them: green ones and brown ones were two pavings */}
     #endif
-    diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * mix(vec3(0.70, 0.74, 0.52), vec3(1.06, 0.97, 0.75), vlF2(q.xz * 0.7 + 30.0)) * (0.70 + 0.62 * mix(0.5, 1.25 * max(vlN2(vec2(q.x * 0.8 + q.z * 0.6, 0.8 * q.z - 0.6 * q.x) * vec2(210.0, 17.0)), vlN2(vec2(q.x * 0.5 - q.z * 0.87, 0.5 * q.z + 0.87 * q.x) * vec2(180.0, 15.0) + 9.0)) - 0.15, fine)) * (1.0 + 1.2 * vlMap(vlMapB, VL_BARK, u.yx / 1.1, ux.yx / 1.1, uy.yx / 1.1)), 0.80 * grass);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss * mix(vec3(0.70, 0.74, 0.52), vec3(1.06, 0.97, 0.75), vlF2(q.xz * 0.7 + 30.0)) * (0.70 + 0.62 * mix(0.5, 1.45 * hair_ - 0.15, fine)) * (1.0 + 1.2 * vlMap(vlMapB, VL_BARK, u.yx / 1.1, ux.yx / 1.1, uy.yx / 1.1)), 0.80 * grass);
     k *= mix(vec3(1.0), vec3(1.34, 1.30, 1.22), path * (1.0 - grass)) * (1.0 - 0.20 * beside);
     bool bed_ = abs(q.x) < 4.3 && q.z >= 80.0 && q.z < 153.0;           ${'' /* what the street's setts are laid in: dark grit, not the yard's sand */}
     if (bed_) k = vec3(0.42, 0.41, 0.42) * (1.0 + 1.7 * grit) * (0.75 + 0.45 * b);
@@ -1592,7 +1607,7 @@ export const SURFACE = `
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.34))), 0.35), in_ * show);
       }
     }
-    hgt = 0.02 * b;
+    hgt = 0.02 * b + (under ? 0.0 : 0.012 * grass * (0.4 + hair_) * fine);
     #ifdef VL_DAY
     if (under) k = mix(vec3(0.16, 0.19, 0.27) * (0.8 + 0.5 * b), vec3(1.10, 1.18, 1.22), smoothstep(0.012, 0.040, px));      ${'' /* far off, what shows of it between two slabs is thinner than a pixel: dark, it drew them in dots */}
     #else
@@ -1905,6 +1920,7 @@ export const SURFACE = `
   vlRise *= vlNear * 0.44 * clamp(px / 0.0030, 0.05, 1.0);                ${'' /* and nearer than the map has texels for, its slope is theirs, in squares */}
   vlRise /= 1.0 + length(vlRise) / max(0.34 * px, 1e-6);                  ${'' /* a steep little edge is worn round; without a limit every pit had a black wall */}
   vlHigh = hgt * (1.0 - smoothstep(0.006, 0.026, px));                ${'' /* past that a slope is thinner than a pixel, and crawls */}
+  vlRise += slope / (1.0 + length(slope) / max(0.55 * px, 1e-6)) * (1.0 - smoothstep(0.006, 0.026, px));
   }
 }`;
 
@@ -2216,10 +2232,10 @@ float vlCov = 0.0;
       ${'' /* Needles leave the twig all along its last hand's breadth: each is followed back to where it started. */}
       float ang = atan(off_x, along_ + 0.075); float r = length(vec2(off_x, along_ + 0.075)) - 0.020;
       ang -= 0.55 * ang * smoothstep(0.05, R, r) * (0.4 + 0.6 * abs(ang));      ${'' /* and bows a little toward the tip */}
-      float many_ = 27.0 / off_;
+      float many_ = 34.0 / off_;
       float v = ang * many_ / 2.3 + h * 9.0; float id = floor(v); float w = vlH2(vec2(id, float(i) + sd * 60.0));
       float len = R * (0.66 + 0.34 * w) * (0.62 + 0.38 * cos(ang * 1.25));
-      float half_ = 0.0046 * off_ * (1.0 - 0.72 * r / len);
+      float half_ = 0.0040 * off_ * (1.0 - 0.72 * r / len);
       float c = clamp((half_ - abs(fract(v) - 0.5 + 0.35 * (w - 0.5)) * 2.3 / many_ * r) / px + 0.5, 0.0, 1.0) * clamp((len - r) / px + 0.5, 0.0, 1.0) * step(abs(ang), 0.98);
       float body = clamp((R * (0.26 + 0.70 * vlN2(vec2(ang * 5.0 + sd * 40.0, float(i) * 3.0 + sd * 9.0))) * cos(ang * 0.9) * max(0.62, smoothstep(0.010, 0.040, far)) - r) / px + 0.5, 0.0, 1.0) * step(abs(ang), 1.3);      ${'' /* from far off it is whole */}
       float twig = clamp((0.0085 * (1.0 - along_ / (R * 0.7)) - abs(off_x)) / px + 0.5, 0.0, 1.0) * step(along_, R * 0.6);
@@ -2251,13 +2267,14 @@ float vlCov = 0.0;
     for (int i = 0; i < 4; i++) {
       if (vlCov > 0.98) break; if (!heads_ && (i == 2 || i == 1 && px > 0.016)) continue;      ${'' /* grass has two of the tall ones, and far off one */}
       float l = float(i); float h1 = vlH2(vec2(l + 2.0, sd * 70.0)); float h2 = fract(h1 * 31.7); bool low_ = i == 3;      ${'' /* the last is the short growth at its foot */}
-      float half_ = mix(0.085 + 0.045 * l, 0.27 + 0.045 * l, pow(t, 0.8)); float bow_ = ((h1 - 0.5) * (heads_ ? 0.30 : 0.62) + 0.06 * (l - 1.5)) * t * t;
+      float half_ = low_ && !heads_ ? mix(0.10, 0.44, smoothstep(-0.02, 0.36, t)) : mix(0.085 + 0.045 * l, 0.27 + 0.045 * l, pow(t, 0.8));      ${'' /* out of one root too, or its foot is a comb */}
+      float bow_ = ((h1 - 0.5) * (heads_ ? 0.30 : 0.62) + 0.06 * (l - 1.5)) * t * t;
       float v = (s - bow_ - 0.05 * (h2 - 0.5)) / (2.0 * half_) + 0.5; if (v <= 0.0 || v >= 1.0) continue;
       float n = floor((heads_ ? 9.0 + 2.0 * l : low_ ? 24.0 : 13.0 + 2.0 * l) * many_ + 0.5); float id = floor(v * n);
       float h = vlH2(vec2(id + 1.0, l * 7.0 + sd * 70.0)); float g = fract(h * 17.3); float e = fract(h * 53.1);
       float edge_ = abs(2.0 * (id + 0.5) / n - 1.0);
       float tall = low_ ? (0.16 + 0.26 * h) * (1.0 - 0.4 * edge_) : (heads_ ? 0.46 + 0.52 * h : 0.30 + 0.68 * h * (0.5 + 0.5 * g)) * (1.0 - 0.34 * edge_ * edge_);
-      if (t > tall) continue;
+      if (t > tall || !heads_ && t < 0.11 * edge_ * edge_) continue;           ${'' /* round at its root, as it stands on the ground, not cut off along a line */}
       float r = t / tall; float at_ = 0.5 + 0.30 * (g - 0.5) + 0.44 * (e - 0.5) * r * r;                 ${'' /* each bends over toward its tip */}
       float w = (0.0046 + 0.0024 * g) * thick_ * (1.0 - 0.80 * r) + 0.0008;
       float ear_ = heads_ ? smoothstep(0.17, 0.14, tall - t) * smoothstep(0.0, 0.04, tall - t) : low_ || e < 0.74 ? 0.0 : smoothstep(0.17, 0.12, tall - t) * smoothstep(0.0, 0.07, tall - t);
