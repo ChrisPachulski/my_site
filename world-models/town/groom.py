@@ -386,9 +386,9 @@ def painted(dog: dict, P: np.ndarray, N: np.ndarray, k: dict) -> tuple:
     dye = lambda C, to, w: C + (to - C) * np.clip(w, 0, 1)[:, None]                      # noqa: E731
     C = dye(C, c['ridge'], 0.55 * k['r_back'] * ease(0.35, 0.95, N[:, 2]))
     C = dye(C, c['inner'], 0.3 * k['inner'])
-    C = C * (1 - 0.38 * np.maximum(k['bridge'], 0.8 * ease(26.0, 9.0, k['lid'])))[:, None]                                            # between and round the eyes the skin faces the light, and would look pale
+    C = C * (1 - 0.16 * np.maximum(k['bridge'], 0.8 * ease(26.0, 9.0, k['lid'])))[:, None]                                            # between and round the eyes the skin faces the light, and would look pale
     C = dye(C, c['dark'], 0.86 * k['r_muzzle'] * ease(0.29, 0.07, k['snout']) * ease(-0.5, 0.5, N[:, 2]))
-    C = dye(C, linear(dog['lids']), 0.85 * ease(4.5, 0.6, k['lid']))
+    C = dye(C, linear(dog['lids']), 0.80 * ease(3.4, 0.5, k['lid']))
     C = dye(C, c['dark'], 0.45 * k['tip'])
     C = C * (1 + 0.05 * noise(P, 30.0, 31) + 0.03 * noise(P, 9.0, 32))[:, None]
     soot = dog['soot'] * k['r_back'] * ease(-0.10, 0.65, N[:, 2]) * (0.75 + 0.25 * noise(P, 60.0, 35)) + 0.3 * dog['soot'] * k['tip'] + 0.003
@@ -913,15 +913,16 @@ def sky(colour: tuple, strength: float) -> None:
 
 
 def softly(to: np.ndarray, view: np.ndarray, grey: str) -> None:
-    """A photographer's light grey room: one broad window high and near the camera, seen in both eyes, the rest thrown back by the walls."""
+    """A photographer's light grey room: a very broad light overhead, for hair shines in bands under a narrow one from the front, and a small one for the glint in both eyes."""
     side = np.array([-view[1], view[0], 0])
     prof = [(2500, 0), (0, 0), (-900, 0)] + [(-900 - 700 * math.sin(a), 700 - 700 * math.cos(a)) for a in np.linspace(0.1, math.pi / 2, 14)] + [(-1600, 4500)]
     V = np.array([to * [1, 1, 0] + view * p + side * s + np.array([0, 0, z]) for p, z in prof for s in (-6000, 6000)])
     meshed('sheet', V, np.array([(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(prof) - 1)]), plain('sheet', grey, 0.9))
-    lamp('window', to + view * 1050 - side * 330 + [0, 0, 760], to, (1000, 1000), 46, (1.0, 0.97, 0.93), True, 'ELLIPSE')
+    lamp('window', to + view * 350 - side * 500 + [0, 0, 1300], to, (2400, 2400), 62, (1.0, 0.97, 0.93), False, 'ELLIPSE')
+    lamp('glint', to + view * 1050 - side * 330 + [0, 0, 760], to, (640, 640), 14, (1.0, 0.98, 0.95), True, 'ELLIPSE')
     lamp('wall', to + view * 900 + side * 1500 + [0, 0, 500], to, (1800, 1800), 14, (0.97, 0.98, 1.0), False)
     lamp('back', to - view * 700 - side * 900 + [0, 0, 1100], to, (1200, 900), 14, (1.0, 1.0, 1.0), False)
-    sky((0.92, 0.95, 1.0), 0.46)
+    sky((0.92, 0.95, 1.0), 0.75)
 
 
 def terrace(to: np.ndarray, view: np.ndarray) -> None:
@@ -989,7 +990,7 @@ def collared(ring: np.ndarray, tree: BVHTree, wide: float = 10.5) -> dict:
 
 
 VIEWS = {  # degrees round from her nose to her left, degrees up, mm off, lens mm, f, what is in the middle, stage, high by wide
-    'head': (38, 10, 560, 118, 20, 'head', 'studio', 0.85), 'front': (2, 4, 900, 140, 22, 'bust', 'studio', 1.10), 'from-above': (30, 48, 1600, 92, 11, 'body', 'studio', 0.75), 'stone': (38, 15, 1750, 85, 8, 'body', 'stone', 0.70),
+    'head': (38, 10, 600, 118, 20, 'head', 'studio', 0.85), 'front': (2, 4, 900, 165, 22, 'bust', 'studio', 1.10), 'from-above': (30, 48, 1600, 92, 11, 'body', 'studio', 0.75), 'stone': (38, 15, 1750, 85, 8, 'body', 'stone', 0.70),
     'side': (90, 6, 2100, 100, 11, 'body', 'studio', 0.66),
 }
 
@@ -1000,7 +1001,7 @@ def pictured(path: str, view_: str, s: dict, M: dict, K: dict, dog: dict, eyes: 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ahead = one((M['nose'] - M['occiput']) * [1, 1, 0])
     face = (M['nose'] + M['occiput']) / 2
-    to = {'head': face + [0, 0, -14], 'bust': face * [1, 1, 0.93], 'body': (M['nose'] * 0.45 + M['tailroot'] * 0.55) * [1, 1, 0] + [0, 0, 0.55 * M['withers'][2]]}[what]
+    to = {'head': face + [0, 0, -16] - ahead * 26, 'bust': face * [1, 1, 0.98], 'body': (M['nose'] * 0.45 + M['tailroot'] * 0.55) * [1, 1, 0] + [0, 0, 0.55 * M['withers'][2]]}[what]
     a = math.atan2(ahead[1], ahead[0]) + math.radians(turn)
     view = np.array([math.cos(a), math.sin(a), 0])
     at = to + (view * math.cos(math.radians(lift)) + np.array([0, 0, math.sin(math.radians(lift))])) * far
