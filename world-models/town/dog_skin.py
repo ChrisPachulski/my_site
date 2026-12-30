@@ -21,10 +21,10 @@ import groom as g                                                               
 
 F32 = np.float32
 KNOWN = ('collar', 'smooth', 'soft', 'mouth')
-HEAD_STEP, BODY_STEP = 0.45, 1.0                                                        # mm of grid
-NOSE = 1.10                                                                             # how much larger than the pattern's
-BAND = 7.0                                                                              # mm from the skin that distances are known
-EYE = {'r': 10.2, 'wide': 8.7, 'up': 5.6, 'down': 5.5, 'slant': 9.0, 'lid': 0.9, 'turn': 32.0, 'lift': 6.0}     # the ball, half the opening, degrees its outer corner is higher, the lid's thickness, the way it faces
+HEAD_STEP, BODY_STEP = 0.45, 1.0                                                                             # mm of grid
+NOSE = 1.0                                                                                                   # how much larger than the pattern's
+BAND = 7.0                                                                                                   # mm from the skin that distances are known
+EYE = {'r': 10.2, 'wide': 8.2, 'up': 5.8, 'down': 5.6, 'slant': 9.0, 'lid': 0.7, 'turn': 32.0, 'lift': 6.0}  # the ball, half the opening, degrees its outer corner is higher, the lid's thickness, the way it faces
 
 
 ###############  small sums  ###############
@@ -233,16 +233,18 @@ def nosed(D: np.ndarray, lo: np.ndarray, step: float, M: dict, plane: tuple) -> 
     tip = M['nose'] - (g.dot(M['nose'], plane[0]) - plane[1]) * plane[0]
     A = np.stack([ahead, side, up])
     cut, P = boxed(D, lo, step, tip - ahead * 8, 30)
-    at = lambda x, y, z: tip + ahead * x + side * y + up * z                              # noqa: E731
-    lean = lambda deg: np.stack([ahead * math.cos(math.radians(deg)) + up * math.sin(math.radians(deg)), side, up * math.cos(math.radians(deg)) - ahead * math.sin(math.radians(deg))])      # noqa: E731
+    at = lambda x, y, z: tip + ahead * x + side * y + up * z                                                                                                                             # noqa: E731
+    lean = lambda deg: np.stack([ahead * math.cos(math.radians(deg)) + up * math.sin(math.radians(deg)), side, up * math.cos(math.radians(deg)) - ahead * math.sin(math.radians(deg))])  # noqa: E731
     n = egg(P, at(-10.0, 0, 0.6), (10.2, 9.6, 6.6), lean(-8))
     for s in (1, -1):
         n = smin(n, egg(P, at(-9.2, 6.2 * s, -1.4), (8.4, 5.0, 6.6), A), 3.0)
-    n = smin(n, egg(P, at(-9.0, 0, -5.0), (7.8, 5.0, 5.4), lean(12)), 3.0)
+    n = smin(n, egg(P, at(-9.0, 0, -5.4), (8.0, 6.6, 6.0), lean(12)), 3.0)
+    n = -smin(-n, -((P - at(-1.6, 0, 0)) @ g.one(ahead - up * 0.16)), 3.0)               # its front is flat, and leans back below
     d = smin(D[cut].ravel(), n, 1.6)
     for s in (1, -1):
-        d = -smin(-d, bar(P, [at(1.5, 4.4 * s, -1.4), at(-3.0, 5.3 * s, -1.5), at(-9.0, 4.9 * s, -1.0), at(-14, 4.0 * s, -0.6)], [2.0, 2.4, 2.0, 1.2]), 1.2)
-        d = -smin(-d, bar(P, [at(-0.5, 6.0 * s, -2.8), at(-3.5, 9.4 * s, -4.4), at(-9.0, 12.4 * s, -5.2)], [1.3, 1.0, 0.6]), 0.9)
+        d = -smin(-d, bar(P, [at(1.5, 4.6 * s, -1.6), at(-3.0, 5.0 * s, -1.6), at(-9.0, 4.7 * s, -1.0), at(-14, 4.0 * s, -0.6)], [1.9, 2.0, 1.8, 1.2]), 0.9)
+        d = -smin(-d, bar(P, [at(-1.4, 4.4 * s, -1.9), at(-4.4, 7.8 * s, -2.6), at(-8.0, 9.3 * s, -3.6)], [2.1, 1.6, 0.8]), 0.7)
+        d = -smin(-d, bar(P, [at(-0.5, 6.0 * s, -2.8), at(-3.5, 9.4 * s, -4.4), at(-9.0, 12.4 * s, -5.2)], [1.1, 0.9, 0.6]), 0.6)
     d = -smin(-d, bar(P, [at(1.0, 0, 0.0), at(-0.6, 0, -6.0), at(-3.0, 0, -13.0)], [0.35, 0.5, 0.6]), 0.9)
     D[cut] = d.reshape(D[cut].shape)
     return tip
@@ -259,7 +261,7 @@ def nose_far(P: np.ndarray, M: dict, tip: np.ndarray) -> np.ndarray:
     n = egg(P, at(-10.0, 0, 0.6), (10.2, 9.6, 6.6), lean(a))
     for w in (1, -1):
         n = smin(n, egg(P, at(-9.2, 6.2 * w, -1.4), (8.4, 5.0, 6.6), A), 3.0)
-    return smin(n, egg(P, at(-9.0, 0, -5.0), (7.8, 5.0, 5.4), lean(c)), 3.0)
+    return smin(n, egg(P, at(-9.0, 0, -5.4), (8.0, 6.6, 6.0), lean(c)), 3.0)
 
 
 ###############  one sculpt through all of it  ###############
@@ -307,8 +309,6 @@ def main(args: argparse.Namespace) -> None:
         free |= np.linalg.norm(V - M['eye' + e], axis=1) < 12.5
     V = filled(V, T, free)
     V = eased(V, T, 3)
-    brow = np.maximum.reduce([g.ease(34, 16, np.linalg.norm(V - M['eye' + e], axis=1)) for e in ('.L', '.R')])[:, None]
-    V = V + (g.smoothed(T, V, 5, 0.5) - V) * brow                                         # the hard edges the tool gave the brow ridges, which a coat shows as pale lines
     print('MENDED', int(free.sum()), 'of', len(V), 'corners laid anew; strap', int(strap.sum()), flush=True)
 
     for p, r in marks.get('soft', []):
@@ -375,9 +375,13 @@ def main(args: argparse.Namespace) -> None:
     lips = np.maximum(lips, g.ease(1.5, 0.6, ridge))
     print('LIPS', int((lips > 0.5).sum()), 'corners', np.percentile(fold[off < 6], [1, 50, 90, 99]).round(2).tolist(), flush=True)
     foot = (V2[:, 2] < 0.06 * np.linalg.norm(M['withers'] - M['tailroot']))
-    nail = foot * g.ease(0.30, 0.20, guide.max(axis=1))
+    down = g.ease(-0.35, -0.6, g.normals(V2, T2)[:, 2])                                  # the soles, which are dark too
+    nail = foot * g.ease(0.30, 0.20, guide.max(axis=1)) * (1 - down)
+    pads = foot * g.ease(0.40, 0.25, guide.max(axis=1)) * down
+    gone = np.array([old.find_nearest(Vector(p))[3] for p in V2[(V2[:, 0] > ears) & (leather < 0.01)][::40]])
+    print('KEPT the head within mm of the sculpt, middle, 95 of 100:', np.percentile(gone, [50, 95]).round(2).tolist(), flush=True)
     size = lambda A: (A / s['size'] + s['base']) @ s['R']                                 # noqa: E731
-    np.savez(args.out, V=size(V2), T=T2, g_nose=leather, g_lips=lips, g_nails=nail, guide=guide, ring=size(ring), marks=json.dumps(
+    np.savez(args.out, V=size(V2), T=T2, g_nose=leather, g_lips=lips, g_nails=nail, g_pads=pads, guide=guide, ring=size(ring), marks=json.dumps(
         {**{k: v for k, v in marks.items() if k not in KNOWN}, 'eye.L': size(e['c'] + e['look'] * EYE['r']).tolist(), 'eye.R': size(f['c'] + f['look'] * EYE['r']).tolist(), 'nose': size(tip).tolist()}),
         balls=np.array([[*size(b['c']), EYE['r'] / s['size']] for b in (e, f)]), looks=np.array([b['look'] @ s['R'] for b in (e, f)]))
     print('SKIN', len(V2), 'corners', len(Q2), 'faces;', json.dumps(told), flush=True)

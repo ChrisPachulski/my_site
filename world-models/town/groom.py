@@ -22,21 +22,22 @@ from mathutils.kdtree import KDTree
 
 F32 = np.float32
 REGIONS = ('muzzle', 'cheek', 'crown', 'ear', 'neck', 'breast', 'back', 'belly', 'legs', 'feet', 'tail')
-BARE = ('nose', 'lips', 'nails', 'inner')  # and the inner side of the ears; these only where they are marked, or a guess
-FULL = 20.0                                # mm of hair at a full blue in the comb map
+BARE = ('nose', 'lips', 'nails', 'pads', 'inner')  # and the inner side of the ears; these only where they are marked, or a guess
+FULL = 20.0                                        # mm of hair at a full blue in the comb map
 SHEET = 1024
 THROUGH = np.array([1.00, 0.86, 1.05])                                                  # what light that goes from hair to hair does to a colour in Cycles, undone: measured against the sheet
+SEEN = np.array([1.20, 0.84, 0.76])                                                     # the same for colours taken from a picture: a coat of them, rendered, against the picture
 STEPS = 7                                                                               # points of one hair
 
-LONG = {'muzzle': 3.0, 'cheek': 4.0, 'crown': 4.2, 'ear': 6.0, 'neck': 7.5, 'breast': 8.0, 'back': 7.5, 'belly': 7.0, 'legs': 5.5, 'feet': 3.8, 'tail': 8.0}      # mm
+LONG = {'muzzle': 2.2, 'cheek': 2.8, 'crown': 2.8, 'ear': 4.2, 'neck': 7.5, 'breast': 8.0, 'back': 7.5, 'belly': 7.0, 'legs': 5.5, 'feet': 3.8, 'tail': 8.0}      # mm
 DOGS = {
     'poppy': {
         'litres': 5.0,
         'colour': {'muzzle': '#bb6e3a', 'cheek': '#c0753e', 'crown': '#ba6b36', 'ear': '#8e4c28', 'neck': '#b86f3e', 'breast': '#c98d5e', 'back': '#ab6035', 'belly': '#bd8253', 'legs': '#ab6034', 'feet': '#b06a3f', 'tail': '#9c5d38',
-                   'ridge': '#95552f', 'dark': '#22150f', 'inner': '#a4694a'},                                                   # as the sheet of her has them, light taken out
-        'soot': 0.075,                                                                  # of the hairs along the back, how many are dark: singly, never in a patch
-        'eye': {'r': 10.2, 'turn': 40.0, 'lift': 5.0, 'iris': ('#0d0705', '#1b0e09', '#060303'), 'white': '#6a574e'},
-        'rim': '#140c0a', 'nose': '#0d0c0d', 'collar': '#3b4452', 'lids': '#33211f',
+                   'ridge': '#95552f', 'dark': '#22150f', 'inner': '#a4694a'},  # as the sheet of her has them, light taken out
+        'soot': 0.075,                                                          # of the hairs along the back, how many are dark: singly, never in a patch
+        'eye': {'r': 10.2, 'turn': 40.0, 'lift': 5.0, 'iris': ('#0d0705', '#1b0e09', '#060303'), 'white': '#2c1d17'},
+        'rim': '#0e0806', 'nose': '#0d0c0d', 'collar': '#4b586b', 'lids': '#2a1a14',
     },
 }
 
@@ -351,12 +352,12 @@ def prepared(s: dict, M: dict, R: dict, near: dict, eyes: list, strap: np.ndarra
     for e in eyes:
         lid = np.minimum(lid, along(V, np.concatenate([e['lip'], e['lip'][:1]]))[0])
     long = sum(R[k] * LONG[k] for k in REGIONS)
-    long = long + (3.4 - long) * inner
+    long = long + (2.8 - long) * inner
     long = long * (1 - 0.45 * R['muzzle'] * ease(0.20 * face, 0.09 * face, snout))
-    long = np.where(lid < 7, np.minimum(long, 3.0 + 0.3 * lid), long)
-    nails = s['groups'].get('nails', np.zeros(len(V)))
+    long = np.where(lid < 7, np.minimum(long, 1.5 + 0.25 * lid), long)
+    nails, pads = (s['groups'].get(n, np.zeros(len(V))) for n in ('nails', 'pads'))
     under = np.zeros(len(V)) if strap is None else ease(4.8, 4.0, along(V, np.concatenate([strap, strap[:1]]))[0])                       # what the collar covers
-    bare = np.clip(np.maximum.reduce([nose, lips, nails, under, ease(1.1, 0.5, lid)]), 0, 1)
+    bare = np.clip(np.maximum.reduce([nose, lips, nails, pads, under, ease(0.7, 0.3, lid)]), 0, 1)
     tone = np.ones((len(V), 3))
     if s['guide'] is not None:                                                          # the painting's own light and dark, against its mean in each region, less than half its hue and half its light, for there is light painted in
         A = linear_(s['guide'])
@@ -367,7 +368,9 @@ def prepared(s: dict, M: dict, R: dict, near: dict, eyes: list, strap: np.ndarra
         face_ = R['muzzle'] + R['cheek'] + R['crown'] + R['ear']                             # there its patches are painted light alone, and show as stains
         tone = smoothed(s['T'], np.clip(tint, 0.5, 1.6) ** (0.40 * (1 - 0.7 * R['ear']))[:, None] * np.clip(light / usual, 0.3, 1.12)[:, None] ** 0.55, rounds(s, 2.0))
         tone = 1 + (tone - 1) * (1 - 0.9 * np.clip(face_, 0, 1))[:, None]
-    return {'way': way, 'bend': bending(s, way), 'inner': inner, 'nose': nose, 'lips': lips, 'nails': nails, 'tone': tone, 'lid': lid, 'long': long, 'bare': bare, 'snout': snout / face, 'bridge': np.exp(-(np.linalg.norm(V - M['stop'], axis=1) / (0.17 * face)) ** 2), 'tip': ease(0.75, 0.05, np.linalg.norm(V - M['tailtip'], axis=1) / np.linalg.norm(M['tailmid'] - M['tailtip']) / 2) * R['tail'], **{'r_' + k: R[k] for k in REGIONS}}
+    more = {} if s.get('paint') is None else {'paint': s['paint'], 'sure': s['sure']}
+    flat = np.clip(R['muzzle'] + R['cheek'] + R['crown'] + 0.6 * R['ear'] + inner, 0, 1)      # where the coat lies close
+    return {**more, 'flat': flat, 'pads': pads, 'way': way, 'bend': bending(s, way), 'inner': inner, 'nose': nose, 'lips': lips, 'nails': nails, 'tone': tone, 'lid': lid, 'long': long, 'bare': bare, 'snout': snout / face, 'bridge': np.exp(-(np.linalg.norm(V - M['stop'], axis=1) / (0.17 * face)) ** 2), 'tip': ease(0.75, 0.05, np.linalg.norm(V - M['tailtip'], axis=1) / np.linalg.norm(M['tailmid'] - M['tailtip']) / 2) * R['tail'], **{'r_' + k: R[k] for k in REGIONS}}
 
 
 
@@ -390,6 +393,18 @@ def painted(dog: dict, P: np.ndarray, N: np.ndarray, k: dict) -> tuple:
     C = dye(C, c['dark'], 0.86 * k['r_muzzle'] * ease(0.29, 0.07, k['snout']) * ease(-0.5, 0.5, N[:, 2]))
     C = dye(C, linear(dog['lids']), 0.80 * ease(3.4, 0.5, k['lid']))
     C = dye(C, c['dark'], 0.45 * k['tip'])
+    if 'paint' in k:                                                                    # the approved picture's own colour, wherever one shows the spot
+        A = k['paint'].copy()
+        brown = A @ [0.3, 0.6, 0.1]
+        A = A + (brown[:, None] * [1.85, 0.72, 0.28] - A) * (0.85 * ease(9.0, 4.0, k['lid']))[:, None]                               # round the eyes it is brown, not violet
+        light = A @ [0.3, 0.6, 0.1]
+        A = A * SEEN * (np.clip(light / 0.26, 0.05, 1.0) ** 0.30)[:, None]              # light that goes from hair to hair fills the dark ones up
+        A[:, 2] = np.minimum(A[:, 2], 0.62 * A[:, 1])
+        A[:, 0] = np.minimum(A[:, 0], 3.0 * A[:, 1])
+        A = dye(A, c['dark'], 0.60 * k['r_muzzle'] * ease(0.30, 0.09, k['snout']) * ease(0.0, 0.7, N[:, 2]))
+        C = dye(C, A, k['sure'])
+        C = dye(C, linear(dog['lids']), 0.7 * ease(1.6, 0.4, k['lid']))
+        C = dye(C, linear('#3a2c27'), k['pads'])
     C = C * (1 + 0.05 * noise(P, 30.0, 31) + 0.03 * noise(P, 9.0, 32))[:, None]
     soot = dog['soot'] * k['r_back'] * ease(-0.10, 0.65, N[:, 2]) * (0.75 + 0.25 * noise(P, 60.0, 35)) + 0.3 * dog['soot'] * k['tip'] + 0.003
     return np.clip(C, 0.001, 1), soot
@@ -475,7 +490,7 @@ def eyeball(e: dict, dog: dict, aim: np.ndarray | None = None) -> dict:
     """The ball with its cornea's bulge, painted: V, Q, C, and q, where each corner is round the way it looks (-1 to 1)."""
     look = e['look'] if aim is None else one(aim - e['c'])
     off = math.acos(np.clip(look @ e['look'], -1, 1))
-    look = one(e['look'] + (look - e['look']) * min(1.0, math.radians(14) / max(off, 1e-6)))
+    look = one(e['look'] + (look - e['look']) * min(1.0, math.radians(20) / max(off, 1e-6)))
     a, b = across(look)
     A, B = np.meshgrid(np.linspace(0, math.pi * 0.8, 120), np.arange(180) * 2 * math.pi / 180, indexing='ij')
     w = look * np.cos(A)[..., None] + (a * np.cos(B)[..., None] + b * np.sin(B)[..., None]) * np.sin(A)[..., None]
@@ -493,7 +508,7 @@ def eyeball(e: dict, dog: dict, aim: np.ndarray | None = None) -> dict:
             'q': np.stack([np.sin(A) * np.cos(B), np.sin(A) * np.sin(B)], axis=-1).reshape(-1, 2)}
 
 
-def rim(e: dict, thick: float = 0.24) -> dict:
+def rim(e: dict, thick: float = 0.17) -> dict:
     """The wet dark edge of the lids: a soft cord that lies on the ball and closes what is left between it and them."""
     P = e['edge']
     n = len(P)
@@ -553,7 +568,7 @@ def strands(s: dict, K: dict, dog: dict, tree: BVHTree, share: float, seen: np.n
     side = np.cross(n, d)
     d = d * np.cos(a)[:, None] + side * np.sin(a)[:, None]
     long = k['long'] * np.clip(rng.normal(0.95, 0.15, N), 0.45, 1.35) * (0.90 + 0.20 * tuft) * np.where(stray, 1.15, 1)
-    stand = 0.105 - 0.03 * ease(0.6, 0.95, n[:, 2]) * k['r_back'] + 0.02 * k['r_breast']
+    stand = 0.105 - 0.06 * k['flat'] - 0.03 * ease(0.6, 0.95, n[:, 2]) * k['r_back'] + 0.02 * k['r_breast']
     lift = stand * np.clip(rng.normal(1, 0.3, N), 0.2, 2.2) * (0.75 + 0.5 * rng.random(len(lead))[near]) * np.where(stray, 2.0, 1)
     pull = np.clip(rng.normal(0.40, 0.18, N), 0, 0.85) * ~stray
     sway, bend = rng.normal(0, 0.05, N), np.where(np.abs(k['bend']) < 1e-4, 1e-4, k['bend'])
@@ -562,11 +577,11 @@ def strands(s: dict, K: dict, dog: dict, tree: BVHTree, share: float, seen: np.n
         g = q * long
         P[:, i] = root + d * (np.sin(bend * g) / bend)[:, None] + n * ((np.cos(bend * g) - 1) / bend + long * lift * (1.9 * q - 0.95 * q * q) - 0.25)[:, None] + gap * (pull * q ** 1.4)[:, None] + side * (sway * long * q * q)[:, None]
     P += n[:, None].astype(F32) * (raised(P, tree)[:, None] * np.linspace(0, 1, STEPS)[None] ** 0.8)[..., None].astype(F32)
-    C = C * (np.clip(rng.normal(1, 0.21, N), 0.45, 1.7) * (0.86 + 0.28 * rng.random(len(lead))[near]))[:, None] * np.stack([np.ones(N), 1 + rng.normal(0, 0.03, N), 1 + rng.normal(0, 0.06, N)], axis=1)
+    C = C * (np.clip(rng.normal(1, 0.14, N), 0.45, 1.7) * (0.92 + 0.16 * rng.random(len(lead))[near]))[:, None] * np.stack([np.ones(N), 1 + rng.normal(0, 0.03, N), 1 + rng.normal(0, 0.06, N)], axis=1)
     dark = rng.random(N) < soot                                                         # each on its own, whatever its tuft does
     C[dark] = linear(dog['colour']['dark']) * (0.7 + 0.9 * rng.random(dark.sum()))[:, None]
     thick = np.interp(long, [2, 6, 14], [0.034, 0.041, 0.046]) * np.clip(rng.normal(1, 0.15, N), 0.6, 1.5) / math.sqrt(min(1.0, share))
-    C = C * THROUGH
+    C = C * (THROUGH if 'paint' not in k else 1 + (THROUGH - 1) * (1 - k['sure'])[:, None])
     return {'P': P, 'C': np.clip(C, 0.002, 0.95), 'r': thick, 'tri': t, 'w': w, 'dark': dark}
 
 
@@ -843,7 +858,7 @@ def hair_material(name: str, rough: float, round_: float, coat: float = 0.0) -> 
     t.links.new(tint.outputs['Color'], mul.inputs[0])
     t.links.new(ramp.outputs[0], mul.inputs['Scale'])
     t.links.new(mul.outputs[0], h.inputs['Color'])
-    for k, v in (('Roughness', rough), ('Radial Roughness', round_), ('Coat', coat), ('Random Roughness', 0.3)):
+    for k, v in (('Roughness', rough), ('Radial Roughness', round_), ('Coat', coat), ('Random Roughness', 0.3), ('IOR', 1.38)):
         h.inputs[k].default_value = v
     t.links.new(h.outputs[0], out.inputs['Surface'])
     return m
@@ -918,11 +933,11 @@ def softly(to: np.ndarray, view: np.ndarray, grey: str) -> None:
     prof = [(2500, 0), (0, 0), (-900, 0)] + [(-900 - 700 * math.sin(a), 700 - 700 * math.cos(a)) for a in np.linspace(0.1, math.pi / 2, 14)] + [(-1600, 4500)]
     V = np.array([to * [1, 1, 0] + view * p + side * s + np.array([0, 0, z]) for p, z in prof for s in (-6000, 6000)])
     meshed('sheet', V, np.array([(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(prof) - 1)]), plain('sheet', grey, 0.9))
-    lamp('window', to + view * 350 - side * 500 + [0, 0, 1300], to, (2400, 2400), 62, (1.0, 0.97, 0.93), False, 'ELLIPSE')
-    lamp('glint', to + view * 1050 - side * 330 + [0, 0, 760], to, (640, 640), 14, (1.0, 0.98, 0.95), True, 'ELLIPSE')
+    lamp('window', to + view * 350 - side * 500 + [0, 0, 1300], to, (2400, 2400), 54, (1.0, 0.97, 0.93), False, 'ELLIPSE')
+    lamp('glint', to + view * 1050 - side * 330 + [0, 0, 760], to, (640, 640), 26, (1.0, 0.98, 0.95), True, 'ELLIPSE')
     lamp('wall', to + view * 900 + side * 1500 + [0, 0, 500], to, (1800, 1800), 14, (0.97, 0.98, 1.0), False)
     lamp('back', to - view * 700 - side * 900 + [0, 0, 1100], to, (1200, 900), 14, (1.0, 1.0, 1.0), False)
-    sky((0.92, 0.95, 1.0), 0.75)
+    sky((0.95, 0.97, 1.0), 0.98)
 
 
 def terrace(to: np.ndarray, view: np.ndarray) -> None:
@@ -964,7 +979,7 @@ def terrace(to: np.ndarray, view: np.ndarray) -> None:
     sky((0.50, 0.66, 0.95), 0.62)
 
 
-def collared(ring: np.ndarray, tree: BVHTree, wide: float = 10.5) -> dict:
+def collared(ring: np.ndarray, tree: BVHTree, wide: float = 8.0) -> dict:
     """A strap round the neck where the ring has it, clear of the skin by the coat under it: V, Q."""
     mid = ring.mean(axis=0)
     way = np.linalg.svd(ring - mid, full_matrices=False)[2][2]
@@ -972,7 +987,7 @@ def collared(ring: np.ndarray, tree: BVHTree, wide: float = 10.5) -> dict:
     many = 200
     turn = np.arange(many) * 2 * math.pi / many
     rows = []
-    for off, lift in ((-0.5, 0.2), (-0.48, 1.0), (-0.42, 1.35), (0.0, 1.45), (0.42, 1.35), (0.48, 1.0), (0.5, 0.2), (0.4, 0.0), (-0.4, 0.0)):
+    for off, lift in ((-0.5, 0.2), (-0.48, 1.7), (-0.42, 2.05), (0.0, 2.15), (0.42, 2.05), (0.48, 1.7), (0.5, 0.2), (0.4, 0.0), (-0.4, 0.0)):
         far = np.zeros(many)
         for i, a in enumerate(turn):
             hit = tree.ray_cast(Vector(mid + way * off * wide), Vector(x * math.cos(a) + y * math.sin(a)), 200)
@@ -980,7 +995,11 @@ def collared(ring: np.ndarray, tree: BVHTree, wide: float = 10.5) -> dict:
         soft = far.copy()
         for _ in range(60):
             soft = soft * 0.5 + 0.25 * (np.roll(soft, 1) + np.roll(soft, -1))
-        far = np.maximum(soft, far) + 0.4
+        taut = np.maximum(soft, far)
+        for _ in range(4000):                                                           # leather spans a hollow, it does not follow it
+            a, b = np.roll(taut, 1), np.roll(taut, -1)
+            taut = np.maximum(taut, 2 * a * b * math.cos(turn[1]) / (a + b))
+        far = np.minimum(taut, np.maximum(soft, far) + 12) + 0.4
         for _ in range(6):
             far = far * 0.5 + 0.25 * (np.roll(far, 1) + np.roll(far, -1))
         rows.append(mid + way * off * wide + (x * np.cos(turn)[:, None] + y * np.sin(turn)[:, None]) * (far + 0.3 + lift)[:, None])
@@ -998,11 +1017,17 @@ VIEWS = {  # degrees round from her nose to her left, degrees up, mm off, lens m
 def pictured(path: str, view_: str, s: dict, M: dict, K: dict, dog: dict, eyes: list, strap: np.ndarray | None, tree: BVHTree, args: argparse.Namespace, rng: np.random.Generator) -> None:
     """One of VIEWS, in Cycles."""
     turn, lift, far, lens, stop, what, stage, tall = VIEWS[view_]
+    cam_ = args.cams.get({'head': 'three-quarter', 'front': 'front'}.get(view_, ''))     # the camera of the approved picture
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ahead = one((M['nose'] - M['occiput']) * [1, 1, 0])
     face = (M['nose'] + M['occiput']) / 2
     to = {'head': face + [0, 0, -16] - ahead * 26, 'bust': face * [1, 1, 0.98], 'body': (M['nose'] * 0.45 + M['tailroot'] * 0.55) * [1, 1, 0] + [0, 0, 0.55 * M['withers'][2]]}[what]
     a = math.atan2(ahead[1], ahead[0]) + math.radians(turn)
+    if cam_:
+        a, lift, to, far, stop, tall = math.radians(cam_[0]), cam_[1], np.array(cam_[3:6]), cam_[8], 45, cam_[7] / cam_[6]
+        lens = 36 * far / max(cam_[6], cam_[7])
+        if view_ == 'head':                                                             # her head is a little longer than the picture's
+            to, lens = to + ahead * 9, lens / 1.05
     view = np.array([math.cos(a), math.sin(a), 0])
     at = to + (view * math.cos(math.radians(lift)) + np.array([0, 0, math.sin(math.radians(lift))])) * far
     cam = bpy.data.cameras.new('camera')
@@ -1021,10 +1046,10 @@ def pictured(path: str, view_: str, s: dict, M: dict, K: dict, dog: dict, eyes: 
         c = collared(strap, tree)
         meshed('collar', c['V'], c['Q'], plain('collar', dog['collar'], 0.78))
     C, _ = painted(dog, s['V'], s['N'], K)
-    dark = np.maximum.reduce([K['nose'], K['lips'], K['nails'], ease(1.6, 0.7, K['lid'])])[:, None]
+    dark = np.maximum.reduce([K['nose'], K['lips'], K['nails'], ease(0.9, 0.4, K['lid'])])[:, None]
     skin = (C * 0.6 + C.mean(axis=1)[:, None] * 0.4) * 0.34 * (1 - dark) + linear(dog['nose']) * dark
-    rims = ease(1.8, 0.6, K['lid'])[:, None]
-    skin = skin * (1 - rims) + linear(dog['rim']) * 1.6 * rims
+    rims = ease(1.6, 0.5, K['lid'])[:, None]
+    skin = skin * (1 - rims) + linear(dog['rim']) * rims
     meshed('hide', s['V'], s['T'], skin_material(), skin=skin, wet=np.maximum(K['nose'], 0.25 * dark[:, 0]), pad=K['nose'])
     for e in eyes:
         ball, cord = eyeball(e, dog, at), rim(e)
@@ -1053,7 +1078,7 @@ def pictured(path: str, view_: str, s: dict, M: dict, K: dict, dog: dict, eyes: 
 ###############  one dog through all of it  ###############
 def asked() -> argparse.Namespace:
     p = argparse.ArgumentParser()
-    for name, kind, default in (('mesh', str, None), ('marks', str, ''), ('out', str, None), ('low', str, ''), ('dog', str, 'poppy'), ('litres', float, 0.0), ('do', str, 'maps,guides,eyes'), ('object', str, ''), ('balls', str, ''),
+    for name, kind, default in (('mesh', str, None), ('marks', str, ''), ('paint', str, ''), ('out', str, None), ('low', str, ''), ('dog', str, 'poppy'), ('litres', float, 0.0), ('do', str, 'maps,guides,eyes'), ('object', str, ''), ('balls', str, ''),
                                 ('subdivide', int, 0), ('share', float, 1.0), ('view', str, 'head'), ('size', int, 1200), ('samples', int, 512)):
         p.add_argument('--' + name, type=kind, default=default, required=default is None)
     return p.parse_args(sys.argv[sys.argv.index('--') + 1:])
@@ -1072,6 +1097,10 @@ def main(args: argparse.Namespace) -> None:
     raw = read(args.mesh, args.object, args.subdivide)
     marks = json.load(open(args.marks)) if args.marks else json.loads(str(raw['marks']))
     s, M, told = framed(raw, marks, args.litres or dog['litres'])
+    args.cams = {}
+    if args.paint:                                                                      # what dog_sheet.py laid on this same skin
+        z = np.load(args.paint)
+        s['paint'], s['sure'], args.cams = z['paint'].astype(float), z['sure'].astype(float), json.loads(str(z['cams']))
     into = lambda P: (P @ s['R'].T - s['base']) * s['size']                              # noqa: E731
     strap = into(raw['ring']) if 'ring' in raw else None
     tree = BVHTree.FromPolygons(s['V'].tolist(), s['T'].tolist())
