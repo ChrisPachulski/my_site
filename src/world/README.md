@@ -711,9 +711,11 @@ Lint with `npx eslint src scripts`. The baseline is 17 problems, all from before
 plan, fetch the town and lay its pieces at the page's idle times (`walk.prepare()`, `engine.annex(make, { ahead })`), so the door is open when the visitor comes to walk.
 What holds the card is drawn for it one thing at a time, each only when nobody has touched the page for `HANDS_OFF_MS`, and none in the first moment of the
 page (`still()` in `engine.js`). The shadows come after them: a question to a card that is busy holds the page's thread. The first draw of the wall, the stone, the
-floor and the crowd (a material's `userData.long`) holds it a quarter to half a second each on a first visit, and nothing on the page moves meanwhile: those four wait for
-somebody who comes to walk. A hand on its way to the walk button is that (`walk.prepare(true)`), and the door opens about two seconds later. They then go to the card one a frame, never two at once: the page
-stops four times for up to half a second and is seen to move between, where it stood still for a second and a half. Tried and not taken: a plain
+floor and the crowd (a material's `userData.long`) holds it a quarter to six tenths of a second each on a first visit, and nothing on the page moves meanwhile: those four go last, one at a
+time, each only once nobody has touched the page for `REST_MS` and the one before has been done for as long. No program made ahead spares that draw: the browser says when
+a program is linked (KHR_parallel_shader_compile, three's `compileAsync`), and the card makes its own code of it when something is first drawn. Beside a page left
+alone the town stands about thirteen seconds after the room. A hand on its way to the walk button (`walk.prepare(true)`) has what is left at once: one a frame, never two
+together, so that the page is seen to move between. The shadows wait for them then too (`hush()`): their meshes handed to a busy card held the page for all of them in one stop, 1.4 s. Tried and not taken: a plain
 material until the real one is there (it can be told apart from any distance), and the big ones in a dozen small ones (as long again in all, and up to a millisecond a frame).
 Only the register
 on screen is built, again after a switch; the page does not draw it. Not for a visitor who saves data, on a slow connection or with little memory.

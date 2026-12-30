@@ -91,6 +91,7 @@ const FADE_MS = 520;                           // the page's mode transition (Ap
 const FADE_EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';  // and its easing (styles.css, mode transition choreography)
 const BREATH = { period: 7000, fps: 10, depth: 0.12 };  // the halos' slow colour breath (storyboard SPEC: 7 s)
 const HANDS_OFF_MS = 1200;                       // no hand on the page for this long, and the card may be held up for the town (furnish())
+const REST_MS = 2000;                            // and this long, for each of the draws that hold it a quarter to half a second
 const SLEEP_S = 60;                              // this long with no hand on the mouse or the keys, and what moves by itself stands still until the next touch; 0: it never does
 const TOUCHES = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'focus'];
 const MAX_PIXEL_RATIO = 2;
@@ -484,8 +485,9 @@ async function made(renderer, yieldEach) {
 // root: what is to be drawn, of the scene or on its way into it. at(work): where the canvas is seen, when to run what draws the dots: just before a frame of
 // the room's in the same task (inFrame()), which covers them.
 // hush: awaited before each, one at a time while it says so (true): for what is made ahead, beside a page somebody reads. What holds the card longest (a material's
-// userData.long) is then left for last, until wanted() resolves; without that it is left undone.
-async function primed(renderer, root, scene, yieldEach, at = (work) => work(), hush = null, wanted = null) {
+// userData.long) is then left for last, and rest() awaited before each of it, false once somebody waits; without that it is left undone. No program made ahead spares
+// it: the browser says when one is linked (KHR_parallel_shader_compile), and the card makes its own code of it at the first draw.
+async function primed(renderer, root, scene, yieldEach, at = (work) => work(), hush = null, rest = null) {
   const gl = renderer.getContext();
   const kinds = new Map();
   root.traverse((o) => {
@@ -524,18 +526,16 @@ async function primed(renderer, root, scene, yieldEach, at = (work) => work(), h
     Object.assign(o, { frustumCulled, visible, children, onBeforeRender });
   };
   while (left.length && !gl.isContextLost()) {
-    const beside = await hush?.();
-    if (beside && left.every(({ o }) => o.material.userData.long)) {
-      if (!wanted) break;
-      await wanted();
-      continue;
-    }
+    let beside = await hush?.();
+    const last = beside && left.every(({ o }) => o.material.userData.long);
+    if (last && !rest) break;
+    if (last) beside = await rest();
     const most = beside ? 1 : round;
     if (!beside) left.sort((a, b) => !!a.o.material.userData.long - !!b.o.material.userData.long);      // the short first
     const some = [];
     for (let i = 0; i < left.length && some.length < most;) {
       const { long } = left[i].o.material.userData;
-      if (!(long && (beside || some.length)) && left[i].programs.every((p) => p.isReady())) some.push(...left.splice(i, 1));
+      if (!(long && ((beside && !last) || some.length)) && left[i].programs.every((p) => p.isReady())) some.push(...left.splice(i, 1));
       else i += 1;
       if (some.at(-1)?.o.material.userData.long) break;               // one that holds the card long goes alone: two at once are one stop of the page, twice as long
     }
@@ -1537,11 +1537,9 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         const asked = ahead ? still(false).then(() => gone() || ask(renderer, root, r.scene)) : ask(renderer, root, r.scene);
         begun = begun.then(() => asked).then(() => (!gone() && room === r && (freeTo || ahead) ? primed(renderer, root, r.scene, pace?.yield, shown, still) : null)).catch(() => {});      // what fails here is asked for again below
       };
-      // And once the card is done with what was asked of it before: a question put to it meanwhile holds the page's thread until it is.
+      // And once the card is done with what was asked of it before, whoever waits: what is handed to it meanwhile holds the page's thread until it is, all of it in one stop.
       const hush = async () => {
-        let done = false;
-        begun.then(() => { done = true; });
-        while (careful() && !done) await pace.wait(50);
+        await begun;
         return still();
       };
       const annex = await make({ early, THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), yieldEach: pace?.yield, hush, prime });
@@ -1558,9 +1556,18 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
           await pace?.yield();
           if (gone()) break;
         }
-        // The big ones, a second and a half of the card's between them, wait for somebody who comes to walk: beside a page that is read each was a pause.
-        const wanted = async () => { while (careful()) await pace.wait(200); };
-        if (!gone() && room === r && (freeTo || ahead)) await primed(renderer, annex.group, r.scene, pace?.yield, shown, still, wanted);
+        // The big ones, a second and a half of the card's between them, go one at a time, each after a rest of its own: nobody has touched the page for a
+        // while, nor has the one before held it up. Who comes to walk sooner has what is left at once.
+        const rest = async () => {
+          const from = performance.now();
+          while (careful()) {
+            const left = REST_MS - (performance.now() - Math.max(touchedAt, from));
+            if (left <= 0) return true;
+            await pace.wait(Math.min(left + 10, 200));
+          }
+          return false;
+        };
+        if (!gone() && room === r && (freeTo || ahead)) await primed(renderer, annex.group, r.scene, pace?.yield, shown, still, rest);
       }
       if (gone()) {
         annex.dispose();
