@@ -2278,7 +2278,7 @@ float vlCov = 0.0;
       float c = clamp((half_ * sin(3.1416 * pow(al, 0.8)) - abs(ac)) / px + 0.5, 0.0, 1.0);
       if (c > vlCov) { vlCov = c; vlDeep = mix(0.30, 1.10, 0.45 * al + 0.55 * t) * (ac > 0.0 ? 1.12 : 0.82) * (0.78 + 0.44 * h) * (round_ ? 0.62 + 0.62 * fract(h * 17.0) : 1.0); }
     }
-  } else if (kind == ${FINISH.blade}.0) {                                 ${'' /* grass, and lavender, whose paint is violet: four sheaves out of one root, each bowed its own way */}
+  } else if (kind == ${FINISH.blade}.0) {                                 ${'' /* grass, and lavender, whose paint is violet: four sheaves out of one root, each bowed its own way. Its card is cut to them by the same numbers (blades.js) */}
     bool heads_ = diffuseColor.r > diffuseColor.g; float dry_ = q_.z > 79.5 && abs(q_.x) < 27.5 ? 0.30 : 1.0;
     float thick_ = pow(off_, 0.75); float many_ = 1.0 / thick_;
     for (int i = 0; i < 4; i++) {

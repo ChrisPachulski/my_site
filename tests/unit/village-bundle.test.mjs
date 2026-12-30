@@ -4,8 +4,9 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { unstep } from '../../src/world/village/batch.js';
 import { told, unbury } from '../../src/world/village/buried.js';
+import { ROWS, inRows, outline } from '../../src/world/village/blades.js';
 import { KIND, STEP, makeBundle } from '../../src/world/village/bundle.js';
-import { FINISH, GRAINED, SOWN, SURFACE, sortOf, surfaceOf } from '../../src/world/village/finish.js';
+import { CUTOUT, FINISH, GRAINED, SOWN, SURFACE, sortOf, surfaceOf } from '../../src/world/village/finish.js';
 import { makeSight } from '../../src/world/village/sight.js';
 
 const paint = (finish = FINISH.plaster) => ({ color: { r: 0.5, g: 0.4, b: 0.3 }, rough: 200, light: 0, finish });
@@ -152,6 +153,25 @@ test('a camera nobody has looked with gets the whole of it', async () => {
   assert.equal(drawn(m), 0);
   m.onBeforeRender(null, null, camera([0, 0, 0], [0, 0, 1]));
   assert.equal(drawn(m), ball.geometry.index.count / 3);
+});
+
+// blades.js cuts a grass card by the numbers that finish.js draws its blades by. If this fails, what changed in the one is to change in the other.
+test('a grass card is cut by the numbers its blades are drawn by, and counts as one card at every level', async () => {
+  for (const line of [
+    'float half_ = low_ && !heads_ ? mix(0.10, 0.44, smoothstep(-0.02, 0.36, t)) : mix(0.085 + 0.045 * l, 0.27 + 0.045 * l, pow(t, 0.8));',
+    'float bow_ = ((h1 - 0.5) * (heads_ ? 0.30 : 0.62) + 0.06 * (l - 1.5)) * t * t;',
+    'float n = floor((heads_ ? 9.0 + 2.0 * l : low_ ? 24.0 : 13.0 + 2.0 * l) * many_ + 0.5);',
+    'float tall = low_ ? (0.16 + 0.26 * h) * (1.0 - 0.4 * edge_) : (heads_ ? 0.46 + 0.52 * h : 0.30 + 0.68 * h * (0.5 + 0.5 * g)) * (1.0 - 0.34 * edge_ * edge_);',
+  ]) assert.ok(CUTOUT.includes(line), 'finish.js no longer has: ' + line);
+  const b = makeBundle({ THREE }, { cards: true });
+  const sheet = inRows({ THREE }, mesh(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)));
+  for (let again = 0; again < 3; again += 1) for (let i = 0; i < 50; i += 1) b.add(sheet, at(2 + (i % 5) * 0.2, 0, 2 + i * 0.02), paint(FINISH.blade), { own: true, card: again, rows: true, laid: { shade: 1, sky: 1, tone: 1 } });
+  const m = await b.build();
+  const each = (ROWS - 1) * 6;
+  assert.deepEqual(m.userData.chunks[0].levels.map(([, n]) => n / each), [150, 75, 50, 30, 18]);
+  const { array } = m.geometry.attributes.position;
+  for (let i = 0; i < array.length; i += 3) assert.ok(array[i + 1] >= 0 && array[i + 1] <= 1);
+  assert.ok(outline(7).every(([, left, right]) => left <= 0.5 && right <= 0.5));
 });
 
 test('of a bush the first part is every card once, whichever is asked for', async () => {

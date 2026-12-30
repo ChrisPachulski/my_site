@@ -6,6 +6,7 @@
 // open sky the spot sees, the piece's own tone, and a figure's bone or the way a board's grain runs. The backdrop's (world-models/village)
 // is a grey: the shade alone.
 import { GLOW, LEAF, PAINT, TOWN, TUNED } from './paint.js';
+import { inRows } from './blades.js';
 import { FINISH } from './finish.js';
 import { KIND } from './bundle.js';
 import { sliced, whole } from '../pace.js';
@@ -689,6 +690,7 @@ function* laying(ctx, model, paint, pile, apart) {
     }
     let like = null;
     let own_ = null;
+    let rowed_ = null;
     let box_ = null;
     const grown = new Map();
     for (const some of by.values()) {
@@ -708,9 +710,11 @@ function* laying(ctx, model, paint, pile, apart) {
       if (CUT.has(finish)) {
         own_ ??= seated(ctx, mesh);
         const again = [null, ...AGAIN.slice(0, TWICE.get(finish)).map(([turn, x, z, y, s]) => new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(s, s, s)).setPosition(x, y, z))];
+        const rows = finish === FINISH.blade;                          // grass: each card is cut to its blades (blades.js)
+        if (rows) rowed_ ??= inRows(ctx, own_);
         for (const [card, turned] of again.entries()) for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) {
           read(u.geometry.attributes, i);
-          pile('cards', group).add(own_, turned ? at.multiplyMatrices(M, turned) : M, paint(u.material.name), { laid: own(u.geometry.attributes.color, i), own: true, card, vast: finish === FINISH.crown });
+          pile('cards', group).add(rows ? rowed_ : own_, turned ? at.multiplyMatrices(M, turned) : M, paint(u.material.name), { laid: own(u.geometry.attributes.color, i), own: true, card, rows, vast: finish === FINISH.crown });
         }
         continue;
       }
