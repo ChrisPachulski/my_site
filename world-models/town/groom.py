@@ -381,8 +381,8 @@ def held(s: dict, K: dict, t: np.ndarray, w: np.ndarray) -> tuple:
     return at(s['V']), one(at(s['N'])), {k: at(A) for k, A in K.items()}
 
 
-def painted(dog: dict, P: np.ndarray, N: np.ndarray, k: dict) -> tuple:
-    """The coat's colour at each spot, as light, and how many hairs of a hundred are dark there. Asked by hairs and texels alike, so both are one coat."""
+def painted(dog: dict, P: np.ndarray, N: np.ndarray, k: dict, strand: bool = True) -> tuple:
+    """The coat's colour at each spot, as light, and how many hairs of a hundred are dark there. Asked by hairs and texels alike, so both are one coat; but a texel shows a picture's colour as it is, a strand in Cycles must be dyed deeper to look the same."""
     c = {n: linear(v) for n, v in dog['colour'].items()}
     C = sum(k['r_' + n][:, None] * c[n] for n in REGIONS)
     C = C * k['tone']
@@ -398,7 +398,7 @@ def painted(dog: dict, P: np.ndarray, N: np.ndarray, k: dict) -> tuple:
         brown = A @ [0.3, 0.6, 0.1]
         A = A + (brown[:, None] * [1.85, 0.72, 0.28] - A) * (0.85 * ease(9.0, 4.0, k['lid']))[:, None]                               # round the eyes it is brown, not violet
         light = A @ [0.3, 0.6, 0.1]
-        A = A * SEEN * (np.clip(light / 0.26, 0.05, 1.0) ** 0.30)[:, None]              # light that goes from hair to hair fills the dark ones up
+        A = A * (SEEN * (np.clip(light / 0.26, 0.05, 1.0) ** 0.30)[:, None] if strand else 1.0)       # light that goes from hair to hair fills the dark ones up
         A[:, 2] = np.minimum(A[:, 2], 0.62 * A[:, 1])
         A[:, 0] = np.minimum(A[:, 0], 3.0 * A[:, 1])
         A = dye(A, c['dark'], 0.60 * k['r_muzzle'] * ease(0.30, 0.09, k['snout']) * ease(0.0, 0.7, N[:, 2]))
@@ -732,7 +732,7 @@ def baked(low: dict, s: dict, K: dict, dog: dict, tree: BVHTree, rng: np.random.
     b, c = (ff * he - ef * hf) / det, (ee * hf - ef * he) / det
     bary = np.clip(np.stack([1 - b - c, b, c], axis=1), 0, 1)
     Q, Nd, k = held(s, K, t, bary / bary.sum(axis=1, keepdims=True))
-    C, soot = painted(dog, Q, Nd, k)
+    C, soot = painted(dog, Q, Nd, k, False)
     way = one(k['way'] - N * dot(k['way'], N)[:, None])
     flat = one(np.stack([dot(way, m['u'][g]), dot(way, m['v'][g])], axis=1))
     dirs = np.zeros((SHEET, SHEET, 2))
