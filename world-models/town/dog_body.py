@@ -29,7 +29,7 @@ def ease(a, b, x):
 
 # What a dog's own source needs told, in metres of the finished skin. strap: whether a face's colour (0 to 1) is the collar's. eye: half the opening's width and height.
 DOGS = {
-    'poppy': {'strap': lambda c: (c[:, 2] > c[:, 0] * 1.02) & (c[:, 2] > 0.22), 'eye': (0.0082, 0.0066, 0.0102), 'strap_wide': 0.0088},
+    'poppy': {'strap': lambda c: (c[:, 2] > c[:, 0] * 1.02) & (c[:, 2] > 0.22), 'eye': (0.0082, 0.0066, 0.0102), 'strap_wide': 0.0088, 'litres': 5.0},
 }
 
 

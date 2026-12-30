@@ -62,8 +62,8 @@ class Body:
                 in_ = b[0] * s if b and b[0] * s < skin - 0.004 else None
                 x = (skin + in_) / 2 if in_ is not None and n in ('fore-low', 'fore-paw', 'hind-low', 'hind-paw') else skin - {'ear': 0.012, 'fore': 0.024, 'hind': 0.030}.get(n, 0.013)
                 out[n + '.' + side] = np.array([s * x, y, z])
-        out['lids'] = self.d['eye'] * [0, 1, 1] - [0, 0, 0.004]
-        for n in ('fore', 'fore-low', 'fore-paw', 'hind', 'hind-low', 'hind-paw', 'ear'):       # the same both sides: poses are written once
+        out['lids'] = np.array(json.loads(str(self.d['balls']))[0]['at']) * [0, 1, 1]      # through the middle of both balls
+        for n in ('fore', 'fore-low', 'fore-paw', 'hind', 'hind-low', 'hind-paw', 'ear'):  # the same both sides: poses are written once
             x = (out[n + '.L'][0] - out[n + '.R'][0]) / 2
             out[n + '.L'][0], out[n + '.R'][0] = x, -x
         return out
@@ -586,6 +586,12 @@ def main(name, where):
         for t in (0.35, 0.7):
             out['%s-%02d' % (k, t * 100)] = body.posed(mix(P['stand'], P[k], t), down[k] * t, body.V + offsets[k][0][0] * t)
     grounded(body, out['sit'], out.get('lie'))
+    # where it lies, for its shade: the middle and half the width and length; how fast its legs go round, radians a metre: as far as a paw on the ground is carried back
+    lo, hi = (out['lie'] if 'lie' in out else out['stand'])[:, [0, 2]].min(axis=0), (out['lie'] if 'lie' in out else out['stand'])[:, [0, 2]].max(axis=0)
+    bed = [round(float(v), 4) for v in (*(lo + hi) / 2, *(hi - lo) / 2)]
+    leg = body.J['fore.L'][1]
+    pace = round(math.pi / (2 * leg * math.sin(FOLD)) / (1 - 0.55 * 0.375), 2)
+    print('BED', bed, 'PACE', pace, 'TOP', round(float(body.V[:, 1].max()), 3))
 
     def four(W):
         j = np.argsort(-W, axis=1)[:, :4]
@@ -603,8 +609,8 @@ def main(name, where):
     parent = lambda b: ORDER.index(body.rig.bones[b][0]) if body.rig.bones[b][0] else -1      # noqa: E731
     put_glb(os.path.join(where, name + '-moved.glb'), {'skin': skin, 'collar': collar}, {
         'bones': [[b, parent(b), [round(float(v), 5) for v in body.rig.bones[b][1]]] for b in ORDER],
-        'poses': {**{k: {b: [round(float(v), 2) for v in a] for b, a in p.items()} for k, p in P.items()}, 'down': {k: round(v, 5) for k, v in down.items()}, 'gait': {**gait, 'most': FOLD}},
-        'eyes': json.loads(str(d['balls'])), 'sheet': float(d['sheet'])})
+        'poses': {**{k: {b: [round(float(v), 2) for v in a] for b, a in p.items()} for k, p in P.items()}, 'down': {k: round(v, 5) for k, v in down.items()}, 'gait': {**gait, 'most': FOLD}, 'bed': bed, 'stride': pace, 'top': round(float(body.V[:, 1].max()), 4)},
+        'eyes': json.loads(str(d['balls'])), 'sheet': float(d['sheet']), 'collar': {'at': d['ring'].round(5).tolist(), 'way': d['ring_way'].round(4).tolist()}})
     C = np.array([[.80, .35, .30], [.35, .65, .85], [.45, .80, .45], [.90, .75, .35], [.65, .45, .80], [.95, .60, .70], [.45, .75, .75], [.70, .70, .70]])
     paint = body.W @ np.array([C[i * 5 % 8] * (0.75 + 0.25 * (i % 3) / 2) for i in range(len(ORDER))])
     np.savez(os.path.join(where, name + '-moved.npz'), V=body.V, T=body.T, W=body.W, paint=paint, eye=body.d['eye'], joints=np.array([body.J.get(b.partition('~')[0], (0, 0, 0)) for b in ORDER]), **out)
