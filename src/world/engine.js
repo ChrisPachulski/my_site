@@ -759,6 +759,7 @@ async function buildRoomNow(renderer, mode, { hour, state, yieldEach, lightPool,
   for (const o of hung) o.visible = true;
   done();
   const contact = ground.contactMap(renderer, scene, pens);
+  floor.pvContact.value.dispose();                                    // the one white dot it began with (paving.js)
   floor.pvContact.value = contact.texture;
   const mirror = ground.createMirror(renderer, scene, floor, { stand: groups.card.getObjectByName('card-stand'), hide: [groups.card, groups.table] });
   return { contact, mirror, mode, palette: p, scene, env, glow, poses, named, eduPose, tablePose, subjects, docs, fitGen: -1, fitted: false, breath, docHide, pool, groups, gate, walkLight: { hemi: lights.hemi, lantern: lights.lantern } };
