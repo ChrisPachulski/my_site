@@ -54,7 +54,7 @@ const BEAST = {
 
 // What a figure's skin is: a number for the shader, how rough, how much it gives light of itself (60 is its own colour).
 const WEAR = {
-  plain: [50, 0.72], skin: [51, 0.52], nail: [50, 0.30], fur: [52, 0.86], coat: [53, 0.50], sleek: [71, 0.52], gloss: [71, 0.40], dusted: [72, 0.52], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], pleat: [63, 0.94], sleeve: [64, 0.94], hide: [57, 0.62],
+  plain: [50, 0.72], skin: [51, 0.52], nail: [50, 0.30], fur: [52, 0.86], coat: [53, 0.50], sleek: [71, 0.52], gloss: [71, 0.40], dusted: [72, 0.52], curled: [73, 0.52], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], pleat: [63, 0.94], sleeve: [64, 0.94], hide: [57, 0.62],
   scale: [58, 0.42], sail: [59, 0.7], eye: [60, 0.10], glow: [60, 0.10, 34], wet: [61, 0.24], metal: [62, 0.34], short: [68, 0.80], shell: [69, 0.26], wool: [70, 0.95], wood: [50, 0.8], lit: [50, 0.9, 72],
 };
 const FACE = `
@@ -64,6 +64,7 @@ const FACE = `
 uniform vec4 fgHead; uniform float fgHeadPart; uniform vec4 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint; uniform float fgSize; uniform vec4 fgMien;
 varying float vFgPart;
 float fgGloss = 0.0;
+vec3 fgComb = vec3(0.0); float fgStrand = 0.0;                        // a dachshund's coat: the way its hairs lie, as the eye sees it, and how one stands off the next
 float fgFace(vec3 q, float px, inout vec3 paint) {
   float ew = fgAt[0].x; float wide = fgAt[0].y; float brow = fgAt[0].z; float old = fgAt[1].x; float smile = fgAt[1].y; float beard = fgAt[1].z; float red = fgAt[2].x; float bald = max(0.0, fgAt[2].y); float cap = max(0.0, -fgAt[2].y); float tall = fgAt[2].z;
   float ax = abs(q.x); float front = smoothstep(0.040, 0.062, q.z); float relief = 0.0;
@@ -389,8 +390,10 @@ if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.345, 0.325), smoothstep(0.12, 0.55, fgAt[1].x) * max(temple, chin) * smoothstep(-0.22, 0.16, s.x + 0.6 * s.y));
     } fgSheen = max(0.0, 1.0 + 2.6 * s.x); }
 }
-if (fgKind == 72.0) {                                                 // and dark hairs among the red ones, along the back
-  float dust = smoothstep(0.180, 0.232, vFg.y) * smoothstep(0.170, 0.070, vFg.z) * (0.35 + 0.65 * smoothstep(0.30, 0.70, vlNoise(vFg * 17.0)));
+if (fgKind >= 72.0) {                                                 // and dark hairs among the red ones, along the back
+  float dust = smoothstep(0.180, 0.232, vFg.y) * smoothstep(0.170, 0.070, vFg.z);
+  if (fgKind == 73.0) dust = smoothstep(-0.006, 0.050, 0.80 * (vFg.y - 0.178) + 0.60 * (length(vFg.xz - vec2(0.033, -0.022)) - 0.1276));      // asleep in a ring its ridge is the ring's own, up and out
+  dust *= (fgKind == 73.0 ? 1.25 : 1.0) * (0.30 + 0.70 * smoothstep(0.38, 0.66, 0.65 * vlNoise(vFg * 21.0) + 0.35 * vlNoise(vFg * 64.0 + 5.0)));
   float near = fgFade(0.0011, fgPx); diffuseColor.rgb *= 1.0 - dust * mix(0.32, 0.68 * smoothstep(0.46, 0.74, vlNoise(vFg * vec3(1700.0, 1700.0, 300.0))), near);
 }
 diffuseColor.rgb *= max(0.25, 1.0 + fgUp.y);
@@ -398,17 +401,38 @@ vec3 vlPaint = diffuseColor.rgb;`);
     f = need(f, '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
   float h = fgUp.x * 0.0011;
-  vec3 sx = dFdx(-vViewPosition); vec3 sy = dFdy(-vViewPosition);
+  vec3 sx = dFdx(-vViewPosition); vec3 sy = dFdy(-vViewPosition); vec3 fx = dFdx(vFg); vec3 fy = dFdy(vFg);
+  if (fgKind >= 71.0) {                                               // the way its hairs lie, from the shape it was made in to the one it has: the same steps along the skin in both
+    vec3 lie = fgKind == 73.0 ? vec3(0.022 + vFg.z, 0.0, vFg.x - 0.033) * vec3(-1.0, 0.0, 1.0) : vec3(0.0, -0.32, -1.0);
+    float a = dot(fx, fx); float b = dot(fx, fy); float c = dot(fy, fy); float p = dot(fx, lie); float q = dot(fy, lie);
+    vec3 way = (c * p - b * q) * sx + (a * q - b * p) * sy; way -= normal * dot(way, normal);
+    fgComb = way / max(length(way), 1e-9); fgStrand = fgUp.x + 0.75 * (vlNoise(vFg * (fgKind == 73.0 ? vec3(110.0) : vec3(210.0, 210.0, 30.0))) - 0.5) * fgFade(0.0048, fgPx) * smoothstep(0.30, 0.75, length(cross(normalize(vFgN), normalize(lie))));      // and locks of them, seen from further off
+  }
   vec3 r1 = cross(sy, normal); vec3 r2 = cross(normal, sx);
   float det = dot(sx, r1);
   normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
 }`);
-    f = need(f, 'float roughnessFactor = vVl.x / 255.0;', 'float roughnessFactor = clamp(vVl.x / 255.0 - fgGloss, 0.08, 1.0);');
+    f = need(f, 'float roughnessFactor = vVl.x / 255.0;', `#ifdef VL_DAY
+if (fgKind >= 71.0) fgGloss = -0.26;                                  // nor does the sky stand in it as in lacquer
+#endif
+float roughnessFactor = clamp(vVl.x / 255.0 - fgGloss, 0.08, 1.0);`);
     f = need(f, '#include <aomap_fragment>', `#include <aomap_fragment>
 {
   float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));       // a normal that leans past the edge is as near it as one that does not: taken as none, it had the whole of the light in teeth
   if (fgKind == 55.0 && fgSheen > 0.0) reflectedLight.directSpecular *= 0.8 * fgSheen;                 // the ring of light on combed hair, broken by its strands
+  #if defined(VL_DAY) && NUM_DIR_LIGHTS > 0
+  if (fgKind >= 71.0) {                                               // hair's two lights (Marschner, as Karis has it): a faint white one off its outside, moved toward the root, and a broad one from within, moved to the tip, of its own colour
+    vec3 to = directionalLights[0].direction; vec3 eye = normalize(vViewPosition);
+    float s = dot(fgComb, to) + dot(fgComb, eye) + 0.90 * fgStrand;
+    float r = (s + 0.08) / 0.17; float t = (s - 0.16) / 0.36;
+    float open = sqrt(clamp(dot(normal, to), 0.0, 1.0) * clamp(dot(normal, eye), 0.0, 1.0)); open *= 0.35 + 0.65 * pow(clamp(dot(normal, normalize(to + eye)), 0.0, 1.0), 5.0);
+    float shine = mix(1.0, 0.55, smoothstep(0.42, 0.50, vVl.x / 255.0));
+    reflectedLight.directSpecular = directionalLights[0].color * vlSun * (vlSunny * open * shine) * (0.021 * exp(-0.5 * r * r) * vec3(0.86, 0.94, 1.0) + 0.050 * exp(-0.5 * t * t) * sqrt(diffuseColor.rgb));
+    reflectedLight.indirectSpecular *= 0.45;                           // hairs shade one another from the sky
+  }
+  #else
   if (fgKind >= 71.0) reflectedLight.directSpecular *= mix(vec3(0.44, 0.55, 0.74), vec3(0.42), smoothstep(0.02, 0.16, dot(diffuseColor.rgb, vec3(0.33))));      // a black coat's gloss is the sky's, and cold
+  #endif
   if (fgKind == 52.0 || fgKind == 54.0 || fgKind == 56.0 || fgKind == 68.0 || fgKind == 70.0) reflectedLight.directSpecular *= 0.2;        // by the forge black fur shone white
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   // Fur and wool catch the light along their edge; blood shows through skin where it turns away.

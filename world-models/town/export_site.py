@@ -85,7 +85,7 @@ def left_out(name, x, z):
 GROUPS = {'rotunda': 'porch', 'fountain': 'middle', 'line': 'line', 'ground': 'ground', 'row-west': 'west', 'smithy': 'east', 'counting': 'east', 'bakery': 'east', 'schola': 'south', 'schola-porch': 'south', 'shrine': 'south'}
 STILL = ('eagle', 'great-dragon', 'hoard-drake')  # of the cast, those that stand as the boards pose them
 GRAIN = 0.0008                                    # metres
-SLEEK = ('sleek', 'gloss', 'dusted')              # the dachshunds' coats: smooth and close, so what is under them leans by nothing
+SLEEK = ('sleek', 'gloss', 'dusted', 'curled')    # the dachshunds' coats: smooth and close, so what is under them leans by nothing
 SOFT = ('weave', 'fur', 'longfur', 'hair', 'hide', 'coat', *SLEEK)
 NEAR, FAR = 0.6, 40.0
 R_NEAR, R_FAR = 10, 14

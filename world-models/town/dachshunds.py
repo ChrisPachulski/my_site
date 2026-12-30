@@ -38,7 +38,7 @@ DOGS = {
         'size': 1.24, 'sink': 0.090, 'girth': 1.13, 'tuck': -0.006, 'longer': 0.000, 'neck': (-0.016, -0.004), 'head': 1.10,
         'skull': 1.08, 'dome': 0.000, 'muzzle': (0.95, 1.14, 1.10),
         'eye': (0.0112, 33, 0.0100, 0.0066, 6, ('#030202', '#0c0604', '#1c0e08', '#38200f', '#070404', '#070404')),
-        'ears': {'hang': [(0.0270, 0.0400, -0.013), (0.0465, 0.0435, -0.013), (0.0530, 0.0300, -0.011), (0.0535, 0.0020, -0.006), (0.0510, -0.0310, -0.008)], 'wide': 0.0350, 'flip': True},
+        'ears': {'hang': [(0.0270, 0.0430, -0.013), (0.0510, 0.0475, -0.013), (0.0650, 0.0320, -0.010), (0.0690, -0.0020, -0.005), (0.0640, -0.0400, -0.006)], 'wide': 0.0410, 'flip': True},
         'nose': (1.10, [('#0a0a0b', '#0c0a10'), ('#2a2627', '#34303c')]), 'rim': '#0a0808',
         'kind': 'points', 'coat': ('#0e0e12', '#08080a', '#23242b', '#6a4429', '#3c2417'), 'wear': 'gloss', 'collar': ('#3c0e0e', '#6e1a18', '#8e3029'),
     },
@@ -46,17 +46,17 @@ DOGS = {
         'size': 1.22, 'sink': 0.088, 'girth': 0.95, 'tuck': 0.010, 'longer': 0.036, 'neck': (-0.008, 0.004), 'head': 1.06,
         'skull': 0.95, 'dome': -0.002, 'muzzle': (1.12, 0.95, 0.98),
         'eye': (0.0108, 35, 0.0096, 0.0058, 7, ('#070403', '#170d07', '#2e1c10', '#4a311b', '#0c0705', '#0c0705')),
-        'ears': {'hang': [(0.0250, 0.0380, -0.016), (0.0445, 0.0405, -0.016), (0.0505, 0.0270, -0.013), (0.0510, -0.0030, -0.007), (0.0485, -0.0340, -0.009)], 'wide': 0.0315, 'flip': False},
+        'ears': {'hang': [(0.0250, 0.0410, -0.016), (0.0485, 0.0450, -0.016), (0.0620, 0.0290, -0.012), (0.0655, -0.0060, -0.006), (0.0605, -0.0430, -0.007)], 'wide': 0.0380, 'flip': False},
         'nose': (1.00, [('#2e1a17', '#2e1a17'), ('#77534b', '#77534b')]), 'rim': '#35201b',
-        'kind': 'points', 'coat': ('#372b24', '#251c18', '#5c5048', '#69482f', '#452e20'), 'wear': 'sleek', 'collar': ('#0c3a42', '#1a5e6a', '#3c848c'),
+        'kind': 'points', 'coat': ('#271d18', '#19120f', '#463a34', '#6e4a2f', '#432b1d'), 'wear': 'sleek', 'collar': ('#0c3a42', '#1a5e6a', '#3c848c'),
     },
     'dachshund-3': {                                                    # Poppy: the least of them, red gold, a rounder crown, great dark eyes, a fine muzzle
         'size': 1.10, 'sink': 0.110, 'girth': 0.92, 'tuck': 0.009, 'longer': 0.006, 'neck': (-0.012, -0.002), 'head': 1.10,
         'skull': 0.97, 'dome': 0.0045, 'muzzle': (1.08, 0.86, 0.90),
         'eye': (0.0118, 36, 0.0106, 0.0078, 5, ('#030202', '#080403', '#120905', '#241309', '#070404', '#070404')),
-        'ears': {'hang': [(0.0270, 0.0425, -0.018), (0.0445, 0.0440, -0.017), (0.0535, 0.0360, -0.012), (0.0540, 0.0080, -0.006), (0.0510, -0.0260, -0.007)], 'wide': 0.0310, 'flip': False},
+        'ears': {'hang': [(0.0270, 0.0450, -0.018), (0.0495, 0.0490, -0.017), (0.0650, 0.0370, -0.011), (0.0690, 0.0050, -0.005), (0.0640, -0.0330, -0.005)], 'wide': 0.0380, 'flip': False},
         'nose': (0.92, [('#0a0a0b', '#0c0a10'), ('#2a2627', '#34303c')]), 'rim': '#1a100c',
-        'kind': 'red', 'coat': ('#7d5031', '#603c26', '#986e49', '#a27c56', '#2a1a13'), 'wear': 'dusted', 'collar': ('#1a1e28', '#323a4a', '#5a6474'),
+        'kind': 'red', 'coat': ('#835839', '#553827', '#a57d57', '#b08d68', '#22160f'), 'wear': 'dusted', 'collar': ('#1a1e28', '#323a4a', '#5a6474'),
     },
 }
 COATS = DOGS                                                          # the pups at the fold borrow one (districts/west_cast.py)
@@ -235,8 +235,9 @@ def painter(dog, spot):
         h, x = P - HEAD, np.abs(P[:, 0])
         n = noise(P.astype(F32), 0.010, 3)
         out = mix(flat(body, P), belly, 0.14 * np.maximum(n, 0) + 0.40 * ease(0.020, 0.028, x) * ease(0.026, 0.012, h[:, 1]) * ease(0.09, 0.05, h[:, 2]))
+        out = mix(out, throat, 0.40 * ease(-0.010, 0.040, h[:, 2]))                                                             # a fawn face
         out = mix(out, throat, 0.50 * ease(0.002, -0.016, h[:, 1]))
-        out = mix(out, back, 0.55 * ease(0.030, 0.050, h[:, 1]) * ease(0.05, 0.0, h[:, 2]))
+        out = mix(out, back, 0.30 * ease(0.030, 0.050, h[:, 1]) * ease(0.05, 0.0, h[:, 2]))
         return mix(out, dust, 0.40 * ease(0.088, 0.128, h[:, 2]) * ease(0.004, 0.016, h[:, 1]))                                 # darker toward the nose
 
     def red_trunk(P):
@@ -249,7 +250,7 @@ def painter(dog, spot):
         out = mix(out, throat, 0.55 * ease(0.010, 0.040, 0.68 * (z - 0.169) - 0.73 * (y - 0.247)) * ease(0.215, 0.235, y))                   # the front of the neck
         out = mix(out, back, 0.75 * ease(0.190, 0.232, y + 0.006 * n))
         out = mix(out, dust, 0.42 * ease(0.205, 0.232, y) * ease(-0.17, -0.10, z) * ease(0.13, 0.06, z) * ease(-0.15, 0.45, noise(P.astype(F32), 0.030, 9)))      # and dusted over the shoulders
-        out = mix(out, belly, 0.22 * ease(0.09, 0.03, y))
+        out = mix(out, throat, 0.55 * ease(0.120, 0.050, y))
         out = mix(out, dust, 0.55 * ease(-0.30, -0.44, z))
         return feet(P, out)
     return (points_head, points_trunk) if dog['kind'] == 'points' else (red_head, red_trunk)
@@ -276,7 +277,7 @@ def dyed(parts, r, grow, wear):
     at_ = {b: k for k, b in enumerate(r.bones)}
     ramp, place, i = [(c, c) for c in hexed], near[at.ravel()], 0
     for bone, g, c in parts:
-        g = Skin(g.V, np.asarray(g.L).reshape(-1, 3), g.N, place[i:i + len(c)].astype(float), ramp, wear).xf(grow)
+        g = Skin(g.V, np.asarray(g.L).reshape(-1, 3), g.N, place[i:i + len(c)].astype(float), ramp, 'curled' if wear == 'dusted' and set(bone) == {'laid'} else wear).xf(grow)
         if set(bone) == {'laid'}:
             r.add('laid', 'stone-fur-black', g)
         else:
@@ -472,17 +473,18 @@ def couched(dog, W, D, foot):
 def curled(dog, W, D, foot):
     """A dog asleep in a ring, its nose at the root of its tail and the tail round its nose; as couched()."""
     g = dog['girth']
-    spine = [(-58, 0.110, 0.044), (-38, 0.114, 0.052), (-12, OUT, 0.053), (15, OUT, 0.053), (45, OUT, 0.055), (75, OUT, 0.059), (98, 0.114, 0.062)]
+    spine = [(-58, 0.110, 0.044), (-38, 0.114, 0.052), (-12, OUT, 0.053), (15, OUT, 0.050), (45, OUT, 0.049), (75, OUT, 0.056), (98, 0.114, 0.062)]
     back = path(curve([round_(*p) for p in spine], 4), [v * g for v in sculpt.along([0.0440, 0.0570, 0.0590, 0.0580, 0.0600, 0.0620, 0.0590], 25)])
     neck, at, way = throat_to(W, dog, [round_(98, 0.114, 0.060)], [0.0530, 0.0470, 0.0415, 0.0340])
-    haunch = ell(round_(-32, 0.092, 0.056), (0.0530, 0.0620, 0.0650), (0, -32, 0))
-    knee = ell(round_(4, 0.064, 0.034), (0.0270, 0.0340, 0.0380), (0, 4, 0))
+    haunch = ell(round_(-34, 0.072, 0.056), (0.0640, 0.0620, 0.0700), (0, -34, 0))
+    knee = ell(round_(10, 0.036, 0.044), (0.0400, 0.0420, 0.0480), (0, 10, 0))
     shoulder = ell(round_(88, 0.092, 0.050), (0.0360, 0.0500, 0.0440), (0, 88, 0))
     arm = path(curve([round_(84, 0.070, 0.030), round_(100, 0.048, 0.020), round_(135, 0.034, 0.018)], 4), sculpt.along([0.0260, 0.0200, 0.0160], 9))
     shin = path(curve([round_(6, 0.056, 0.026), round_(-20, 0.046, 0.018), round_(-52, 0.044, 0.016)], 4), sculpt.along([0.0220, 0.0170, 0.0140], 9))
-    tail = path(curve([round_(*p) for p in ((-56, 0.112, 0.044), (-72, 0.130, 0.028), (-92, 0.146, 0.017), (-114, 0.158, 0.013), (-136, 0.167, 0.011), (-154, 0.172, 0.009))], 5), sculpt.along([0.0290, 0.0190, 0.0145, 0.0120, 0.0092, 0.0040], 26))
+    tail = path(curve([round_(*p) for p in ((-56, 0.112, 0.044), (-72, 0.122, 0.028), (-92, 0.128, 0.018), (-114, 0.134, 0.015), (-136, 0.146, 0.012), (-154, 0.158, 0.009))], 5), sculpt.along([0.0290, 0.0190, 0.0145, 0.0120, 0.0092, 0.0040], 26))
+    lap = ell((float(RING[0]), D + 0.024, float(RING[1])), (0.0880, 0.0470, 0.0880))                            # its belly, drawn up into the ring: there is no hole in a dog
     legs = blend(0.012, arm, shin)
-    whole = blend(0.010, blend(0.016, blend(0.016, back, neck), blend(0.022, haunch, knee), shoulder, tail), legs)
+    whole = blend(0.010, blend(0.016, blend(0.016, back, neck), blend(0.022, haunch, knee, lap), shoulder, tail), legs)
 
     def common(P):
         """The spot of a dog that stands for each of one that lies on its side in a ring: along the back, and round the body from the ridge of it."""
@@ -701,14 +703,42 @@ def dachshund(name):
     g = mould(sliced(body, ground), 0.0050, 1050 / sculpt.LEVEL * min(1.0, sculpt.LEVEL / 0.37), None, 'sleek', eps=0.003, light=body)
     T_ = np.asarray(g.L).reshape(-1, 3)
     mid = np.asarray(g.V)[T_].mean(axis=1)
-    keep = (mid[:, 1] > D - 0.0010) & (((mid - at) @ way_ < 0.006) | (np.linalg.norm(mid - at, axis=1) > 0.066))      # and what is within the neck past the strap
+    keep = (mid[:, 1] > D - 0.0010) & (((mid - at) @ way_ < 0.006) | (np.linalg.norm(mid - at, axis=1) > (0.066 if front_ is not None else 0.046)))      # and what is within the neck past the strap
     g = Skin(g.V, T_[keep], g.N.reshape(-1, 3, 3)[keep].reshape(-1, 3), np.zeros(int(keep.sum()) * 3), None, 'sleek')
     parts.append((['laid'] * len(g.V), g, asleep(np.asarray(g.V, dtype=float))[np.asarray(g.L)]))
     poses['swap'] = 0.70 if front_ is None else 0.90                   # how far down it is when the one body gives way to the other: who curls up is all a twist after that
     poses['bed'] = [round(float(v) * size, 4) for v in bed]
+    r.asked = parts
+    grounded(name, dog, r, poses, np.asarray(g.V, dtype=float)[np.unique(g.L)], body)
     dyed(parts, r, grow, dog['wear'])
     r.kept = KEPT
     return r, poses
+
+
+def grounded(name, dog, r, poses, laid, body):
+    """Stops the build when a part that bears a resting dog is off the ground: elbows, breastbone, belly, haunches and hocks of one that lies (its body as it is laid; under
+    its middle, which has no face there, the solid it was made from),
+    paws and hocks of one that sits. In mm over the ground, under it below nought."""
+    D, long, size = dog['sink'], dog['longer'], dog['size']
+    if dog['kind'] == 'red':
+        spots = {'elbow': round_(84, 0.070, 0), 'breastbone': round_(88, 0.100, 0), 'belly': round_(45, 0.090, 0), 'haunch': round_(-34, 0.080, 0), 'hock': round_(-45, 0.045, 0)}
+    else:
+        spots = {'breastbone': (0, 0, 0.150), 'belly': (0, 0, -0.045 - long * 0.5)}
+        for side, sg in (('left', 1), ('right', -1)):
+            spots.update({side + ' elbow': (sg * 0.060, 0, 0.085), side + ' haunch': (sg * 0.060, 0, -0.150 - long), side + ' hock': (sg * 0.077, 0, -0.185 - long)})
+    off = {'lies, ' + n: (laid[np.hypot(laid[:, 0] - p[0], laid[:, 2] - p[2]) < 0.024][:, 1].min(initial=9.0) - D) * size * 1000 for n, p in spots.items()}
+    for n in spots if dog['kind'] == 'red' else ('breastbone', 'belly'):
+        off['lies, ' + n] = max(0.0, float(body.d(np.array([[spots[n][0], D, spots[n][2]]], dtype=F32))[0])) * size * 1000
+    W = r.matrices(poses['sit'])
+    for side in 'LR':
+        for bone, n in (('fore-paw.', 'forepaw'), ('hind-paw.', 'hock')):
+            V = np.concatenate([np.asarray(g.V, dtype=float)[np.asarray(b) == bone + side] for b, g, _ in r.asked])
+            M = np.array(W[bone + side])
+            off['sits, ' + n + ' ' + side] = ((V * size @ M[:3, :3].T + M[:3, 3])[:, 1].min() - poses['down']['sit'] * -1) * 1000
+    print('GROUND', name, {n: round(float(v), 1) for n, v in off.items()})
+    bad = [n for n, v in off.items() if abs(v) > (3.0 if n.startswith('lies') else 4.0)]
+    if bad:
+        raise SystemExit(f'{name} does not rest on the ground: ' + '; '.join(f'{n} {off[n]:.1f} mm' for n in bad))
 
 
 def held(r, rest):
@@ -795,13 +825,18 @@ def dog_poses(r, name, dog):
         lie.update({'body': (0, -20, 0), 'chest': (0, 60, 0), 'neck': (45, 45, 0), 'head': (-45, 55, 0), 'tail': (-30, -58, 0), 'tail2': (-6, -52, 0), 'lids': (SHUT, 0, 0), 'ear.L': (0, 0, 22)})
         joint, nape = np.array(round_(118, 0.112, 0.066)), 0.08 * np.array([0.5 * -math.cos(math.radians(140)), 0.866, 0.5 * math.sin(math.radians(140))])
         goals = [('neck', r.bones['neck'][1], joint * s, (1, 1, 1)), ('neck', np.array(r.bones['neck'][1]) + np.array([0, 0.0584, -0.0547]) * s, (joint + nape) * s, (0.5, 0.5, 0.5)), ('head', r.bones['head'][1], np.array(round_(192, 0.112, 0.038)) * s, (1, 1, 1)),
-                 ('head', rest((0, 0.010, 0.128)), np.array(round_(262, 0.110, 0.026)) * s, (0.7, 1, 0.7)), ('head', rest((0, 0.100, 0)), (np.array(round_(192, 0.112, 0.038)) + np.array([0.030, 0.096, -0.020])) * s, (0.3, 0.6, 0.3))]
+                 ('head', rest((0, 0.010, 0.128)), np.array(round_(262, 0.098, 0.040)) * s, (0.7, 1, 0.7)), ('head', rest((0, 0.100, 0)), (np.array(round_(192, 0.112, 0.038)) + np.array([0.030, 0.096, -0.020])) * s, (0.3, 0.6, 0.3))]
         lie = led(r, lie, goals, [('body', 1), ('body', 0), ('chest', 0), ('chest', 1), ('neck', 0), ('neck', 1), ('neck', 2), ('head', 0), ('head', 1), ('head', 2)])
         ahead = 0.190
     stand['lids'] = (0, 0, 0)
+    for more in range(24):                                             # sitting, the chest goes down until the forepaws are on the ground: short legs, and a long back differs by dog
+        up = plant(r, {**sit, 'chest': (9 + more, 0, 0), 'neck': (2 - 0.5 * more, 0, 0), 'head': (18 - 0.5 * more, 0, 0), **folded(-27)}, -0.074, 0.110)
+        paw = r.bones['fore-paw.L'][1]
+        if (np.array(r.matrices(up)['fore-paw.L']) @ np.array([paw[0], 0, paw[2], 1.0]))[1] < 0.074 * s + 0.0015:
+            break
     lie = plant(r, {**lie, **{b + side: (a, 0, 0) for side in 'LR' for b, a in (('hind.', -40), ('hind-low.', 66), ('hind-paw.', -26))}}, -D, ahead)
     return {
         'stand': stand, 'run': run,
-        'sit': plant(r, {**sit, **folded(-27)}, -0.074, 0.110), 'lie': lie,
+        'sit': up, 'lie': lie,
         'down': {'sit': round(-0.074 * s, 4), 'lie': round(-D * s, 4)},
     }
