@@ -5,7 +5,7 @@
 //   drum      turned, it brings another subject round: that cupboard's scrolls come forward and its lamp burns up
 //   years     a tablet with a hole by each year: where the peg goes, that year's scrolls come forward all over the room
 //   rod       slid along the paper on the table: what the reader got through lights up, the rest stays as it was. From then on it opens the paper
-//   bell      an owl (after hours a young dragon) goes to the next bay of the gallery, one for each age of the canon, and it says how many works that has
+//   lamp      raised on its arm by the goddess, it calls: an owl (after hours a young dragon) goes to the next bay of the gallery, one for each age of the canon, and it says how many works that has
 //   peg       the tag on the one empty place of the case: the work that no search has found. From then on it opens the post
 //   lot       a slip out of the urn: one scroll of them all lights, and then F opens that one
 //
@@ -100,7 +100,7 @@ const KINDS = `
     gl *= 0.55 + 0.45 * noise(vec2(x_, y_) * 14.0 + t * 9.0); col = mix(col, vec3(0.74, 0.46, 0.14), gl); metal = 0.75 * gl; rough = mix(0.46, 0.28, gl); coat = 0.45; deep = (1.0 - 0.60 * pow(abs(x_), 4.0)) * (0.62 + 0.38 * smoothstep(0.0, 0.10, y_));
 `;
 // What museums lent (world-models/town/SOURCES.md): two authors on the columns past the table, each a scan, whose few triangles take the way their surface looks from the scan itself, laid out
-// round its axis (world-models/town/interiors/scan.py); and a Roman muse on the column across from the bell. at: the middle of its foot, over the floor; tall: how high; gaze: the way it looks.
+// round its axis (world-models/town/interiors/scan.py); and a Roman muse on the column across from the caller's lamp. at: the middle of its foot, over the floor; tall: how high; gaze: the way it looks.
 const CLOAK = 'smoothstep(0.60, 0.50, up_)';                          // its folds lie deeper than its few triangles do
 const AUTHOR = { near: [[0.006, 0.014], [0.013, 0.024]], loose: CLOAK, keep: [[0.10, 0.50], [0.05, 0.45]], cut: [0.8, 0.5], tone: [0.85, 0.55], dust: [0, 0.56], dark: 0.60, brown: 0.5, cloud: 0.28, vein: 0.1, tint: [[1.06, 1.06, 1.06], [1.06, 1.06, 1.06]], rough: [0.38, 0.52], coat: [0.30, 0.30] };
 const AUTHORS = [{ ...AUTHOR, scan: 'homer', at: [-20.5854, 1.382, 86.5847], high: 0.52, gaze: (132 * Math.PI) / 180 }, { ...AUTHOR, scan: 'plato', at: [-11.4146, 1.452, 86.5847], high: 0.40, gaze: (-132 * Math.PI) / 180 }];      // library.py AUTHORS, OUT_, TURN, GAZE
@@ -164,7 +164,7 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
   const css = (c, k = 1) => { const v = rig.color(c, k); return new THREE.Vector3(v.r, v.g, v.b); };
   const done = (state.done ??= {});
   const kept = (state.kept ??= { bay: 0, year: 0, age: -1, lot: -1, drawn: false, by: null });
-  const now = { drum: -99, years: -99, rod: -99, bell: -99, peg: -99, lot: -99 };
+  const now = { drum: -99, years: -99, rod: -99, lamp: -99, peg: -99, lot: -99 };
   const was = { bay: kept.bay, year: kept.year, age: kept.age < 0 ? AGES.length - 1 : kept.age };
   let clock = 0;
   let looked = { id: null, at: -99 };
@@ -262,7 +262,9 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
   motes.uniforms.uSpread.value = 1.9;
   motes.uniforms.uUp.value = day ? 0.20 : 0.16;
   const beam = shaft(ctx, { corner: [-16.92, 4.35 + G, 90.75], u: [1.84, 0, 0], v: [0, 1.75, 0], way: day ? [-0.10, -0.70, -0.70] : [0.34, -0.72, -0.60], long: day ? 6.6 : 6.0, tint: day ? [1.0, 0.88, 0.66] : [0.42, 0.48, 1.0], strength: day ? 0.115 : 0.055 });
-  const air = [wicks(ctx, spots.flames, G, 0.085), motes, beam];
+  const call = wicks(ctx, [0, 0, 0], 0, 0.062);                         // the flame of the lamp on the arm: it goes where that goes
+  const [hung, nose] = [parts.lamp.position.clone().sub(parts.arm.position), new THREE.Vector3(...[6, 7, 8].map((i) => spots.signal[i] - spots.signal[i - 3]))];
+  const air = [wicks(ctx, spots.flames, G, 0.085), call, motes, beam];
   group.add(...air.map((a) => a.mesh));
 
   // ---- who flies ----
@@ -312,7 +314,7 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
       if (scroll.has(id) || (done[id] && thing(id).post)) return null;
       if (id === 'library-drum' && done[id]) return SUBJECTS[kept.bay].name + ': ' + works(SHELVED[kept.bay].length);
       if (id === 'library-years' && done[id]) return YEARS[kept.year] + ': ' + works(ofYear(YEARS[kept.year]));
-      if (id === 'library-bell' && kept.age >= 0) return AGES[kept.age][0] + ': ' + AGES[kept.age][1] + ' works of the canon';
+      if (id === 'library-lamp' && kept.age >= 0) return AGES[kept.age][0] + ': ' + AGES[kept.age][1] + ' works of the canon';
       if (id === 'library-lot' && kept.drawn) return POSTS[kept.lot].post.title;
       return thing(id).work[mode];
     },
@@ -323,7 +325,7 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
       if (id === 'library-drum') { was.bay = kept.bay; if (done[id]) kept.bay = (kept.bay + 1) % BAYS.length; kept.by = 'drum'; now.drum = t; }
       if (id === 'library-years') { was.year = kept.year; if (done[id]) kept.year = (kept.year + 1) % YEARS.length; kept.by = 'years'; now.years = t; }
       if (id === 'library-rod') now.rod = t;
-      if (id === 'library-bell') { was.age = kept.age < 0 ? AGES.length - 1 : kept.age; kept.age = (kept.age + 1) % AGES.length; now.bell = t; }
+      if (id === 'library-lamp') { was.age = kept.age < 0 ? AGES.length - 1 : kept.age; kept.age = (kept.age + 1) % AGES.length; now.lamp = t; }
       if (id === 'library-peg') now.peg = t;
       if (id === 'library-lot') { kept.lot = (Math.max(0, kept.lot) + 1 + Math.floor(Math.random() * (POSTS.length - 1))) % POSTS.length; kept.drawn = true; kept.by = 'lot'; now.lot = t; }
       done[id] = true;
@@ -372,10 +374,14 @@ export function make(ctx, { plan, mode, parts, uniforms, group, spots, state, se
       const to = 0.16 + (3.5 * 0.62 - 0.16) * r;
       parts.rod.position.x = spots.scroll[0] + 1.75 - to;
       read.material.uniforms.uTo.value = to * span(r, 0, 0.06);
-      // The bell, and who comes when it is rung.
-      const b = now.bell > 0 ? t - now.bell : 99;
-      parts.bell.rotation.x = 0.42 * Math.sin(b * 8.2) * Math.exp(-b * 1.1);
-      parts.bell.rotation.z = 0.10 * Math.sin(b * 6.1) * Math.exp(-b * 1.3);
+      // The lamp on its arm: up, held there while somebody comes for it, and let down again.
+      const b = now.lamp > 0 ? t - now.lamp : 99;
+      const held = span(b, 0, 0.55) * (1 - span(b, 3.2, 4.6));
+      parts.arm.rotation.x = -0.55 + 1.30 * held;
+      parts.lamp.position.copy(hung).applyEuler(parts.arm.rotation).add(parts.arm.position);
+      parts.lamp.rotation.x = 0.16 * Math.sin(b * 6.5) * Math.exp(-b * 1.2);
+      call.mesh.position.copy(nose).applyEuler(parts.lamp.rotation).add(parts.lamp.position);
+      call.uniforms.uHigh.value = 0.062 + 0.050 * held;
       fly(Math.min(1, Math.max(0, (b - 0.35) / 2.1)), t);
       if (b > 2.5 && kept.age >= 0) was.age = kept.age;
       const there = kept.age < 0 ? 0 : span(b, 2.0, 3.0);

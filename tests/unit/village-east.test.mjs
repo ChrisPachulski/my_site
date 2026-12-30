@@ -25,7 +25,7 @@ test('each post of the east has a thing or a figure to open it, and each is in t
 });
 
 test('everything here that can be asked opens its post', () => {
-  for (const t of [...east.things, ...east.cast]) assert.equal(postOf(keyOf(t))?.slug ?? postOf(keyOf(t)), east.posts[keyOf(t)], t.id);
+  for (const t of [...east.things, ...east.cast.filter((a) => a.verb)]) assert.equal(postOf(keyOf(t))?.slug ?? postOf(keyOf(t)), east.posts[keyOf(t)], t.id);
 });
 
 test('everybody of the plan is in the built files, by day and after hours', () => {

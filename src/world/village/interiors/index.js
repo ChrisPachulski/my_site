@@ -153,6 +153,7 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
         if (!r) continue;
         c.who = null;
         c.kind = KIND.all;
+        c.door = r.plan.door;
         r.shut.push(c);
       }
     },

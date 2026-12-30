@@ -6,7 +6,7 @@
 //                                  [--size 1200x1000] [--models dir]
 //
 // The spots are worked out of the figure as it stands: its eyes and hands are found on its own mesh, so a taller head is still met eye to
-// eye. FAR has the ones first seen from somewhere other than before them, [degrees round from the way it faces, metres off].
+// eye. Who walks is met where they are at that moment, the visitor set down before them again and again until they are near enough to be drawn at the level that belongs there. FAR has the ones first seen from somewhere other than before them, [degrees round from the way it faces, metres off].
 // --models dir: a .glb in it takes the place of the one of its name in public/world/village/ (export_site.py --out dir).
 // It needs a browser of Playwright's; CHROMIUM_PATH names another.
 import { chromium } from '@playwright/test';
@@ -71,13 +71,21 @@ try {
         const round = { face: FACE[a.id] ?? 0, half: HALF[a.id] ?? 52, hands: FACE[a.id] ?? 18, body: BODY[a.id] ?? 28, far: (FAR[a.id] ?? [30])[0] }[shot];
         const off = { face: 1, half: 1, hands: 1, body: 2.6, far: (FAR[a.id] ?? [0, 5])[1] }[shot];
         // The visitor is set down there first, so that the figure turns to them as it would.
-        const settle = { at: a.at, faces: a.faces, round, off, shot, id: a.id, bones };
+        const settle = { at: a.at, faces: a.faces, walks: !!a.path, round, off, shot, id: a.id, bones };
         await page.evaluate(({ at, faces, round, off }) => {
           const turn = Math.atan2(faces[0] - at[0], faces[1] - at[1]) + (round * Math.PI) / 180;
           window.__walk.debug().run({ from: { x: at[0] + Math.sin(turn) * off, z: at[1] + Math.cos(turn) * off, level: 'town', stair: false, pitch: 0 }, yaw: turn, held: [], dt: 0, frames: 0 });
         }, settle);
-        await page.waitForTimeout(1500);
-        const got = await page.evaluate(({ shot, id, round, off, faces, at, bones }) => {
+        if (a.path) await page.evaluate(async ({ id, round, off }) => {        // half a dozen steps of theirs, the visitor kept as far off as the picture is taken from
+          const mesh = window.__world.inspect().scene.getObjectByName('actor-' + id);
+          for (let n = 0; mesh && n < 48; n += 1) {
+            const turn = mesh.rotation.y + (round * Math.PI) / 180;
+            if (n % 8 === 0) window.__walk.debug().run({ from: { x: mesh.position.x + Math.sin(turn) * off, z: mesh.position.z + Math.cos(turn) * off, level: 'town', stair: false, pitch: 0 }, yaw: turn, held: [], dt: 0, frames: 0 });
+            await new Promise((go) => requestAnimationFrame(go));
+          }
+        }, settle);
+        else await page.waitForTimeout(1500);
+        const got = await page.evaluate(({ shot, id, round, off, faces, at, walks, bones }) => {
           const { scene, camera, renderer } = window.__world.inspect();
           const mesh = scene.getObjectByName('actor-' + id);
           if (!mesh) return null;
@@ -95,7 +103,8 @@ try {
           const head = bones.indexOf('head');
           const eyes = middle((i) => Math.round(g.vlAux.getZ(i)) === 60) ?? middle((i) => g.vlPart.getX(i) === head);
           const hands = ['hand.L', 'hand.R'].map((b) => middle((i) => g.vlPart.getX(i) === bones.indexOf(b)));
-          const turn = Math.atan2(faces[0] - at[0], faces[1] - at[1]) + (round * Math.PI) / 180;
+          const turn = (walks ? mesh.rotation.y : Math.atan2(faces[0] - at[0], faces[1] - at[1])) + (round * Math.PI) / 180;
+          if (walks) at = [mesh.position.x, mesh.position.z];
           const way = new V(Math.sin(turn), 0, Math.cos(turn));
           let look = eyes.clone(); const eye = eyes.clone(); let fov = 34;
           if (shot === 'face' || shot === 'half') { eye.addScaledVector(way, 1); look.y -= 0.03; }

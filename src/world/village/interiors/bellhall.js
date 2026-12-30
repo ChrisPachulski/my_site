@@ -1,9 +1,10 @@
 // The stair hall in the west tenement: how it is lit, and what its things do (plan.js has where they are, world-models/town/interiors/bellhall.py what they look like).
 // All of it is from the post "Four Terminals, Four Sounds", and what is written here is that post's words. Nothing on this site plays a sound, so a ring is told by eye:
-// each name has its own colour, its own strokes, its own swing, how long it rings on and the outline of the rings that go out from it, and the slate on the door keeps
+// each name has its own colour, its own strokes, its own wingbeat, how long it rings on and the outline of the rings that go out from it, and the slate on the door keeps
 // the shape of the last one after it has gone (VOICES).
 //
-//   one, two, three, four   a rope each: its bell swings and lights, its door's hatch opens, whoever is in looks out
+//   one, two, three, four   a rope each: the bronze bird over the door sings, its head up, its beak open and its wings beating as the name has it, and its enamel lights;
+//            the door's hatch opens, whoever is in looks out
 //   names    the four names come down, and every door says what it would be called without one; then four are dealt again out of eight, never two alike
 //   hooks    the ring goes to the next of five hooks, and at one of the doors that happens: a name is claimed, a ring, leave is asked, an error, the name goes back
 //   cutter   two blades fall in the middle of a phrase, and it clicks; then they go to the quiet beside it, three candidates one after another
@@ -24,26 +25,24 @@ const U = [-1.545, -0.515, 0.515, 1.545];
 const DOORS = U.map((u) => MID - u);                                   // z of each, the first to the left as one faces them
 
 // The eight names, and three rings that are nobody's own: 8 is what a door without a name has, 9 asks for leave, 10 is the error's.
-//   beat  when it is struck, seconds from the first    ring  how long till it has fallen to a third    swing  how often it goes over and back in a second
-//   pitch  how close its waves stand                   lobes  the outline of its rings, 0 is round     arc  how far it swings, radians
-//   size  how wide and how high its bell is: a bell without a name is like the three beside it, and grows or shrinks into the one it is given
+//   beat  when it is struck, seconds from the first    ring  how long till it has fallen to a third    swing  how often a bird beats its wings to it in a second
+//   pitch  how close its waves stand                   lobes  the outline of its rings, 0 is round     arc  how far it opens them, radians
 const VOICES = [
-  { name: 'Danger Zone', css: '#ff3527', beat: [0, 0.36, 0.72], ring: 0.42, swing: 2.7, pitch: 9, lobes: 8, arc: 0.62, size: [0.88, 0.92] },
-  { name: 'Cool Cat', css: '#16d2c2', beat: [0], ring: 2.6, swing: 0.55, pitch: 2.2, lobes: 0, arc: 0.78, size: [1.16, 1.02] },
-  { name: 'Golden Hour', css: '#ffcc1c', beat: [0, 1.1, 2.2], ring: 1.1, swing: 0.9, pitch: 3.4, lobes: 6, arc: 0.55, size: [1.0, 1.0] },
-  { name: 'Long Goodbye', css: '#9a58ff', beat: [0], ring: 3.6, swing: 0.8, pitch: 4.6, lobes: 3, arc: 0.70, size: [1.06, 1.22] },
-  { name: 'Short Fuse', css: '#ff7a14', beat: [0, 0.11, 0.22, 0.33, 0.44, 0.55], ring: 0.16, swing: 4.6, pitch: 13, lobes: 12, arc: 0.26, size: [0.66, 0.72] },
-  { name: 'Second Wind', css: '#58dd45', beat: [0, 2.0], ring: 0.62, swing: 1.6, pitch: 5.5, lobes: 4, arc: 0.58, size: [0.90, 1.08] },
-  { name: 'Night Shift', css: '#3d78ff', beat: [0, 0.75], ring: 1.6, swing: 1.1, pitch: 1.6, lobes: 5, arc: 0.60, size: [1.22, 1.16] },
-  { name: 'Three Cheers', css: '#ff58ad', beat: [0, 0.2, 0.9, 1.1, 1.8, 2.0], ring: 0.30, swing: 2.0, pitch: 7, lobes: 7, arc: 0.48, size: [0.76, 0.80] },
-  { name: 'bash', css: '#a49d90', beat: [0], ring: 0.7, swing: 1.4, pitch: 5, lobes: 0, arc: 0.40, size: [0.90, 0.90] },
-  { name: 'approval', css: '#ffc24a', beat: [0, 0.28], ring: 0.9, swing: 2.0, pitch: 10, lobes: 2, arc: 0.34 },
-  { name: 'error', css: '#d0201c', beat: [0, 0.16], ring: 0.24, swing: 3.4, pitch: 17, lobes: 16, arc: 0.20 },
+  { name: 'Danger Zone', css: '#ff3527', beat: [0, 0.36, 0.72], ring: 0.42, swing: 2.7, pitch: 9, lobes: 8, arc: 1.15 },
+  { name: 'Cool Cat', css: '#16d2c2', beat: [0], ring: 2.6, swing: 0.55, pitch: 2.2, lobes: 0, arc: 1.35 },
+  { name: 'Golden Hour', css: '#ffcc1c', beat: [0, 1.1, 2.2], ring: 1.1, swing: 0.9, pitch: 3.4, lobes: 6, arc: 0.95 },
+  { name: 'Long Goodbye', css: '#9a58ff', beat: [0], ring: 3.6, swing: 0.8, pitch: 4.6, lobes: 3, arc: 1.25 },
+  { name: 'Short Fuse', css: '#ff7a14', beat: [0, 0.11, 0.22, 0.33, 0.44, 0.55], ring: 0.16, swing: 4.6, pitch: 13, lobes: 12, arc: 0.70 },
+  { name: 'Second Wind', css: '#58dd45', beat: [0, 2.0], ring: 0.62, swing: 1.6, pitch: 5.5, lobes: 4, arc: 1.05 },
+  { name: 'Night Shift', css: '#3d78ff', beat: [0, 0.75], ring: 1.6, swing: 1.1, pitch: 1.6, lobes: 5, arc: 1.10 },
+  { name: 'Three Cheers', css: '#ff58ad', beat: [0, 0.2, 0.9, 1.1, 1.8, 2.0], ring: 0.30, swing: 2.0, pitch: 7, lobes: 7, arc: 0.85 },
+  { name: 'bash', css: '#a49d90', beat: [0], ring: 0.7, swing: 1.4, pitch: 5, lobes: 0, arc: 0.70 },
+  { name: 'approval', css: '#ffc24a', beat: [0, 0.28], ring: 0.9, swing: 2.0, pitch: 10, lobes: 2, arc: 0.60 },
+  { name: 'error', css: '#d0201c', beat: [0, 0.16], ring: 0.24, swing: 3.4, pitch: 17, lobes: 16, arc: 0.40 },
 ];
 const [BASH, ASK, FAIL] = [8, 9, 10];
 const SPAN = 5;                                                       // seconds a slate is wide
 const env = (v, t) => VOICES[v].beat.reduce((e, b) => (t > b ? Math.max(e, Math.exp(-(t - b) / VOICES[v].ring)) : e), 0);
-const sway = (v, t) => { const { beat, ring, swing, arc } = VOICES[v]; return arc * beat.reduce((a, b, i) => (t > b ? a + (i ? 0.45 : 1) * Math.exp(-(t - b) / (ring * 1.5 + 0.35)) * Math.sin(6.2832 * swing * (t - b)) : a), 0); };
 const lasts = (v) => VOICES[v].beat.at(-1) + VOICES[v].ring * 5 + 1.2;
 const fl = (x) => Number(x).toFixed(4);
 const linear = (css) => [1, 3, 5].map((i) => { const c = parseInt(css.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
@@ -77,10 +76,17 @@ const LET = letIn({
   bed: 'mix(LIME_, plain_, 0.14) * (0.74 + 0.20 * fbm(s * 9.0) + 0.22 * (trowel_ - 0.5) + 0.30 * (sand_ - 0.5) + 0.40 * (noise(s * 310.0) - 0.5) * (1.0 - smoothstep(0.0010, 0.0035, px))) * (0.86 + 0.28 * grime)', tone: 'OLDTONE_ * (0.93 + 0.14 * grime) * (1.0 + 0.18 * ga.g + 0.12 * gb.b)',
 });
 const HEAD = TABLE + `
-vec3 rung(vec3 q, vec3 n_) {                                           // what the four bells throw on a spot, each in the colour it rings in: uCards how strongly, uHot which, eleven to the place; yellow says as much as violet with less
+vec3 rung(vec3 q, vec3 n_) {                                           // what the four birds throw on a spot, each in the colour it sings in: uCards how strongly, uHot which, eleven to the place; yellow says as much as violet with less
   vec3 sum_ = vec3(0.0); float left_ = uHot + 0.5;
   for (int k = 0; k < 4; k++) { int v = int(mod(left_, ${N}.0)); float say_ = 0.42 / max(0.30, dot(VC[v], vec3(0.30, 0.59, 0.11)) + 0.12); left_ = floor(left_ / ${N}.0) + 0.5; vec3 to_ = vec3(${fl(END + 0.44)}, 2.66, ${fl(DOORS[0])} - 1.03 * float(k)) - q; float d_ = dot(to_, to_); sum_ += VC[v] * say_ * uCards[k] * (0.16 + 0.84 * max(0.0, dot(n_, to_) / sqrt(d_))) / (0.10 + d_); }
   return sum_;
+}
+float slip_(vec2 q, vec2 from_, vec2 way_, float long_, float w0_, float w1_) { vec2 t_ = q - from_; vec2 a_ = normalize(way_); float u_ = dot(t_, a_); float v_ = abs(dot(t_, vec2(-a_.y, a_.x))); return max(v_ - mix(w0_, w1_, clamp(u_ / long_, 0.0, 1.0)), max(-u_, u_ - long_)); }
+float singer_(vec2 q) {                                                // a small bird that sings: how far a spot is from its outline, its body's middle at nought, 0.2 from its tail to its beak
+  vec2 b_ = vec2(0.92 * q.x + 0.39 * q.y, -0.39 * q.x + 0.92 * q.y); float d_ = (length(b_ / vec2(0.058, 0.036)) - 1.0) * 0.036; d_ = min(d_, (length((q - vec2(0.048, 0.044)) / vec2(0.026, 0.024)) - 1.0) * 0.024);
+  d_ = min(d_, slip_(q, vec2(-0.040, -0.012), vec2(-0.94, -0.34), 0.082, 0.008, 0.017)); d_ = min(d_, min(slip_(q, vec2(0.064, 0.050), vec2(0.86, 0.50), 0.034, 0.0085, 0.0005), slip_(q, vec2(0.064, 0.042), vec2(0.98, -0.16), 0.030, 0.0070, 0.0005)));
+  d_ = min(d_, min(slip_(q, vec2(0.000, -0.026), vec2(0.10, -1.0), 0.046, 0.0028, 0.0028), slip_(q, vec2(0.020, -0.020), vec2(0.10, -1.0), 0.052, 0.0028, 0.0028)));
+  return max(d_, 0.0032 - abs(length((q - vec2(-0.010, 0.034)) / vec2(0.052, 0.040)) - 1.0) * 0.040 - step(0.020, q.x) - step(q.x, -0.048) - step(0.012, q.y));      // the line its wing lies along
 }
 float line_(float d, float w, float px_) { return smoothstep(w + px_, w - 0.3 * px_, abs(d)); }
 `;
@@ -90,7 +96,7 @@ const KINDS = `
     vec3 t; rough = 0.60; coat = 0.18;
     if (y > 3.75) { t = GALLERY * 0.62 * (0.80 + 0.34 * grime); vec2 b = vec2(abs(fract(u / 0.86) - 0.5) * 0.86 - 0.34, abs(y - 5.42) - 0.62); float d = max(b.x, b.y); t = mix(t, INK0, 0.8 * line_(d, 0.008, px)); t = mix(t, INK1, 0.6 * line_(y - 4.66, 0.014, px)); if (y < 4.64) t = BLACK * 1.6; }
     else if (y > 3.04) { t = BLACK * (0.80 + 0.5 * grime); float w_ = 1.36; float a = fract(u / w_) * w_; float e_ = exp(-a * 2.7) * smoothstep(0.0, 0.03, a); float v_ = y - 3.20; float amp = 0.105 * e_ + 0.004; float wave = sin(a * 62.0) * amp; t = mix(t, INK0 * brush * 1.1, (back_ ? 0.0 : 1.0) * ink_ * line_(v_ - wave, 0.0060, px * (1.0 + 5.0 * e_))); t = mix(t, INK1, ink_ * (line_(y - 3.056, 0.005, px) + line_(y - 3.352, 0.004, px))); }
-    else if (back_) {                                                  // the wall of the four doors is dark all the way up, and its bays are ruled in gold: what the bells throw shows on it
+    else if (back_) {                                                  // the wall of the four doors is dark all the way up, and its bays are ruled in gold: what the birds throw shows on it
       t = BACKWALL * (0.72 + 0.50 * fbm(s * vec2(1.4, 3.0) + 3.0)); float c = u - (floor(u / 1.03) + 0.5) * 1.03; vec2 b = vec2(abs(c) - 0.468, abs(y - 2.80) - 0.165); float d = max(b.x, b.y) + wob; t = mix(t, INK1, 0.75 * ink_ * line_(d, 0.0032, px)); t = mix(t, INK0, 0.55 * ink_ * line_(d + 0.026, 0.0018, px));
       if (NIGHTLY) { vec2 g = s / 0.105; vec2 id = floor(g); vec2 q_ = fract(g) - 0.5 + 0.6 * (vec2(hash(id), hash(id + 5.0)) - 0.5); t += INK1 * 0.9 * step(0.70, hash(id + 9.0)) * smoothstep(0.060, 0.030, length(q_)) * step(2.66, y); } }
     else if (y > 0.93) {
@@ -99,7 +105,7 @@ const KINDS = `
       float panel_ = floor(u / pitch); float at_ = ${fl(END)} + (panel_ + 0.5) * pitch; bool hid_ = side_ || (p.z > ${fl(MID)} ? abs(at_ + 8.92) < 1.15 : abs(at_ + 7.75) < 2.2); int sort_ = int(mod(panel_ + (side_ ? 1.0 : p.z > ${fl(MID)} ? 0.0 : 2.0) + 30.0, 3.0));      // nothing where a board would cut it in half; and not the same in two panels running
       if (!hid_ && sort_ == 1) { vec2 q_ = vec2(c, y - 2.40); vec2 b_ = q_ - vec2(0.0, 0.004 * sin(q_.x * 60.0)); float sw_ = min(length((q_ - vec2(0.0, -0.01)) / vec2(0.060, 0.034)) - 1.0, length((q_ - vec2(0.056, 0.020)) / vec2(0.026, 0.022)) - 1.0) * 0.03; sw_ = min(sw_, max(abs(q_.y + 0.035 + 0.55 * (q_.x + 0.07)) - 0.010, abs(q_.x + 0.085) - 0.050)); sw_ = min(sw_, max(abs(q_.y - 0.018) - 0.0045 * (1.0 - (q_.x - 0.078) / 0.028), abs(q_.x - 0.090) - 0.014)); t = mix(t, INK2, ink_ * smoothstep(px, -px, sw_)); vec2 m_ = q_ - vec2(0.10, 0.02); float r_ = length(m_); t = mix(t, INK0 * brush, ink_ * step(abs(m_.y), m_.x * 0.80) * step(r_, 0.25) * step(0.045, r_) * line_(fract(r_ / 0.05) * 0.05 - 0.025, 0.0038, px)); t = mix(t, INK2 * brush, ink_ * step(abs(q_.x), 0.20) * line_(q_.y + 0.056 + 0.02 * sin(q_.x * 9.0), 0.0034, px)); }      // a bird on a twig, singing one way
       if (!hid_ && sort_ == 2) { vec2 q_ = vec2(c, y - 2.36); float fork_ = max(abs(abs(q_.x) - 0.026) - 0.0058, abs(q_.y - 0.050) - 0.085); vec2 f_ = q_ - vec2(0.0, -0.035); fork_ = min(fork_, max(abs(length(f_) - 0.026) - 0.0058, f_.y)); fork_ = min(fork_, max(abs(q_.x) - 0.0062, abs(q_.y + 0.095) - 0.036)); fork_ = min(fork_, length(q_ - vec2(0.0, -0.137)) - 0.0105); t = mix(t, INK2, ink_ * smoothstep(px, -px, fork_)); float x_ = abs(q_.x) - 0.060; t = mix(t, INK0 * brush, ink_ * step(0.0, x_) * step(x_, 0.15) * step(abs(q_.y - 0.075), 0.105 - 0.35 * x_) * line_(fract(x_ / 0.040) * 0.040 - 0.020 + 0.10 * (q_.y - 0.075) * (q_.y - 0.075) / 0.08, 0.0036, px)); }      // a fork that has been struck
-      if (!hid_ && sort_ == 0) { vec2 q_ = vec2(c, y - 2.36); float r_ = length(q_); float up_ = step(0.0, q_.y + 0.06); t = mix(t, INK0 * brush, ink_ * up_ * step(r_, 0.29) * step(0.055, r_) * line_(fract(r_ / 0.058) * 0.058 - 0.029, 0.0045 * (1.0 - 2.2 * r_), px)); float hh = clamp((-q_.y + 0.030) / 0.100, 0.0, 1.0); float bell_ = max(abs(q_.x) - (0.024 * smoothstep(0.0, 0.25, hh) + 0.010 * hh + 0.026 * pow(hh, 5.0)), abs(q_.y + 0.020) - 0.050); bell_ = min(bell_, length(q_ - vec2(0.0, -0.078)) - 0.0085); bell_ = min(bell_, abs(length(q_ - vec2(0.0, 0.037)) - 0.0085) - 0.0025); t = mix(t, INK2, ink_ * smoothstep(px, -px, bell_)); }      // in each a small bell, and its rings
+      if (!hid_ && sort_ == 0) { vec2 q_ = vec2(c, y - 2.36); float r_ = length(q_); float up_ = step(0.0, q_.y + 0.06); t = mix(t, INK0 * brush, ink_ * up_ * step(r_, 0.29) * step(0.055, r_) * line_(fract(r_ / 0.058) * 0.058 - 0.029, 0.0045 * (1.0 - 2.2 * r_), px)); t = mix(t, INK2, ink_ * smoothstep(px, -px, singer_((q_ + vec2(0.0, 0.026)) / 0.92) * 0.92)); }      // in each a small bird, and its song in rings
       if (side_ || p.z < ${fl(MID)} || abs(p.x + 8.68) > 0.30) { float raise_ = !side_ && p.z > ${fl(MID)} && abs(p.x + 6.82) < 0.90 ? 0.155 : 0.0; float y_ = y; float y = y_ - raise_; float g_ = abs(c) - 0.62; float up_ = step(1.055, y) * step(y_, 2.96); float st = 0.0045 + 0.004 * smoothstep(0.02, 0.0, abs(fract(y / 0.31) - 0.5) * 0.31); t = mix(t, INK2 * brush, ink_ * up_ * line_(g_ + 0.0, st, px)); float v_ = y / 0.155; vec2 q_ = vec2(abs(g_) - 0.034, (fract(v_) - 0.5) * 0.155 - 0.55 * abs(g_)); float lf = length(q_ * vec2(1.0, 2.6)) - 0.032; float whole_ = (floor(v_) + 0.5) * 0.155; t = mix(t, LEAFY * brush, ink_ * step(1.16, whole_) * step(whole_ + raise_, 2.90) * smoothstep(px, -0.0015, lf)); { float n_ = (y - 0.965) / 0.095; float urn_ = max(abs(g_) - mix(0.020, 0.040, smoothstep(0.0, 0.75, n_)) - 0.007 * step(0.84, n_), abs(n_ - 0.5) * 0.095 - 0.0475); t = mix(t, INK0 * brush, ink_ * smoothstep(px, -px, urn_)); t = mix(t, INK1, ink_ * smoothstep(px, -px, urn_) * step(abs(n_ - 0.52), 0.05)); } t = mix(t, INK0, ink_ * up_ * smoothstep(0.009 + px, 0.007, length(vec2(g_, (fract(y / 0.31) - 0.5) * 0.31)))); }
       float gone = fbm(s * 0.86 + 63.0); float ragged = 0.800 + 0.030 * noise(s * 8.0); float off = smoothstep(ragged, ragged + 0.006 + px, gone); off *= side_ ? 0.0 : 1.0; t = mix(t, vec3(0.40, 0.34, 0.27) * (0.75 + 0.45 * grime + ga.r) * (1.0 - 0.45 * smoothstep(ragged + 0.03, ragged, gone)), off); h -= 0.004 * off; rough = mix(rough, 0.95, off); coat *= 1.0 - off;
     } else {
@@ -113,7 +119,7 @@ const KINDS = `
     float fine = 1.0 - smoothstep(0.30, 0.95, px / cube); tone = mix(0.5, tone, fine); at = mix(q, at, step(0.5, fine)); float far_ = px * 0.7;
     float d = min(min(at.x - LO.x, HI.x - at.x), min(at.y - LO.z, HI.z - at.y)); vec3 pale = col * (NIGHTLY ? 0.40 + 0.66 * tone : 0.56 + 0.50 * tone) * mix(vec3(1.0), vec3(1.06, 0.88, 0.72), step(0.82, hash(id + 3.0)) * fine); vec3 st = pale; float out_ = at.x - ${fl(END + 0.66)};
     if (d > 0.30) { float best = 0.0; for (int k = 0; k < 4; k++) { vec2 m = at - vec2(${fl(END + 0.66)}, ${fl(DOORS[0])} - 1.03 * float(k)); float r_ = length(m); float gap = k == 0 ? 0.46 : k == 1 ? 0.74 : k == 2 ? 0.37 : 0.96; float w_ = k == 2 ? 0.064 : k == 0 ? 0.060 : 0.078; float reach_ = k == 0 ? 3.4 : k == 1 ? 6.4 : k == 2 ? 4.2 : 7.2; float gone_ = clamp(3.0 - 2.4 * r_ / reach_, 0.0, 1.0); float w2_ = w_ * 0.5 * (1.15 - 0.5 * r_ / reach_); float on_ = smoothstep(w2_ + far_, w2_ - min(far_, w2_ * 0.5), abs(fract(r_ / gap) - 0.5) * gap) * step(r_, reach_) * mix(gone_, step(hash(id + 7.0 * float(k)), gone_), fine) * pow(w2_ / (w2_ + far_ * (1.0 - fine)), 0.12); vec3 dye_ = k == 0 ? RING0 : k == 1 ? RING1 : k == 2 ? RING2 : RING3; if (on_ > 0.01) { st = mix(st, dye_ * (0.80 + 0.75 * tone), on_ * (best > 0.0 ? mix(0.5, step(0.5, mod(id.x + id.y, 2.0)), fine) : 1.0)); best = 1.0; } } }
-    { vec2 m = at - vec2(-6.30, ${fl(MID)}); float r_ = length(m); if (r_ < 0.778) { vec2 q_ = vec2(-m.y, -m.x) / 1.55 + vec2(0.0, 0.0); st = pale; float hh = clamp((-q_.y + 0.085) / 0.170, 0.0, 1.0); float bell_ = max(abs(q_.x) - (0.044 * smoothstep(0.0, 0.25, hh) + 0.020 * hh + 0.046 * pow(hh, 5.0)), abs(q_.y) - 0.085); bell_ = min(bell_, length(q_ - vec2(0.0, -0.103)) - 0.017); bell_ = min(bell_, abs(length(q_ - vec2(0.0, 0.100)) - 0.017) - 0.007); float soft_ = far_ + 0.002; st = mix(st, INKF * (0.8 + 1.0 * tone), smoothstep(soft_, -soft_, bell_ * 1.55)); for (int k = 0; k < 4; k++) { float ring_ = 0.300 + 0.092 * float(k) + (k == 0 ? 0.014 * cos(8.0 * atan(m.y, m.x)) : k == 2 ? 0.010 * cos(3.0 * atan(m.y, m.x)) : k == 3 ? 0.012 * cos(6.0 * atan(m.y, m.x)) : 0.0); vec3 dye_ = k == 0 ? RING0 : k == 1 ? RING1 : k == 2 ? RING2 : RING3; st = mix(st, dye_ * (0.85 + 0.75 * tone), smoothstep(0.022 + soft_, 0.022 - soft_, abs(r_ - ring_))); } st = mix(st, INKF * (0.8 + 1.0 * tone), smoothstep(0.021 + soft_, 0.021 - soft_, abs(r_ - 0.690)) + smoothstep(0.011 + soft_, 0.011 - soft_, abs(r_ - 0.765))); } }
+    { vec2 m = at - vec2(-6.30, ${fl(MID)}); float r_ = length(m); if (r_ < 0.778) { vec2 q_ = vec2(-m.y, -m.x) / 1.55 + vec2(0.0, 0.0); st = pale; float bird_ = singer_((q_ - vec2(0.012, 0.004)) / 1.50) * 1.50; float soft_ = far_ + 0.002; st = mix(st, INKF * (0.8 + 1.0 * tone), smoothstep(soft_, -soft_, bird_ * 1.55)); for (int k = 0; k < 4; k++) { float ring_ = 0.300 + 0.092 * float(k) + (k == 0 ? 0.014 * cos(8.0 * atan(m.y, m.x)) : k == 2 ? 0.010 * cos(3.0 * atan(m.y, m.x)) : k == 3 ? 0.012 * cos(6.0 * atan(m.y, m.x)) : 0.0); vec3 dye_ = k == 0 ? RING0 : k == 1 ? RING1 : k == 2 ? RING2 : RING3; st = mix(st, dye_ * (0.85 + 0.75 * tone), smoothstep(0.022 + soft_, 0.022 - soft_, abs(r_ - ring_))); } st = mix(st, INKF * (0.8 + 1.0 * tone), smoothstep(0.021 + soft_, 0.021 - soft_, abs(r_ - 0.690)) + smoothstep(0.011 + soft_, 0.011 - soft_, abs(r_ - 0.765))); } }
     if (d <= 0.30) { float run = min(at.x - LO.x, HI.x - at.x) < min(at.y - LO.z, HI.z - at.y) ? at.y : at.x; float a = fract(run / 0.46) * 0.46; float w_ = 0.205 + 0.060 * exp(-a * 6.0) * sin(a * 82.0); float dark_ = step(d, 0.09) + step(abs(d - 0.302), 0.021); st = mix(st, INKF * (0.7 + 1.2 * tone), min(1.0, dark_)); st = mix(st, RING0 * (0.7 + 0.7 * tone), step(abs(d - w_), 0.027) * step(0.10, d)); }
     float j = smoothstep(0.02, 0.11 + px / cube, min(min(c.x, 1.0 - c.x), min(c.y, 1.0 - c.y))); j = mix(0.90, j, fine); float gone = step(0.990, hash(id + 11.0)) * fine; float stain = smoothstep(0.52, 0.80, fbm(s * 1.4 + 3.0)); float path = smoothstep(1.25, 0.2, abs(s.y - uDoor.y) - 0.35 * noise(s * 0.9)); path = max(path, smoothstep(1.5, 0.5, abs(out_ - 0.45)));
     st *= (1.0 - 0.30 * stain * (1.0 - 0.6 * path)) * mix(0.80, 0.97, path); col = mix(vec3(0.16, 0.14, 0.12), st, j * (1.0 - gone)); rough = mix(0.95, mix(0.46, 0.24, path) + 0.10 * tone, j); coat = 0.50 * j; h = (0.0011 * j + 0.0009 * tone - 0.002 * gone) * fine; deep = mix(0.84, 1.0, j);
@@ -127,12 +133,12 @@ const KINDS = `
   } else if (kind == ${KIND.bellhallwood}) {                        // ash and chestnut, planed: long open grain in arches, oiled
     vec2 g = seed > 0.5 ? s.yx : s; float bend_ = 0.030 * noise(vec2(g.x * 0.9, g.y * 2.0) + seed * 11.0); float arch_ = (g.y + bend_) * 34.0 + 3.4 * noise(vec2(g.x * 1.1 + seed * 40.0, g.y * 7.0)) + 0.7 * noise(vec2(g.x * 5.0, g.y * 40.0)); float year = abs(fract(arch_) - 0.5) * 2.0; year = mix(0.5, smoothstep(0.10, 0.95, year), 1.0 - smoothstep(0.004, 0.018, px)); float broad = fbm(vec2(g.x * 0.8, (g.y + bend_) * 7.0) + seed * 23.0); float near_ = 1.0 - smoothstep(0.0012, 0.0060, px);
     float pore = smoothstep(0.60, 0.80, noise(vec2(g.x * 22.0, g.y * 560.0) + seed * 5.0)) * near_ * (0.4 + 0.6 * year); col *= (0.72 + 0.17 * year + 0.52 * broad) * (1.0 - 0.34 * pore); col = mix(col, col * vec3(0.52, 0.44, 0.40), 0.65 * smoothstep(0.52, 0.80, grime) + 0.35 * smoothstep(0.30, 0.0, p.y)); col = mix(col, col * 1.75 + 0.018, edge * (0.45 + 0.55 * noise(s * 24.0))); rough += 0.16 * (1.0 - broad) * smoothstep(0.4, 0.7, grime); coat = 0.60; h = 0.0004 * year - 0.00022 * pore; coat *= 1.0 - 0.5 * pore; give = col * rung(p, n0) * 1.4;
-  } else if (kind == ${KIND.bellhallbell}) {                        // bell metal: turned lines round it, verdigris in what looks down and under the rims, bright where the clapper and hands come
-    float up_ = vO.y; float turn_ = noise(vec2(up_ * 900.0, 3.0)) * (1.0 - smoothstep(0.0008, 0.003, px)); float pat = smoothstep(0.42, 0.74, fbm(s * 5.0 + 3.0)) * (1.0 - edge); col = mix(col * (0.80 + 0.36 * grime) * (0.94 + 0.12 * turn_), PATINA, pat * 0.50); metal *= 1.0 - 0.6 * pat; rough = mix(rough + 0.07 * turn_, 0.70, pat * 0.8); col = mix(col, col * 1.4, edge); give = (col * 0.6 + 0.02) * rung(p, n0) * 0.55;
+  } else if (kind == ${KIND.bellhallbell}) {                        // the birds' bronze: a skin as it came from the mould, verdigris in clouds, bright along its edges
+    float pat = smoothstep(0.46, 0.80, fbm(vec2(vO.z * 11.0 + vO.x * 5.0, vO.y * 13.0) + 3.0)) * (1.0 - edge); float cast_ = noise(vec2(vO.z * 160.0, vO.y * 160.0)) * (1.0 - smoothstep(0.001, 0.004, px)); col = mix(col * (0.86 + 0.26 * grime) * (0.94 + 0.12 * cast_), PATINA, pat * 0.42); metal *= 1.0 - 0.6 * pat; rough = mix(rough + 0.07 * cast_, 0.70, pat * 0.8); col = mix(col, col * 1.4, edge); give = (col * 0.6 + 0.02) * rung(p, n0) * 0.55;
   } else if (kind == ${KIND.bellhallvoice}) {                       // what has its door's colour: enamel, and where it is rough, wool in two colours twisted
     float code_ = floor(tone_ * 56.0); int v_ = int(code_ / 5.0 + 0.01); float slot_ = mod(code_ + 0.01, 5.0); vec3 dye_ = VC[v_]; float on_ = slot_ > 3.5 ? (v_ == ${ASK} ? 1.0 : 0.0) : (v_ == ${ASK} ? 0.0 : uCards[int(slot_)]); bool wool_ = vPaint.a > 0.8; dye_ = mix(dye_, vec3(dot(dye_, vec3(0.33))), DULL);
     if (wool_) { float tw = fract(s.y * 17.0 + atan(vNo.z, vNo.x) * 0.15915); float fibre = noise(s * vec2(420.0, 120.0)) * (1.0 - smoothstep(0.001, 0.005, px)); col = mix(dye_ * 0.72, dot(VC[v_], vec3(0.30, 0.59, 0.11)) > 0.45 ? vec3(0.055, 0.040, 0.036) : vec3(0.62, 0.55, 0.43), smoothstep(0.46, 0.50, tw) * smoothstep(1.0, 0.96, tw)) * (0.72 + 0.50 * fibre) * (0.82 + 0.3 * grime); h = 0.0009 * fibre; coat = 0.0; give = dye_ * on_ * 0.16; }
-    else { float cr = fbm(s * 9.0 + 4.0); bool tag_ = slot_ > 3.5 && v_ != ${ASK} && (p.x < -7.9 || p.z > 126.0); if (tag_ && NIGHTLY) dye_ = max(vec3(0.0), mix(vec3(dot(dye_, vec3(0.30, 0.59, 0.11))), dye_, 1.12)); col = dye_ * (v_ == ${ASK} && on_ < 0.5 ? 0.10 : tag_ && NIGHTLY ? 0.022 : 0.50) * (0.80 + 0.34 * cr); float chip = edge * smoothstep(0.62, 0.72, noise(s * 60.0)); col = mix(col, vec3(0.42, 0.30, 0.14), chip); coat = tag_ ? (NIGHTLY ? 0.02 : 0.12) : 0.60; rough = (tag_ ? (NIGHTLY ? 0.86 : 0.46) : 0.20) + 0.10 * cr; float nv_ = max(dot(n0, -way), 0.0); give = dye_ * ((tag_ ? (NIGHTLY ? 0.30 : 0.055) : GLOWS) + on_ * (tag_ ? 0.05 : 0.34 + 0.40 * pow(1.0 - nv_, 2.0))); if (slot_ < 3.5 && v_ != ${ASK} && p.y > 2.40) { vec2 mid_ = p.xz - vec2(${fl(END + 0.38)}, ${fl(DOORS[0])} - 1.03 * floor(slot_ + 0.01)); float in_ = step(dot(n0.xz, mid_), 0.0) * step(0.055, length(mid_)); float round_ = mix(0.62 + 0.55 * max(0.0, dot(n0, normalize(vec3(0.75, 0.45, 0.40)))), mix(0.16, 1.0, smoothstep(2.84, 2.60, p.y)), in_); col *= round_; give *= mix(1.0, round_, 0.8); coat = mix(0.9, 0.15, in_); rough = mix(0.16, 0.5, in_); } if (v_ == ${ASK} && on_ > 0.5) { col = vec3(0.05); give = mix(vec3(0.95, 0.34, 0.07), vec3(1.0, 0.80, 0.46), pow(nv_, 2.4)) * (0.34 + 0.60 * pow(nv_, 3.0)) * (0.92 + 0.12 * cr) + vec3(1.0, 0.86, 0.60) * 1.5 * smoothstep(0.90, 0.985, nv_); coat = 0.25; if (p.y > 2.7) { vec3 at_ = vec3(-8.15, 3.165, ${fl(MID)}) - p; float off_ = length(cross(way, at_)); give = vec3(1.0, 0.62, 0.26) * (0.13 + 0.80 * exp(-off_ * off_ * 130.0)) + vec3(1.0, 0.88, 0.62) * 1.5 * smoothstep(0.030, 0.016, off_); coat = 0.7; } } }
+    else { float cr = fbm(s * 9.0 + 4.0); bool tag_ = slot_ > 3.5 && v_ != ${ASK} && (p.x < -7.9 || p.z > 126.0); if (tag_ && NIGHTLY) dye_ = max(vec3(0.0), mix(vec3(dot(dye_, vec3(0.30, 0.59, 0.11))), dye_, 1.12)); col = dye_ * (v_ == ${ASK} && on_ < 0.5 ? 0.10 : tag_ && NIGHTLY ? 0.022 : 0.50) * (0.80 + 0.34 * cr); float chip = edge * smoothstep(0.62, 0.72, noise(s * 60.0)); col = mix(col, vec3(0.42, 0.30, 0.14), chip); coat = tag_ ? (NIGHTLY ? 0.02 : 0.12) : 0.60; rough = (tag_ ? (NIGHTLY ? 0.86 : 0.46) : 0.20) + 0.10 * cr; float nv_ = max(dot(n0, -way), 0.0); give = dye_ * ((tag_ ? (NIGHTLY ? 0.30 : 0.055) : GLOWS) + on_ * (tag_ ? 0.05 : 0.34 + 0.40 * pow(1.0 - nv_, 2.0))); if (slot_ < 3.5 && v_ != ${ASK} && p.y > 2.40) { float round_ = 0.62 + 0.55 * max(0.0, dot(n0, normalize(vec3(0.75, 0.45, 0.40)))); col *= round_; give *= mix(1.0, round_, 0.8); coat = 0.9; rough = 0.16; } if (v_ == ${ASK} && on_ > 0.5) { col = vec3(0.05); give = mix(vec3(0.95, 0.34, 0.07), vec3(1.0, 0.80, 0.46), pow(nv_, 2.4)) * (0.34 + 0.60 * pow(nv_, 3.0)) * (0.92 + 0.12 * cr) + vec3(1.0, 0.86, 0.60) * 1.5 * smoothstep(0.90, 0.985, nv_); coat = 0.25; if (p.y > 2.7) { vec3 at_ = vec3(-8.15, 3.165, ${fl(MID)}) - p; float off_ = length(cross(way, at_)); give = vec3(1.0, 0.62, 0.26) * (0.13 + 0.80 * exp(-off_ * off_ * 130.0)) + vec3(1.0, 0.88, 0.62) * 1.5 * smoothstep(0.030, 0.016, off_); coat = 0.7; } } }
   } else if (kind == ${KIND.bellhallsky}) {                         // over the glass
     vec2 q = p.xz; vec3 t = NIGHTLY ? vPaint.rgb * (0.7 + 0.5 * fbm(q * 0.8)) : mix(vPaint.rgb, vec3(0.95, 0.95, 0.93), 0.85 * smoothstep(0.44, 0.70, fbm(q * vec2(1.5, 2.2) + 4.0))); if (NIGHTLY) { vec2 g = q / 0.12; vec2 id = floor(g); t += step(0.72, hash(id)) * smoothstep(0.075, 0.02, length(fract(g) - 0.5 + 0.6 * (vec2(hash(id + 1.0), hash(id + 2.0)) - 0.5))) * vec3(0.9, 0.86, 0.75); float mo = length(q - vec2(-8.75, 126.95)); t = mix(t, vec3(1.0, 0.94, 0.80), smoothstep(0.185, 0.178, mo)); t += vec3(0.28, 0.28, 0.44) * exp(-mo * 3.4); }
     col = vec3(0.0); give = t * (NIGHTLY ? 0.85 : 1.55); rough = 1.0;
@@ -156,7 +162,7 @@ const INK = {
   day: { INK0: '#a8301f', INK1: '#c9a254', INK2: '#2a2320', LEAFY: '#4a5a34', BLACK: '#342b27', FIELD: '#fff0cf', GALLERY: '#d8c49a', BACKWALL: '#2b2524', RING0: '#b02a1c', RING1: '#0f756e', RING2: '#5f3a9c', RING3: '#cc8412', INKF: '#2b2826' },
   night: { INK0: '#c08a48', INK1: '#c99a50', INK2: '#7a5fa8', LEAFY: '#4f8a84', BLACK: '#221b2c', FIELD: '#c8bfe0', GALLERY: '#5c4658', BACKWALL: '#1b1a33', RING0: '#b02c3c', RING1: '#158a86', RING2: '#6a3fc8', RING3: '#cc8a2c', INKF: '#231f34' },
 };
-const LAID = `  if (kind == ${KIND.bellhallwood}) give = col * rung(p, n0) * 1.4;      // the bells light the wood as they do the wall
+const LAID = `  if (kind == ${KIND.bellhallwood}) give = col * rung(p, n0) * 1.4;      // the birds light the wood as they do the wall
   if (uPhotos > 0.5 && kind == ${KIND.bellhallwall} && p.z > HI.z - 0.05 && an.z > 0.6 && p.y > 0.975 && p.y < 2.95) {
     float bay_ = p.x - ${fl(PIECE.bay)}; float hand_ = 0.0035 * (noise(s * 11.0) - 0.5); float thin_ = smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g));
     vec3 plain_ = vPaint.rgb * (0.80 + 0.26 * grime + 0.12 * fbm(s * vec2(1.0, 6.0) + 3.0)); plain_ *= 1.0 - 0.18 * smoothstep(0.50, 0.82, fbm(vec2(s.x * 5.0, s.y * 0.6) + 21.0)) * smoothstep(1.0, 2.6, p.y);
@@ -219,7 +225,7 @@ const TONED = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n
 const HOOKS = [
   ['SessionStart', 'Claims its sound', 'SessionStart: claims a sound nobody has'],
   ['Stop', 'Plays it, refreshes the name', 'Stop: a response is finished'],
-  ['Notification', 'Plays the approval chime', 'Notification: it needs your approval'],
+  ['Notification', 'Plays the approval sound', 'Notification: it needs your approval'],
   ['StopFailure', 'Plays the error tone', 'StopFailure: an error'],
   ['SessionEnd', 'Gives the name back', 'SessionEnd: back to the pool'],
 ];
@@ -248,20 +254,23 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
 
   // ---- one of each, laid many times over ----
 
-  // A part of the room's file, or any shape, n times in one draw; each copy is put where it is by a matrix, which is worked out here, and only when it moves.
+  // A part of the room's file, or any shape, n times in one draw, or a list of shapes once each; each copy is put where it is by a matrix, which is worked out here, and only when it moves.
   function flock(shape, material, n) {
-    const { position: P0, normal: N0, uv, aOwn, aLight } = shape.attributes;
-    const c = P0.count;
+    const each = Array.isArray(shape) ? shape : Array(n).fill(shape);
+    const { aOwn } = each[0].attributes;
+    const first = [0];                                                // where each one's corners begin, and where the last one's end
+    for (const s of each) first.push(first.at(-1) + s.attributes.position.count);
+    const all = first[n];
     const g = new THREE.BufferGeometry();
-    const [P, N1] = [new Float32Array(n * c * 3), new Float32Array(n * c * 3)];
-    const again = (a) => { const o = new Float32Array(n * a.array.length); for (let i = 0; i < n; i += 1) o.set(a.array, i * a.array.length); return new THREE.BufferAttribute(o, a.itemSize); };
+    const [P, N1] = [new Float32Array(all * 3), new Float32Array(all * 3)];
+    const again = (name) => { const { itemSize } = each[0].attributes[name]; const o = new Float32Array(all * itemSize); each.forEach((s, i) => o.set(s.attributes[name].array, first[i] * itemSize)); return new THREE.BufferAttribute(o, itemSize); };
     g.setAttribute('position', new THREE.BufferAttribute(P, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(N1, 3));
-    g.setAttribute('uv', again(uv));
-    if (aOwn) { g.setAttribute('aOwn', again(aOwn)); g.setAttribute('aLight', again(aLight)); }
-    const from = shape.index.array;
-    const I = new Uint32Array(n * from.length);
-    for (let i = 0; i < n; i += 1) for (let k = 0; k < from.length; k += 1) I[i * from.length + k] = from[k] + i * c;
+    g.setAttribute('uv', again('uv'));
+    if (aOwn) { g.setAttribute('aOwn', again('aOwn')); g.setAttribute('aLight', again('aLight')); }
+    const I = new Uint32Array(each.reduce((sum, s) => sum + s.index.array.length, 0));
+    let to = 0;
+    each.forEach((s, i) => { for (const k of s.index.array) { I[to] = k + first[i]; to += 1; } });
     g.setIndex(new THREE.BufferAttribute(I, 1));
     const mesh = new THREE.Mesh(g, material);
     mesh.frustumCulled = false;
@@ -271,11 +280,12 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     return {
       mesh,
       put(i, { elements: m }) {
-        const at = i * c * 3;
+        const { position: P0, normal: N0 } = each[i].attributes;
+        const at = first[i] * 3;
         const wide = [0, 4, 8].map((r) => m[r] ** 2 + m[r + 1] ** 2 + m[r + 2] ** 2);      // a copy may be drawn out; how short a normal is says where an edge is (look.js), so it keeps its length
         const mean = Math.cbrt(Math.sqrt(wide[0] * wide[1] * wide[2]));
         const [nx, ny, nz] = wide.map((w) => mean / w);
-        for (let k = 0; k < c; k += 1) {
+        for (let k = 0; k < P0.count; k += 1) {
           const [x, y, z] = [P0.array[k * 3], P0.array[k * 3 + 1], P0.array[k * 3 + 2]];
           const [a, b, d] = [N0.array[k * 3], N0.array[k * 3 + 1], N0.array[k * 3 + 2]];
           for (let r = 0; r < 3; r += 1) { P[at + k * 3 + r] = m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]; N1[at + k * 3 + r] = m[r] * a * nx + m[4 + r] * b * ny + m[8 + r] * d * nz; }
@@ -283,10 +293,10 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
         g.attributes.position.needsUpdate = true;
         g.attributes.normal.needsUpdate = true;
       },
-      dye(i, v) { for (let k = i * c; k < (i + 1) * c; k += 1) if (OWN.includes(paint.array[k * 4])) paint.array[k * 4 + 1] = v; paint.needsUpdate = true; },
-      paint(i, name, v) { const id = IDS.indexOf(name); for (let k = i * c; k < (i + 1) * c; k += 1) { paint.array[k * 4] = id; paint.array[k * 4 + 1] = v; } paint.needsUpdate = true; },
-      swap(i, name, other) { const [a, b] = [name, other].map((n) => IDS.indexOf(n)); for (let k = i * c; k < (i + 1) * c; k += 1) if (paint.array[k * 4] === a) paint.array[k * 4] = b; paint.needsUpdate = true; },
-      light(i, by) { const a = g.attributes.aLight; for (let k = i * c * 3; k < (i + 1) * c * 3; k += 1) a.array[k] = Math.min(1, a.array[k] * by); a.needsUpdate = true; },
+      dye(i, v) { for (let k = first[i]; k < first[i + 1]; k += 1) if (OWN.includes(paint.array[k * 4])) paint.array[k * 4 + 1] = v; paint.needsUpdate = true; },
+      paint(i, name, v) { const id = IDS.indexOf(name); for (let k = first[i]; k < first[i + 1]; k += 1) { paint.array[k * 4] = id; paint.array[k * 4 + 1] = v; } paint.needsUpdate = true; },
+      swap(i, name, other) { const [a, b] = [name, other].map((n) => IDS.indexOf(n)); for (let k = first[i]; k < first[i + 1]; k += 1) if (paint.array[k * 4] === a) paint.array[k * 4] = b; paint.needsUpdate = true; },
+      light(i, by) { const a = g.attributes.aLight; for (let k = first[i] * 3; k < first[i + 1] * 3; k += 1) a.array[k] = Math.min(1, a.array[k] * by); a.needsUpdate = true; },
     };
   }
   // Light that is nought at all of a face's corners comes a hair under nought between them, and that has no power in look.js: black specks over a board.
@@ -304,8 +314,15 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
   const beside = (k) => DOORS[k] - DOORS[1];                           // how far a door's things are from where they were made
   const still = (at, dz = 0, dx = 0) => M.makeTranslation(at.x + dx, at.y, at.z + dz);
 
-  const [doors, bells, clappers, ropes, highs, lows, hatches, lenses, boots] = ['door', 'bell', 'clapper', 'rope', 'cordhigh', 'cordlow', 'hatch', 'lens', 'boots'].map((name) => laid(name, 4));
+  const [doors, cranks, ropes, highs, lows, hatches, lenses, boots] = ['door', 'crank', 'rope', 'cordhigh', 'cordlow', 'hatch', 'lens', 'boots'].map((name) => laid(name, 4));
   const tags = laid('name', 8);
+  // The four birds, in one draw: of each its body, its head, its lower beak and its two wings.
+  const LIMBS = ['bird', 'head', 'beak'];
+  const names = [0, 1, 2, 3].flatMap((k) => LIMBS.map((n) => n + k)).concat('wing', 'perch');
+  for (const n of names) { home[n] = parts[n].position.clone(); parts[n].removeFromParent(); }
+  // Five to a bird, the one wing there is laid on either side; and after them the four perches.
+  const shapes = [0, 1, 2, 3].flatMap((k) => [...LIMBS.map((n) => n + k), 'wing', 'wing'].map((n) => parts[n].geometry)).concat(Array(4).fill(parts.perch.geometry));
+  const flight = flock(shapes, parts.bird0.material, shapes.length);
   const PINS = 104;
   const pins = laid('pin', PINS);
   for (let i = 0; i < PINS; i += 1) pins.light(i, day ? 1.25 : 2.4);
@@ -315,7 +332,8 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     lenses.put(k, still(home.lens, beside(k)));
     boots.put(k, M.compose(V([home.boots.x - 0.30 * (k - 1), home.boots.y, home.boots.z]), Q.identity(), V([[1, 1, 1], [0.94, 0.66, 0.96], [1.05, 1.19, 1.02], [0.88, 0.80, 0.90]][k])));      // four who live here, four sorts of boot
     boots.swap(k, 'domus-coat', ['domus-coat', 'domus-moss', 'leather', 'domus-blue'][k]);
-    for (const f of [doors, bells, ropes, highs, lows]) f.light(k, [0.90, 1, 1, 0.92][k]);
+    for (const f of [doors, cranks, ropes, highs, lows]) f.light(k, [0.90, 1, 1, 0.92][k]);
+    for (let i = 0; i < 5; i += 1) flight.light(k * 5 + i, day ? 1.7 : 1.5);      // the enamel and the bronze stand before a dark wall
   }
 
   // ---- what is written ----
@@ -468,6 +486,7 @@ export function make(ctx, { plan, mode, set, parts, uniforms, group, spots, stat
     group.add(m);
     return m;
   }
+  const song = V(up3(spots.song));                                     // where the second bird sings from
   const uVoice = { value: new THREE.Vector4() };
   const uAge = { value: new THREE.Vector4(-1, -1, -1, -1) };
   const uName = { value: new THREE.Vector4() };                        // whose the door is: faintly, what it would draw
@@ -493,8 +512,8 @@ void main() {
   ${TONED}
 }`, { ...airy, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   slates.renderOrder = 3;
-  // The rings go out behind the bell, one for each wave of it, and fade as they widen: how close they stand, how many come and what outline they have is the name's own.
-  const waves = four(1.9, 1.9, (k) => [home.bell.x - 0.25, home.bell.y - 0.22, home.bell.z + beside(k)], { uVoice, uAge, uFar: { value: day ? 1.0 : 0.70 } }, SCORE + `
+  // The rings go out behind the bird, one for each wave of its song, and fade as they widen: how close they stand, how many come and what outline they have is the name's own.
+  const waves = four(1.9, 1.9, (k) => [song.x - 0.25, song.y, song.z + beside(k)], { uVoice, uAge, uFar: { value: day ? 1.0 : 0.70 } }, SCORE + `
 uniform vec4 uVoice; uniform vec4 uAge; uniform float uFar; varying vec2 vS; varying float vK;
 void main() {
   int k = int(vK + 0.5); int v = int(uVoice[k] + 0.5); float now = uAge[k]; if (now < 0.0 || now > 24.0) discard;
@@ -616,22 +635,37 @@ void main() {
   const now = { names: -99, hook: -99, cut: -99, book: -99, last: 0 };
   let much = 0;
   const shine = (x, y, z, k, css) => { if (k > much) { much = k; extra.set(x, y, z, 0); tintX.set(...linear(typeof css === 'number' ? VOICES[css].css : css)); } };
-  const angle = [0, 0, 0, 0];
+  const posed = ['', '', '', ''];
   let hung = false;
-  const sizes = [0, 1, 2, 3].map((k) => [...VOICES[nameOf(k)].size]);
-  let before = 0;
-  const armed = V(up3(spots.tied)).sub(home.bell);                    // from a bell's axis to where its rope is tied, at the end of the arm
+  const across = [0, 1, 2, 3].map((k) => [0, 3].map((i) => V(spots.birdways.slice(k * 11 + i, k * 11 + i + 3))));      // of each bird, the way to its left and the way it looks
+  // Where each one's two wings hang, how large they are, and how far they are turned from the first bird's, which the wing was made for.
+  const wings = [0, 1, 2, 3].map((k) => {
+    const [x, y, z, apart, size] = spots.birdways.slice(k * 11 + 6, k * 11 + 11);
+    return { left: V([x, y, z]), right: V([x, y, z]).addScaledVector(across[k][0], -apart), size: V([size, size, size]), turn: new THREE.Quaternion().setFromUnitVectors(across[0][1], across[k][1]) };
+  });
+  const LEAN = 0.12;                                                // how far a folded wing stands off the body, radians
+  const armed = V(up3(spots.tied)).sub(home.crank);                   // from a crank's axle to where its rope is tied, at the end of the arm
   const eye = home.cordlow;                                           // what its rope comes down through, on the wall beside its door
   const [HIGH, LOW] = spots.cords;                                    // how long its two pieces were made
   const taut = V([0, 0, 0]);
   const S3 = V([1, 1, 1]);
   const tied = V([0, 0, 0]);
-  const PULL = 0.24;                                                  // how long a rope is on its way down before the bell speaks
+  const PULL = 0.24;                                                  // how long a rope is on its way down before the bird speaks
   function strike(k, v, after = 0) { rings[k].v = v; rings[k].at = clock + after + PULL; began[k] = clock + after; }
-  function bellsNow(t) {
+  const [Q2, H] = [new THREE.Quaternion(), V([0, 0, 0])];
+  // How a bird holds itself: how far its head is lifted, its beak open and its wings out, radians. It opens its beak on every wave of its song and beats its wings as often as the name says.
+  function posed_(k, lift, open, out) {
+    const [side, on] = across[k];
+    const at = (name) => home[name + k];
+    Q.setFromAxisAngle(side, -lift);
+    flight.put(k * 5 + 1, M.compose(at('head'), Q, one));
+    H.copy(at('beak')).sub(at('head')).applyQuaternion(Q).add(at('head'));
+    flight.put(k * 5 + 2, M.compose(H, Q.multiply(Q2.setFromAxisAngle(side, open)), one));
+    flight.put(k * 5 + 3, M.compose(wings[k].left, Q.setFromAxisAngle(on, LEAN + out).multiply(wings[k].turn), wings[k].size));
+    flight.put(k * 5 + 4, M.compose(wings[k].right, Q.setFromAxisAngle(on, -LEAN - out).multiply(wings[k].turn), wings[k].size));
+  }
+  function birdsNow(t) {
     uniforms.uHot.value = rings.reduceRight((n, r) => n * N + r.v, 0);
-    const step = Math.min(1, Math.max(0, t - before) * 4.5);
-    before = t;
     for (let k = 0; k < 4; k += 1) {
       const r = rings[k];
       const age = r.at === null ? -1 : t - r.at;
@@ -644,25 +678,23 @@ void main() {
       uOld.value.setComponent(k, live ? 0 : 1);
       const since = t - began[k];
       const pull = since > 0 && since < PULL + 0.12 ? Math.sin((Math.PI * since) / (PULL + 0.12)) : 0;
-      const a = (age >= 0 && age < lasts(r.v) + 3 ? sway(r.v, age) * Math.min(1, Math.max(0, 1 - (age - lasts(r.v)) / 3)) : 0) - 0.30 * pull;
-      const to = VOICES[nameOf(k)].size;
-      const grows = Math.abs(to[0] - sizes[k][0]) + Math.abs(to[1] - sizes[k][1]) > 0.002;
-      if (grows) sizes[k] = sizes[k].map((x, i) => x + (to[i] - x) * step);
-      if (a !== angle[k] || grows || !hung) {
-        angle[k] = a;
-        const [w, h] = sizes[k];
-        S3.set(w, h, w);
-        const at = home.bell.clone();
+      const [full, voice] = [e > 0.01 ? Math.min(1, e * 1.7) : 0, VOICES[r.v]];
+      const up = live ? 0.46 * full * span(age, 0, 0.10) : 0;
+      const gape = live ? 0.62 * full * (0.35 + 0.65 * Math.abs(Math.sin(Math.PI * Math.min(4, voice.pitch) * age + 0.7))) : 0;
+      const out = live ? voice.arc * full * (0.5 - 0.5 * Math.cos(6.2832 * voice.swing * age)) : 0;
+      const pose = [up, gape, out, pull].map((x) => x.toFixed(3)).join();
+      if (pose !== posed[k]) {
+        if (!posed[k]) { flight.put(k * 5, still(home['bird' + k])); flight.put(20 + k, still(home.perch, beside(k))); }
+        posed[k] = pose;
+        posed_(k, up, gape, out);
+        const at = home.crank.clone();
         at.z += beside(k);
-        Q.setFromAxisAngle(ax, a);
-        const c = home.clapper.clone().sub(home.bell).multiply(S3).applyQuaternion(Q).add(at);
-        tied.copy(armed).multiply(S3).applyQuaternion(Q).add(at);
-        bells.put(k, M.compose(at, Q, S3));
-        const lag = live ? 0.42 * Math.sin(6.2832 * VOICES[r.v].swing * age - 1.2) * Math.min(1, Math.abs(a) * 3 + e * 0.5) : 0;
-        clappers.put(k, M.compose(c, Q.setFromAxisAngle(ax, a + Math.min(0.40, Math.max(-0.40, -0.45 * a - lag))), S3));      // as far as the bell's own wall
+        Q.setFromAxisAngle(ax, -0.30 * pull);
+        cranks.put(k, M.compose(at, Q, one));
         // The rope: from the arm to the eye, through it, and straight down; what the arm gives or takes above is gone or come below.
+        tied.copy(armed).applyQuaternion(Q).add(at);
         taut.set(eye.x - at.x, eye.y - at.y, eye.z + beside(k) - at.z);
-        const rest = Math.hypot(taut.x - armed.x * w, taut.y - armed.y * h, taut.z - armed.z * w);
+        const rest = Math.hypot(taut.x - armed.x, taut.y - armed.y, taut.z - armed.z);
         taut.set(tied.x - eye.x, tied.y - eye.y, tied.z - eye.z - beside(k));
         const long_ = taut.length();
         const falls = rest - long_;
@@ -679,13 +711,13 @@ void main() {
         at.z += beside(k);
         hatches.put(k, M.compose(at, Q.setFromAxisAngle(ay, -1.98 * open), one));
       }
-      if (e > 0) shine(home.bell.x + 0.30, home.bell.y - 0.42, home.bell.z + beside(k), e * (day ? 0.46 : 0.22), r.v);
+      if (e > 0) shine(song.x + 0.30, song.y - 0.20, song.z + beside(k), e * (day ? 0.46 : 0.22), r.v);
     }
     hung = true;
   }
-  // What hangs at a door goes by its name: the bell's band, the wool of its rope; and the lamp by the name burns while leave is waited for.
+  // What hangs at a door goes by its name: the bird's enamel, the wool of its rope; and the lamp by the name burns while leave is waited for.
   function dyed() {
-    for (let k = 0; k < 4; k += 1) { for (const f of [bells, clappers, ropes]) f.dye(k, code(nameOf(k), k)); lenses.dye(k, code(ASK, state.asks === k ? 4 : 0)); }
+    for (let k = 0; k < 4; k += 1) { ropes.dye(k, code(nameOf(k), k)); for (let i = 0; i < 5; i += 1) flight.dye(k * 5 + i, code(nameOf(k), k)); lenses.dye(k, code(ASK, state.asks === k ? 4 : 0)); }
   }
   dyed();
   function send(v, after = 0) { const m = moves[v]; m.from = m.last ?? m.from; m.to = seat(v); m.at = clock + after; m.settled = false; }
@@ -774,7 +806,7 @@ void main() {
     says(id) {
       if (done[id] && it(id).post) return null;
       const k = ROPES.indexOf(id);
-      if (k >= 0) return state.names[k] >= 0 ? 'Ring for ' + VOICES[state.names[k]].name : 'Ring for bash. Which one is that?';
+      if (k >= 0) return state.names[k] >= 0 ? 'Pull for ' + VOICES[state.names[k]].name : 'Pull for bash. Which one is that?';
       if (id === 'bellhall-names' && nobody()) return 'Deal four names, never two alike';
       if (id === 'bellhall-hooks') return HOOKS[(state.hook + 1) % 5][2];
       if (id === 'bellhall-cutter' && state.cut) return state.cut === 1 ? 'Find the quiet beside each cut' : state.cut < 4 ? 'Another candidate: ' + 'abc'[state.cut - 1] : 'Lift the blades';
@@ -812,7 +844,7 @@ void main() {
       return null;
     },
     update(t, dt, v) {
-      if (!clock) { now.last = t; for (const r of rings) if (r.at !== null) r.at = t - 30; }      // rung in the other register: only its slate is left of it
+      if (!clock) { now.last = t; for (const r of rings) if (r.at !== null) r.at = t - 30; }      // sung in the other register: only its slate is left of it
       clock = t;
       const time = uniforms.uTime.value;
       for (const o of air) o.uniforms.uTime.value = time;
@@ -822,7 +854,7 @@ void main() {
       much = 0;
       // Left alone for a while, one of the four finishes by itself.
       if (t - now.last > 45) { now.last = t; const k = Math.floor(Math.random() * 4); strike(k, nameOf(k)); }
-      bellsNow(t);
+      birdsNow(t);
       tagsNow(t);
       hookNow(t);
       cutNow(t);

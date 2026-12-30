@@ -1,5 +1,6 @@
 # The west tenement's inside (rooms.py 'bellhall'), behind the door in the third bay of its front: a stair hall with four doors that nobody can tell apart. Over them
-# four bells hang from one beam, a rope down from each; over each door is a plate with what it is called, and on the door a slate that keeps the shape of its last ring.
+# four bronze birds stand on perches hung from one beam, as Hero of Alexandria's did that water made sing: a cock, a heron, a wren, a hoopoe, a rope down from each. Over
+# each door is a plate with what it is called, and on the door a slate that keeps the shape of its last ring.
 # Along the south wall are the porter's desk and his rack of names; along the north the bench where a ring is cut out of a longer one, the five hooks, and the stair,
 # shut off by its wicket. Over the middle the hall is open to a gallery and a skylight. By Office hours the walls are yellow over black; after hours aubergine.
 #
@@ -42,7 +43,8 @@ SKY, LAMP, STREET = 0, 1, 2                                    # the light map's
 LIT = []                                                       # where the site draws each small flame
 ASH, NUT, BRASS = 'bellhallash', 'bellhallchestnut', 'bellhallbrass'
 ROPE = (0.515, 2.665, 0.135)                                   # the eye a rope comes down through: right of its door's middle, how high, how far out
-AXIS, OUT = 2.965, 0.38                                        # the line a bell turns about: how high, and how far out from the wall of the doors
+AXIS, OUT = 2.965, 0.38                                        # the axle of the crank a rope works a bird by: how high, and how far out from the wall of the doors
+PERCH = 2.500                                                  # what the birds stand on: how high its middle is
 LIT_GLASS = 49.6 / 56                                          # bellhall.js code(): amber, and burning
 MAN = (-7.715, 1.12, 128.53, 126)                              # the man on the pillar: where, how high he stands, and which way he looks, at whoever comes in (bellhall.js BUST)
 PIECE = (-6.62, 1.375)                                         # what is written under the old painting: its middle
@@ -265,11 +267,13 @@ def before():
     for x in (-1.03, 0.0, 1.03):
         put(BRASS, [stud(0.011, 0.008, 12).xf(shift(x, y + s * 0.07, OUT + 0.104)) for s in (-1, 1)], lit_at=(0.062, -0.050, 0))
     for s in (-1, 1):                                               # what carries it: a scrolled bracket on either side wall
-        side = [(0, 0), *[(0.30 - 0.012 * q * q / 9, -0.055 * q / 3) for q in range(4)], *[(0.288 - 0.20 * math.sin(a), -0.055 - 0.200 * (1 - math.cos(a))) for a in np.linspace(0.2, 1.45, 7)], (0.070, -0.262), (0.055, -0.300), (0.025, -0.325), (0, -0.33)]      # short: the last bell's arm goes by it
+        side = [(0, 0), *[(0.30 - 0.012 * q * q / 9, -0.055 * q / 3) for q in range(4)], *[(0.288 - 0.20 * math.sin(a), -0.055 - 0.200 * (1 - math.cos(a))) for a in np.linspace(0.2, 1.45, 7)], (0.070, -0.262), (0.055, -0.300), (0.025, -0.325), (0, -0.33)]      # short: the last crank's arm goes by it
         put(NUT, prism([(s * -0.42 * u, v) for u, v in side], OUT - 0.08, OUT + 0.08, 'z', 0.008), shift(s * half, y - 0.11, 0), grain='x', tone=0.2, dice=0.12, lit_at=(0.14, -0.10, 0.12 * s))
-    for u in U:                                                     # the bells' bearings
-        for s in (-1, 1):
-            put('iron', [prism([(-0.040, 0.0), (0.040, 0.0), (0.020, -0.120), (0.012, -0.148), (-0.012, -0.148), (-0.020, -0.120)], OUT + s * 0.055 - 0.006, OUT + s * 0.055 + 0.006, 'z', 0.002)], shift(u, y - 0.108, 0), lit_at=(0.062, -0.050, 0))
+    # The second door's perch, on two rods from the beam, and what its crank turns in: the site lays it over the others too.
+    room.pivot('perch', spot(END, U[1], PERCH, OUT))
+    hung = put_in(END @ shift(U[1], 0, 0), to='perch')
+    hung(BRASS, [tube([(x, PERCH, OUT) for x in (-0.306, -0.288, -0.270, 0.270, 0.288, 0.306)], [0.012, 0.020, 0.0125, 0.0125, 0.020, 0.012], 7), *[tube([(s * 0.260, PERCH, OUT), (s * 0.260, y - 0.105, OUT)], 0.0062, 5, caps=False) for s in (-1, 1)]], lit_at=(0.06, 0, 0))
+    hung('ironworn', [block(-0.013, 0.013, -0.150, 0.004, OUT + s * 0.050 - 0.005, OUT + s * 0.050 + 0.005, bevel=0) for s in (-1, 1)], shift(0, y - 0.108, 0), lit_at=(0.062, -0.050, 0))
     # Five lamps along its top, whose light goes up the wall and down over the doors.
     for k, x in enumerate((-2.0 + 0.10, -1.03, 0.0, 1.03, 1.90)):
         bronze, nose = lamp()
@@ -280,7 +284,7 @@ def before():
     room.area(LAMP, spot(END, 0, y - 0.13, OUT + 0.25), spot(END, 0, 1.2, 0.0), 3.9, 0.10, 25 if DAY else 40)
 
 
-# -- one of each: a door, a bell, a rope, a hatch, a name, a lens
+# -- one of each: a door, a crank, a rope, a hatch, a name, a lens; and four birds
 
 def door():
     """The second of the four doors, all of it in a mesh of its own: the site lays it four times."""
@@ -343,28 +347,15 @@ def door():
 
 
 
-def bell():
-    """The second bell, its stock and the arm its rope hangs from; its clapper; its hatch and its rope below."""
+def crank():
+    """What the second rope pulls: an axle in its bearings under the beam, and the arm the rope hangs from. Then its rope and its hatch below."""
     M = END @ shift(U[1], AXIS, OUT)
-    room.pivot('bell', spot(M))
-    put = put_in(M, to='bell')
-    out = [(0, -0.045), (0.030, -0.045), (0.052, -0.052), (0.074, -0.068), (0.086, -0.092), (0.0905, -0.110), (0.0945, -0.113), (0.0935, -0.120), (0.0965, -0.150)]
-    low = [(0.1160, -0.250), (0.1215, -0.256), (0.1200, -0.264), (0.1330, -0.296), (0.1540, -0.326), (0.1740, -0.346), (0.1800, -0.354), (0.1780, -0.361), (0.1680, -0.362)]
-    put('bellhallbell', lathe(out, 40), tone=0.2)
-    put('bellhallbell', lathe(low, 40), tone=0.2)
-    band = [(0.0965, -0.150), (0.1000, -0.152), (0.1040, -0.186), (0.1110, -0.222), (0.1185, -0.247), (0.1160, -0.250)]
-    put('bellhallvoice', lathe(band, 40), tone=0.1)
-    put('bellhallvoice', lathe([(0.1680, -0.362), (0.1480, -0.336), (0.1230, -0.300), (0.1050, -0.240), (0.0880, -0.150), (0, -0.085)], 30), tone=0.1)
-    put(BRASS, [geo(ring(0.0972, 0.0032, 36, 5)).xf(shift(0, -0.150, 0)), geo(ring(0.1175, 0.0036, 36, 5)).xf(shift(0, -0.2495, 0))])
-    put('bellhallbell', [tube([(s * 0.030, -0.046, 0), (s * 0.036, -0.020, 0), (s * 0.018, 0.002, 0), (0, 0.004, 0)], 0.010, 8) for s in (-1, 1)], tone=0.3)
-    put(NUT, prism([(-0.150, -0.022), (-0.120, -0.030), (0.120, -0.030), (0.150, -0.022), (0.150, 0.010), (0.080, 0.036), (0.040, 0.058), (-0.040, 0.058), (-0.080, 0.036), (-0.150, 0.010)], -0.036, 0.036, 'z', 0.006), grain='x', tone=0.3)
-    put('ironworn', [block(x - 0.012, x + 0.012, -0.034, 0.046, -0.0395, 0.0395, bevel=0.002) for x in (-0.072, 0.072)] + [facing(cylinder(0.0095, 0.135, (0, 0, 0), 14)), *[facing(lathe([(0.016, -0.006), (0.016, 0.004), (0.010, 0.010), (0, 0.011)], 14)).xf(shift(0, 0, s * 0.066)) for s in (1,)]])
-    put('iron', [tube(S.curve([(0.085, 0.020, 0.030), (0.150, 0.026, 0.110), (0.235, 0.020, 0.165), (0.300, 0.0, 0.180)], 3), S.along([0.011, 0.0100, 0.0080], 10), 8), geo(turn(ring(0.013, 0.0042, 14, 6), 'x', 90)).xf(shift(0.306, -0.004, 0.180))])      # it goes up in front of the beam
+    room.pivot('crank', spot(M))
+    put = put_in(M, to='crank')
+    put('ironworn', [facing(cylinder(0.0100, 0.128, (0, 0, 0), 10)), block(-0.020, 0.046, -0.014, 0.030, -0.032, 0.036, bevel=0)])
+    put('iron', [tube(S.curve([(0.036, 0.016, 0.030), (0.120, 0.024, 0.110), (0.225, 0.020, 0.165), (0.300, 0.0, 0.180)], 3), S.along([0.011, 0.0100, 0.0080], 10), 8), geo(turn(ring(0.013, 0.0042, 10, 4), 'x', 90)).xf(shift(0.306, -0.004, 0.180))])      # it goes up in front of the beam
     room.spot('tied', spot(M, 0.306, -0.012, 0.180))
-    room.pivot('clapper', spot(M, 0, -0.085, 0))
-    C = put_in(M @ shift(0, -0.085, 0), to='clapper')
-    C('ironworn', tube([(0, 0, 0), (0, -0.20, 0)], [0.0075, 0.0095], 9))
-    C('bellhallbell', lathe([(0, -0.330), (0.012, -0.329), (0.018, -0.318), (0.020, -0.300), (0.038, -0.286), (0.043, -0.264), (0.036, -0.242), (0.014, -0.226), (0.0085, -0.200)], 22), tone=0.1)
+    room.spot('song', spot(END, U[1], AXIS - 0.22, OUT))
     # Its rope: two strands laid round each other, wool where hands take it, a tail tied off.
     # In three: from the arm to the eye and from the eye to the wool, which the site draws out and shortens as the arm goes up and down, and what hangs at its end.
     R = END @ shift(U[1] + ROPE[0], 0, ROPE[2])
@@ -390,6 +381,81 @@ def bell():
     for y in (h0 + 0.052, h1 - 0.052):
         put('iron', [prism([(-hw, y - 0.013), (hw - 0.075, y - 0.008), (hw - 0.055, y - 0.016), (hw - 0.030, y), (hw - 0.055, y + 0.016), (hw - 0.075, y + 0.008), (-hw, y + 0.013)], 0.012, 0.0155, 'z', 0.0008), geo(cylinder(0.0062, 0.034, (-hw, y, 0.012), 10)), *[stud(0.0052, 0.004, 8).xf(shift(x, y, 0.0155)) for x in (-0.10, -0.02, 0.055)]])
     put(BRASS, [facing(lathe([(0.012, 0), (0.0125, 0.003), (0.0055, 0.006), (0.0050, 0.012), (0.0105, 0.019), (0.0100, 0.025), (0, 0.028)], 16)).xf(shift(hw - 0.026, (h0 + h1) / 2, 0.012))])
+
+
+def birds():
+    """Four of bronze with enamel in their doors' colours: what is told apart is the outline. Each is made looking along +z with its feet at the origin and set across its perch,
+    toward the middle of the hall and a little out of it. Its body, its head and its lower beak are each a mesh of its own, and one wing is for all, which the site moves."""
+    E, P, B = S.ell, S.path, S.blend
+    level_, S.LEVEL = S.LEVEL, 1.0
+    ways = []
+
+    def blade(outline, thick=0.005):
+        """A thin plate standing along the bird: its outline as [forward, up]."""
+        return prism(outline, -thick / 2, thick / 2, 'x', bevel=0)
+    plans = [
+        # a cock: a deep breast, a comb, three sickles of a tail
+        dict(size=1.26, neck=(0, 0.212, 0.074), jaw=(0, 0.232, 0.098), wing=(0.050, 0.172, 0.030),
+             body=lambda: B(0.022, E((0, 0.128, 0.0), (0.050, 0.052, 0.082), (-18, 0, 0)), E((0, 0.148, 0.044), (0.046, 0.052, 0.044)), P([(0, 0.170, 0.050), (0, 0.222, 0.076)], [0.038, 0.026]), P([(0, 0.150, -0.050), (0, 0.185, -0.090)], [0.034, 0.016])),
+             head=lambda: B(0.008, E((0, 0.236, 0.084), (0.022, 0.025, 0.026)), P([(0, 0.239, 0.100), (0, 0.236, 0.134)], [0.0100, 0.0020])),
+             gem=lambda: [blade([(0.062, 0.252), (0.100, 0.252), (0.106, 0.272), (0.097, 0.266), (0.092, 0.286), (0.084, 0.268), (0.075, 0.288), (0.070, 0.268), (0.056, 0.276)], 0.007)],
+             chin=lambda: [ball(0.0085, (0, 0.212, 0.106), 1, (0.55, 1.5, 0.9))],
+             tail=lambda: [tube(S.curve(line, 2), S.along([0.011, 0.012, 0.009, 0.002], 2 * (len(line) - 1) + 1), 4) for line in ([(0, 0.176, -0.080), (0, 0.262, -0.118), (0, 0.268, -0.176), (0, 0.205, -0.212)], [(0.010, 0.170, -0.080), (0.014, 0.228, -0.120), (0.016, 0.218, -0.172), (0.016, 0.158, -0.194)], [(-0.010, 0.166, -0.078), (-0.014, 0.200, -0.116), (-0.016, 0.180, -0.152), (-0.016, 0.128, -0.166)])],
+             feathers=[(0.028, 0.012), (0.004, 0.016), (-0.060, -0.006), (-0.118, -0.040), (-0.088, -0.052), (-0.030, -0.066), (0.018, -0.044)], legs=0.082, stance=0.020),
+        # a heron: all neck, legs and beak
+        dict(size=1.27, neck=(0, 0.168, 0.046), jaw=(0, 0.274, 0.074), wing=(0.034, 0.166, 0.020),
+             body=lambda: B(0.014, E((0, 0.146, -0.008), (0.032, 0.034, 0.074), (-24, 0, 0)), P([(0, 0.128, -0.060), (0, 0.098, -0.108)], [0.020, 0.005])),
+             head=lambda: B(0.006, P(S.curve([(0, 0.162, 0.040), (0, 0.186, 0.078), (0, 0.222, 0.066), (0, 0.252, 0.044), (0, 0.278, 0.054)], 4), S.along([0.022, 0.015, 0.0115, 0.0105, 0.012], 17)), E((0, 0.282, 0.062), (0.0135, 0.0140, 0.0230)), P([(0, 0.282, 0.080), (0, 0.277, 0.164)], [0.0070, 0.0012])),
+             gem=lambda: [tube([(0, 0.290, 0.050), (0, 0.292, 0.012), (0, 0.270, -0.034)], [0.0062, 0.0055, 0.0010], 4), tube([(0, 0.284, 0.044), (0, 0.276, 0.010), (0, 0.250, -0.016)], [0.0050, 0.0042, 0.0010], 4)],
+             chin=lambda: [], tail=lambda: [],
+             feathers=[(0.026, 0.010), (-0.010, 0.014), (-0.070, -0.014), (-0.136, -0.064), (-0.100, -0.066), (-0.040, -0.056), (0.014, -0.030)], legs=0.118, stance=0.014),
+        # a wren: a ball with its tail cocked up
+        dict(size=1.62, neck=(0, 0.118, 0.026), jaw=(0, 0.134, 0.066), wing=(0.046, 0.108, 0.012),
+             body=lambda: B(0.016, E((0, 0.082, 0.0), (0.050, 0.049, 0.058), (-20, 0, 0)), P([(0, 0.092, -0.036), (0, 0.112, -0.058)], [0.026, 0.014])),
+             head=lambda: B(0.006, E((0, 0.134, 0.038), (0.031, 0.030, 0.033)), P([(0, 0.139, 0.062), (0, 0.139, 0.096)], [0.0080, 0.0016])),
+             gem=lambda: [tube([(s * 0.020, 0.157, 0.050), (s * 0.028, 0.152, 0.030), (s * 0.025, 0.142, 0.010)], [0.0040, 0.0052, 0.0012], 4) for s in (-1, 1)],
+             chin=lambda: [], tail=lambda: [blade([(-0.046, 0.100), (-0.058, 0.096), (-0.098, 0.180), (-0.090, 0.192), (-0.074, 0.194), (-0.062, 0.186)], 0.014)],
+             feathers=[(0.026, 0.008), (-0.006, 0.012), (-0.048, -0.004), (-0.076, -0.028), (-0.048, -0.044), (-0.008, -0.050), (0.020, -0.030)], legs=0.042, stance=0.016),
+        # a hoopoe: a fan on its head, a long beak that bends down
+        dict(size=1.32, neck=(0, 0.158, 0.054), jaw=(0, 0.186, 0.084), wing=(0.040, 0.146, 0.020),
+             body=lambda: B(0.018, E((0, 0.116, -0.002), (0.040, 0.041, 0.074), (-26, 0, 0)), P([(0, 0.134, 0.034), (0, 0.172, 0.056)], [0.034, 0.021])),
+             head=lambda: B(0.006, E((0, 0.186, 0.064), (0.0195, 0.0205, 0.0250)), P(S.curve([(0, 0.190, 0.080), (0, 0.184, 0.118), (0, 0.164, 0.152)], 4), S.along([0.0080, 0.0048, 0.0014], 9))),
+             gem=lambda: [blade([(0.062 + 0.018 * math.cos(a - 0.12), 0.196 + 0.018 * math.sin(a - 0.12)), (0.062 + 0.078 * math.cos(a - 0.13), 0.196 + 0.078 * math.sin(a - 0.13)), (0.062 + 0.088 * math.cos(a), 0.196 + 0.088 * math.sin(a)), (0.062 + 0.078 * math.cos(a + 0.13), 0.196 + 0.078 * math.sin(a + 0.13)), (0.062 + 0.018 * math.cos(a + 0.12), 0.196 + 0.018 * math.sin(a + 0.12))][::-1], 0.005) for a in np.linspace(1.05, 2.85, 5)],
+             chin=lambda: [], tail=lambda: [blade([(-0.050, 0.098), (-0.060, 0.080), (-0.176, 0.026), (-0.184, 0.040), (-0.178, 0.054)], 0.016)],
+             feathers=[(0.026, 0.010), (-0.006, 0.014), (-0.062, -0.012), (-0.116, -0.052), (-0.086, -0.058), (-0.030, -0.060), (0.016, -0.036)], legs=0.074, stance=0.016),
+    ]
+    for k, b in enumerate(plans):
+        s_ = 1 if k < 2 else -1                                     # the two on the left look to the right, the two on the right to the left
+        M = END @ shift(U[k], PERCH + 0.0095, OUT) @ rot('y', s_ * 76) @ np.diag([b['size'], b['size'], b['size'], 1.0])
+        turned_ = END @ rot('y', s_ * 76)
+        ways += [*turned_[:3, 0], *turned_[:3, 2], *spot(M, *b['wing']), 2 * b['wing'][0] * b['size'], b['size'] * (b['feathers'][3][0] / plans[0]['feathers'][3][0])]      # to its left, forward, where its left wing hangs, how far apart the two are, and how large
+        out = dict(lit_at=(0.05, 0, 0))
+        for name, at_ in (('bird', (0, 0, 0)), ('head', b['neck']), ('beak', b['jaw'])):
+            room.pivot('%s%d' % (name, k), spot(M, *at_))
+        to = lambda name: '%s%d' % (name, k)      # noqa: E731
+        room.add('bellhallbell', S.mould(b['body'](), 0.0060, 160), M, to=to('bird'), tone=0.2, soft=True, **out)
+        room.add('bellhallbell', S.mould(b['head'](), 0.0042, 190 if k == 1 else 130), M, to=to('head'), tone=0.2, soft=True, **out)
+        if b['tail']():
+            room.add('bellhallvoice', b['tail'](), M, to=to('bird'), tone=0.1, **out)
+        room.add('bellhallvoice', b['gem'](), M, to=to('head'), tone=0.1, **out)
+        x, y, z = b['jaw']
+        tip = {0: (0, y - 0.004, z + 0.030), 1: (0, y - 0.001, z + 0.082), 2: (0, y + 0.001, z + 0.026), 3: (0, y - 0.024, z + 0.060)}[k]
+        room.add('bellhallbell', tube([(0, y, z - 0.008), (0, (y + tip[1]) / 2 + (0.006 if k == 3 else 0), (z + tip[2]) / 2), tip], [0.0062, 0.0042, 0.0010], 4), M, to=to('beak'), tone=0.3, **out)
+        room.add('bellhallvoice', tube([(0, y + 0.002, z - 0.010), (0, y + 0.0025, z + 0.4 * (tip[2] - z))], [0.0054, 0.0024], 3, caps=False), M, to=to('beak'), tone=0.1, **out)      # the colour in its mouth
+        if b['chin']():
+            room.add('bellhallvoice', b['chin'](), M, to=to('beak'), tone=0.1, **out)
+        room.add('soot', [ball(0.0034 if k else 0.0040, (s * {0: 0.0205, 1: 0.0125, 2: 0.0275, 3: 0.0180}[k], b['jaw'][1] + {0: 0.009, 1: 0.012, 2: 0.010, 3: 0.007}[k], b['jaw'][2] - {0: 0.006, 1: 0.006, 2: 0.012, 3: 0.012}[k]), 1) for s in (-1, 1)], M, to=to('head'), **out)
+        if not k:                                                   # one wing for them all, alike on both its sides: the site turns it, sizes it and lays it eight times
+            W_, f = END @ shift(U[0], PERCH, OUT) @ rot('y', 76), b['feathers']
+            room.pivot('wing', spot(W_))
+            room.add('bellhallvoice', blade(f, 0.006), W_, to='wing', tone=0.1, **out)
+            for s in (-1, 1):
+                for i, j in ((2, 0), (3, 1), (4, 6)):               # its quills, of bronze
+                    room.add('bellhallbell', tube([(s * 0.0035, f[j][1] * 0.6, f[j][0] * 0.6), (s * 0.0040, f[i][1] * 0.94, f[i][0] * 0.94)], [0.0036, 0.0012], 3, caps=False), W_, to='wing', tone=0.3, **out)
+        q, leg_ = b['stance'], b['legs']
+        room.add('bellhallbell', [tube([(s * q, leg_, -0.004), (s * q, leg_ * 0.45, -0.012), (s * q, 0.004, 0.0)], [0.0075, 0.0042, 0.0045], 4) for s in (-1, 1)] + [tube([(s * q, 0.004, -0.016), (s * q, 0.006, 0.0), (s * q, 0.004, 0.018)], [0.0030, 0.0055, 0.0030], 3) for s in (-1, 1)], M, to=to('bird'), tone=0.3, **out)
+    S.LEVEL = level_
+    room.spot('birdways', ways)
 
 
 def nobody():
@@ -739,7 +805,7 @@ def lantern():
     room.point(LAMP, spot(M, 0, -0.06, 0), 90 if DAY else 175, 0.12)
 
 
-for make in (fabric, rise, before, door, bell, names, hooks, cutter, porter, nobody, pegs, lantern):
+for make in (fabric, rise, before, door, crank, birds, names, hooks, cutter, porter, nobody, pegs, lantern):
     make()
 room.spot('flames', LIT)
 for p in room.pieces:                                               # a piece's place on its paint is kept in sixteen bits, which come round every 64: one that lies across that is speckled from end to end

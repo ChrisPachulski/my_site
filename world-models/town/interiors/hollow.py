@@ -384,8 +384,9 @@ def leaf(F, seed, n, laps=False):
         half = [(0.012 + x * scale, h) for x, h in STRAP]
         add('iron', plate([(x, y - h) for x, h in half] + [(x, y + h) for x, h in half[-2::-1]], iron, FACE + 0.012, 0.003, back=False))
         add('iron', *[nail(0.012 + x * scale, y, FACE + 0.011, 0.015) for x in (0.05, 0.28, 0.55, 0.80, 1.09)])
-        pin = tkit.geo(tkit.cylinder(0.017, 0.13, (0.004, y, -F.deep + 0.014), 6))
-        add('iron', pin)
+        # Its knuckle, bent round the boards' edge to the pin: with the leaf standing open the edge is seen, and a pin alone hung in the air.
+        eye = -F.deep + 0.014
+        add('iron', tkit.geo(tkit.cylinder(0.017, 0.13, (0.004, y, eye), 6)), tkit.geo(tkit.block(-0.014, 0.052, y - 0.034, y + 0.034, eye - 0.018, FACE - BOARD + 0.004, bevel=0)))
     for k, (y, x0) in enumerate([*ledges, (straps[1], 0)]):
         for i in range(n):
             x = (at[i] + at[i + 1]) / 2 + 0.02 * (r.random() - 0.5)

@@ -29,34 +29,41 @@
 // lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
 import { TRACE } from './plan.js';
 import { FOOT, FOOT_MAP, STREET, footing } from './batch.js';
-import { CUTOUT, FINISH, MIRROR, RELIEF, SURFACE_HEAD, roomLevel, surfaceOf } from './finish.js';
+import { CUTOUT, FINISH, MIRROR, RELIEF, SOWN, SURFACE_HEAD, roomLevel, surfaceOf } from './finish.js';
 import { skyClock, skyMap } from '../aurora.js';
+import { WIND } from './wind.js';
 
 export { FINISH };
 export const BODIES = 6;
 export const WELL_LIGHT = 1.85;                                      // how high over the room's floor the fountain's light is (index.js lampsOf)
 const GLOW_AT = WELL_LIGHT.toFixed(2);
 // The lamps of one stretch of ground, a district's: a grid of cells over it (grid: { x, z, step, deep }, its corner and a cell's sides). Every
-// district's is as large as every other's, and so are the lists, so one program draws them all.
-const GRID = { across: 4, down: 5 };
-export const LAMP_ROOM = { day: { most: 16, rows: 2 }, night: { most: 56, rows: 6 } };          // how many a district may have, and fours of them a cell
+// district has as many of them as every other, so one program draws them all. room: how many lamps a cell may have.
+const GRID = { across: 12, down: 48, room: 28 };
+export const LAMP_ROOM = { day: { most: 16 }, night: { most: 56 } };          // how many a district may have
 export function gridOver({ x, z }) {
   return { x: x[0], z: z[0], step: (x[1] - x[0]) / GRID.across, deep: (z[1] - z[0]) / GRID.down };
 }
-export function lampGrid(lights, grid, rows) {
-  const cells = [];
+// The cells are a picture, one after another along its rows: a texel is a lamp, where it is and, in one number, which it is (64 times) and how far it reaches. Nought ends a cell's.
+export function lampCells({ THREE }) {
+  const map = new THREE.DataTexture(new Float32Array(GRID.across * GRID.room * GRID.down * 4), GRID.across * GRID.room, GRID.down, 1023, 1015);      // three's RGBAFormat and FloatType, names rig.js does not hand on
+  map.needsUpdate = true;
+  return map;
+}
+export function lampGrid(lights, grid, map) {
+  const { data } = map.image;
+  data.fill(0);
   for (let j = 0; j < GRID.down; j += 1) {
     for (let i = 0; i < GRID.across; i += 1) {
       const [x0, z0] = [grid.x + i * grid.step, grid.z + j * grid.deep];
       // The outermost cells run on for ever: a spot past the grid reads its nearest.
       const [ax, bx] = [i ? x0 : -Infinity, i < GRID.across - 1 ? x0 + grid.step : Infinity];
       const [az, bz] = [j ? z0 : -Infinity, j < GRID.down - 1 ? z0 + grid.deep : Infinity];
-      cells.push(lights.map((l, n) => [n, Math.hypot(l.pos.x - Math.min(bx, Math.max(ax, l.pos.x)), l.pos.z - Math.min(bz, Math.max(az, l.pos.z))) < l.distance]).filter(([, near]) => near).map(([n]) => n));
+      const near = lights.map((l, n) => [l, n]).filter(([l]) => Math.hypot(l.pos.x - Math.min(bx, Math.max(ax, l.pos.x)), l.pos.z - Math.min(bz, Math.max(az, l.pos.z))) < l.distance);
+      near.slice(0, GRID.room).forEach(([l, n], k) => data.set([l.pos.x, l.pos.y, l.pos.z, n * 64 + l.distance], ((j * GRID.across + i) * GRID.room + k) * 4));
     }
   }
-  const out = new Float32Array(cells.length * rows * 4).fill(-1);
-  cells.forEach((c, i) => out.set(c.slice(0, rows * 4), i * rows * 4));
-  return out;
+  map.needsUpdate = true;
 }
 export const PARTS = 32;
 // Light on a surface by night: where it starts to bend, and the most it gains over that, for grey and
@@ -137,7 +144,7 @@ ${'' /* The still geometry's shadow: sixteen texels weighted as a tent three wid
 ${'' /* width and never stepped. The card compares and blends four texels a read, so it is four reads. */}
 float vlShade(vec3 n) {
   #ifdef VL_CUT
-  vec3 s = (vlShadowM * vec4(vVlPos + n * (vVl.z > 63.5 ? 0.40 : 0.07), 1.0)).xyz;            ${'' /* a tree's: over the leaves about it, which cast as whole cards */}
+  vec3 s = (vlShadowM * vec4(vVlPos + n * (vVl.z > ${SOWN}.0 - 0.5 ? 0.40 : 0.07), 1.0)).xyz;            ${'' /* a tree's: over the leaves about it, which cast as whole cards */}
   #else
   vec3 s = (vlShadowM * vec4(vVlPos + n * 0.07, 1.0)).xyz;
   #endif
@@ -196,18 +203,21 @@ float vlSunny = 0.0;                                                   ${'' /* h
 ${'' /* Whether the sun lies on the ground before a spot: twelve looks at the shadow map, over a round of ground as far out and as wide as the spot is high. So a wall */}
 ${'' /* behind an awning is lit from under its edge, a soffit over a sunny street is bright and one over a yard in shade is not. The round is turned slowly from place to place, */}
 ${'' /* or the edge of a shadow came back on the wall in twelve lines. */}
+const vec2 VL_LOOKS[12] = vec2[12](${Array.from({ length: 12 }, (_, i) => 'vec2(' + [Math.cos(2.39996 * i), Math.sin(2.39996 * i)].map((v) => (v * Math.sqrt((i + 0.5) / 12)).toFixed(5)).join(', ') + ')').join(', ')});
 float vlOffGround(vec3 n) {
   #ifdef VL_CUT
   return 0.7;
   #else
   float far_ = 0.9 + 0.62 * max(vVlPos.y + 0.45, 0.0); vec2 mid_ = vVlPos.xz + n.xz * far_ * 1.15;
   float turn_ = 0.8 * sin(vVlPos.x * 0.6 + vVlPos.y * 0.5) + 0.8 * sin(vVlPos.z * 0.7 - vVlPos.y * 0.4); float sum = 0.0;
+  vec2 way_ = vec2(cos(turn_), sin(turn_)) * (far_ * 1.05);            ${'' /* the looks lie as they always do: the round is turned and sized once, and laid on the map by its two sides */}
+  vec3 at_ = (vlShadowM * vec4(mid_.x, -0.20, mid_.y, 1.0)).xyz - vec3(0.0, 0.0, 0.0010);
+  vec3 along = vlShadowM[0].xyz * way_.x + vlShadowM[2].xyz * way_.y; vec3 aside = vlShadowM[2].xyz * way_.x - vlShadowM[0].xyz * way_.y;
   for (int i = 0; i < 12; i++) {
-    float a = 2.39996 * float(i) + turn_; vec2 g = mid_ + vec2(cos(a), sin(a)) * (far_ * 1.05 * sqrt((float(i) + 0.5) / 12.0));
-    vec3 s = (vlShadowM * vec4(g.x, -0.20, g.y, 1.0)).xyz;
-    sum += any(lessThan(s.xy, vec2(0.004))) || any(greaterThan(s.xy, vec2(0.996))) ? 0.85 : texture(vlShadow, vec3(s.xy, s.z - 0.0010)) * vlCloud(vec3(g.x, -0.45, g.y));
+    vec3 s = at_ + along * VL_LOOKS[i].x + aside * VL_LOOKS[i].y;
+    sum += any(lessThan(s.xy, vec2(0.004))) || any(greaterThan(s.xy, vec2(0.996))) ? 0.85 : texture(vlShadow, s);
   }
-  return sum / 12.0;
+  return sum / 12.0 * vlCloud(vec3(mid_.x, -0.45, mid_.y));            ${'' /* a cloud's shade is soft by more than the round is wide: asked for once. Twelve times, by day, it was a twentieth of the frame */}
   #endif
 }
 vec3 vlShaded(vec3 n, float open_, vec3 sun_) {
@@ -259,17 +269,15 @@ vec3 vlPale(vec3 c) { return mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), 
 vec3 vlLamps(vec3 n) {
   vec3 sum = vec3(0.0);
   vec2 cell = clamp(floor((vVlPos.xz - vlGrid.xy) / vlGrid.zw), vec2(0.0), vec2(${GRID.across - 1}.0, ${GRID.down - 1}.0));
-  int from = int(cell.x + cell.y * ${GRID.across}.0 + 0.5) * VL_ROWS;
-  if (vlCell[from].x < 0.0) return sum;
-  for (int k = 0; k < VL_ROWS * 4; k++) {
-    vec4 four = vlCell[from + (k >> 2)]; int j = k & 3;
-    float id = j == 0 ? four.x : j == 1 ? four.y : j == 2 ? four.z : four.w;
-    if (id < 0.0) break;
-    vec4 p = vlLampAt[int(id + 0.5)];
-    vec4 c = vlLampOf[int(id + 0.5)];
+  ivec2 from = ivec2(int(cell.x + 0.5) * ${GRID.room}, int(cell.y + 0.5));
+  for (int k = 0; k < ${GRID.room}; k++) {
+    vec4 p = texelFetch(vlCell, from + ivec2(k, 0), 0);
+    if (p.w <= 0.0) break;
     vec3 to = p.xyz - vVlPos;
-    float d2 = dot(to, to);
-    if (c.w <= 0.0 || d2 > p.w * p.w) continue;
+    float d2 = dot(to, to); float id = floor(p.w / 64.0); p.w -= id * 64.0;
+    if (d2 > p.w * p.w) continue;
+    vec4 c = vlLampOf[int(id + 0.5)];
+    if (c.w <= 0.0) continue;
     float cut = d2 / (p.w * p.w);
     cut = clamp(1.0 - cut * cut, 0.0, 1.0);
     if (vlFire(c.rgb)) c.rgb *= vlBreath(p.xyz);
@@ -321,8 +329,9 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   if (cut && o.smooth) Object.assign(m, { alphaToCoverage: true, blending: 5, blendEquation: 100, blendSrc: 201, blendDst: 200, blendSrcAlpha: 200, blendDstAlpha: 201 });
   if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
-  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_ROWS: uniforms.vlCell.value.length / 4 / (GRID.across * GRID.down), VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
-  m.customProgramCacheKey = () => 'village-27';                       // the defines are in three's own key
+  m.userData.long = !cut && !soft;                                    // the card is a quarter to half a second at its first draw (engine.js primed())
+  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
+  m.customProgramCacheKey = () => 'village-34';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
     // To three a bundle is a batch of meshes, each with a matrix to be looked up: its own all stand where they are.
@@ -332,10 +341,11 @@ attribute vec4 vlAux;
 #ifndef VL_PARTS
 #ifdef VL_SOFT
 uniform float vlTime;
-#elif defined(VL_DAY)
-uniform float vlTime; uniform float vlLift;
 #endif
 attribute vec4 vlOwn; attribute vec4 vlSeed;                           ${'' /* a corner's place on its piece or its card (bundle.js) */}
+#if defined(VL_OF_WALL) || defined(VL_OF_STONE)
+${WIND}
+#endif
 varying vec4 vVlOwn; varying vec2 vVlSeed;
 #endif
 varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
@@ -351,6 +361,9 @@ uniform mat4 vlParts[VL_PARTS];
 mat4 vlTurn = vlParts[int(vlPart + 0.5)];
 objectNormal = mat3(vlTurn) * objectNormal;
 #endif
+#if defined(VL_OF_WALL) || defined(VL_OF_STONE)
+vec3 vlBlown = vlBlow(position, objectNormal);
+#endif
 vVlNormal = mat3(modelMatrix) * objectNormal;`);
     v = need(v, '#include <begin_vertex>', `#include <begin_vertex>
 #ifdef VL_PARTS
@@ -361,13 +374,6 @@ vVl = vlAux;
 vVlOwn = vlOwn * 0.001;
 ${'' /* A piece's own number comes of where it is laid. It is worked out here, since a card's sine of a number so large is its own and no other's. */}
 vVlSeed = vlSeed.w < -0.5 ? vec2(vlSeed.x / 32767.0, (-vlSeed.w - 1.0) / 32766.0) : vec2(fract(sin(dot(vlSeed.xyz, vec3(12.9898, 37.719, 78.233))) * 4375.85), vlSeed.w / 32767.0);
-#endif
-#if defined(VL_DAY) && !defined(VL_SOFT) && !defined(VL_PARTS)
-if (abs(vlAux.z - ${FINISH.cloth}.0) < 0.5 && transformed.y > 2.3 && transformed.y < 3.85 && abs(transformed.x) > 24.1 && abs(transformed.x) < 26.65 && transformed.z > 37.0 && transformed.z < 80.0) {      ${'' /* the shops' awnings (polish/fronts.py) fill and sink in the wind between wall and rail; what hangs from the rail swings */}
-  float vlOut = clamp((26.6 - abs(transformed.x)) / 2.24, 0.0, 1.0); float vlGust = 0.55 * sin(vlTime * 0.83 + transformed.z * 0.55) + 0.30 * sin(vlTime * 1.37 + transformed.z * 1.7 + 1.0) + 0.15 * sin(vlTime * 2.9 + transformed.z * 4.1);
-  transformed.y += vlLift * 0.045 * sin(3.1416 * vlOut) * vlGust;
-  if (vlOut > 0.985) transformed.x -= sign(transformed.x) * vlLift * 0.22 * clamp(2.95 - transformed.y, 0.0, 0.3) * (0.5 + vlGust);
-}
 #endif
 #ifdef VL_SOFT
 if (abs(vlAux.z - ${FINISH.mote}.0) < 0.5) {                            ${'' /* a light adrift (batch.js) faces the eye from every side, and wanders a hand's breadth */}
@@ -385,6 +391,9 @@ if (abs(vlAux.z - ${FINISH.blaze}.0) < 0.5) {                           ${'' /* 
 vVlPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #ifndef VL_DAY
 vVlWave = 0.5 + 0.30 * sin(vVlPos.x * 0.071 + 1.4 * sin(vVlPos.z * 0.043 - 0.045 * vlSkyClock) + 0.060 * vlSkyClock) + 0.20 * sin(vVlPos.z * 0.117 - vVlPos.x * 0.052 - 0.083 * vlSkyClock);
+#endif
+#if defined(VL_OF_WALL) || defined(VL_OF_STONE)
+transformed += vlBlown;                                               ${'' /* moved last: its light, its shadow and its weave are asked for where it rests */}
 #endif`);
     // A pane that lies in the plane of the wall behind it is a hair nearer the eye than that wall.
     if (!o.parts) v = need(v, '#include <project_vertex>', `#include <project_vertex>
@@ -401,13 +410,13 @@ uniform sampler2D vlFootS;                                             ${'' /* a
 float vlTrodden(vec2 p) { if (p.y > ${STREET.z.toFixed(1)} + 0.2) return ${FOOT_MAP ? `textureLod(vlFootS, (p - vec2(${STREET.x.toFixed(1)}, ${STREET.z.toFixed(1)})) / ${STREET.across.toFixed(1)}, 0.0).r` : '0.0'}; return ${FOOT_MAP ? `textureLod(vlFoot, (p - vec2(${FOOT.x.toFixed(1)}, ${FOOT.z.toFixed(1)})) / ${FOOT.across.toFixed(1)}, 0.0).r` : '0.0'}; }
 #endif
 #if VL_LAMPS > 0
-uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform vec4 vlCell[VL_ROWS * ${GRID.across * GRID.down}]; uniform vec4 vlGrid;
+uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform highp sampler2D vlCell; uniform vec4 vlGrid;
 #endif
 ` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + SHADE + LAMPS + (day ? '' : NORTHERN + WAY) + (wet ? MIRROR : ''));
     f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + surfaceOf(sort)) + BODY_AO);
     f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
     if (wet) f = need(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vlMetal.r > 0.0) metalnessFactor = 0.55;');      // what the sun and the lamps find on bronze is in its own colour
-    if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (cut || soft ? 'normal = normalize((viewMatrix * vec4(normalize(vVlNormal), 0.0)).xyz);' : RELIEF));
+    if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (cut || soft ? 'normal = normalize((viewMatrix * vec4(normalize(vVlNormal) * vlTurn, 0.0)).xyz);' : RELIEF));
     // The room's own lamps, the pool's, the sun: three's loops over them, each kind once over with nothing done for a lamp that is out or out of reach, which out
     // here most are. Unrolled, as three has them, every lamp's highlight was worked out in line, a dozen over, and the shader was the dearer for it by all it held.
     // Round the back of the rotunda the engine's pool still holds the room's own lamps, a wall away: none of them comes through it. The

@@ -40,10 +40,21 @@ const NAV_OF = { card: 'home', table: 'home', sky: 'home', forecourt: 'home', ab
 const ATTRS = ['data-walk', 'data-walk-station', 'data-walk-panel', 'data-world', 'data-walk-look', 'data-walk-aim', 'data-walk-place', 'data-walk-door'];
 // data-walk-door: before the south door while it is shut, why.
 const DOOR = {
-  waking: 'The town outside is still waking. The door opens when it is ready.',
-  shut: 'The town did not load, so this door stays shut.',
+  waking: 'The town outside is still waking. The way out opens when it is ready.',
+  shut: 'The town did not load, so the way out stays shut.',
 };
 const NAV_H = 80;
+
+// The town's sound (src/world/village/sound.js): off until it is asked for, and remembered on this device. data-walk-sound says so on <html>, and the
+// event, sent from inside the press, is what a browser lets a sound start from. A browser that cannot play any has no button.
+const SOUND_KEY = 'town-sound';
+const CAN_SOUND = typeof window !== 'undefined' && !!(window.AudioContext ?? window.webkitAudioContext);
+const soundKept = () => { try { return CAN_SOUND && localStorage.getItem(SOUND_KEY) === 'on'; } catch { return false; } };
+function tellSound(on) {
+  if (on) html().setAttribute('data-walk-sound', 'on');
+  else html().removeAttribute('data-walk-sound');
+  window.dispatchEvent(new CustomEvent('walk:sound'));
+}
 
 const html = () => document.documentElement;
 const readAttrs = () => ATTRS.map((a) => html().getAttribute(a) ?? '').join('|');
@@ -110,6 +121,15 @@ export default function WalkHud() {
   // The key strip in full until the visitor walks, then folded to H and Esc; H unfolds it again,
   // until the next step.
   const [brief, setBrief] = useState(false);
+  const [sound, setSound] = useState(soundKept);
+  const heard = useRef(sound);
+  const toggleSound = () => {
+    const next = heard.current = !heard.current;
+    setSound(next);
+    tellSound(next);
+    try { localStorage.setItem(SOUND_KEY, next ? 'on' : 'off'); } catch { /* not kept, then */ }
+  };
+  useEffect(() => { if (heard.current) tellSound(true); }, []);
   const meta = STATIONS[station] ?? null;
   const open = on && panel ? STATIONS[panel] ?? null : null;
 
@@ -242,6 +262,7 @@ export default function WalkHud() {
       if (e.ctrlKey || e.metaKey || e.altKey || html().hasAttribute('data-walk-panel') || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
       if (MOVE_KEYS.has(e.code)) setBrief(true);
       else if (e.code === 'KeyH' && !e.repeat) setBrief((b) => !b);
+      else if (e.code === 'KeyM' && !e.repeat && CAN_SOUND) toggleSound();
     };
     window.addEventListener('keydown', onKey);
     return () => {
@@ -289,6 +310,11 @@ export default function WalkHud() {
             </div>
             <div className="walk-station-name">{(station === 'forecourt' && place) || meta.name}</div>
           </div>
+        )}
+        {CAN_SOUND && (
+          <button type="button" className="walk-sound" aria-pressed={sound} aria-keyshortcuts="M" aria-label="Town sound" onClick={toggleSound}>
+            <kbd>M</kbd> Town sound <span className="walk-sound-is">{sound ? 'on' : 'off'}</span>
+          </button>
         )}
         {brief ? (
           <p className="walk-keys">

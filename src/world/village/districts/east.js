@@ -18,6 +18,16 @@ const inward = ([x, z]) => {
   const turn = ((to(41, 14) - to(...ODEON) + 540) % 360) - 180;
   return to(...ODEON) + Math.max(-18, Math.min(18, turn));
 };
+// The rest of the audience, nobody to ask: a row (0 to 4) and degrees round from the south, as east_cast.py ROWS and COMPANY have them. A pair, a family of three,
+// one with chin in hand, one asleep, one at the back, who after hours is a second young dragon.
+const listener = (id, tier, degrees, more = {}) => {
+  const at = seat(degrees, TIER.first + TIER.tread * tier + 0.21);
+  return { id, at, faces: facing(at, inward(at)), pose: 'sit', verb: null, keeper: null, ...who(id + '-d', id + '-n'), ...more };
+};
+const LISTENERS = [
+  listener('pair-a', 0, 118, { claps: true }), listener('pair-b', 0, 126), listener('kin-a', 2, 60), listener('kin-b', 2, 65.5), listener('kin-c', 2, 71),
+  listener('chin', 1, 156), listener('asleep', 2, 162), listener('back', 3, 108, who('back-d', 'east-pup')),
+];
 const one = (id, at, yaw, pose, day, night) => ({ id, at, faces: facing(at, yaw), pose, verb: 'ask', keeper: null, ...who(day, night) });
 
 export const east = {
@@ -60,6 +70,7 @@ export const east = {
     ...[[38.9, 37], [49, 52.6], [48.2, 73.6], [44.7, 98]].map((at) => ({ id: 'lantern-post', at, r: 0.17 })),
     { id: 'logs', at: [39.42, 40.5], half: [0.84, 2.62], bulk: 1.3 },      // out to the eaves, which are at a visitor's head
     ...[[44.2, 69.3, 0.8], [44.2, 73.05, 0.95]].map(([x, z, long]) => ({ id: 'washing', at: [x, z], half: [0.14, long], only: 'day' })), { id: 'washing', at: [41.6, 71.6], half: [0, 0.6], only: 'day' },      // the sheets that hang lowest
+    { id: 'washing-prop', from: [42.2, 72.45], to: [41.84, 72.39], r: 0.05 },      // up to a visitor's head; over it, it leans to the line
     ...[45, 90, 135].map((degrees) => ({ id: 'seat-lantern', at: seat(degrees - 4.2, 8.45), r: 0.24 })),      // on the seats' back wall, at a visitor's head on the last row
     { id: 'charcoal', at: [39.5, 44.6], r: 0.86 }, { id: 'chopping-block', at: [39.55, 46.45], r: 0.45 },
     { id: 'muse', at: [41.4, 150.45], half: [0.42, 0.75], bulk: 2.4 }, { id: 'altar', at: [41.5, 149.67], r: 0.26 }, { id: 'wheels', at: [34.3, 150.8], half: [2.1, 0.45], bulk: 1.1 }, { id: 'muse', at: [42.9, -32.75], half: [0.4, 0.4], bulk: 2.4 },
@@ -71,6 +82,7 @@ export const east = {
     { id: 'barrow', at: [44.6, 58.6], half: [0.36, 0.98], yaw: 24, bulk: 0.7 },
     ...[41.6, 44.2].flatMap((x) => [67.4, 76.2].map((z) => ({ id: 'washing-pole', at: [x, z], r: 0.08 }))),
     { id: 'faggots', at: [39.32, 66.88], half: [0.64, 0.68], bulk: 0.9 },
+    { id: 'rods', at: [39.04, 67.79], r: 0.17 },                      // tied in a bundle, on end against the wall
     { id: 'sacks', at: [39.2, 69.65], half: [0.62, 0.62], bulk: 0.7 },
     { id: 'scaffold', at: [55.35, 80.7], half: [0.75, 2.62], bulk: 2.4 },
     { id: 'mason-ladder', at: [53.95, 79.3], half: [0.62, 0.24] },
@@ -89,7 +101,7 @@ export const east = {
     { at: [35.2, 19.1], half: [1.22, 0.5], y: 0.14 },                  // the slab before the players' house
   ],
   ways: [],
-  via: [[36, 34.6], [36, 22.4], [35.2, 20.4], [44.2, 21.5], [44.2, 6.5], [44.2, 14], ...STEPS.flatMap((z) => [[44.1, z], [41, z]]), [46.8, 14], [54.4, 14], [52, 8], [52, 20]],
+  via: [[36, 34.6], [36, 22.4], [35.2, 20.4], [44.2, 21.5], [44.2, 6.5], [44.2, 14], ...STEPS.flatMap((z) => [[44.1, z], [41, z]]), [46.8, 14], [54.4, 14], [52, 8], [52, 20], [46.4, 75]],      // the last between the washing and the lantern post
   nodes: [],
   hides: [{ ...HOUSE, top: [3.1, 3.1] }],                             // to its low eave
   cast: [
@@ -98,6 +110,7 @@ export const east = {
     one('second-row', seat(70), inward(seat(70)), 'sit', 'east-second', 'east-pup'),
     one('water-drawer', [52.36, 61.42], 4, 'stand', 'east-drawer', 'east-mouse'),
     one('pipe-joiner', [52.98, 70.18], 270, 'point', 'east-joiner', 'east-raccoon'),
+    ...LISTENERS,
   ],
   things: [
     { id: 'fourth-mask', at: [42.0, 10.01], half: [0.35, 0.5], y: [0.1, 1.05] },

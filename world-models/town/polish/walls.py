@@ -317,7 +317,7 @@ def scroll_bracket(deep, high, wide, fine=True):
 
 def door(m, M, u, w, h, layer='shell', mat='stone-timber', arch=False, studs=True, ajar=0.0, thick=0.4, frame=STONE):
     """A house's front door above the kerb: a moulded stone frame under a hood on consoles, two leaves of thick boards on strap hinges, clavos, a
-    lion with a ring in its mouth on each, a lock, a bell, a threshold and a step both worn by feet."""
+    lion with a ring in its mouth on each, a lock, a plain knocker, a threshold and a step both worn by feet."""
     if m.name not in HOUSES or m.name == 'smithy':
         return was['door'](m, M, u, w, h, layer, mat, arch, studs, ajar, thick, frame)
     G, foot, half = M @ shift(u, 0, 0), 0.40, w / 2
@@ -363,13 +363,23 @@ def door(m, M, u, w, h, layer='shell', mat='stone-timber', arch=False, studs=Tru
     boards.append(geo(bar([(-0.02, 0.0), (0.046, 0.0), (0.052, 0.012), (0.052, 0.036), (0.046, 0.048), (-0.02, 0.048)], [0, 0.6, 1.3, tall], 'x', 0.003, 9)).xf(G @ shift(0.024, foot + 0.012, -0.105) @ rot('z', 90)))      # the strip that covers the meeting of the leaves
     m.add(mat, boards, layer)
     m.add(IRON, tkit.merge(iron), layer)
+    bronze.append(geo(knocker()).xf(G @ KNOCK))
     m.add('stone-bronze', tkit.merge(bronze), layer)
     m.add('stone-dark', geo(block(u - half, u + half, 0.3, h, -thick - 0.25, -thick - 0.2, bevel=0)).xf(M), layer)
     broom(m, G @ place(half + 0.52, 0.012, 0.175, 0), layer)
-    B = G @ shift(-half - 0.42, foot + 1.55, 0.0)                       # the bell, and the cord to pull it by
-    m.add(IRON, geo(join(block(-0.022, 0.022, -0.09, 0.05, 0, 0.012, bevel=0.003), tube(sculpt.curve([(0, 0.02, 0.0), (0, 0.055, 0.07), (0, 0.03, 0.15), (0, -0.01, 0.17)], 4), 0.0075, 6), tube(sculpt.curve([(0, -0.07, 0.01), (0, -0.04, 0.05), (0, 0.035, 0.075)], 3), 0.006, 6))).xf(B), layer)
-    m.add('stone-bronze', geo(lathe([(0, -0.022), (0.022, -0.026), (0.034, -0.050), (0.040, -0.090), (0.052, -0.118), (0.062, -0.128), (0.058, -0.132), (0.044, -0.118), (0, -0.09)], 18)).xf(B @ shift(0, 0, 0.17)), layer)
-    m.add('stone-rope', geo(join(tube(sculpt.curve([(0, -0.10, 0.17), (0.004, -0.22, 0.17), (-0.004, -0.36, 0.168), (0.0, -0.46, 0.17)], 3), 0.0055, 5), move(lathe([(0, 0.02), (0.012, 0.01), (0.014, -0.01), (0.008, -0.02), (0.017, -0.07), (0, -0.068)], 9), 0, -0.47, 0.17))).xf(B), layer)
+
+
+KNOCK = shift(-0.105, 0.40 + 1.02, -0.078)                         # where it hangs, from the middle of the way in: on the left leaf, by the lock
+
+
+def knocker(plain=False):
+    """What one knocks with: a bar hung from a hinge on a narrow plate, its thick end over a stud. plain: in a sixth of the faces, for leaves that have a limit."""
+    if plain:
+        return join(prism([(-0.028, -0.115), (0.028, -0.115), (0.028, 0.075), (0.0, 0.098), (-0.028, 0.075)], 0, 0.007, 'z'), tube([(0, 0.060, 0.008), (0, 0.010, 0.036), (0, -0.092, 0.027)], [0.0100, 0.0080, 0.0170], 4))
+    plate = prism([(-0.022, -0.120), (0.022, -0.120), (0.030, -0.100), (0.024, 0.0), (0.030, 0.075), (0.0, 0.098), (-0.030, 0.075), (-0.024, 0.0), (-0.030, -0.100)], 0, 0.007, 'z', 0.002)
+    hinge = tube([(-0.026, 0.055, 0.020), (0.026, 0.055, 0.020)], 0.0095, 8)
+    arm = tube([(0, 0.055, 0.022), (0, 0.010, 0.036), (0, -0.050, 0.036), (0, -0.092, 0.027)], [0.0085, 0.0070, 0.0095, 0.0165], 8)
+    return join(plate, hinge, arm, move(turn(cylinder(0.014, 0.012, (0, 0, 0), 10), 'x', 90), 0, -0.092, 0.010))
 
 
 def broom(m, G, layer):
@@ -546,19 +556,91 @@ def leaves(outline, count, seed, fold=0.32, droop=0.30, fan=1.0, under=True):
     return tkit.Geo(np.array(V, dtype=np.float64), np.array(L, dtype=np.int64), np.array(C, dtype=np.int64))
 
 
+WIDE = {IVY: 0.98, VINE: 1.12, OVAL: 0.56}                    # how wide its card is, a metre long: the site cuts the leaf out of it (finish.js, CUTOUT; paint.js says which leaf)
+GREEN = {IVY: 'stone-sprig-ivy', VINE: 'stone-sprig-vine', OVAL: 'stone-sprig-laurel'}
+
+
+def greens(outline):
+    """A climber's paints, its old leaves' and its young ones'."""
+    return GREEN[outline], GREEN[outline] + '-young'
+
+
+def cards(Ms, wide, seed, shade=None, open_=0.92, out=(0, 0, 1), own=0.68, number=None):
+    """Leaves on cards: through each 4x4 one card from its stalk (0) to its tip (+y), a metre long and wide across, its face to +z. A leaf takes the light own of
+    it as it lies itself and for the rest as the mass it is of, whose way is out. number: which card each is, 0 to 63, where that is told by it."""
+    r = np.random.default_rng(int(tkit.rng(('cards', seed)).random() * 2 ** 31))
+    Ms, n = np.array(Ms), len(Ms)
+    C = np.array([(-wide / 2, 0, 0, 1), (wide / 2, 0, 0, 1), (wide / 2, 1, 0, 1), (-wide / 2, 1, 0, 1)])
+    V = np.einsum('nij,cj->nci', Ms, C)[:, :, :3].reshape(-1, 3)
+    N = flora.unit(own * flora.unit(Ms[:, :3, 2]) + (1 - own) * np.broadcast_to(np.asarray(out, dtype=float), (n, 3)))
+    K = np.zeros((n, 4))
+    K[:, 0] = np.round((r.uniform(0.78, 1.0, n) if shade is None else np.asarray(shade)) * 31) * 8
+    K[:, 1] = np.round(open_ * 15) * 17
+    K[:, 2] = 128 + np.round((r.random(n) - 0.5) * 5) * 8
+    K = np.repeat(K, 4, axis=0)
+    K[:, 3] = np.tile(np.arange(4), n) + 4 * np.repeat(r.integers(0, 64, n) if number is None else np.asarray(number), 4)
+    L = (np.arange(n)[:, None] * 4 + np.array([0, 1, 2, 0, 2, 3])).ravel()
+    return flora.Leafage(V, L, np.repeat(N, 6, axis=0), np.clip(K, 0, 255)[L])
+
+
+@cache
+def patch(outline, seed, count=14, size=0.32, loose=1.3, open_=0.92):
+    """A climber's leaves as they cover a wall, a metre across, their faces to +z: laid like tiles, tips down (-y), each over the foot of the one below. One
+    patch laid sixty times hides a wall. loose: how far they turn from it, each its own way."""
+    r, Ms, deep = tkit.rng(('patch', outline, seed)), [], []
+    for k in range(count):
+        a, d = 2.39996 * k + 0.5 * r.random(), 0.44 * math.sqrt((k + 0.5) / count)
+        x, y, q = d * math.sin(a), d * math.cos(a), size * (0.80 + 0.40 * r.random())
+        z = 0.02 + 0.05 * loose * r.random()
+        Ms.append(shift(x, y + 0.5 * q, z) @ rot('z', 180 + 27 * r.gauss(0, 1)) @ rot('y', 13 * loose * r.gauss(0, 1)) @ rot('x', 10 + 8 * loose * r.gauss(0, 1)) @ np.diag([q, q, q, 1.0]))
+        deep.append(0.46 + 0.54 * min(1.0, (z - 0.02) / (0.05 * loose)))      # the undermost lie in the others' shade
+    return cards(Ms, WIDE[outline], ('patch', outline, seed), deep, open_)
+
+
+@cache
+def sprig(outline, seed, count=3, fan=1.0, size=0.72, open_=0.85):
+    """count leaves on one shoot, a metre long toward +y, their faces to +z, each at a slant of its own."""
+    r, Ms = tkit.rng(('sprig', outline, seed)), []
+    for k in range(count):
+        q = size * (0.82 + 0.36 * r.random())
+        a = (k - (count - 1) / 2) * 52 * fan + 16 * (r.random() - 0.5)
+        Ms.append(shift(0.05 * (r.random() - 0.5), 0.36 * (k % 2) * r.random() + 0.10 * (count - abs(2 * k - count + 1)) / count, 0.07 * (k % 3)) @ rot('z', -a) @ rot('x', 10 + 34 * (r.random() - 0.4)) @ rot('y', 56 * (r.random() - 0.5)) @ np.diag([q, q, q, 1.0]))
+    return cards(Ms, WIDE[outline], ('sprig', outline, seed), None, open_)
+
+
+def clothe(r, ways, height, gap, most, inside=lambda x, y: True, thin=0.32):
+    """Where a climber's patches go: about its ways [[(x, y, z)]], no two nearer than gap, thin at its foot and ragged at its edge. [((x, y), how high, 0 to 1)]."""
+    out = []
+    for _ in range(most * 14):
+        pts = ways[int(r.random() * len(ways))]
+        t = r.random() ** 0.8 * (len(pts) - 1.001)
+        i = int(t)
+        a, b = np.array(pts[i]), np.array(pts[i + 1])
+        y = a[1] + (b[1] - a[1]) * (t - i)
+        off = 0.05 + 0.17 * min(1.0, max(0.0, y / height))
+        x, y = a[0] + (b[0] - a[0]) * (t - i) + r.gauss(0, off), y + r.gauss(0, 0.8 * off)
+        high = min(1.0, max(0.0, y / height))
+        if y < 0.30 or not inside(x, y) or high < 0.34 and r.random() < thin or any((x - u) ** 2 + (y - v) ** 2 < gap * gap for (u, v), _ in out):
+            continue
+        out.append(((x, y), high))
+        if len(out) == most:
+            break
+    return out
+
+
 @cache
 def bract(seed):
-    """Bougainvillea: three papery bracts about one eye."""
+    """Bougainvillea: three flowers, each three papery bracts, round and a little cupped, leaning together about a pale eye."""
     r, V, L = tkit.rng(('bract', seed)), [], []
     for f in range(3):
-        c = np.array([0.30 * math.sin(2.1 * f + seed), 0.34 + 0.22 * r.random(), 0.30 * math.cos(2.1 * f + seed) * 0.6])
+        c = np.array([0.34 * math.sin(2.1 * f + seed), 0.20 + 0.20 * r.random(), 0.34 * math.cos(2.1 * f + seed)])
         for k in range(3):
             a = TAU * k / 3 + f + 0.4 * r.random()
-            d, s = np.array([math.sin(a), 0.55, math.cos(a)]), np.array([math.cos(a), 0.0, -math.sin(a)])
-            four = [c, c + 0.20 * d + 0.17 * s, c + 0.42 * d + np.array([0, 0.05, 0]), c + 0.20 * d - 0.17 * s]
-            for turn_ in ((0, 1, 2, 0, 2, 3), (0, 2, 1, 0, 3, 2)):      # both its faces: a sheet is drawn from one side
+            d, s = np.array([math.sin(a), 0.75, math.cos(a)]), np.array([math.cos(a), 0.0, -math.sin(a)])
+            leaf = [c, c + 0.17 * d + 0.20 * s, c + 0.36 * d + 0.17 * s + [0, 0.03, 0], c + 0.52 * d + [0, 0.02, 0], c + 0.36 * d - 0.17 * s + [0, 0.03, 0], c + 0.17 * d - 0.20 * s]
+            for turn_ in ((0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5), (0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 5, 4)):      # both its faces: a sheet is drawn from one side
                 b = len(V)
-                V += four
+                V += leaf
                 L += [b + i for i in turn_]
     return tkit.Geo(np.array(V, dtype=np.float64), np.array(L, dtype=np.int64), np.full(len(L) // 3, 3, dtype=np.int64))
 
@@ -604,10 +686,48 @@ def facing(p, along, out, size):
 KIND = {'row-west-1': 'vine', 'row-west-2': 'bougainvillea', 'counting-3': 'ivy', 'bakery-4': 'rose', 'schola-5': 'ivy'}
 
 
-def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
+UNDER, OVER = 3.42, 3.96                                        # an awning is hung at 3.80 and sags, and the wind (src/world/village/wind.js) lifts it 0.103 at most: what climbs beside it ends at the one, or goes on from the other
+
+
+def awned(name):
+    """[(u, u)]: where a front has an awning on it by day (buildings.house), and a hand to each side."""
+    if name not in layout.HOUSES:
+        return []
+    w, _, _, _, _, bays, more = layout.HOUSES[name]
+    bw = w / len(bays)
+    return [(bw * i + 0.13, bw * (i + 1) - 0.13) for i in more.get('awnings', ())]
+
+
+def ivy(m, name, u0, u1, height, count, seed, lean=0.0):
     """A climber on a front between u0 and u1: a vine, an ivy, a rose or a bougainvillea. Two stems wind up from one root and fork; the leaves are
-    thin at the foot and thick at the head, where shoots lean out from the wall and hang."""
+    thin at the foot and thick at the head, where shoots lean out from the wall and hang. Under an awning it is cut back below the cloth; one that is
+    taller goes up behind the cloth's edge, bare, and is in leaf again over it."""
     F, w, _ = detail.front_of(name)
+    cloths, back = awned(name), np.linalg.inv(F)
+    cut = height < OVER and any(a < u1 + 0.5 and u0 - 0.5 < b for a, b in cloths)
+    if cut:
+        height = min(height, UNDER - 0.17)
+
+    def meets(V):
+        return any(((V[:, 0] > a) & (V[:, 0] < b)).any() and V[:, 1].max() > UNDER and V[:, 1].min() < OVER for a, b in cloths)
+
+    def clear(g, mats):
+        """Those of the pieces that meet no cloth, nor, on a plant cut back, the people under it."""
+        out = []
+        for M in mats if cloths else ():
+            V = (g.V @ M[:3, :3].T + M[:3, 3]) @ back[:3, :3].T + back[:3, 3]
+            if not meets(V) and not (cut and ((V[:, 1] < 2.2) & (V[:, 2] > 0.30)).any()):
+                out.append(M)
+        return out if cloths else mats
+
+    def behind(pts):
+        """A stem's points, close to the wall where it passes a cloth."""
+        p = np.array(pts, dtype=np.float64)
+        if not cloths or not meets(p):
+            return pts
+        ys = np.unique(np.concatenate([p[:, 1], [UNDER - 0.12, UNDER, OVER, OVER + 0.12]]))
+        ys = ys[(ys >= p[0, 1]) & (ys <= p[-1, 1])]
+        return [(float(np.interp(y, p[:, 1], p[:, 0])), float(y), -0.004 if UNDER <= y <= OVER else float(np.interp(y, p[:, 1], p[:, 2]))) for y in ys]
     kind = KIND.get('%s-%d' % (name, seed), 'ivy')
     r, wide, mid = tkit.rng(('climb', name, seed)), u1 - u0, (u0 + u1) / 2
     ways = []                                                       # (points, thickness, how far up the plant it starts)
@@ -621,47 +741,49 @@ def ivy(m, name, u0, u1, height, count, seed, mat='stone-leaf-box', lean=0.0):
         a, s, reach = pts[min(i, 6)], (-1 if (k // 2) % 2 else 1), wide * (0.42 + 0.40 * r.random())
         t0 = min(i, 6) / 7
         tip = (min(w - 0.10, max(0.10, a[0] + s * reach)), min(height * 1.02, a[1] + height * (0.10 + 0.14 * r.random())), 0.07)
-        lean_out = 0.32 if tip[1] < 3.9 else 0.13                       # after hours a storey stands out over it
+        lean_out = 0.13 if cut or tip[1] >= 3.9 else 0.32               # after hours a storey stands out over it; cut back, its shoots are where people's heads are
         bend = ((a[0] + tip[0]) / 2, a[1] + 0.25 * (tip[1] - a[1]), 0.06)
         end = [tip] if k < 5 else [tip, (tip[0] + s * 0.06, tip[1] + 0.02, 0.75 * lean_out), (tip[0] + s * 0.09, tip[1] - 0.30 - 0.25 * r.random(), lean_out)]      # the highest hang out over the front
         ways.append((sculpt.curve([a, bend, *end], 2), 0.015, t0))
-    m.add('stone-bark', [geo(tube(p, sculpt.along([q, q * 0.75, q * 0.35], len(p)), 5 if q > 0.02 else 3, caps=False)).xf(F) for p, q, _ in ways])
+    ways = ways[:2] + [way for way in ways[2:] if not cloths or not meets(np.array(way[0]))]
+    m.add('stone-bark', [geo(tube(p, sculpt.along([q, q * 0.75, q * 0.35], len(p)), 5 if q > 0.02 else 3, caps=False)).xf(F) for p, q in [(behind(p) if k < 2 else p, q) for k, (p, q, _) in enumerate(ways)]])
     outline = {'vine': VINE, 'ivy': IVY}.get(kind, OVAL)
-    laid, fill, bloom = [[], []], [], []
-    n = max(130, int(count * (0.46 if kind == 'vine' else 0.41)))
-    for j in range(n):
-        pts, q, t0 = ways[int(r.random() * 2)] if r.random() < 0.34 else ways[2 + int(r.random() * 9)]
-        t = r.random() ** (0.55 if q > 0.02 else 0.9) * (len(pts) - 1.001)
-        i = int(t)
-        a, b = np.array(pts[i]), np.array(pts[i + 1])
-        high = min(1.0, max(0.0, (a[1] + (b[1] - a[1]) * (t - i)) / height))
-        off = 0.05 + 0.13 * high
-        p = a + (b - a) * (t - i) + np.array([r.gauss(0, off), r.gauss(0, off * 0.8), 0.015 + 0.085 * r.random() * (0.4 + high)])
-        if p[1] < 0.25 or not 0.03 < p[0] < w - 0.03 or high < 0.32 and r.random() < 0.55:
-            continue
-        low = p[1] < 1.95                                               # beside a passer-by it keeps to the wall
-        p[2] = min(p[2], 0.10) if low else p[2]
-        size = {'vine': 0.205, 'ivy': 0.170}.get(kind, 0.170) * (1.0 + 0.22 * r.random() if r.random() < 0.36 else 0.58 + 0.18 * r.random()) * (0.82 if low else 1.0)
-        laid[int(r.random() * 2)].append(F @ facing(p, (r.gauss(0, 0.75), -0.75 + r.gauss(0, 0.35), 0.18 + 0.25 * r.random()), (r.gauss(0, 0.42), 0.55 + r.gauss(0, 0.35), 1.0), size))
-        if j % 4 == 0 and high > 0.35 and not low:
-            fill.append(F @ flora.outward(p - np.array([0, 0.03, 0.02]), (r.gauss(0, 0.8), 0.2 + r.gauss(0, 0.5), 0.55), 0.25 + 0.13 * r.random(), r.random() * TAU))
-        if high > 0.42 and kind != 'ivy' and r.random() < {'vine': 0.10, 'rose': 0.34, 'bougainvillea': 0.90}[kind]:
-            bloom.append(p + np.array([0.02 * r.gauss(0, 1), 0.0, 0.02 if low else 0.055 + 0.035 * r.random()]))
-    for k, mats in enumerate(laid):
-        m.add(mat, scatter(leaves(outline, 3, k, 0.62, 0.38, under=False), mats))
-    if fill:
-        m.add('stone-sprig-box', scatter(flora.card(), fill))
+    laid, edge, bloom = [[], []], [[], []], []
+    across = {'vine': 0.56, 'ivy': 0.44}.get(kind, 0.46)
+    where = clothe(r, [p for p, _, _ in ways], height, 0.43 * across, int(36 + 0.15 * count), lambda x, y: (u0 + 0.16 if wide < 0.6 else 0.16) < x < w - 0.16, {'ivy': 0.05}.get(kind, 0.25))
+    for (x, y), high in where:
+        low = y < (2.30 if cut else 1.95)                                           # beside a passer-by it keeps to the wall
+        lift = 0.0 if low or r.random() < 0.6 else 0.04 + 0.12 * high * r.random()  # higher up some hangs out over the rest
+        q = across * (0.84 + 0.36 * r.random()) * (0.86 if low else 1.0)
+        laid[r.random() < 0.34].append(F @ facing((x, y, 0.018 + lift), (0.22 * r.gauss(0, 1), 1.0, -0.30 * (lift > 0)), (0.13 * r.gauss(0, 1), 0.10 + 2.0 * lift, 1.0), q))
+        if high > 0.34 and kind != 'ivy':
+            for _ in range({'vine': 1, 'rose': 1, 'bougainvillea': 3}[kind]):
+                if r.random() < {'vine': 0.22, 'rose': 0.62, 'bougainvillea': 0.50}[kind]:
+                    bloom.append(np.array([x + 0.13 * r.gauss(0, 1), y + 0.12 * r.gauss(0, 1), (0.03 if cut and low else 0.075) + lift + (0.0 if low else 0.05 * r.random())]))
+    for pts, _, _ in ways[2:]:                                          # and thin runners past its edge
+        for t in (0.62, 0.84, 0.99):
+            p = np.array(pts[int(t * (len(pts) - 1))]) + np.array([0.06 * r.gauss(0, 1), 0.06 * r.gauss(0, 1), 0.02])
+            if (u0 if wide < 0.6 else 0.1) < p[0] < w - 0.1 and p[1] > 0.3:
+                edge[r.random() < 0.6].append(F @ facing(p, (0.8 * r.gauss(0, 1), -0.4 + 0.5 * r.gauss(0, 1), 0.10), (0.2 * r.gauss(0, 1), 0.3, 1.0), 0.40 * across))
+    def put(colour, g, mats):
+        mats = clear(g, mats)
+        if mats:
+            m.add(colour, scatter(g, mats))
+
+    for k, green in enumerate(greens(outline)):
+        put(green, patch(outline, k), laid[k])
+        put(green, sprig(outline, 0), edge[k])
     if not bloom:
         return
     if kind == 'vine':
-        m.add('stone-fruit-plum', scatter(grapes(), [F @ place(*p, r.random() * 360, 0.19 + 0.07 * r.random()) for p in bloom]))
+        put('stone-fruit-plum', grapes(), [F @ place(*p, r.random() * 360, 0.19 + 0.07 * r.random()) for p in bloom])
     elif kind == 'rose':
         half = len(bloom) // 3
         for colour, some in (('stone-petal-red', bloom[half:]), ('stone-fruit-rose', bloom[:half])):
-            m.add(colour, scatter(rose_head(), [F @ flora.outward(p, (r.gauss(0, 0.5), 0.25 + r.gauss(0, 0.3), 1.0), 0.090 + 0.050 * r.random(), r.random() * TAU) for p in some]))
+            put(colour, rose_head(), [F @ flora.outward(p, (r.gauss(0, 0.5), 0.25 + r.gauss(0, 0.3), 1.0), 0.090 + 0.050 * r.random(), r.random() * TAU) for p in some])
     else:
         for k in range(2):
-            m.add('stone-petal-violet', scatter(bract(k), [F @ flora.outward(p, (r.gauss(0, 0.6), 0.1 + r.gauss(0, 0.5), 1.0), 0.13 + 0.06 * r.random(), r.random() * TAU) for p in bloom[k::2]]))
+            put('stone-bract', bract(k), [F @ flora.outward(p, (r.gauss(0, 0.5), 0.1 + r.gauss(0, 0.4), 1.0), 0.18 + 0.07 * r.random(), r.random() * TAU) for p in bloom[k::2]])
 
 
 # -- by day: the upper windows
@@ -1039,21 +1161,131 @@ def roof_tile(m, x0, x1, z0, z1, y, pitch=22.0, style='hip', over=0.55, layer='d
     return top
 
 
-@cache
-def washing(kind, seed):
-    """One thing on a line at y = 0, hanging: a tunic (0), a towel (1), a long cloth doubled over the line (2)."""
-    r = tkit.rng(('washing', kind, seed))
-    p = 6 * r.random()
-    if kind == 0:                                                       # a body and two short sleeves, pinned by the shoulders
-        body = sheet(lambda u, v: ((2 * u - 1) * (0.205 + 0.075 * v), -0.80 * v - 0.03 * (1 - v) * (abs(2 * u - 1) < 0.35) - 0.02 * math.sin(6 * u + p) * v, 0.030 * v ** 0.5 * math.sin(TAU * 2.2 * u + p) + 0.02 * v), 10, 6, 0.008)
-        sleeves = [sheet(lambda u, v, s=s: (s * (0.19 + 0.21 * u), -0.05 * u * u - (0.215 - 0.02 * u) * v, -0.004 + 0.012 * v * math.sin(5 * u + 2 * s)), 3, 2, 0.008) for s in (-1, 1)]
-        return geo(join(body, *sleeves))
-    wide, fall = (0.40, 0.55) if kind == 1 else (0.72, 0.62)
-    return geo(sheet(lambda u, v: ((u - 0.5) * wide * (1 - 0.05 * v), -fall * v - 0.025 * math.sin(4 * u + p) * v, (0.010 + 0.022 * v) * math.sin(TAU * (1.5 + kind * 0.6) * u + p + 0.8 * v) + 0.015 * v), 12, 6, 0.007))
+# Wash on a line. The stuff is 'stone-wash-<hue>' (paint.js: linen and dyes gone pale), which the site's shader hangs, creases and moves in the wind by how far under its line a
+# spot is (material.js, vlWind(); src/world/village/lines.js has the lines). (how wide, how long, where along itself it is pegged, folds, how deep they are, corners across and down)
+WASH = {
+    'tunic': (0.58, 1.08, (0.10, 0.90), 2.4, 0.050, 14, 7), 'towel': (0.44, 1.05, (0.05, 0.95), 1.6, 0.045, 9, 7), 'sheet': (1.46, 1.24, (0.02, 0.35, 0.66, 0.98), 4.4, 0.062, 24, 8),
+    'shift': (0.66, 1.30, (0.06, 0.50, 0.94), 2.7, 0.052, 15, 8), 'band': (0.17, 1.24, (0.5,), 0.8, 0.024, 3, 8), 'bunch': (0.42, 1.24, (0.22, 0.80), 3.1, 0.075, 15, 6),
+    'slipped': (0.90, 1.00, (0.03, 0.70), 3.0, 0.060, 17, 7), 'scrap': (0.36, 0.48, (0.08, 0.92), 1.4, 0.032, 7, 4),
+}
+HUES = ('cream', 'raw', 'blue', 'cream', 'ochre', 'raw', 'red', 'cream', 'teal', 'raw', 'violet', 'green')      # more of it undyed than not
+
+
+def wash(mat):
+    """The stuff mat names, as it is on a line."""
+    return 'stone-wash-' + {'stone-petal-white': 'cream'}.get(mat, mat.rsplit('-', 1)[1])
+
+
+# The same where nobody comes nearer than the street under it, in a fifth of the faces: (corners across and down, how many of its folds are cut: the shader draws the small ones)
+FAR_OFF = {'tunic': (7, 3, 0.62), 'towel': (5, 3, 0.80), 'sheet': (12, 3, 0.62), 'shift': (8, 4, 0.70), 'band': (1, 4, 0.0), 'bunch': (8, 3, 0.72), 'slipped': (9, 3, 0.72), 'scrap': (4, 2, 0.90)}
 
 
 @cache
-def peg():
+def washing(kind, seed=0, far=False):
+    """One thing on a line at y = 0, hanging by its pegs: between two of them its edge sinks and the slack is drawn into creases from peg to peg; from each a fold runs
+    down and opens toward the hem, which is no straighter than the weave has shrunk."""
+    wide, fall, pins, folds, deep, nu, nv = WASH[kind]
+    small = 0.40
+    if far:
+        nu, nv, less = FAR_OFF[kind]
+        folds, small, deep = folds * less, 0.0, deep * 1.7               # fewer folds, and deeper, that they are seen from the paving
+    r = tkit.rng(('wash', kind, seed))
+    p = [TAU * r.random() for _ in range(7)]
+    lean = 0.10 * (r.random() - 0.5)
+
+    def at(u, v):
+        v = v ** 1.2
+        k = sum(u > q for q in pins)
+        near = min(abs(u - q) for q in pins) * wide
+        if 0 < k < len(pins):
+            s = (u - pins[k - 1]) / (pins[k] - pins[k - 1])
+            slack = 4 * s * (1 - s)
+            dip = 0.15 * (pins[k] - pins[k - 1]) * wide * slack
+        else:                                                           # past its last peg a corner falls
+            slack, dip = 0.0, (0.90 if kind == 'slipped' else 0.12 if kind == 'band' else 0.55) * near
+        pleat = (0.62 + 0.38 * math.sin(3.1 * u + p[3] + 1.4 * v)) * math.sin(TAU * folds * u + p[0] + 1.3 * math.sin(3 * u + p[1]) + 0.7 * v + 1.1 * v * math.sin(2.6 * v + 5 * u + p[5])) + small * math.sin(TAU * folds * 2.2 * u + p[2] - 0.9 * v)
+        crease = slack * math.sin(TAU * (v * fall / 0.27 - 0.8 * slack) + p[3]) * math.exp(-3.2 * v)
+        w = wide * (0.70 + 0.34 * v if kind == 'bunch' else 1 - 0.05 * v)
+        x = (u - 0.5) * w + 0.014 * v * math.sin(4 * v + p[4])
+        if kind == 'shift' and v > 0.58:                                # pegged by its hem: the sleeves hang out and down at the foot of it
+            x *= 1 + 0.42 * min(1.0, (v - 0.58) / 0.12) * abs(2 * u - 1) ** 5
+        y = 0.012 - dip * (1 - v) ** 1.5 - fall * v * (1 + 0.034 * math.sin(4 * u + p[5]) + 0.016 * math.sin(7 * u + p[6]) + lean * (u - 0.5)) + 0.007 * v * pleat
+        if kind == 'tunic':
+            y -= 0.045 * (1 - v) ** 5 * (abs(2 * u - 1) < 0.36)         # its neck
+        return x, y, 0.030 * math.exp(-(near / 0.07) ** 2) * (1 - v) ** 4 + deep * (0.12 + 0.88 * v ** 0.55) * pleat + (0.0 if far else 0.017) * crease + 0.03 * v * v
+    def sleeve(s):
+        return lambda u, v: (s * (0.215 + 0.20 * u - 0.05 * v * (1 - u)), -0.030 - 0.17 * u ** 1.4 - (0.23 - 0.03 * u) * v, 0.010 + 0.020 * math.sin(5 * u + 3 * v + s * p[4]) * (0.3 + v))
+
+    if far:                                                             # its two sides, and no edge between them
+        return tkit.merge([two_sides(at, nu, nv, pins)] + ([two_sides(sleeve(s), 1, 1) for s in (-1, 1)] if kind == 'tunic' else []))
+    cloth = sheet(at, nu, nv, 0.008)
+    return geo(join(cloth, *[sheet(sleeve(s), 3, 3, 0.008) for s in (-1, 1)]) if kind == 'tunic' else cloth)
+
+
+def two_sides(f, nu, nv, pins=(), thick=0.006):
+    """walls.sheet() as its two faces alone, a corner of it at each peg."""
+    across = [i / nu for i in range(nu + 1)]
+    for q in pins:
+        i = min(range(1, nu), key=lambda i: abs(across[i] - q), default=None)
+        if i and abs(across[i] - q) < 0.6 / nu:
+            across[i] = q
+    P = np.array([[f(u, k / nv) for k in range(nv + 1)] for u in across], dtype=np.float64)
+    n = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1))
+    n *= thick / 2 / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-9)
+    w, all_ = nv + 1, (nu + 1) * (nv + 1)
+    quads = [(i * w + k, (i + 1) * w + k, (i + 1) * w + k + 1, i * w + k + 1) for i in range(nu) for k in range(nv)]
+    quads += [tuple(all_ + c for c in q[::-1]) for q in quads]
+    return tkit.Geo(np.concatenate([(P + n).reshape(-1, 3), (P - n).reshape(-1, 3)]), np.array(quads, dtype=np.int64).ravel(), np.full(len(quads), 4, dtype=np.int64))
+
+
+def pegged(r, long):
+    """What is on a line so long: [(kind, where it begins, how wide it is let out, how long, its hue, whether it is turned about)]. Some of it is pushed together and
+    some hangs alone, as the pegs came to hand; two alike are never side by side."""
+    out, x, kind, hue = [], 0.25 + 0.4 * r.random(), None, None
+    while x < long - 0.45:
+        for _ in range(8):
+            new = r.choice(('tunic', 'towel', 'sheet', 'shift', 'band', 'bunch', 'slipped', 'scrap', 'sheet', 'shift', 'tunic', 'towel', 'bunch', 'shift'))
+            let = 0.88 + 0.28 * r.random()
+            if new != kind and x + WASH[new][0] * let < long - 0.22:
+                break
+        else:
+            break
+        kind, hue = new, r.choice([h for h in HUES if h != hue])
+        out.append((kind, x, let, 0.86 + 0.24 * r.random(), 'stone-wash-' + hue, r.random() < 0.5))
+        x += WASH[kind][0] * let + (0.24 if kind == 'tunic' else 0.12 if kind == 'shift' else 0) + (0.03 + 0.05 * r.random() if r.random() < 0.72 else 0.25 + 0.45 * r.random())
+    return out
+
+
+def laden(long, sag, load):
+    """How far a rope so long hangs down at each place along it, with what is pegged to it: most under the wet sheets, nearly straight where nothing hangs."""
+    n = 96
+    w = np.full(n + 1, 0.10)
+    for kind, x, let, tall, *_ in load:
+        a, b = x / long * n, (x + WASH[kind][0] * let) / long * n
+        w[int(a):int(b) + 1] += WASH[kind][1] * tall
+    bend = np.cumsum(np.cumsum(w))
+    y = np.linspace(0, 1, n + 1) * bend[-1] - bend
+    y *= sag / y.max()
+    return lambda x: -float(np.interp(x / long, np.linspace(0, 1, n + 1), y))
+
+
+def hang(load, down, G, garment, clip, far=False):
+    """Each thing of pegged() on its rope (down: laden()) in the frame G, whose x runs along the rope: garment(hue, shape, 4x4), clip(4x4) for its pegs."""
+    for k, (kind, x, let, tall, hue, turned) in enumerate(load):
+        wide, _, pins, *_ = WASH[kind]
+        at = [x + wide * let * (1 - q if turned else q) for q in pins]
+        a, b = (min(at), max(at)) if len(at) > 1 else (at[0] - 0.05, at[0] + 0.05)
+        tilt = math.atan2(down(b) - down(a), b - a)
+        mid = x + wide * let / 2
+        garment(hue, washing(kind, far=far), G @ shift(mid, (down(a) + down(b)) / 2 + math.tan(tilt) * (mid - (a + b) / 2) + 0.004, 0) @ rot('z', math.degrees(tilt)) @ rot('y', 180 if turned else 0) @ np.diag([let, tall, 1.0, 1.0]))
+        for j, q in enumerate(at):
+            clip(G @ shift(q, down(q), 0) @ rot('y', 14 * math.sin(7 * k + 3 * j)) @ rot('z', 9 * math.sin(5 * k + 2 * j)))
+
+
+@cache
+def peg(far=False):
+    if far:
+        return geo(block(-0.008, 0.008, -0.045, 0.028, -0.012, 0.012, bevel=0))
     return geo(join(block(-0.007, 0.007, -0.045, 0.028, 0.004, 0.012, bevel=0), block(-0.007, 0.007, -0.045, 0.028, -0.012, -0.004, bevel=0), block(-0.0075, 0.0075, 0.010, 0.028, -0.0125, 0.0125, bevel=0)))
 
 
@@ -1070,23 +1302,13 @@ def between_windows(m, w, d, bays):
     for n, (i, j) in enumerate(WASHING.get(m.name, ())):
         r = tkit.rng(('line', m.name, n))
         a, b = bw * (i + 0.5) + 1.10, bw * (j + 0.5) - 1.10
-        at = lambda t: (a + (b - a) * t, y + 1.52 - 0.17 * 4 * t * (1 - t) - 0.04 * t, 0.235)
-        m.add('stone-rope', geo(tube([(a - 0.04, y + 1.53, 0.02), *[at(k / 12) for k in range(13)], (b + 0.04, y + 1.49, 0.02)], 0.0060, 4)).xf(F), 'day')
+        load = pegged(r, b - a)
+        down = laden(b - a, 0.20, load)
+        rope = lambda t: (a + (b - a) * t, y + 1.52 + down((b - a) * t) - 0.04 * t, 0.235)
+        m.add('stone-rope', geo(tube([(a - 0.04, y + 1.53, 0.02), *[rope(k / 16) for k in range(17)], (b + 0.04, y + 1.49, 0.02)], 0.0060, 4)).xf(F), 'day')
         for e, up in ((a, 1.53), (b, 1.49)):
             keep(m, 'day', IRON, geo_arm(), F @ place(e, y + up - 0.02, 0.0, 0, (1.4, 1.4, 2.35)))
-        t, k = 0.08, 0
-        while t < 0.86:
-            kind = (0, 1, 2, 1, 0, 1)[(k + 2 * n + len(m.name)) % 6]
-            wide = (0.80, 0.40, 0.72)[kind] / (b - a)
-            if t + wide > 0.96:
-                break
-            p = at(t + wide / 2)
-            keep(m, 'day', ('stone-cloth-cream', 'stone-cloth-blue', 'stone-cloth-cream', 'stone-cloth-ochre', 'stone-cloth-red', 'stone-cloth-teal')[(k + 3 * n) % 6], washing(kind, 0), F @ place(p[0], p[1] + 0.004, p[2], 6 * (r.random() - 0.5) + 180 * (k % 2), (1.0, 0.86 + 0.28 * r.random(), 1.0)))
-            for s in (-0.40, 0.40):
-                q = at(t + wide * (0.5 + s))
-                keep(m, 'day', 'stone-wood-worn', peg(), F @ place(*q, 20 * (r.random() - 0.5)))
-            t += wide + 0.10 / (b - a) + 0.16 * r.random() / (b - a)
-            k += 1
+        hang(load, lambda x: down(x) - 0.04 * x / (b - a), F @ shift(a, y + 1.52, 0.235), lambda hue, g, M: keep(m, 'day', hue, g, M), lambda M: keep(m, 'day', 'stone-wood-worn', peg(), M))
     r = tkit.rng(('nests', m.name))
     for k in range(1 if len(bays) < 6 else 3):
         keep(m, 'day', 'stone-bark', nest(), F @ place(0.7 + (w - 1.4) * r.random(), y + 3.035, 0.025, 0, (1.35 + 0.3 * r.random(), 1.1, 1.05)))

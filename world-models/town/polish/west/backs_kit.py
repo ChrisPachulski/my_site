@@ -7,7 +7,8 @@ import numpy as np
 
 import sculpt
 import tkit
-from polish import market, square
+from polish import jars, market, square
+from polish.west.kit import whole
 from tkit import TAU, block, geo, join, lathe, loft, move, place, prism, rot, shift, tube, turn
 
 HAY = 'stone-hay'
@@ -198,13 +199,36 @@ def ball_():
     return square.soft(geo(lathe([(0, -1.0), (0.82, -0.52), (0.88, 0.42), (0, 1.0)], 6)))
 
 
+def froth():
+    """A raft of soap froth 1 m across, low and heaped off its middle, its edge run out thin in lobes: what the bubbles on it stand in."""
+    lobed = lambda k, a, q, y: (q * (1 + (0.13 * math.sin(2 * a + 0.6) + 0.10 * math.sin(5 * a + 2) + 0.05 * math.sin(11 * a)) * min(1.0, q / 0.4)), y * (1 + 0.35 * math.sin(3 * a + 5 * q)))      # noqa: E731
+    return square.soft(square.whirl([(0.5, -0.004), (0.42, 0.012), (0.26, 0.034), (0, 0.050)], 18, lobed))
+
+
+def bubble():
+    """A bubble's upper half, a metre in radius, of six faces: it is a centimetre or two across, and takes the light at its rim as a ball does."""
+    g = square.soft(geo(lathe([(1.0, 0.0), (0, 0.72)], 6)))
+    N = g.V[g.L] * [1.0, 0.0, 1.0] + [0.0, 0.30, 0.0]
+    g.N = N / np.linalg.norm(N, axis=1, keepdims=True)
+    return g
+
+
 def suds(m, M, wide):
-    """A raft of bubbles on water at M's y = 0, crowded in the middle."""
+    """Froth on water at M's y = 0: a low raft of it, small bubbles crowded all over that, and a few that have got away from it."""
     r, out = tkit.rng(('suds', round(wide, 3))), []
-    for k in range(6):
-        d = 0.40 * math.sqrt((k + 0.2) / 6)
-        out.append(M @ shift(wide * d * math.sin(2.4 * k), 0.022, wide * d * math.cos(2.4 * k)) @ rot('y', 71 * k) @ size(wide * (0.30 - 0.36 * d) * near(r, 0.8, 1.2)))
-    lay(m, 'stone-petal-white', once('moss-cushion', cushion), out)
+    turned = 360 * r.random()
+    lay(m, 'stone-petal-white', whole(once('w-froth', froth)), M @ rot('y', turned) @ size(0.84 * wide, 0.55 + wide, 0.84 * wide))
+    n = round(200 * wide)
+    for k in range(n):
+        q = math.sqrt((k + 0.5) / n)
+        a, d = 2.39996 * k, 0.5 * wide * q * near(r, 0.90, 1.10)
+        s = (0.011 + 0.017 * r.random() ** 2) * (1.15 - 0.30 * q)
+        out.append(M @ shift(d * math.sin(a), max(0.0, 0.052 * (0.55 + wide) * (1 - q * q) + 0.10 * s), d * math.cos(a)) @ size(s))
+    for k in range(round(42 * wide)):
+        a, d = TAU * r.random(), 0.5 * wide * near(r, 0.95, 1.30)
+        s = near(r, 0.004, 0.011)
+        out.append(M @ shift(d * math.sin(a), 0, d * math.cos(a)) @ size(s, 0.6 * s, s))
+    lay(m, 'stone-petal-white', whole(once('w-bubble', bubble)), out)
 
 
 # -- wood
@@ -384,6 +408,44 @@ def amphora():
     return square.skins([body, *[square.soft(geo(tube([(s * 0.044, 0.79, 0), (s * 0.095, 0.80, 0), (s * 0.118, 0.73, 0), (s * 0.110, 0.585, 0)], 0.0125, 4, caps=False))) for s in (-1, 1)]])
 
 
+def jar(kind='dressel1'):
+    """An empty wine jar at its true size (jars.py): thirty-two sides, strap handles, a rolled lip."""
+    _, nr, ny = jars.JARS[kind][3]
+    return square.skins([jars.body(kind), jars.lip(jars.JARS[kind][3][0]).xf(shift(0, ny, 0) @ size(nr))])
+
+
+def snapped_jar():
+    """The lower half of a jar somebody dropped, its foot at the origin: broken off along one ragged slope, higher on the side toward +z: (its wall, the fresh
+    clay along the break)."""
+    n, thick, prof = 28, 0.015, jars.rounder(jars.JARS['dressel1'][0])
+    r = lambda y: float(np.interp(y, [p[1] for p in prof], [p[0] for p in prof]))      # noqa: E731
+    top = [0.350 + 0.120 * math.cos(a) + 0.030 * math.sin(3 * a + 1.0) + 0.022 * abs(math.sin(6.5 * a + 0.4)) + 0.008 * math.sin(11 * a) for a in (TAU * k / n for k in range(n))]
+    up = (0.0, 0.035, 0.12, 0.30, 0.52, 0.76, 1.0)
+    V, L, E = [], [], []
+    for k in range(n):
+        a = TAU * k / n
+        for q in up:
+            V.append((r(q * top[k]) * math.sin(a), q * top[k], r(q * top[k]) * math.cos(a)))
+        for q in up[::-1][:-2]:
+            w = max(0.004, r(q * top[k]) - thick)
+            V.append((w * math.sin(a), max(0.06, q * top[k] - (0.006 if q == 1.0 else 0.0)), w * math.cos(a)))
+    row, k9 = 2 * len(up) - 2, len(up)
+    for k in range(n):
+        for j in range(row - 1):
+            f = (row * k + j, row * ((k + 1) % n) + j, row * ((k + 1) % n) + j + 1, row * k + j + 1)
+            (E if j == k9 - 1 else L).append(f)
+    V = np.array(V)
+    make = lambda F: tkit.Geo(V, np.array(F).ravel(), np.full(len(F), 4))      # noqa: E731
+    return square.soft(make(L)), make(E)
+
+
+def sherd():
+    """A piece of a jar's belly, a metre across, lying on its broken edge with its curve up."""
+    rim = [(-0.50, -0.20), (-0.18, -0.44), (0.26, -0.36), (0.52, 0.02), (0.30, 0.40), (-0.10, 0.30), (-0.38, 0.24)]
+    dome = lambda x, z: 0.20 - 0.62 * x * x                              # noqa: E731
+    return loft([[(x * q, dome(x * q, z * q) + h, z * q) for x, z in rim] for q, h in ((0.5, -0.08), (1.0, -0.08), (1.0, 0.0), (0.5, 0.0))])
+
+
 def pail():
     """A pail of eleven staves, 0.24 m high, hollow."""
     n = 11
@@ -515,7 +577,7 @@ def heap_of(count, r, q, high=0.12, long=1.0):
 
 def leek():
     """A leek's white and green shank, 0.3 m high."""
-    return square.soft(geo(lathe([(0.017, 0.0), (0.016, 0.16), (0.024, 0.30), (0, 0.29)], 5)))
+    return square.soft(geo(lathe([(0.016, 0.0), (0.023, 0.30), (0, 0.29)], 5)))
 
 
 def leek_top():
@@ -532,11 +594,11 @@ def leek_top():
 
 
 def linen_a():
-    return linen(1.50, 1.20, 3, 2.7, 0.060, 1, 14, 4, thick=0.009)
+    return linen(1.50, 1.20, 3, 2.7, 0.060, 1, 16, 5, thick=0.009)
 
 
 def linen_band():
-    return linen(1.50, 1.20, 3, 2.7, 0.060, 1, 14, 1, thick=0.024, v0=0.80, v1=0.88)
+    return linen(1.50, 1.20, 3, 2.7, 0.060, 1, 16, 1, thick=0.030, v0=0.80, v1=0.88)
 
 
 def cloths(m, mat, Ms, wide=1.5, fall=1.2, deep=1.0, band=None, layer='shell'):

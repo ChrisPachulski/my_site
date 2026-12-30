@@ -5,7 +5,7 @@
 // A model's COLOR_0 is four numbers (world-models/town/export_site.py): the crevice shade, how much of the
 // open sky the spot sees, the piece's own tone, and a figure's bone or the way a board's grain runs. The backdrop's (world-models/village)
 // is a grey: the shade alone.
-import { GLOW, PAINT, TOWN, TUNED } from './paint.js';
+import { GLOW, LEAF, PAINT, TOWN, TUNED } from './paint.js';
 import { FINISH } from './finish.js';
 import { KIND } from './bundle.js';
 import { sliced, whole } from '../pace.js';
@@ -34,7 +34,7 @@ export function painter({ rig, palette, mode }) {
   const paint = (name) => {
     if (!made.has(name)) {
       const [css, rough, light, finish] = read(name);
-      made.set(name, { color: rig.color(css), rough: Math.round(rough * 255), light: Math.min(255, Math.round(light * 60)), finish: FINISH[finish] });
+      made.set(name, { color: rig.color(css), rough: Math.round(rough * 255), light: Math.min(255, Math.round(light * 60)), finish: FINISH[finish], leaf: LEAF[name] ?? 0 });
     }
     return made.get(name);
   };
@@ -470,7 +470,7 @@ export function gather({ THREE }) {
 const ENOUGH = { times: 24, triangles: 1400 };
 const CUT = new Set(['frond', 'sprig', 'needle', 'broad', 'blade', 'crown'].map((k) => FINISH[k]));
 const OWN = new Set(['tile', 'slate', 'basalt', 'slab'].map((k) => FINISH[k]));
-const KNOWS = new Set(['glaze', 'glass', 'phial', 'wicker', 'flame', 'lamp', 'bread', 'leather', 'painted', 'clay', 'char', 'fruit'].map((k) => FINISH[k]));      // these are drawn by where on the piece a spot is, however few of it there are
+const KNOWS = new Set(['hung', 'glaze', 'glass', 'phial', 'wicker', 'flame', 'lamp', 'bread', 'leather', 'painted', 'clay', 'char', 'fruit', 'cap'].map((k) => FINISH[k]));      // these are drawn by where on the piece a spot is, however few of it there are
 const SOFT = new Set(['blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]));      // fire and falling water: laid over what is behind them
 // A tree's leaves are one mesh of cards (flora.py, Leafage; userData.sown), written out tree by tree in a material that knows each card by
 // its corners. Of other cards (scrub, pots, grass) the file has a third or so: each is laid again here, turned about its own stalk and set
@@ -528,7 +528,7 @@ function seated({ THREE }, mesh) {
 }
 // The same in a box a metre each way, its middle over nought and its foot on it, with what makes that its own size again: so the shader knows how far
 // up and across any piece a spot is, whatever size it was made (finish.js, vVlOwn, vVlSeed.y).
-const ACROSS = new Set([...KNOWS, ...['wood', 'painted', 'stone', 'clay', 'metal', 'bronze'].map((k) => FINISH[k])]);
+const ACROSS = new Set([...[...KNOWS].filter((k) => k !== FINISH.hung), ...['wood', 'painted', 'stone', 'clay', 'metal', 'bronze'].map((k) => FINISH[k])]);
 function boxed({ THREE }, geometry) {
   geometry.computeBoundingBox();
   const size = geometry.boundingBox.getSize(new THREE.Vector3()).max(new THREE.Vector3(1e-4, 1e-4, 1e-4));
@@ -599,6 +599,7 @@ function* laying(ctx, model, paint, pile, apart) {
     x.getX(i), y.getX(i), z.getX(i), position.getX(i),
     x.getY(i), y.getY(i), z.getY(i), position.getY(i),
     x.getZ(i), y.getZ(i), z.getZ(i), position.getZ(i), 0, 0, 0, 1);
+  const gone = (u, i, triangles) => (u.userData.gone ? { list: u.userData.gone.list, at: u.userData.gone.at + i * triangles } : null);      // buried.js
   const own = (color, i) => ({ shade: color.getX(i), sky: color.getY(i), tone: (color.getZ(i) * 255) / TONE });
   // One shade for a whole paving stone would darken it to its edges under a table's leg or a jar.
   // A stone inside one of the piazza's shops sees no sky: raised with the rest it had the aurora on it.
@@ -696,7 +697,7 @@ function* laying(ctx, model, paint, pile, apart) {
       if (mesh.userData.sown === true) {
         const more = THICK.get(paint(uses[0].material.name).finish) ?? 0;      // a mesh is thickened once, for whatever is laid of it first
         if (!grown.has(more)) grown.set(more, leaves(ctx, mesh, more));
-        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('cards', group).tree(grown.get(more), read(u.geometry.attributes, i), paint(u.material.name), own(u.geometry.attributes.color, i));
+        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) pile('cards', group).tree(grown.get(more), read(u.geometry.attributes, i), paint(u.material.name), own(u.geometry.attributes.color, i), paint(u.material.name).leaf ? { tree: 0 } : {});      // a climber's is no tree: a hundred of them are of the ground they stand on
         continue;
       }
       if (SOFT.has(finish)) {
@@ -718,7 +719,7 @@ function* laying(ctx, model, paint, pile, apart) {
         own_ ??= seated(ctx, mesh);
         const kind = finish === FINISH.tile || finish === FINISH.slate ? KIND.near : KIND.all;      // a roof's covering lies on its slopes in one paint
         const across = ACROSS.has(finish) ? (box_ ??= boxed(ctx, own_.geometry)) : null;
-        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) if (!adrift(u, i)) pile('solid', group).add(across ?? own_, across ? at.multiplyMatrices(read(u.geometry.attributes, i), across.unit) : read(u.geometry.attributes, i), paint(u.material.name), { laid: open(own(u.geometry.attributes.color, i), finish), own: true, kind });
+        for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) if (!adrift(u, i)) pile('solid', group).add(across ?? own_, across ? at.multiplyMatrices(read(u.geometry.attributes, i), across.unit) : read(u.geometry.attributes, i), paint(u.material.name), { laid: open(own(u.geometry.attributes.color, i), finish), own: true, kind, gone: gone(u, i, tris) });
         continue;
       }
       mesh.geometry.computeBoundingBox();
@@ -731,7 +732,7 @@ function* laying(ctx, model, paint, pile, apart) {
         const laid = open(own(u.geometry.attributes.color, i), finish);
         at.multiplyMatrices(M, mesh.matrixWorld);
         if (box?.isMesh) pile('solid', group).add(box, at, paint(u.material.name), { laid, kind: KIND.far });
-        pile('solid', group).add(mesh, at, paint(u.material.name), { laid, kind: !whole && (box?.isMesh || thick * scale < FINE) ? KIND.near : KIND.all });
+        pile('solid', group).add(mesh, at, paint(u.material.name), { laid, kind: !whole && (box?.isMesh || thick * scale < FINE) ? KIND.near : KIND.all, gone: gone(u, i, tris) });
       }
     }
   }

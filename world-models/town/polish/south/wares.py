@@ -15,7 +15,7 @@ import parts
 import props
 import sculpt
 import tkit
-from polish import fronts, market, square, walls
+from polish import fresco, fronts, market, square, trades, walls
 from polish.fronts import GLAZE, lay, proto, sized, torus
 from polish.south import whole
 from polish.south.houses import FOOT, HUES, card, carton
@@ -244,6 +244,7 @@ def draper(m):
     trestle(m, F, -1.42, 1.42, 0.12, 0.70, 0.76, seed='draper')
     b = market.Lay(m, 'draper')
     hues = ('stone-cloth-teal', 'stone-cloth-red', 'stone-cloth-ochre', 'stone-cloth-violet', 'stone-cloth-green', 'stone-cloth-blue')
+    piles = ('stone-cloth-dun', 'stone-cloth-slate', 'stone-cloth-madder', 'stone-cloth-cream', 'stone-cloth-sage', 'stone-cloth-brown', 'stone-cloth-teal', 'stone-cloth-ochre')
     rail = 2.28
     m.add('stone-wood-worn', geo(join(tube([(-1.76, rail, 0.34), (0, rail - 0.006, 0.34), (1.76, rail, 0.34)], [0.020, 0.024, 0.020], 12), *[ball(0.034, (s * 1.79, rail, 0.34), 2) for s in (-1, 1)])).xf(F))
     m.add(IRON, geo(join(*[tube([(s * 1.64, rail + 0.03, 0.34), (s * 1.64, rail - 0.028, 0.34), (s * 1.64, rail - 0.028, 0.30), (s * 1.64, rail - 0.01, 0.01)], 0.010, 7) for s in (-1, 1)], *[block(s * 1.64 - 0.03, s * 1.64 + 0.03, rail - 0.09, rail + 0.06, -0.01, 0.012, bevel=0.004) for s in (-1, 1)])).xf(F))
@@ -255,17 +256,19 @@ def draper(m):
         if k in (0, 2):
             b.put('hanging', x + 0.03, rail + 0.026, 0.34, 180, (0.42, long * 0.62, 1.15), ('stone-cloth-cream', 'stone-cloth-ochre')[k // 2], 'shell', M=F)
         tags.append(F @ place(x + 0.08, rail - long * 0.55, 0.415, 0) @ rot('z', 12 * (r.random() - 0.5)))
-    lies = [(-1.10, 0, 'stone-cloth-red'), (-0.93, 1, 'stone-cloth-blue'), (-0.76, 0, 'stone-cloth-ochre'), (-0.59, 1, 'stone-cloth-green'), (-0.42, 0, 'stone-cloth-violet')]      # rolls with their ends to the street, more on them
-    for x, turned, hue in lies:
-        b.put('roll', x, 0.76, 0.42, 90 + 3 * (r.random() - 0.5), 0.92, hue, 'shell', M=F)
-    for x, hue in ((-1.015, 'stone-cloth-teal'), (-0.84, 'stone-cloth-cream'), (-0.51, 'stone-cloth-red')):
-        b.put('roll', x, 0.76 + 0.125, 0.42, 90 + 5 * (r.random() - 0.5), 0.86, hue, 'shell', M=F)
+    lies = [(-1.215, 0, 'stone-cloth-madder'), (-1.085, 1, 'stone-cloth-slate'), (-0.95, 0, 'stone-cloth-ochre'), (-0.815, 1, 'stone-cloth-sage'), (-0.68, 0, 'stone-cloth-brown'), (-0.545, 1, 'stone-cloth-dun'), (-0.41, 0, 'stone-cloth-violet')]      # rolls with their windings to the street, more on them
+    for j, (x, turned, hue) in enumerate(lies):
+        q = 0.92 + 0.10 * r.random()
+        b.put('wound', x, 0.76 + 0.061 * q, 0.42 + 0.03 * r.random(), 270 + 4 * (r.random() - 0.5), (1.0, q, q), hue, 'shell', M=F @ shift(x, 0.76 + 0.061 * q, 0) @ rot('z', 50 * j) @ shift(-x, -0.76 - 0.061 * q, 0))
+    for j, (x, y, hue) in enumerate(((-1.15, 1, 'stone-cloth-cream'), (-1.017, 1, 'stone-cloth-teal'), (-0.747, 1, 'stone-cloth-madder'), (-0.613, 1, 'stone-cloth-cream'), (-1.083, 2, 'stone-cloth-brown'))):
+        up = 0.76 + 0.061 + 0.109 * y
+        b.put('wound', x, up, 0.42 + 0.04 * r.random(), 270 + 6 * (r.random() - 0.5), (0.96, 0.94, 0.94), hue, 'shell', M=F @ shift(x, up, 0) @ rot('z', 70 * j + 30) @ shift(-x, -up, 0))
     for x, _, _ in lies[::2]:
         tags.append(F @ place(x, 0.835, 0.735, 0))
     for j, (x, high) in enumerate(((0.10, 5), (0.56, 4), (1.02, 3))):      # folded, in piles somebody has pulled from
         y = 0.76
         for k in range(high):
-            b.put('folded', x + 0.02 * (r.random() - 0.5), y, 0.42, 4 * (r.random() - 0.5) + (9 if k == high - 1 else 0), (1.0, 1.0, 1.0), hues[(k * 2 + j * 3) % 6] if (k + j) % 4 else 'stone-cloth-cream', 'shell', M=F)
+            b.put('folded', x + 0.02 * (r.random() - 0.5), y, 0.42, 4 * (r.random() - 0.5) + (9 if k == high - 1 else 0), (1.0, 1.0, 1.0), piles[(k * 3 + j * 2) % 8], 'shell', M=F)
             y += 0.072
         tags.append(F @ place(x + 0.09, 0.90, 0.605, 0) @ rot('z', 5))
     b.done()
@@ -371,64 +374,111 @@ def news(m):
     parts.bracket_lantern(m, F, 1.95, 2.95, 'night', watts=130.0, out=0.9)
 
 
-def relief(prof, seg=22, deep=0.42):
-    """A turned thing pressed flat on a wall, its front half alone."""
-    return detail.seen(geo(lathe(prof, seg)).xf(sized(1, 1, deep)), lambda P: P[:, :, 2].max(axis=1) > 1e-4)
+# -- what is painted on the wall
+
+def wine_seller(P):
+    """Three jars on a shelf, four cups in a pile, a bunch of grapes: a ground coat, a shaded side, the light down the other, and a line where the brush went back."""
+    P.stroke(fresco.BROWN, [(-1.06, -0.332), (-0.3, -0.326), (0.4, -0.331), (1.08, -0.325)], (0.040, 0.050, 0.046, 0.036), 1, 1)
+    P.stroke(fresco.WINE, [(-1.05, -0.352), (0.2, -0.350), (1.07, -0.348)], (0.010, 0.014, 0.008), 2, 1)
+    jar = [(0.030, 0.0), (0.040, 0.05), (0.058, 0.115), (0.105, 0.20), (0.158, 0.30), (0.196, 0.42), (0.212, 0.53), (0.207, 0.61), (0.178, 0.69), (0.122, 0.755), (0.074, 0.80), (0.057, 0.85), (0.055, 0.935), (0.084, 0.950), (0.090, 0.975), (0.082, 0.995)]
+    ear = [(0.055, 0.915), (0.120, 0.928), (0.168, 0.880), (0.172, 0.790), (0.150, 0.715)]
+    for x, coat, shade, light in ((-0.80, fresco.RED, fresco.WINE, fresco.CLAY), (-0.26, fresco.CLAY, fresco.BROWN, fresco.OCHRE), (0.28, fresco.BLACK, fresco.BLACK, fresco.GREY)):
+        y, k = -0.310, 0.94
+        P.stroke(fresco.OCHRE, [(x + 0.02, -0.312), (x + 0.16, -0.306), (x + 0.30, -0.309)], (0.018, 0.030, 0.006), 2, 1)      # its shadow along the shelf
+        for s in (-1, 1):
+            P.stroke(coat, [(x + s * k * a, y + k * b) for a, b in ear], (0.034, 0.030, 0.028, 0.028, 0.036), 2)
+            P.stroke(shade if s > 0 else light, [(x + s * k * (a - 0.006 * s), y + k * b) for a, b in ear[1:]], (0.004, 0.010, 0.011, 0.005), 4)
+        P.turned(coat, jar, x, y, 3, k=k)
+        P.turned(shade, jar[2:13], x, y, 4, 0.42, 0.985, k)
+        P.turned(coat, jar[3:11], x, y, 5, 0.40, 0.60, k)               # where the two were worked together
+        P.stroke(light, [(x - 0.58 * k * r, y + k * h) for r, h in jar[3:11]], (0.006, 0.026, 0.040, 0.046, 0.042, 0.030, 0.016, 0.006), 5, 1)
+        P.stroke(fresco.CREAM, [(x - 0.66 * k * r, y + k * h) for r, h in jar[6:9]], (0.004, 0.015, 0.005), 6)
+        P.stroke(light, [(x - 0.026, y + 0.86 * k), (x - 0.028, y + 0.93 * k)], (0.010, 0.013), 5, 1)
+        for h, b in ((0.555, 0.044), (0.470, 0.012)):                   # two bands round it, bent as the belly is
+            r = float(np.interp(h, [q for _, q in jar], [q for q, _ in jar])) * k
+            P.stroke(fresco.CREAM, [(x + r * math.sin(a), y + k * h - 0.030 * math.cos(a)) for a in np.linspace(-1.5, 1.5, 7)], (b * 0.8, b, b * 1.06, b), 7, 1)
+        P.turned(fresco.OCHRE, [(0.052, 0.992), (0.058, 1.012), (0.050, 1.030), (0.026, 1.040)], x, y, 4, k=k)
+        P.stroke(shade, [(x - 0.075, y + 0.972 * k), (x, y + 0.964 * k), (x + 0.078, y + 0.972 * k)], (0.005, 0.010, 0.012), 5, 1)
+    cup = [(0.066, 0.0), (0.064, 0.012), (0.020, 0.026), (0.013, 0.050), (0.018, 0.082), (0.056, 0.100), (0.098, 0.132), (0.122, 0.180), (0.128, 0.226)]
+    for x, y in ((0.715, -0.310), (0.985, -0.310), (0.850, -0.082)):
+        P.turned(fresco.OCHRE, cup, x, y, 3)
+        P.turned(fresco.BROWN, cup[1:], x, y, 4, 0.40, 0.98)
+        P.stroke(fresco.CREAM, [(x - 0.066, y + 0.128), (x - 0.090, y + 0.168), (x - 0.096, y + 0.205)], (0.004, 0.013, 0.006), 5)
+        P.disc(fresco.BROWN, x, y + 0.226, 0.129, 0.026, 5, 14)
+        P.disc(fresco.WINE, x + 0.004, y + 0.222, 0.112, 0.018, 6, 12)
+    P.stroke(fresco.BROWN, [(0.90, 0.60), (0.866, 0.565), (0.850, 0.515)], (0.012, 0.009, 0.010), 2)
+    for s, a, long in ((-1, 0.35, 0.17), (1, 0.10, 0.18)):                # two leaves of the vine, each three strokes and a rib
+        for j, t in enumerate((-0.75, 0.0, 0.75)):
+            b = math.pi / 2 - s * 1.45 + a * s + t
+            P.stroke(fresco.GREEN, [(0.850, 0.520), (0.850 + 0.5 * long * math.cos(b), 0.520 + 0.5 * long * math.sin(b)), (0.850 + long * (1 - 0.2 * abs(t)) * math.cos(b), 0.520 + long * (1 - 0.2 * abs(t)) * math.sin(b))], (0.020, 0.075, 0.006), 3 + j % 2)
+        b = math.pi / 2 - s * 1.45 + a * s
+        P.stroke(fresco.OCHRE, [(0.850 + 0.02 * math.cos(b), 0.520 + 0.02 * math.sin(b)), (0.850 + 0.85 * long * math.cos(b), 0.520 + 0.85 * long * math.sin(b))], (0.007, 0.003), 5, 1)
+    for j in range(6):
+        for i in range(6 - j):
+            x, y = 0.850 + 0.040 * (i - (5 - j) / 2) + 0.004 * math.sin(7 * i + 3 * j), 0.462 - 0.036 * j + 0.004 * math.cos(5 * i + j)
+            P.disc(fresco.VIOLET, x, y, 0.0225, 0.0225, 5 + (i + j) % 2, 8)
+            P.disc((fresco.GREY, fresco.BLUE)[(i + j) % 2], x - 0.007, y + 0.007, 0.0065, 0.0065, 7, 6)
+
+
+def baker(P):
+    """Three round loaves cut in eight, as the baker's own are, and a sheaf tied with a red band."""
+    P.stroke(fresco.BROWN, [(-1.06, -0.330), (-0.2, -0.325), (0.5, -0.331), (1.06, -0.326)], (0.034, 0.044, 0.040, 0.030), 1, 1)
+    for x, y, a0 in ((-0.80, -0.125, 0.1), (-0.32, -0.120, 0.5), (-0.56, 0.255, 0.3)):
+        R_ = 0.225
+        P.stroke(fresco.GREY, [(x - 0.13, y - 0.200), (x + 0.03, y - 0.212), (x + 0.22, y - 0.180), (x + 0.262, y - 0.06)], (0.006, 0.034, 0.040, 0.006), 2)
+        P.disc(fresco.CLAY, x, y - 0.006, R_ * 1.02, R_ * 0.97, 3, 32, 8, 0.14, a0)
+        P.disc(fresco.OCHRE, x - 0.006, y + 0.006, R_ * 0.96, R_ * 0.90, 4, 32, 8, 0.16, a0)
+        for j in range(8):
+            a = a0 + math.tau * (j + 0.5) / 8                            # a part of it: its light, its far side, and the cut beside it
+            at = lambda q, t, up=0.0: (x + q * R_ * math.cos(t), y + q * R_ * 0.94 * math.sin(t) + up)      # noqa: B023, E731
+            if math.sin(a - 0.4) > -0.55:
+                P.stroke(fresco.GOLD, [at(0.24, a), at(0.58, a), at(0.87, a)], (0.010, 0.092 + 0.020 * math.sin(a), 0.030), 5)
+            if math.sin(a - 0.6) > 0.35:
+                P.stroke(fresco.CREAM, [at(0.58, a + 0.08), at(0.76, a + 0.06)], (0.022, 0.010), 6, 1)
+            if math.sin(a - 0.4) < -0.2:
+                P.stroke(fresco.CLAY, [at(0.60, a - 0.22), at(0.80, a), at(0.66, a + 0.24)], (0.008, 0.030, 0.008), 6)
+            c = a0 + math.tau * j / 8
+            P.stroke(fresco.BROWN, [at(0.06, c), at(0.45, c + 0.03), at(0.93, c)], (0.014, 0.009, 0.015), 7, 1)
+    feet, ears = [], []
+    for j in range(13):                                                 # the sheaf: straws that cross at the band, each with its ear
+        t = (j - 6) / 6
+        top = (0.72 + 0.36 * t + 0.012 * math.sin(5 * j), 0.345 + 0.075 * math.sin(2.7 * j) - 0.10 * t * t)
+        P.stroke((fresco.OCHRE, fresco.BROWN, fresco.OCHRE)[j % 3], [(0.72 - 0.17 * t, -0.300 + 0.012 * math.sin(4 * j)), (0.72 - 0.015 * t, -0.060), (0.72 + 0.17 * t, 0.150), top], (0.012, 0.014, 0.011, 0.009), 3 + j % 3)
+        d = np.array([0.50 * t, 1.0]) / math.hypot(0.50 * t, 1.0)
+        side = np.array([d[1], -d[0]])
+        for i in range(5):
+            for s in (-1, 1):
+                p = np.array(top) + d * 0.034 * i + side * s * 0.005
+                q = p + d * 0.040 + side * s * 0.019 * (1 - 0.12 * i)
+                P.stroke((fresco.BROWN, fresco.OCHRE)[s < 0], [tuple(p), tuple((p + q) / 2 + side * s * 0.004), tuple(q)], (0.008, 0.024, 0.005), 6 + (i + j) % 2, 1)
+        for s in (-1, 0, 1):
+            p = np.array(top) + d * 0.15
+            P.stroke(fresco.BROWN, [tuple(p), tuple(p + d * 0.085 + side * s * 0.032)], (0.0045, 0.0020), 5, 1)
+    P.stroke(fresco.RED, [(0.655, -0.066), (0.72, -0.078), (0.788, -0.064)], (0.040, 0.050, 0.040), 8)
+    P.stroke(fresco.WINE, [(0.655, -0.084), (0.72, -0.097), (0.788, -0.082)], (0.006, 0.012, 0.008), 9)
+    for s in (-1, 1):
+        P.stroke(fresco.RED, [(0.72, -0.078), (0.72 + 0.075 * s, -0.125), (0.72 + 0.050 * s, -0.185), (0.72 + 0.100 * s, -0.240)], (0.012, 0.024, 0.018, 0.026), 8)
 
 
 def notices(m):
-    """Who sells what, by the trades that paid for it: two panels of painted stucco let into the garden's wall, a wine seller's jars and cups and a baker's loaves
-    with their wheat, all raised a finger's breadth, coloured, and knocked at the corners. No word is spelled."""
+    """Who sells what, by the trades that paid for it: two fields of paint on the garden's wall, a wine seller's jars and cups and a baker's loaves with their
+    wheat. Flat, brushed in coats, and gone wherever the wall has lost its plaster. What is written over them opens when they are chosen: the title of the
+    owner's own post on advertising (src/lib/catalog.js, 'advertising-analytics-with-r'), word for word."""
     F = place(WALL - 0.03, 0, 133.9, 270)
     w, tall = 2.55, 1.62
-    r = tkit.rng('notices')
-    for k, (ground, border) in enumerate((('stone-cloth-ochre', 'stone-paint-red'), ('stone-paint-cream', 'stone-paint-green'))):
-        G = F @ shift(-1.42 + 2.84 * k, 1.50, 0)
-        edge = [(-w / 2 + 0.05, -tall / 2 + 0.05), (w / 2 - 0.05, -tall / 2 + 0.05), (w / 2 - 0.05, tall / 2 - 0.05), (-w / 2 + 0.05, tall / 2 - 0.05)]
-        m.add('stone-plaster-ochre' if k == 0 else 'stone-plaster', geo(tkit.dice(block(-w / 2 + 0.04, w / 2 - 0.04, -tall / 2 + 0.04, tall / 2 - 0.04, 0.0, 0.020, bevel=0), 0.8)).xf(G))
-        frame = []
-        for a, b, axis in ((-w / 2, w / 2, 'x'), (-tall / 2, tall / 2, 'y')):
-            for s in (-1, 1):
-                c = s * ((tall if axis == 'x' else w) / 2 - 0.045)
-                sec = [(0.0, c - 0.045), (0.030, c - 0.045), (0.040, c - 0.034), (0.052, c - 0.022), (0.052, c + 0.022), (0.040, c + 0.034), (0.030, c + 0.045), (0.0, c + 0.045)]
-                frame.append(walls.bar(sec if axis == 'x' else [(p, q) for q, p in sec], walls.spread(a, b, 6 if axis == 'x' else 4), axis, 0.005, (k, axis, s)))
-        m.add(border, geo(join(*frame)).xf(G))
-        lay(m, 'stone-paint-black' if k else 'stone-paint-cream', geo(fronts.rim([(x * 0.905, y * 0.86) for x, y in edge], 0.007, 0.010)), [G @ shift(0, 0, 0.020)])
-        m.add('stone-paint-red' if k == 0 else 'stone-paint-green', geo(walls.bar([(0.018, -0.50), (0.040, -0.50), (0.046, -0.490), (0.046, -0.466), (0.036, -0.455), (0.018, -0.452)], walls.spread(-w / 2 + 0.20, w / 2 - 0.20, 6), 'x', 0.003, 8 + k)).xf(G))      # the shelf it all stands on
-        if k == 0:
-            jar = [(0, -0.500), (0.030, -0.495), (0.044, -0.450), (0.060, -0.380), (0.150, -0.180), (0.212, 0.020), (0.214, 0.090), (0.190, 0.180), (0.122, 0.270), (0.070, 0.315), (0.058, 0.360), (0.058, 0.450), (0.088, 0.470), (0.098, 0.490), (0.096, 0.520), (0.070, 0.525), (0, 0.515)]
-            for n, x in enumerate((-0.80, -0.26, 0.28)):
-                J = G @ shift(x, 0.060, 0.018)
-                lay(m, ('stone-paint-red', 'stone-clay', 'stone-paint-black')[n], proto('jar-relief', lambda: relief(jar, 26, 0.40)), [J])
-                lay(m, ('stone-paint-red', 'stone-clay', 'stone-paint-black')[n], proto('jar-ear', lambda: tube(kit.spline([(0.060, 0.440, 0.012), (0.140, 0.440, 0.016), (0.182, 0.370, 0.018), (0.170, 0.260, 0.024), (0.150, 0.225, 0.030)], 3), 0.0135, 7)), [J @ sized(s, 1, 1) for s in (-1, 1)])
-                lay(m, 'stone-paint-cream', proto('jar-band', lambda: join(tkit.to_bm(relief([(0.2145, 0.020), (0.2175, 0.024), (0.2175, 0.066), (0.2145, 0.070)], 26, 0.40)), tkit.to_bm(relief([(0.196, -0.060), (0.1985, -0.057), (0.2035, -0.040), (0.2005, -0.037)], 26, 0.40)))), [J])
-                lay(m, 'stone-wax', proto('jar-stop', lambda: relief([(0.060, 0.518), (0.064, 0.545), (0.034, 0.560), (0, 0.565)], 18, 0.40)), [J])
-            cup = [(0, -0.030), (0.074, -0.030), (0.074, -0.018), (0.024, 0.000), (0.016, 0.030), (0.020, 0.075), (0.060, 0.094), (0.104, 0.130), (0.132, 0.200), (0.136, 0.236), (0.126, 0.236), (0, 0.215)]
-            at = [G @ shift(x, y, 0.018) for x, y in ((0.70, -0.425), (0.99, -0.425), (0.845, -0.170))]
-            lay(m, 'stone-bronze', proto('cup-relief', lambda: relief(cup, 24, 0.36)), at)
-            lay(m, 'stone-paint-red', proto('cup-wine', lambda: relief([(0, 0.235), (0.124, 0.230), (0.120, 0.243), (0, 0.246)], 18, 0.30)), at)
-            grapes = [(0.034 * (i - (6 - j) / 2 + 0.5), -0.030 * j) for j in range(6) for i in range(6 - j)]
-            lay(m, 'stone-fruit-plum', proto('grape-relief', lambda: relief([(0, -0.019), (0.013, -0.013), (0.019, 0), (0.013, 0.013), (0, 0.019)], 10, 0.8)), [G @ shift(0.845 + x, 0.42 + y, 0.024 + 0.008 * math.sin(7 * x + 5 * y)) for x, y in grapes])
-            lay(m, 'stone-paint-green', proto('leaf', fronts.leaf_relief), [G @ shift(0.845 + 0.02 * s, 0.45, 0.022) @ rot('z', a) @ sized(0.17, 0.17, 0.14) for s, a in ((-1, 62), (1, -58), (0, 8))])
-        else:
-            loaf = geo(turn(tkit.to_bm(fronts.goods()['loaf'][1]), 'x', 62))
-            lay(m, 'stone-bread', loaf, [G @ shift(x, y, 0.028) @ rot('z', a) @ sized(1.95, 1.62, 0.55) for x, y, a in ((-0.82, -0.265, 0), (-0.27, -0.265, 40), (-0.545, 0.085, 15))])
-            stalk = proto('wheat-stalk', lambda: tube([(0, -0.30, 0.004), (0.004, 0.10, 0.010), (0, 0.42, 0.012)], [0.006, 0.0055, 0.004], 5))
-            ear = proto('wheat-ear', lambda: join(*[tkit.to_bm(geo(ball(1.0, (0, 0, 0), 1)).xf(shift(s * 0.012 * (1 - 0.06 * i), 0.42 + 0.030 * i, 0.014) @ rot('z', -s * 26) @ sized(0.0105, 0.024, 0.0095))) for i in range(8) for s in (-1, 1)], tkit.to_bm(geo(ball(1.0, (0, 0, 0), 1)).xf(shift(0, 0.665, 0.014) @ sized(0.010, 0.026, 0.009)))))
-            awn = proto('wheat-awn', lambda: join(*[tube([(s * 0.014, 0.44 + 0.055 * i, 0.016), (s * 0.040, 0.56 + 0.055 * i, 0.020)], [0.0018, 0.0007], 3) for i in range(4) for s in (-1, 1)]))
-            sheaf = [G @ shift(0.72 + 0.020 * (j - 5), -0.17, 0.020 + 0.007 * (j % 3)) @ rot('z', 27 - 5.4 * j) @ sized(1, 1 + 0.05 * math.sin(3 * j), 1) for j in range(11)]
-            for shape, mat in ((stalk, 'stone-straw'), (ear, 'stone-cloth-ochre'), (awn, 'stone-straw')):
-                lay(m, mat, shape, sheaf)
-            m.add('stone-paint-red', geo(walls.bar([(0.018, -0.215), (0.052, -0.210), (0.060, -0.180), (0.052, -0.150), (0.018, -0.145)], [0.60, 0.64, 0.72, 0.80, 0.84], 'x', 0.006, 3)).xf(G))
-            lay(m, 'stone-paint-red', proto('ribbon-end', None), [G @ shift(0.72, -0.18, 0.052) @ sized(1.6 * s, 1.5, 1.4) for s in (-1, 1)])
-        write_(m, 'stone-paint-red' if k == 0 else 'stone-paint-black', [(n, G @ shift(-0.92, -0.530, 0.0212) @ S) for n, S in words(2, 1.84, 0.086, ('notice', k), 0.56)])
-        for n in range(5):                                             # knocked away: the brick, and the coat's own edge round it
-            sx, sy = r.choice((-1, 1)), r.choice((-1, 1))
-            H = G @ shift(sx * (w / 2 - 0.02 - 0.5 * r.random() * (n % 2)), sy * (tall / 2 - 0.03 - 0.4 * r.random() * (1 - n % 2)), 0.0)
-            q = 0.05 + 0.06 * r.random()
-            chip = [(q * (1 + 0.35 * math.sin(3 * a + n) + 0.18 * math.sin(7 * a)) * math.cos(a), 0.7 * q * (1 + 0.3 * math.cos(2 * a + n)) * math.sin(a)) for a in np.linspace(0, TAU, 17)[:-1]]
-            m.add('stone-plaster', geo(prism([(x * 1.22, y * 1.22) for x, y in chip], 0.030, 0.0535, 'z')).xf(H))
-            m.add('stone-brick', geo(prism(chip, 0.030, 0.0550, 'z')).xf(H))
+    said = (('ADVANCED ADVERTISING', 'ANALYTICS WITH R'), ('UNLOCKING', 'DATA-DRIVEN INSIGHTS'))
+    for k, (ground, border, ink) in enumerate(((fresco.GOLD, fresco.RED, fresco.RED), (fresco.CREAM, fresco.GREEN, fresco.BLACK))):
+        P = fresco.Paint(('notice', k))
+        P.field(ground, -w / 2 + 0.02, w / 2 - 0.02, -tall / 2 + 0.02, tall / 2 - 0.02, 0, 0.012, 8)
+        for s in (-1, 1):                                              # the border, a broad brush once round, and the ruled line inside it
+            for mat, q, b, n in ((border, 0.040, 0.078, 1), (ink if k else fresco.CREAM, 0.112, 0.011, 1)):
+                P.stroke(mat, [(x, s * (tall / 2 - q) + 0.003 * math.sin(5 * x + s)) for x in np.linspace(-w / 2 + q - b / 2, w / 2 - q + b / 2, 7)], [b * (1 + 0.10 * math.sin(3 * j + k + s)) for j in range(7)], n, 1)
+                P.stroke(mat, [(s * (w / 2 - q) + 0.003 * math.sin(6 * y + s), y) for y in np.linspace(-tall / 2 + q, tall / 2 - q, 5)], [b * (1 + 0.10 * math.sin(4 * j + s)) for j in range(5)], n, 1)
+        (wine_seller if k == 0 else baker)(P)
+        P.letters(ink, said[k][0], 0, -0.500, 0.128, 2, 2.08 if k == 0 else None)
+        P.letters(ink, said[k][1], 0, -0.685, 0.128, 2, 1.62 if k == 0 else 2.08)
+        for mat, g in P.shapes(F @ shift(-1.42 + 2.84 * k, 1.50, -0.024)).items():
+            m.add(mat, whole(g))
     # the painter's trestle: three pots with their colour run down them, brushes in a jar, a rag, a ball of string
     B = F @ shift(2.10, 0, 0.28)
     trestle(m, B, -0.62, 0.62, -0.17, 0.17, 0.66, boards=2, seed='paints')
@@ -476,9 +526,25 @@ def barrel(m, M, high=0.86, r=0.29, open_=False):
     """A cooper's barrel: twenty staves swelling to the middle, each with its own edge, five hoops, a head let in below the chime."""
     n = 20
 
-    def staves():
+    at = lambda t: r * (0.80 + 0.20 * math.sin(math.pi * (0.12 + 0.76 * t)))       # noqa: E731
+
+    def runs():
+        """What the hoops have let down the wood: a black line under each, and from it a run on this stave and that."""
+        V, L, q = [], [], tkit.rng(('runs', high, r))
+        for t in (0.24, 0.72, 0.90):
+            top = high * t - 0.012
+            for k in range(n):
+                a, long = TAU * k / n, 0.010 + 0.075 * q.random() ** 4
+                b, w = (q.random() - 0.5) * 0.16, 0.010 + 0.016 * q.random()
+                for (e0, e1), y0, y1 in (((-math.pi / n + 0.008, math.pi / n - 0.008), top, top - 0.006), ((b - w, b + w), top - 0.006, top - 0.006 - long)):
+                    i, thin = len(V), 0.25 if y1 < top - 0.010 else 1.0
+                    V += [((at(y / high) + 0.0022) * math.sin(a + e), y, (at(y / high) + 0.0022) * math.cos(a + e)) for y, e in ((y0, e0), (y0, e1), (y1, b * (1 - thin) + e1 * thin), (y1, b * (1 - thin) + e0 * thin))]
+                    L += [i, i + 3, i + 2, i + 1]
+        return tkit.Geo(np.array(V), np.array(L), np.full(len(L) // 4, 4))
+
+    def staves(which):
         out = []
-        for k in range(n):
+        for k in which:
             a, half = TAU * k / n, math.pi / n - 0.006
             rings = []
             for t in (0.0, 0.03, 0.25, 0.5, 0.75, 0.97, 1.0):
@@ -486,9 +552,12 @@ def barrel(m, M, high=0.86, r=0.29, open_=False):
                 rings.append([((q - d) * math.sin(a + e), high * t, (q - d) * math.cos(a + e)) for d, e in ((0, -half), (-0.002, 0), (0, half), (0.024, half), (0.024, -half))])
             out.append(loft(rings))
         return join(*out)
-    lay(m, 'stone-timber', proto(('staves', high, r), staves), M)
-    at = lambda t: r * (0.80 + 0.20 * math.sin(math.pi * (0.12 + 0.76 * t)))       # noqa: E731
-    lay(m, IRON, proto(('barrel-hoops', high, r), lambda: join(*[lathe([(at(t) + 0.0005, high * t - 0.017), (at(t) + 0.0065, high * t - 0.016), (at(t + 0.02) + 0.0065, high * t + 0.016), (at(t + 0.02) + 0.0005, high * t + 0.017)], 32) for t in (0.06, 0.24, 0.72, 0.90)])), M)
+    Ms = M if isinstance(M, list) else [M]                              # oak that has stood out: silver, a stave here and there still brown, and dark in every joint
+    lay(m, 'stone-dark', proto(('barrel-dark', high, r), lambda: whole(geo(lathe([(at(t) - 0.013, high * t) for t in (0.02, 0.25, 0.5, 0.75, 0.98)], n)))), Ms)
+    for mat, some in (('stone-wood-grey', [k for k in range(n) if k % 7 not in (2, 5)]), ('stone-wood-worn', [k for k in range(n) if k % 7 in (2, 5)])):
+        lay(m, mat, proto(('staves', mat, high, r), lambda: whole(geo(staves(some)))), Ms)      # noqa: B023
+    lay(m, 'stone-timber-dark', proto(('barrel-runs', high, r), lambda: whole(runs())), Ms)
+    lay(m, IRON, proto(('barrel-hoops', high, r), lambda: whole(geo(join(*[lathe([(at(t - 0.02) - 0.002, high * t - 0.018), (at(t - 0.02) + 0.0095, high * t - 0.016), (at(t + 0.02) + 0.0095, high * t + 0.016), (at(t + 0.02) - 0.002, high * t + 0.018)], 40) for t in (0.06, 0.24, 0.72, 0.90)])))), Ms)
     if open_:
         lay(m, 'stone-soot', proto(('barrel-in', r), lambda: cylinder(r * 0.83, 0.01, (0, high * 0.55, 0), 24, 0)), M)
     else:
@@ -535,10 +604,21 @@ def wares(m):
     loaves = [place(-3.96, FOOT, 118.75 - 0.60 * k, 20 + 70 * k) for k in range(3)]
     for k, B in enumerate(loaves):
         square.basket(m, B, 0.235, 0.24 if k != 1 else 0.30, handle=False)
-    put(m, 'loaf', [loaves[0] @ place(d * math.sin(a), y, d * math.cos(a), 60 * j) @ rot('x', t) for j, (a, d, y, t) in enumerate(((0.3, 0.10, 0.165, 8), (2.4, 0.11, 0.165, -8), (4.4, 0.10, 0.17, 10), (1.2, 0.02, 0.235, 6)))])
-    put(m, 'long', [loaves[1] @ shift(0.10 * math.sin(2.4 * j) * (j > 0), 0.29 + 0.02 * (j % 3), 0.10 * math.cos(2.4 * j) * (j > 0)) @ rot('y', 50 * j) @ rot('z', 74 + 7 * (j % 3)) for j in range(8)])
-    heap_of(m, loaves[2], 'loaf~', ('stone-bread',), 0.205, 0.185, 0.066, 'rolls')
-    m.add('stone-cloth-cream', cloth(lambda s, t: (0.17 * (s - 0.5) * 2, 0.262 + 0.030 * math.sin(5 * s) * (1 - t) - 0.17 * max(0.0, t - 0.45) * 1.8, 0.02 + 0.235 * min(1.0, 1.8 * t) + 0.012 * math.sin(14 * s) * t), 12, 8, 0.004).xf(loaves[0]))
+    bread = {}                                                          # the bakery's own (trades.py): scored rounds, long ones with their slashes, quartered rolls
+    for a, d, y, t in ((0.3, 0.112, 0.160, 8), (2.4, 0.112, 0.160, 8), (4.5, 0.112, 0.160, 8), (3.45, 0.085, 0.222, 13), (5.6, 0.085, 0.226, 13)):
+        trades.loaves(bread, loaves[0] @ rot('y', math.degrees(a)) @ shift(0, y, d) @ rot('x', t) @ rot('y', 100 * a) @ sized(0.80, 0.84, 0.80), '8')
+    trades.loaves(bread, loaves[0] @ place(-0.055, 0.283, -0.055, 200) @ rot('x', 16) @ sized(0.80, 0.84, 0.80), 'torn')
+    for j in range(8):
+        G = loaves[1] @ rot('y', 51 * j + 9 * (j % 2)) @ shift(0.125 * (j > 0), 0.235 + 0.018 * (j % 3), 0) @ rot('z', 76 - 3 * (j % 2) if j else 88) @ rot('x', 180 + 14 * (j % 3 - 1))
+        trades.loaves(bread, G @ sized(0.98, 1.05, 1.05), 'long')
+    for j in range(11):
+        a, d = 2.39996 * j, (0.0 if j == 0 else 0.128) if j < 7 else 0.066
+        y = 0.178 if j < 7 else 0.226
+        q = 0.52 + 0.05 * math.sin(3 * j)
+        trades.loaves(bread, loaves[2] @ rot('y', 60.0 * j if j < 7 else 90.0 * j + 25) @ shift(0, y + 0.012 * (j == 0), d) @ rot('x', 0 if j == 0 else 12) @ rot('y', 100 * a) @ sized(q, q, q), '4')
+    for (mat, what), Ms in bread.items():
+        lay(m, mat, whole(trades.piece(what)), Ms)
+    m.add('stone-cloth-cream', cloth(lambda s, t: (0.17 * (s - 0.5) * 2 * (1 - 0.12 * t), 0.252 + 0.012 * math.sin(5 * s) * (1 - t) - 0.17 * max(0.0, t - 0.45) * 1.8, 0.150 + 0.112 * min(1.0, 1.8 * t) - 0.030 * (2 * s - 1) ** 2 + 0.012 * math.sin(14 * s) * t), 12, 8, 0.004).xf(loaves[0]))
     # west, beyond the auction: a sack open for its meal, a basket of leeks, plums
     square.basket(m, place(-3.98, FOOT, 128.5, 10), 0.235, 0.25, handle=True)
     b = market.Lay(m, 'leeks')
@@ -643,21 +723,13 @@ def line_across(span, kind='laundry', seed=0, sag=0.5):
     m = tkit.Model('line-%s-%s' % (kind, (seed,)))
     r = tkit.rng(('line', seed))
     at = lambda t: (-span / 2 + span * t, -sag * 4 * t * (1 - t), 0.0)       # noqa: E731
-    m.add('stone-rope', geo(tube([at(i / 24) for i in range(25)], 0.0085, 6)))
     lay(m, IRON, proto('line-ring', lambda: torus(0.030, 0.006, 10, 5).xf(rot('y', 90))), [shift(*at(t)) for t in (0.0, 1.0)])
-    t, k = 0.07 + 0.05 * r.random(), 0
-    order = (0, 2, 1, 1, 0, 2, 1, 0, 1, 2)
-    hues = ('stone-cloth-cream', 'stone-cloth-blue', 'stone-cloth-cream', 'stone-cloth-ochre', 'stone-cloth-red', 'stone-cloth-cream', 'stone-cloth-violet', 'stone-cloth-teal')
-    while t < 0.90:
-        what = order[(k + 3 * seed) % 10]
-        wide = (0.86, 0.42, 0.76)[what] / span
-        x, y, _ = at(t + wide / 2)
-        slope = math.degrees(math.atan2(at(t + wide)[1] - at(t)[1], wide * span))
-        G = shift(x, y + 0.004, 0) @ rot('z', slope) @ rot('y', 180 * (k % 2)) @ rot('x', 5 * (r.random() - 0.5)) @ sized(1.05, 0.95 + 0.35 * r.random(), 1.2)
-        lay(m, hues[(k * 3 + seed) % 8], walls.washing(what, (k + seed) % 2), [G], 'day')
-        lay(m, 'stone-wood-worn', walls.peg(), [shift(*at(t + wide * q)) @ rot('y', 16 * (r.random() - 0.5)) for q in (0.10, 0.90)], 'day')
-        t += wide + (0.10 + 0.30 * r.random()) / span
-        k += 1
+    load = walls.pegged(r, span - 1.0)
+    down = walls.laden(span, sag, [(kind_, x + 0.5, *more) for kind_, x, *more in load])      # after hours the lamps' own cord hangs in its stead
+    far = seed > 0                                                                            # the first is what one sees coming from the piazza; the others are seen past it, or from the paving five metres under them
+    n = 20 if far else 32
+    m.add('stone-rope', geo(tube([(-span / 2 + span * i / n, down(span * i / n), 0) for i in range(n + 1)], 0.0085, 3 if far else 5)), 'day')
+    walls.hang(load, lambda x: down(x + 0.5), shift(0.5 - span / 2, 0, 0), lambda hue, g, M: lay(m, hue, whole(g), [M], 'day'), lambda M: lay(m, 'stone-wood-worn', walls.peg(far), [M], 'day'), far)
     n = int(span / 0.62)
     a, b = np.array(at(0.0)), np.array(at(1.0))
     detail.lamp_string(m, a, b, sag, n)
@@ -737,7 +809,7 @@ def mouth(m):
     stalk, hat = beds.mushroom()
     ring = [place(6.9 + 1.05 * math.sin(a), -0.02, 83.6 + 0.85 * math.cos(a), 50 * k, 1.1 + 1.1 * r.random()) for k, a in enumerate(np.linspace(0.2, 5.9, 19))]
     m.add('stone-petal-white', scatter(stalk, ring), 'night')
-    for k, mat in enumerate(('lit-cyan', 'lit-violet', 'lit-magenta')):
+    for k, mat in enumerate(('lit-cap-cyan', 'lit-cap-violet', 'lit-cap-magenta')):
         m.add(mat, scatter(hat, ring[k::3]), 'night')
     flowers = [place(5.0 + 4.2 * r.random(), -0.02, 85.0 + 5.4 * r.random(), 360 * r.random(), 0.7 + 0.5 * r.random()) for _ in range(46)]
     for n, mat in enumerate(('stone-petal-white', 'stone-petal-red', 'stone-petal-gold')):
@@ -809,6 +881,8 @@ def rounder():
     goods = fronts.goods()
     goods['wheel'] = (goods['wheel'][0], geo(lathe([(0.150, 0), (0.166, 0.010), (0.172, 0.045), (0.165, 0.080), (0.148, 0.092), (0, 0.094)], 26)))
     goods['cut'] = (goods['cut'][0], geo(prism([(0, 0)] + [(0.150 * math.sin(a), 0.150 * math.cos(a)) for a in [0.9 * j / 7 for j in range(8)]], 0.0, 0.085, 'y', 0.007)))
+    market.THINGS['wound'] = market.THINGS['roll']                       # the market's, with its turns to be seen: for the draper alone
+    whole(market.made('wound'))
     for what, fn in (('pippin', apple), ('cabbage', cabbage), ('roll', roll), ('folded', folded)):
         market.THINGS[what] = (market.THINGS[what][0], fn)
         market.MADE.pop(what, None)

@@ -103,6 +103,15 @@ async function run(browser, mode) {
   await page.waitForTimeout(800);
   const gone = await page.evaluate(() => { const { scene, annex } = window.__world.inspect(); return { still: scene.getObjectByName('doorway').visible, town: annex.group.visible }; });
   check('in walk mode the town takes its place', !gone.still && gone.town, JSON.stringify(gone));
+  // The lamps the engine burns before the town has come (engine.js PORCH) are the town's that reach into the door's passage, one for one.
+  const lamps = await page.evaluate(async () => {
+    const { PORCH } = await import('/src/world/engine.js');
+    const { annex, mode } = window.__world.inspect();
+    const say = (color, candela, distance, at) => [color, candela, distance, ...at.map((v) => +v.toFixed(2))].join(' ');
+    const town = annex.lights.filter((l) => Math.hypot(Math.max(0, Math.abs(l.pos.x) - 2.5), Math.max(0, l.pos.y - 4.2), Math.max(0, l.pos.z - 19)) < l.distance).map((l) => say(l.color, l.candela, l.distance, l.pos.toArray()));
+    return { town: town.sort(), ours: (mode === 'night' ? PORCH : []).map((l) => say(...l)).sort() };
+  });
+  check('the passage is lit the same before the town stands as after', JSON.stringify(lamps.town) === JSON.stringify(lamps.ours), lamps.town.join(' | ') || 'no lamp by day');
   const steps = await page.evaluate(() => window.__gap);
   const fade = steps.filter(([, k]) => k > 0 && k < 1).length;
   check('by a fade', fade > 0, fade + ' frames between');
@@ -126,12 +135,36 @@ async function ahead(browser, mode) {
   page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript((m) => localStorage.setItem('display-mode', m), mode === 'day' ? 'office-hours' : 'after-hours');
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(5000));      // a dev server's modules alone fill the usual 250
+  await page.addInitScript(() => new MutationObserver((_, o) => { if (document.documentElement?.getAttribute('data-world') === 'live') { window.__up = performance.now(); o.disconnect(); } }).observe(document, { subtree: true, childList: true, attributes: true }));
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => document.documentElement.getAttribute('data-world') === 'live', null, { timeout: 240000 });
-  await page.waitForTimeout(3000);
-  check('nothing of the village is asked for before the page has settled', asked.length === 0, asked.length + ' requests');
+  await page.waitForFunction(() => window.__up, null, { timeout: 240000 });
+  // Its files come and its pieces are laid meanwhile, but what holds the card, and with it the page, waits for a hand to rest (engine.js, HANDS_OFF_MS).
+  for (let i = 0; i < 100; i += 1) {
+    await page.mouse.move(400 + 200 * Math.sin(i / 9), 420 + 120 * Math.cos(i / 7));
+    await page.waitForTimeout(60);
+  }
+  const busy = await page.evaluate(() => !!window.__world.inspect().annex);
+  const models = await page.evaluate(() => performance.getEntriesByType('resource').filter((r) => /world\/village\/.*\.glb/.test(r.name)).map((r) => r.startTime >= window.__up));
+  check('no model of the village is asked for before the room is up', models.length > 0 && models.every(Boolean), models.filter((after) => !after).length + ' of ' + models.length + ' before');
+  check('while a hand moves over the page its files come and the town does not', asked.length > 0 && !busy, asked.length + ' requests');
+  // Once it rests the small things of it are drawn for the card; what holds the card longest goes one at a time, each after two seconds' rest (engine.js, REST_MS).
+  await page.waitForTimeout(4000);
+  check('while the page is read the last of it waits', !(await page.evaluate(() => !!window.__world.inspect().annex)));
+  // The page scrolled under a hand that rests is no hand on the button, though the button passes beneath it.
+  const button = await page.locator('.walk-enter').boundingBox();
+  const middle = [button.x + button.width / 2, button.y + button.height / 2];
+  await page.mouse.move(middle[0], middle[1] - 120);
+  await page.evaluate(() => document.addEventListener('pointerover', (e) => { if (e.target.closest?.('.walk-enter')) window.__under = true; }));
+  await page.mouse.wheel(0, 120);
+  const under = await page.waitForFunction(() => window.__under, null, { timeout: 5000 }).then(() => true, () => false);
+  await page.waitForTimeout(3000);                                    // a hurried town stands within two
+  check('a scroll that brings the walk button under a resting hand hurries nothing', under && !(await page.evaluate(() => !!window.__world.inspect().annex)), under ? '' : 'the button never came under it');
+  await page.mouse.wheel(0, -120);
+  await page.waitForTimeout(400);
+  await page.locator('.walk-enter').hover();
   const built = await page.waitForFunction(() => window.__world?.inspect().annex, null, { timeout: 180000 }).then(() => true, () => false);
-  check('then the town is built with nobody walking', built && !(await page.evaluate(() => document.documentElement.hasAttribute('data-walk'))));
+  check('a hand on the walk button finishes the town, with nobody walking yet', built && !(await page.evaluate(() => document.documentElement.hasAttribute('data-walk'))));
   await page.waitForTimeout(1500);
   const seen = await page.evaluate(async () => { const a = window.__world.stats().frames; const t0 = performance.now(); await new Promise((r) => setTimeout(r, 3000)); const { scene, annex } = window.__world.inspect(); return { rate: ((window.__world.stats().frames - a) * 1000) / (performance.now() - t0), town: annex.group.visible, still: scene.getObjectByName('doorway').visible }; });
   check('the page does not draw it: the door keeps its still, and only the breath draws', !seen.town && seen.still && seen.rate <= 13, JSON.stringify(seen));
@@ -143,11 +176,29 @@ async function ahead(browser, mode) {
   await page.close();
 }
 
+// And who only reads finds it finished: nobody touches the page, and the door is open before anybody reaches for the button.
+async function alone(browser, mode) {
+  console.log(mode + ', left alone');
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript((m) => localStorage.setItem('display-mode', m), mode === 'day' ? 'office-hours' : 'after-hours');
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-world') === 'live', null, { timeout: 240000 });
+  const from = Date.now();
+  const built = await page.waitForFunction(() => window.__world?.inspect().annex, null, { timeout: 60000 }).then(() => true, () => false);
+  check('the town is finished beside a page nobody touches', built && !(await page.evaluate(() => document.documentElement.hasAttribute('data-walk'))), ((Date.now() - from) / 1000).toFixed(1) + ' s after the page');
+  check('no console error, no fallback', errors.length === 0, errors.join(' | ').slice(0, 400) || '0');
+  await page.close();
+}
+
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: GPU });
 try {
   for (const mode of flag('mode') ? [flag('mode')] : ['day', 'night']) {
     await run(browser, mode);
     if (DEV) await ahead(browser, mode);
+    if (DEV) await alone(browser, mode);
   }
 } finally {
   await browser.close();

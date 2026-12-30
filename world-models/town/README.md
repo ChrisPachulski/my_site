@@ -42,12 +42,19 @@ It works at the boards' level of detail, leaves out what nobody in the piazza ca
 What makes it differ is an order taken from where things lie in memory: going through a Python `set` of bmesh elements or by `id()` (use `dict.fromkeys`), adding to a bmesh after a bevel without `tkit.tidy()`,
 `bmesh.ops.solidify` called bare (use `tkit.thicken()`), and `hash()` of a string or `random` without a seed (use `tkit.h()` and `tkit.rng()`).
 
+**Faces nobody can see.** A house's back against its neighbour's, a column's end under its capital, a tile under the next: about a tenth of what is laid. Make things whole, and do not take such faces out by hand:
+`node scripts/bury-village-faces.mjs` finds them, by drawing the town from everywhere a visitor can stand and from where its light comes, and writes into each built file which they are. The site does not draw them
+(`src/world/village/buried.js`). Its head says how it looks and how it is read. It needs a graphics card and most of an hour, so it is run once, after the last build before a landing.
+A file built again has no list till then, and the build takes out each list that file had a part in: they are drawn whole, never with a hole.
+What it costs the picture (2026-12-29, 329 stands at 1440 x 900): more than half are the same to the pixel, the others differ in about eight of 1.3 million by day. They are far off, where `bundle.js` draws a coarser level whose corners have moved and a hidden face used to show through the crack;
+to keep such faces there costs 0.1 to 0.4 ms a frame. `build-village-models.mjs --check` says which files are, and fails for a list that is out of date.
+
 | File | What it makes for the site |
 |---|---|
 | `districts/` | A file each district past the forecourt: what stands there besides what `layout.py` places, and who. |
 | `forecourt.py` | The cast: who stands where in each register, their pose, and the work they do over and over. By Office hours seven Romans and three dachshunds; after hours seven animal folk and the wyrmling. |
 | `people.py` | A person: body, hands reached to what they work at, tunic, toga, cloak, apron, made in the pose they hold. |
-| `heads.py` | Heads: the Romans', and cat, boar, mouse, badger, raccoon and fox. |
+| `heads.py` | Heads: the Romans', and cat, boar, mouse, badger, raccoon and fox. `THROAT` says how each kind's coat lies on its throat (`collar()`, on the head's bone); the neck has a coat of its own under it (`people.bust()`), so that nothing gapes when a chin is lifted. |
 | `companions.py` | The dachshunds (`COATS` is the one place their coats are set) and the wyrmling. |
 | `sculpt.py` | What those are sculpted with: solids as distance fields, blended and carved, then skinned (`mould()`) with normals from the solid itself. The lion's mask and the olive's bole are made with it too. |
 | `flora.py` | The trees. See below. |
@@ -71,7 +78,8 @@ forecourt alone, so the boards and the other three districts keep the plain ones
 | File | What it makes |
 |---|---|
 | `fronts.py` | Awnings, hanging signs, lanterns and brackets, strings of lamps, street shrines, and the shops' insides. |
-| `walls.py` | Doors, windows and shutters, casements and flower boxes, grilles, pipes, climbers, the kerb, joists, eaves. |
+| `walls.py` | Doors, windows and shutters, casements and flower boxes, grilles, pipes, climbers, the kerb, joists, eaves. A climber is `patch()`, fourteen leaves laid like tiles, set down where `clothe()` says; the west, the south and the east use the same two. Each leaf is a card (`cards()`, a `flora.Leafage`), and its paint says which leaf the site cuts out of it. |
+| `walls.py` `washing()` | What hangs on every line in the town: eight cuts, pegged out by `pegged()` and hung by `hang()` on a rope that sinks where the load is (`laden()`). Its stuff is `stone-wash-<hue>`: what is made of it is moved by the wind, and must hang under a line that `src/world/village/wind.js` `LINES` has. Move a line here and move it there: the console says how many corners are under none. |
 | `market.py` | The three stalls, each a trade of its own in each register, and the cart. |
 | `trades.py` | The oven and its loaves, the forge, the money-changer's table and chest, the tavern's tables. |
 | `square.py` | The fountain, the benches, the braziers, the jars, the pots and what grows in them, what lies on the paving. |

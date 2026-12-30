@@ -28,7 +28,7 @@
 //
 // Outside the south door is the village (src/world/village/, its own chunk, fetched on the first entry or by prepare()):
 // a third level, 'town', whose clearance is computed from its plan (village/ground.js) and read here
-// through the same room() as the grids. The floor's grid is opened through the door's reveal once the
+// through the same room() as the grids. The floor's grid runs into the door's reveal, and on through it once the
 // village stands, and the two hand the visitor over at DOOR_HAND, in the middle of it.
 //
 // Collision is by footprint, never by mesh at run time. On the first entry the room's triangles at
@@ -86,6 +86,7 @@ const EXIT_MS = 700;
 const DOOR_HALF = ROOM.door.w / 2;                  // the south door, once the village stands outside it
 const SIGN = { z: 8.5, half: 3 };                    // how near the shut door the HUD says why it is shut, metres
 const DOOR_HAND = 14.3;                             // z in its reveal where the floor's grid hands over to the town's ground (village/ground.js DOOR.hand)
+const ROPE = 13.6;                                  // how far into the doorway one walks before the town stands: what shows through it is a still till then, whose picture reaches no wider than from here (doorway.js CELLS)
 const DOOR_LEG = [0, 12];                           // where a route between the two passes, on the floor's side
 const SEAT_MS = 700;
 const SLICE_MS = 8;                                 // how long the plan's making holds the page's thread at a time
@@ -421,19 +422,25 @@ function* footprints(scene) {
       }
     }
   }
-  floor.door = [];                                                   // the reveal's free cells, shut until the village stands (open())
+  floor.door = [];                                                   // the reveal's free cells past ROPE, shut until the village stands (opened())
   for (let j = 0; j < N; j += 1) {
     const z = centre(j);
     for (let i = 0; i < N; i += 1) {
       const x = centre(i);
-      if (!onFloor(x, z) && inDoor(x, z) && !floor.block[j * N + i]) floor.door.push(j * N + i);
-      if (!onFloor(x, z) || (keep && Math.hypot(x - keep.x, z - keep.z) < CARD_KEEP)) floor.block[j * N + i] = 1;
+      const way = !onFloor(x, z) && inDoor(x, z) && !floor.block[j * N + i];
+      if (way && z > ROPE) floor.door.push(j * N + i);
+      if ((!onFloor(x, z) && !(way && z <= ROPE)) || (keep && Math.hypot(x - keep.x, z - keep.z) < CARD_KEEP)) floor.block[j * N + i] = 1;
       if (!onPath(x, z)) path.block[j * N + i] = 1;
     }
   }
   yield;
-  floor.dist = field(floor.block);
+  floor.shut = field(floor.block);
   yield;
+  // And as it is with the door open, for when it opens: the carried light goes by it from the start, so nothing by the door brightens at once then.
+  for (const k of floor.door) floor.block[k] = 0;
+  floor.open = { dist: yield* fielding(floor.block) };
+  for (const k of floor.door) floor.block[k] = 1;
+  floor.dist = floor.shut;
   path.dist = field(path.block);
   return { floor, path, tris };
 }
@@ -575,7 +582,7 @@ export function createWalk(engine) {
   const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : st.level === 'town' ? town.ground.height(st.x, st.z) : 0);
   const gridOf = (level) => (level === 'path' ? plan.path : level === 'town' ? town.ground : plan.floor);
   // Fetched and built on the first entry, or before it (prepare()), and into any register built between two walks. The room is
-  // walked meanwhile, its door shut; without it (a chunk or a build that failed) it stays shut.
+  // walked meanwhile, and into the doorway (ROPE); without it (a chunk or a build that failed) there is no way on.
   let made = null;                                                    // the village once made; town only while it stands in the register on screen
   function openTown(ahead = false) {
     if (town && engine.inspect().annex) {
@@ -613,9 +620,10 @@ export function createWalk(engine) {
       doorSign();
     });
   }
-  // Before anybody walks (World.jsx, once the page has settled): the plan and the town, at the page's idle times.
-  function prepare() {
+  // Before anybody walks (World.jsx, once the page is live): the plan and the town, at the page's idle times. now: they are reaching for the button.
+  function prepare(now = false) {
     if (on) return;
+    if (now) engine.hurry(false);
     ready().then(() => on || openTown(true), () => {});
   }
   // Before the door while it is shut, and facing it: why, for the HUD to say. 'waking' while the town is on its way, 'shut' when it did not come.
@@ -628,17 +636,12 @@ export function createWalk(engine) {
   }
   function shutDoor() {
     if (!plan) return;
-    turned += 1;
     for (const k of plan.floor.door) plan.floor.block[k] = 1;
-    plan.floor.dist = field(plan.floor.block);
+    plan.floor.dist = plan.floor.shut;
   }
-  // In slices: the visitor is walking when it opens. A door shut again meanwhile stays shut.
-  let turned = 0;
-  async function opened() {
-    const mine = ++turned;
+  function opened() {
     for (const k of plan.floor.door) plan.floor.block[k] = 0;
-    const dist = await sliced(fielding(plan.floor.block), pacing(() => new Promise((go) => setTimeout(go, 0)), undefined, SLICE_MS));
-    if (mine === turned) plan.floor.dist = dist;
+    plan.floor.dist = plan.floor.open.dist;
   }
   const visitor = () => ({ x: view.pos.x, y: view.pos.y, z: view.pos.z, yaw: st.yaw, pitch: st.pitch, speed: glide ? RUN : mo.speed, out: st.level === 'town' });
   // Over the door's middle, from the one ground to the other.
@@ -975,7 +978,7 @@ export function createWalk(engine) {
   }
   function commit() {
     aim();
-    view.lamp = plan ? lampAt(room(gridOf(st.level), st.x, st.z)) : 1;
+    view.lamp = plan ? lampAt(room(st.level === 'floor' ? plan.floor.open : gridOf(st.level), st.x, st.z)) : 1;
     engine.setView(view);
     eyeTo();
   }

@@ -617,16 +617,16 @@ def _():
     return square.soft(market.sheet(f, 9, 3, 0.006))
 
 
-@thing('y-shroom', 'lit-cyan')
+@thing('y-shroom', 'lit-cap-cyan')
 def _():
     """A mushroom a hand high, lit through from its gills to its foot."""
-    g = lathe([(0.016, 0), (0.0095, 0.045), (0.012, 0.082), (0.056, 0.070), (0.050, 0.096), (0.026, 0.118), (0, 0.124)], 8)
+    g = market.ribbed([(0.015, 0), (0.0085, 0.040), (0.0090, 0.086), (0.032, 0.080), (0.058, 0.066), (0.061, 0.071), (0.053, 0.092), (0.030, 0.113), (0.001, 0.121)], 12, lambda a, i: 1.0 + (0.07 * math.cos(3 * a + 1) if i in (4, 5) else 0.0))
     return square.soft(geo(g))
 
 
 def mushrooms(b, spots, y=0.0, mats=('c', 'm', 'v')):
     for k, (x, z, s) in enumerate(spots):
-        put(b, 'y-shroom', place(x, y, z, 45 * k) @ rot('z', 8 * math.sin(5 * k + x)) @ sized(s * (0.8 + 0.4 * b.r.random()), s, s), {'c': 'lit-cyan', 'm': 'lit-magenta', 'v': 'lit-violet'}[mats[k % len(mats)]], 'night')
+        put(b, 'y-shroom', place(x, y, z, 45 * k) @ rot('z', 8 * math.sin(5 * k + x)) @ sized(s * (0.8 + 0.4 * b.r.random()), s, s), {'c': 'lit-cap-cyan', 'm': 'lit-cap-magenta', 'v': 'lit-cap-violet'}[mats[k % len(mats)]], 'night')
 
 
 @thing('y-phial', 'lit-phial-cyan')

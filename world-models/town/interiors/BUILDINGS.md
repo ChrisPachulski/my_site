@@ -21,7 +21,8 @@ Where the numbers come from: `layout.py` (HOUSES), `places.py`, `civic.py`, `dis
 - **Shop arches have a counter across them.** `shop_counter()` leaves 0.9 m at the right-hand side. The bay that becomes a door gives its counter up.
 - **Bytes and lamps.** The districts are near their limits, so a room is a file of its own, fetched as the visitor comes near. At most 56 lamps show in a
   district, its neighbours' within reach included.
-- **No sound yet.** Nothing in `src` plays audio. Bells and tones below must read by eye; real sound would be the site's first and is the owner's call.
+- **No sound yet.** Nothing in `src` plays audio. Voices and tones below must read by eye; real sound would be the site's first and is the owner's call.
+- **No bells.** The owner wants none, seen, read or heard, in the rooms or outside. What calls or answers is another thing in each place.
 - **Facts.** Only what `projects.js` and the posts say. No names, doses or addresses from home beyond what the site shows already. No room is about the Wizards
   job; if one ever is, methods only.
 
@@ -81,7 +82,7 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 - Light: a tall window over the niche, and a lamp before each cupboard; at night a wheel of eighteen flames over the table. From the door: the long table with one scroll running off both its ends, and past it the goddess.
 - The lower tier is eight cupboards, a subject each. Which post is where is `SHELVED` in `plan.js`: by its slug, or else by a word of its `cats`, so a new post finds a place by itself. A cupboard has fifteen places; the check fails if a post has none.
 - To do: look at a scroll and it slides out, F opens it; turn the drum by the door, and the next subject's scrolls come forward and its lamp burns up; move the peg on the tablet of years, and that year's come forward all over the room; draw a lot from
-  the urn, and one of them all is picked; slide the rod along the paper, and only what the reader got through lights up (`unprovable-competence`); ring, and an owl goes to the next of the gallery's eight bays, one for each age of the canon, and says how many works it has; pull the tag on
+  the urn, and one of them all is picked; slide the rod along the paper, and only what the reader got through lights up (`unprovable-competence`); raise the lamp on the column, and an owl goes to the next of the gallery's eight bays, one for each age of the canon, and says how many works it has; pull the tag on
   the one empty place of the case, which says which work no search has found (`the-canon-was-the-scaffolding`). The eight ages and their numbers, and the work that was not found, are the post's own.
 - Night: bound books for the rolls, an owl for the goddess, a young dragon for the owl that flies.
 - The gallery is looked up at, not climbed: the ladder that leans on it stops a visitor. The `library` thing that filled the doorway is gone, since the room opens its post. At night a solid tower stands at the porch's east end; it is the night's alone, so nothing goes in it.
@@ -113,11 +114,11 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 - Every word, hour and dish is the public demo's.
 - In the way: the mother at [-3.45, 111.75] stands at the door's southern edge and leaves 1.9 m of it. Better past the laurel, at z 112.7. The laurels and the cradle are clear. Words and steps from the public demo only.
 
-**West tenement.** Stands (`bellhall.py`, `bellhall.js`; its room is called `bellhall`). Four doors on a stair hall, alike to the last nail, and what tells them apart: a name and a ring each.
+**West tenement.** Stands (`bellhall.py`, `bellhall.js`; its room is called `bellhall`). Four doors on a stair hall, alike to the last nail, and what tells them apart: a name and a voice each.
 - It is narrow and goes deep, as the east tenement and for the same reason: the shops either side have rooms of their own. The hall is open over its middle to a gallery and a skylight. The stair goes up through an arch in the north wall and is shut off by a wicket.
-- From the door: four bells on one beam over four doors, each with a name over it, and rings of coloured stone going out from the four over the floor.
-- Every ring is told by eye. A name has its own colour, its own strokes (one, three hard, six in half a second), how fast its bell swings, how long it rings on and the outline of the rings that go out from it; the slate on its door draws all of that against five seconds and keeps it when the bell is still.
-- To do: pull one of four ropes, and its bell, slate and hatch answer; take the four names down, and all four doors say "bash" and ring one grey ring, then have four dealt again out of eight, never two alike; hang the ring on the next of five hooks, and what that hook is for happens at a door (it claims a name, rings, burns its lamp for leave, errs, gives the name back);
+- From the door: four bronze birds on perches hung from one beam (a cock, a heron, a wren, a hoopoe: the singing birds Hero of Alexandria worked by water), over four doors, each with a name over it, and rings of coloured stone going out from the four over the floor.
+- Every song is told by eye. A name has its own colour, its own strokes (one, three hard, six in half a second), how fast its bird beats its wings and opens its beak, how long it sings on and the outline of the rings that go out from it; the slate on its door draws all of that against five seconds and keeps it when the bird is still.
+- To do: pull one of four ropes, and its bird, slate and hatch answer; take the four names down, and all four doors say "bash" and sing one grey note, then have four dealt again out of eight, never two alike; hang the ring on the next of five hooks, and what that hook is for happens at a door (it claims a name, sings, burns its lamp for leave, errs, gives the name back);
   cut a clip at exactly ten and twenty seconds, which clicks, then let the blades find the quiet beside each, three candidates; turn a leaf of the porter's book, which opens the post. Left alone for three quarters of a minute, one of the four finishes by itself.
 - Two of the eight names are the post's own (Danger Zone, Cool Cat); the other six are made up for the room, for the post gives no more.
 - Night: an eye at each hatch, no two of one kind, that follows the visitor; an owl for a porter. By day somebody's shadow on a lit blind, and a cat asleep.
@@ -143,7 +144,7 @@ of them filled; a cabinet of thirty-two cards, all with their backs to the room,
 
 **Post.** Stands (`post.py`, `postbirds.py`, `post.js`). The first room taller than one storey: a shaft of nests from 3.3 m up to the roof, looked up into and not climbed. The nests' rows stand closer and smaller as they go up, so it goes up further than it does.
 - Light: by day the sky in the louvred cap, whose beam falls down the shaft; after hours a violet lantern in the spire. In both a ring of five lamps one looks up through. From the door: a ship on the far wall with one white dove in it under a red lamp, and the desk under her, before a painted dove in a wreath that the roll comes down over.
-- To do: ring, and she flies down with her question on a roll; press an answer once to pick it and again to send it, since one key must never approve anything, and she takes it up the shaft; an answer nobody asked for falls back. Turn the crank, and five bays answer
+- To do: put out seed, and she flies down with her question on a roll; press an answer once to pick it and again to send it, since one key must never approve anything, and she takes it up the shaft; an answer nobody asked for falls back. Turn the crank, and five bays answer
   one after another but for one, another each time, which goes dark and says when it was last seen. Send the orrery round (opens `every-workspace-is-a-spaceship`). Weigh a rebuilt ship against the one it would replace: 18 of 19 won, and the nineteenth goes down on the other side. Take the letter that came with something in it (opens `google-analytics-gmail-python`, the `letters` thing's post).
 - The floor is the project's board: five bays round a plaited ring, eight berths to a bay, thirty-two of the forty taken, and the ship that waits glows. The rack has the same forty holes, a row to a bay.
 - Night: bats under the landing bricks, small dragons and lit windows in the nests, two dragons among the five on the perches.
@@ -203,7 +204,7 @@ are things in the open.
 
 **Fold's shed.** Three grown dachshunds, a litter, and a fourth bed.
 - Light: a lantern on the beam; by day the open top half of the door. From the door: four baskets in a row, the last one empty.
-- To do: turn yesterday's tally board to today's, and a pup that is gone is marked "likely adopted"; set the bell for the kind you want, and it nods when one comes in; put a pup in the fourth basket, and it
+- To do: turn yesterday's tally board to today's, and a pup that is gone is marked "likely adopted"; turn the peg to the kind you want, and its tag swings when one comes in; put a pup in the fourth basket, and it
   climbs back out, since the fourth dog is still being negotiated.
 - Night: the same baskets with eggs, one of them rocking.
 - In the way: the fold's fence passes about a metre before the door, too close for the path finder. Open the fence there or make the shed part of the ring. The ewes keep clear.
@@ -250,7 +251,7 @@ Nearest the way out of the Workshop and strongest link first. "Way" is the short
 | 11 | Gate house | 112 m | stands; the best fit of building and post at the gate |
 | 12 | Gate's east tower | 120 m | stands; its shell serves the west tower too |
 | 13 | Gate's west tower | 121 m | stands; the same shell, a second dress |
-| 14 | West tenement | 97 m | stands; a ring told by eye, and better still once there is sound |
+| 14 | West tenement | 97 m | stands; a voice told by eye, and better still once there is sound |
 | 15 | Fold's shed | none | far off and charming; needs the fence opened |
 | 16 | Castellum | 70 m | the tightest room; only if the rest have gone well |
 | - | Wall towers | - | wait for a walk with two floors |

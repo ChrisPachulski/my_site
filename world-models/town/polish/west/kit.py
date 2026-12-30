@@ -13,16 +13,12 @@ from polish.square import lay, made, size
 from tkit import TAU, ball, geo, join, lathe, move, place, rot, scatter, shift, tube
 
 
-FAR = ((0.0, 0.0), (0.44, 0.10), (0.34, 0.62), (0.0, 1.0))         # a leaf's outline where nobody comes near it
 
 
-def shoot(seed, outline=walls.IVY):
-    """Ivy as it lies on a wall: two shoots of three leaves, one over another, about two of their lengths across, growing toward +y with their faces to +z."""
+def shoot(seed):
+    """Ivy as it lies on a wall: leaves one over another, more than two metres across, growing toward +y with their faces to +z."""
     r = tkit.rng(('west-shoot', seed))
-    out = []
-    for k, (x, y) in enumerate(((-0.25, 0.10), (0.35, -0.50))):
-        out.append(walls.leaves(outline, 3, k + 3 * seed, 0.62, 0.38, under=False).xf(shift(x + 0.12 * r.gauss(0, 1), y + 0.12 * r.gauss(0, 1), 0.10 * k) @ rot('z', 44 * r.gauss(0, 1)) @ size(0.85 + 0.3 * r.random())))
-    return tkit.merge(out)
+    return walls.patch(walls.IVY, seed, 8, 0.40).xf(rot('z', 180 + 14 * r.gauss(0, 1)) @ size(2.3))
 
 
 def thin(g, tris):
@@ -86,7 +82,7 @@ def rose():
     return whole(tkit.merge([geo(lathe([(0, 0.0), (0.15, 0.12), (0.15, 0.36), (0, 0.44)], 5)), petals]))
 
 
-def climb(m, wall, wide, high, seed, count=60, leaf=0.19, mat='stone-leaf-box', bloom=None, night=None, low=0.25, flat=None):
+def climb(m, wall, wide, high, seed, count=60, leaf=0.19, gap=0.98, bloom=None, night=None, low=0.25, flat=None):
     """A climber on a wall. wall(u, y) is the 4x4 of a spot of its face, x along it, y up, z out. It winds up from one root at u = 0 in three stems that
     fork, thin at the foot and thick at the head. flat: the wall's 4x4 at (0, 0) when it is a flat one; its stems are then one shape, laid. bloom: a material for heads of flower by day; night: one for the few that glow after hours."""
     r = tkit.rng(('west-climb', seed if flat is None else 'flat'))
@@ -111,26 +107,19 @@ def climb(m, wall, wide, high, seed, count=60, leaf=0.19, mat='stone-leaf-box', 
     else:
         lay(m, 'stone-bark', made('west-stems', stems), [flat])
         r = tkit.rng(('west-climb', seed))
-    laid, heads = [[], [], []], []
-    for _ in range(count):
-        pts, q, t0 = ways[int(r.random() * 3)] if r.random() < 0.30 else ways[3 + int(r.random() * 10)]
-        t = r.random() ** 0.7 * (len(pts) - 1.001)
-        i = int(t)
-        p = np.array(pts[i]) + (np.array(pts[i + 1]) - np.array(pts[i])) * (t - i)
-        up = p[1] / high
-        off = 0.05 + 0.13 * up
-        p = p + np.array([r.gauss(0, off), r.gauss(0, off * 0.8), 0.02 + 0.10 * r.random() * (0.4 + up)])
-        if p[1] < low or up < 0.3 and r.random() < 0.5:
-            continue
-        grown = leaf * (1.0 + 0.3 * r.random() if r.random() < 0.4 else 0.62 + 0.2 * r.random())
-        M = wall(p[0], p[1]) @ walls.facing((0, 0, p[2]), (r.gauss(0, 0.75), -0.75 + r.gauss(0, 0.35), 0.18 + 0.25 * r.random()), (r.gauss(0, 0.42), 0.55 + r.gauss(0, 0.35), 1.0), grown)
-        kind = int(r.random() * 2)
-        laid[2 if M[1, 3] > 3.0 else kind].append(M)
-        if bloom and up > 0.3 and r.random() < 0.55:
-            heads.append(wall(p[0], p[1]) @ flora.outward((0, 0, p[2] + 0.05), (r.gauss(0, 0.5), 0.2 + r.gauss(0, 0.4), 1.0), 0.10 + 0.06 * r.random(), r.random() * TAU))
+    laid, heads = [[], []], []
+    for (x, y), up in walls.clothe(r, [pts for pts, _, _ in ways], high, gap * leaf, int(32 + 0.17 * count), lambda x, y: y > low, 0.20):
+        M = wall(x, y) @ walls.facing((0, 0, 0.018 + (0.07 * up * r.random() if r.random() < 0.4 else 0.0)), (0.24 * r.gauss(0, 1), -1.0, 0.0), (0.13 * r.gauss(0, 1), 0.12, 1.0), leaf * (0.86 + 0.34 * r.random()))
+        laid[int(r.random() * 2)].append(M)
+    if bloom:                                                           # at the ends of its shoots
+        for pts, _, _ in ways:
+            for _ in range(4):
+                p = np.array(pts[-1]) + np.array([0.13 * r.gauss(0, 1), 0.11 * r.gauss(0, 1), 0.0])
+                if p[1] > low:
+                    heads.append(wall(p[0], p[1]) @ flora.outward((0, 0, 0.10), (r.gauss(0, 0.5), 0.2 + r.gauss(0, 0.4), 1.0), 0.10 + 0.06 * r.random(), r.random() * TAU))
     for k, mats in enumerate(laid):
         if mats:
-            m.add(mat, scatter(made(('west-shoot', k), shoot, *((k,) if k < 2 else (0, FAR))), mats))
+            m.add(walls.greens(walls.IVY)[k], scatter(made(('west-shoot', k), shoot, k), mats))
     if heads:                                                      # a third of them glow after hours
         m.add(bloom, scatter(made('west-rose', rose), [h for k, h in enumerate(heads) if k % 3 or not night]))
         if night:
@@ -177,6 +166,27 @@ def bunch():
     return tkit.merge(out)
 
 
+def band(pts, wide, twist):
+    """A flat ribbon along pts, seen from both sides, its breadth lying across the way it goes in x and y and turning out of the wall as it falls."""
+    line = np.array(sculpt.curve([np.array(p, dtype=float) for p in pts], 2))
+    ws = np.interp(np.linspace(0, 1, len(line)), np.linspace(0, 1, len(wide)), wide) / 2
+    d = np.gradient(line, axis=0)
+    out = np.stack([-d[:, 1], d[:, 0], np.zeros(len(d))], axis=1)
+    out /= np.maximum(np.linalg.norm(out, axis=1), 1e-9)[:, None]
+    a = np.radians(twist) * np.sin(np.linspace(0, 1, len(line)) * 5.0)
+    side = out * np.cos(a)[:, None] + np.array([0, 0, 1.0]) * np.sin(a)[:, None]
+    n, V, L = len(line), [], []
+    for lift, way in ((0.0012, 1), (-0.0012, -1)):
+        at = len(V)
+        V += [p for i in range(n) for p in (line[i] + side[i] * ws[i] + (0, 0, lift), line[i] - side[i] * ws[i] + (0, 0, lift))]
+        for i in range(n - 1):
+            f = (at + 2 * i, at + 2 * i + 1, at + 2 * i + 3, at + 2 * i + 2)
+            L += f if way > 0 else f[::-1]
+    V, L = np.array(V), np.array(L).reshape(-1, 4)
+    A = V[L[0]]
+    return tkit.Geo(V, (L if np.cross(A[1] - A[0], A[2] - A[0])[2] > 0 else L[:, ::-1]).ravel(), np.full(len(L), 4))
+
+
 def festoon(part):
     """A garland 2.4 m from hook to hook, sagging 0.44, about its middle at the height of its hooks: its leaves, its fruit, its lamps, or the ribbons it is tied with."""
     r, n = tkit.rng('festoon'), 10
@@ -184,9 +194,9 @@ def festoon(part):
     out = []
     if part == 'ribbons':
         for s in (-1, 1):
-            ends = [tube([(0, 0, 0.05), (q * 0.035, -0.10, 0.065), (q * 0.055, -0.22, 0.058), (q * 0.045, -0.34, 0.045), (q * 0.07, -0.44, 0.052), (q * 0.095, -0.54, 0.05)], [0.014, 0.020, 0.024, 0.024, 0.024, 0.022], 5) for q in (-1, 1)]
-            loops = [tube([(q * 0.085 * (1 - math.cos(b)), 0.050 * math.sin(b) - 0.02 * (1 - math.cos(b)), 0.065 + 0.012 * (1 - math.cos(b))) for b in np.linspace(0, TAU, 10)], [0.010 + 0.013 * math.sin(b / 2) for b in np.linspace(0, TAU, 10)], 5) for q in (-1, 1)]
-            out.append(geo(join(*ends, *loops, ball(0.030, (0, 0, 0.07), 2))).xf(shift(1.2 * s, 0, 0)))
+            ends = [band([(0, 0.0, 0.055), (q * 0.030, -0.07, 0.074), (q * 0.060, -0.17, 0.060), (q * 0.052, -0.27, 0.074), (q * 0.082, -0.37, 0.058), (q * 0.078, -0.46 - 0.05 * (q > 0), 0.068)], (0.014, 0.034, 0.044, 0.047, 0.050, 0.054), 26 * q) for q in (-1, 1)]
+            loops = [band([(0, 0.004, 0.066), (q * 0.055, 0.030, 0.086), (q * 0.125, 0.022, 0.080), (q * 0.142, -0.022, 0.070), (q * 0.095, -0.042, 0.082), (q * 0.035, -0.022, 0.076), (0, 0.0, 0.066)], (0.014, 0.034, 0.046, 0.048, 0.044, 0.030, 0.014), 0) for q in (-1, 1)]
+            out.append(tkit.merge([g.xf(shift(1.2 * s, 0, 0)) for g in (*ends, *loops, geo(ball(0.026, (0, 0, 0.074), 1, (0.9, 1.1, 0.8))))]))
         return tkit.merge(out)
     leaf, berry = geo(bunch()), geo(lathe([(0, -1.0), (0.80, -0.60), (1.0, 0.10), (0.68, 0.74), (0, 1.0)], 7) if part == 'fruit' else ball(1.0, (0, 0, 0), 1))
     for k in range(n):

@@ -707,19 +707,37 @@ Lint with `npx eslint src scripts`. The baseline is 17 problems, all from before
 
 ## The door and the oculus
 
-**The town ahead of the walk.** Five seconds after the room is up, once the page has been still for a moment, `World.jsx` has walk mode's chunk make its
-plan and build the town at the page's idle times (`walk.prepare()`, `engine.annex(make, { ahead })`), so the door is open when the visitor comes to walk. Only the register
+**The town ahead of the walk.** As soon as the room is up `World.jsx` has walk mode's chunk make its
+plan, fetch the town and lay its pieces at the page's idle times (`walk.prepare()`, `engine.annex(make, { ahead })`), so the door is open when the visitor comes to walk.
+What holds the card is drawn for it one thing at a time, each only when nobody has touched the page for `HANDS_OFF_MS`, and none in the first moment of the
+page (`still()` in `engine.js`). The shadows come after them: a question to a card that is busy holds the page's thread. The first draw of the wall, the stone, the
+floor and the crowd (a material's `userData.long`) holds it a quarter to six tenths of a second each on a first visit, and nothing on the page moves meanwhile: those four go last, one at a
+time, each only once nobody has touched the page for `REST_MS` and the one before has been done for as long. No program made ahead spares that draw: the browser says when
+a program is linked (KHR_parallel_shader_compile, three's `compileAsync`), and the card makes its own code of it when something is first drawn. Beside a page left
+alone the town stands about thirteen seconds after the room. A hand on its way to the walk button (`walk.prepare(true)`) has what is left at once: one a frame, never two
+together, so that the page is seen to move between. The shadows wait for them then too (`hush()`): their meshes handed to a busy card held the page for all of them in one stop, 1.4 s. Tried and not taken: a plain
+material until the real one is there (it can be told apart from any distance), and the big ones in a dozen small ones (as long again in all, and up to a millisecond a frame).
+Only the register
 on screen is built, again after a switch; the page does not draw it. Not for a visitor who saves data, on a slow connection or with little memory.
-Who walks sooner hurries it (`engine.hurry()`), and the HUD says at the door that the town is on its way.
+Who walks sooner hurries it (`engine.hurry()`), may walk into the doorway meanwhile (`ROPE` in `walk.js`: as far as the still at its end holds; a change of either needs `CELLS` in `doorway.js` looked at again, from there), and the HUD says
+there that the town is on its way.
+
+**The people at the hand-over.** The door does not wait for everybody's own body: those on the square stand there made of a coarse copy (`coarse()` in
+`figures.js`, a corner every 35 mm), alive and to be asked, and get their own within a second or two of the town standing, all in one step (`fill()` in `village/index.js`). From the
+doorway nobody is nearer than eighteen metres. In the still they have a layer of their own (`people` in `CELLS`), upright and where the town has them when it comes, since nobody walks before it stands.
 
 **The door.** Once the room is up the engine fetches `doorway.js` (a chunk of its own) and one picture,
-`public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. That is all the page
-without walk mode loads of the town. The picture is an atlas (`CELLS`): the passage and the porch's floor seen flat, and the columns, the
-fountain and the town behind seen from one place, `EYE`. One pane closes the far end of the door's reveal, and its shader follows
-each line of sight through it to the passage, the floor, the columns' planes, the piazza or the fronts round it, and reads there what was seen
+`public/world/door-<day|night>.webp`, 80 kB at most; the other register's comes when that register is built. A visitor who saves data, is on a slow line
+or has little memory gets no more of the town than that until they walk; for the others its files follow (above). The passage out to the porch, with its bronze leaves, is the room's own
+(`openings.glb`) and is drawn from the start. The picture is an atlas (`CELLS`): the porch's floor and the inlaid line seen flat, and the columns, the
+fountain and the town behind seen from one place, `EYE`. One pane closes the passage's far end, and its shader follows
+each line of sight through it to the floor, the columns' planes, the piazza or the fronts round it, and reads there what was seen
 of that spot. So the columns slide over the town as the camera moves, and from `EYE` it is the town's own frame.
 
-- The numbers in the shader (the passage 2.5 m to each side, the leaves, the columns' rows, the ground 0.45 m down) are the town's plan
+- **The passage is the same before the town stands and after.** Two things of the town's reached into it: three of its lamps after hours, which the engine
+  burns from the start of a walk and then hands over (`PORCH` in `engine.js`; `check-door.mjs` holds them to the town's own), and the open door, by which
+  the carried light goes even while it is shut (`floor.open` in `walk.js`).
+- The numbers in the shader (the columns' rows, the ground 0.45 m down) are the town's plan
   (`village/plan.js`, `world-models/town/civic.py`). When the town changes, run `node scripts/render-door-stills.mjs`; when those move, change them here too.
 - On the document's rail the door is in view at rest only in the resume section, from above; it passes by on the way from about to skills
   and from writing to contact.
@@ -756,11 +774,13 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `companion.js` | What the lead dachshund and its two friends, or the wyrmling, are doing. No three, no DOM. |
 | `batch.js`, `bundle.js` | `lays()`: the pieces the files lay many times (tiles, slabs, dentils, columns, leaves), written out where they stand. `makeBundle()`: a district's things joined into a few meshes, painted on their vertices, each drawn a chunk of ground at a time in one call. See What is not drawn. |
 | `material.js` | The material that draws them all, compiled in a few sorts. |
+| `wind.js` | What moves cloth: one gust that comes down the street and on over the piazza, and the lines the wash hangs on. Runs in the vertex shader of what stands (`material.js`); after hours at half strength, and not at all for who asked for less motion (`vlLift`, `index.js`). |
 | `distance.js` | What is too far to walk to: the mountains, and by day the clouds and the air. See The distance. |
 | `finish.js` | What each surface is made of, as shader source: `FINISH`, one per kind (slab, plaster, drum, wood, leaf and so on). See Surfaces. |
 | `figures.js` | A figure from its model: its bones, the pose it holds, and how it moves from there. One mesh, its parts turned in the vertex shader. |
 | `dragon.js` | After hours: the great dragon on the Workshop's roof, and its three young asleep on the aqueduct. How they move, and the shaders of their scales and the skin of their wings. `SHAPE` and `DRAKE` are the lines `world-models/town/` sculpts them over. |
 | `flyers.js` | What flies and what roosts: bats and the garden's fireflies after hours, swallows by day, and in both the dovecote's doves and the coop's hens. They go by a clock that counts frames, so nothing jumps after a sleep; under reduced motion they stay where they are, and what was in the air is put away. |
+| `sound.js` | What the town sounds like, once a visitor asks for it. See The sound. |
 | `standins.js` | Plain things of the right size for a file that does not load, and for a district that is not in yet. |
 
 **The insides.** The smithy, the tavern, the assay room, the shrine and the counting house are walked into: `interiors/` has them, and `world-models/town/interiors/README.md` is how another is made.
@@ -787,6 +807,13 @@ outside, the room is drawn only where the door shows it (each mesh's box against
 `layers`), less what would be under some 16 pixels from there (`LEAST`), except on a frame that draws its shadow maps. From inside, with the door in the
 view, the room's own walls and stairs are asked for by their boxes too (`trim()`). Outdoors the card is told the visitor stands at the door:
 turning it would draw those maps with every step.
+
+**The sound.** Nothing struck that rings on is heard in the town, but for the smith's hammer. Off until the HUD's button (or M) turns it on, and remembered on the device; until then no file is asked for and no `AudioContext` made, and after that only while walking.
+`sound.js` has all of it: `SOUNDS`, what each file is; `HEARD`, how loud, from how far and how often; `spotsOf()`, where, out of the plans. What moves is asked of the live thing: the dragon is heard as it breathes out,
+the smith, seldom and only near the smithy, as his arm comes down, a door as it opens, the pigeons and the wyrmling where they are. The cart, its donkey and the wings that cross over are heard and not seen: the cart goes by on the road past the gate.
+A register's files are fetched when it is on screen (753 kB by day, 581 after hours); a switch fades one into the other. Indoors the town is lower and has no top; with the tab hidden, the page asleep or walk mode over it fades
+and the context is suspended. A file that is missing, or a browser that refuses, is silence. The files are made by `node scripts/build-village-sounds.mjs --from <takes>`, which makes them equally loud and closes the loops
+(`--check` looks at them as they are); the takes are not in the repository. `tests/unit/village-sound.test.mjs` holds files, places and behaviour together.
 
 **The ground.** Walking has a third level, `town`, beside the floor and the path. Its clearance comes from
 `ground.js`, read through the same `room()` as the grids, so sliding, jumping, running and the carried lamp are the room's own.
@@ -863,7 +890,7 @@ street's own makers: `houses.py` (the four houses, their shops, doors, signs and
 notices, crates and baskets, the road, and the street's mouth), `gate.py` (the gate and its watch, the toll, the dovecote that is the post) and `garden.py`. Beside
 `districts/south.py`, `south_street.py` and `south_garden.py` still make what those do not name in their `GONE`, and `south_people.py` makes six people and a sleeper a
 register. The boards keep the planting `places.py` gives the garden; the site has this one. What to know before changing it:
-- It may show 56 lamps after hours (`LAMP_ROOM`, `material.js`), counted once those near each other are one (`together()`), and 24 to a cell of its grid: past either the last on
+- It may show 56 lamps after hours (`LAMP_ROOM`, `material.js`), counted once those near each other are one (`together()`), and 28 to a cell of its grid: past either the last on
   the list go dark, the second without a word. `SPENT` in `polish/south/__init__.py` lists the kit's lamps it does without. The
   piazza takes a neighbour's lamp only where it reaches one of its `areas` (`FORECOURT`, `index.js`): the square, the beds beside the porch, and the back walls of the library and
   the shrine, which the posts behind them light. It shows 56 after hours, all it may: one more there puts out the farthest of its neighbours'.
@@ -905,7 +932,8 @@ the register (`material.js`, `OPEN` in `index.js`):
 - every lantern, fire and node of the inlaid line. They are pool lights (`engine.js`, `POINT_SLOTS`), scored so that the
   side of the door the visitor stands on comes first. What the pool is not carrying of a lantern is drawn by the
   same law in the shader, so the count of lights never changes and none goes out as the slots change hands. Lanterns that hang
-  together are one light, and the shader reads only the lamps that reach the patch it is on (`lampGrid()`).
+  together are one light, and the shader reads only the lamps that reach the patch it is on (`lampGrid()`): 12 by 48 patches a district, in a small picture, one read a lamp.
+  Every lamp a spot goes through, in reach or not, is about a tenth of a millisecond of a frame after hours; with 4 by 5 patches it went through 17 where 4 reached it.
 
 By night light on a surface is bent under a ceiling, lower for strong colour (`BEND`, `material.js`), so what stands next to
 a lantern or a fire keeps its hue and stays out of the bloom; and a lamp is nearer white on a figure than on stone.
@@ -1008,8 +1036,27 @@ The small modelled things (goods in the shops, shrines, climbers, lamps on strin
 It also takes the place of three of the boards' generators, for the forecourt alone: a shop's counter and shelves, the money-changer's table and the fountain.
 What a visitor walks up to in the forecourt is made again by `world-models/town/polish/`, from arm's reach (see Models).
 
+**The limit in milliseconds.** A frame of the town may take 1.0 ms more than on master for a whole landing and 0.4 ms more for one lane's branch, in the middle frame at each of the seven stands of
+`node scripts/time-village.mjs`, by day and by night (its head says how to run and read it). Each branch is timed before it goes into the next landing, and the landing before it goes to master.
+The landing's own timing may take every browser place of the machine for its eight minutes (`DS_QUIET=1`); it waits for the jobs that run to end, and never stops another lane's.
+Nobody sees the sum from inside one lane: what each adds is too small to notice, and 1.9 ms came of it once. Over the limit, take out or make plainer; master's own time is not raised to fit.
+A landing is timed with its lists of the faces nobody can see: `node scripts/bury-village-faces.mjs` after its last build (`world-models/town/README.md`, "Faces nobody can see"). They are worth a millisecond or more.
+
 **Frames.** While the visitor is outside, or can see out of the door, a frame follows 34 ms after the last, so at most 30 a
 second at rest; none while the tab is hidden, or once the page sleeps (The document camera, above). Inside with the door out of the frame, only the breath draws.
+**The resolution follows the frames.** A frame's time goes with its pixels, and a screen of two device pixels has four to the CSS pixel. So while the visitor walks or looks round and
+the card is slow, the room is drawn at 1.5 (`STEPS` in `steady.js`), and whole again 0.3 s after the view stands, or at once when a panel
+or a post opens. From one time down to the next are 3 s at least (`DOWN_MS`), so it does not flicker. A machine that keeps up stays at 2.
+- *Slow* is the card's own time, told by a fence behind each frame of a move (`clock()`), not the gap between drawings: the middle frame over 16 ms for 0.4 s, with frames missed for it.
+  A single long frame changes nothing. Up again only when a frame of the next step would take under 11.5 ms for two seconds, and later each time that did not hold. A slow page (its script, not the
+  card) changes nothing either.
+- Always whole: the page's own room, the way in, the door's opening, a switch of the register, the floor's picture of the room (`mirror.js`), and everything until the last district is in and for 1.5 s after.
+- The canvas keeps its size. A new size makes the page wait for every frame the card still has: 40 to 70 ms on a Radeon Pro 5700, a stumble at each change. The room is drawn in the canvas's
+  corner, copied off it and laid over the whole (`createEasel()`), before the glow, which stays at its own size; a change then costs nothing that can be measured.
+- What is drawn as dots (stars, sparks, steam) has its size in pixels, so it is scaled with the ratio (`dotsTo()`). A new kind of dots needs a `size` attribute or a `uPx` uniform for that.
+- The checks open a screen of one pixel, where there are no steps. One that asks for two calls `engine.hold(2)` first, or its pictures and times do not compare; `hold(null)` lets go, `ratio()` says what is drawn.
+  `node scripts/check-steady.mjs` times each step, a change, and a walk with and without.
+
 What the centre of the view is on is a ray through the whole room: it is asked with every frame while the visitor moves and for 0.7 s after, and four times a second at rest (`PICK_REST_MS`, `walk.js`).
 
 **People and things.** Aim at one of the cast within 7 m ("Ask"), or at a thing ("Read": the tables, the forge, the oven, the stalls, the
@@ -1031,19 +1078,32 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   best not to leave off an apron or a cloak: the shade baked under it shows.
 - **What they hold** is lent too: `like.holds` names whoever has the same basket, purse, staff, loaf or lantern in the same hand, so that it is in the file once. It is turned from the lender's pose to
   this one's, and hangs plumb. `like.plumb` does so for a cloak that was draped on somebody bent over a table, and draws in its flare (`DRAWN`).
+- **Fewer corners from further off.** The crowd's bodies are thinned from 4, 6.5, 10 and 15 m on, those one can ask and a herd's from 6, 9, 15 and 25 (`CROWD`, `ASKED` in `figures.js`); eyes keep finer cells, and writing in a hand stays whole:
+  whoever could be asked used to keep a whole body to 11 m and half of it across the town. The companion keeps the old steps. Both sides are drawn at once:
+  fronts first and then the backs that show was timed (2026-12-29) and was no quicker anywhere, at the odeon's stage 0.3 ms slower.
 - **One draw.** `throng()` puts everybody of a district, keepers and pigeons too, in one geometry on one material, and writes how their parts are turned, where they stand and what their face is into a
   small picture, a row to each, that the shader reads. Their own meshes stay in the scene, undrawn (their material is not visible): they say who is seen and at which level, and carry the shades and glows. So a change to how a figure is
   shaded goes in `dress()`, which serves both ways of drawing (the companion and its friends are still drawn by themselves).
+- **Cloth, coat and skin** are drawn in `fgRelief()` by what a pixel can still show: thread and slub to 3 mm, the yarn's streaks to a centimetre, creases to 25 mm; past that nothing of it is worked out.
+  Wool fades toward its own grey (`fgWorn`) and is dusty low down, after hours a third as much (`FG_WASH`), or a dye was clouds by lamplight. A coat is strands along the limb and hardly raised:
+  raised, it was bark, and a blind reader put the old one before it.
+- **A light that is carried** (a lantern, the owl's orb: `shining()`) lights whoever carries it, and nobody else: `fgLamp` in the figure's row of the book, `LAMP` strong. A borrowed arm is not drawn as far as
+  a sleeve covers it (`lent()`), for an arm thicker than its sleeve came through the cloth.
 - **To add one**: a line in `COMPANY` in `world-models/town/forecourt.py` (or `south_people.py`), day and night, with a pose function, who lends, and dyes from `WORN`: undyed wool and linen, ochre, rust,
   madder, dull blue, with a strong colour (`people.CLOTH`) on one in ten. The same place goes in the plan; the unit tests hold the two together. No two within sight of each other have
   body, head and colours the same. A toga or a cloak hangs right on the arm it was made for and no other: `draped()` holds it so. The library's owl and frog have heads of their own on lent bodies (`head_of()`).
+- **One more of a kind.** `like: { whole }` takes every part of another figure of the file, in a pose and at a size of its own, with `dye` for its hide and `shut` for closed eyes: the fold's
+  sleeper, its gold hatchling and the one at the bowl are the two that are modelled there (`LITTER` in `west_cast.py`). `shut` closes a lent head's eyes too.
+- **The odeon's audience** is `LISTENERS` in `districts/east.js` and `COMPANY` in `east_cast.py`: eight on the seats, their legs as the lender's, because a lap's cloth was laid over those. `claps` gives
+  one a burst of clapping.
+- **Lights that float over a hand** are bones named `orb0` to `orb2` with a lit ball each. A figure that can be asked shows a glow round what it carries only if its model says `glows`.
 - **Shadows.** The shader has room for six in a district (`BODIES`): the six nearest the visitor, each in a slot of their own (`nearest()` in `index.js`). One who comes 1.2 m nearer than another takes the
   slot when that one's shadow has shrunk away, about half a second later, so none jumps. `shade` gives everybody a soft spot underfoot and, by day, a long one away from the sun,
   that dark (`shaded()`), which fades as the shader's comes (`cede()`). Whoever has no `shade` has a shadow only if they are among a district's first ten. Those of a district who stand share one draw call for it, which hangs on whoever of them walks: a district with nobody who walks shows none.
 - **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress: shorter steps). They stop for a visitor who is before them and give way to each other. Nobody
   can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already. They step up on to what is higher; what rolls goes round it, so the children's hoop
   passes between the street's crossing stones (`ROUND` in `districts/south.js`, `CROSSING` in `plan.js`).
-- **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`). It lights nothing else.
+- **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`), one draw for all the lights of one bearer. It lights nothing else.
 - **From further off** each is drawn with fewer corners (`thinned()`, `CROWD` in `figures.js`), a third of them at twelve metres, and past eight is posed on every second frame, past twelve on every third. Past fifteen a still likeness
   stands for whoever neither walks nor carries a light (`far`, `sight.js`), all of them in the one draw call of the district's cast. One who walks is gone past fifty-five, at 24 pixels, and a pigeon on the ground past twenty (`gone`).
   Keepers keep `levelsOf()`, which is finer, and move until sixty. The piazza's frame
@@ -1077,11 +1137,13 @@ a lay's matrices are whole numbers, and bytes of one kind lie together through t
 - `node scripts/check-village.mjs`: both registers, 99 checks each: what a page load asks for, the walk out by keys and back,
   what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving;
   how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
+- `node scripts/check-sound.mjs`: the town's sound, both registers: nothing of it before a visitor asks, not while the town is made ahead either; then the button, the files, how it grows, moves and dulls, a hidden tab, a switch, leaving. It reads the smith's arm and the dragon's breath: run it when `figures.js` or `dragon.js` changes. How it sounds is for a person.
 - `node scripts/check-interior.mjs`: the insides, both registers: nothing fetched before a visitor is near, in and out by keys, the floor flooded from the door, every thing worked, its post opened, and the phone. `node scripts/measure-interior.mjs --id smithy`: what the walk in holds up, on a first visit. `node scripts/shoot-interior.mjs <dir>` photographs them.
 - `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's, `--forecourt` for every place of the forecourt from arm's reach) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
 - `node scripts/shoot-figures.mjs <dir>`: every person and creature of the town from the same written spots: its face from a metre at its own eye height, from half round, its hands, the whole of it, and from where it is
   first seen. For a before and an after side by side; `--only`, `--shots`, `--mode` and `--models <dir>` narrow it.
+- `node scripts/time-village.mjs --base <folder>`: a frame's milliseconds against another commit's, at seven stands (The limit in milliseconds, above);
 - `node scripts/measure-walk.mjs <url>`: what the walk costs, on a dev server, a build or the live page: the start and what holds the page's
   thread in it (`--cold`: as on a first visit), frames and processor time at rest at four stands and over a fixed walk; `--other <url>` measures a second build in turn with the first.
 - `node scripts/compare-walk.mjs <before> <after> <dir>`: ten stands of two dev servers laid over each other by pixels, with the clock held.

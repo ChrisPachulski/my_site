@@ -320,13 +320,13 @@ def harvest():
 def tilled(w=4.4, d=1.9):
     """A bed's earth in three ridges with trodden furrows between, clods on it."""
     r = tkit.rng('tilled')
-    na, nb = 10, 8
+    na, nb = 12, 10
     bump = [[r.random() - 0.5 for _ in range(nb + 1)] for _ in range(na + 1)]
 
     def top(i, j):
         x, z = -w / 2 + w * i / na, -d / 2 + d * j / nb
         edge = min(1.0, 7 * min(x + w / 2, w / 2 - x, z + d / 2, d / 2 - z))
-        return x, 0.155 + edge * (0.045 + 0.042 * math.cos(TAU * z / 0.57)) + 0.028 * bump[i][j] * edge, z
+        return x, 0.155 + edge * (0.045 + 0.050 * math.cos(TAU * z / 0.57 + 0.35 * math.sin(3 * x))) + 0.040 * bump[i][j] * edge, z
     return square.soft(square.facing(tkit.Geo(*kit.skin([[top(i, j) for j in range(nb + 1)] for i in range(na + 1)])), 'y'))
 
 
@@ -358,24 +358,25 @@ def wattle(m, w, d):
 
 
 def skirt():
-    """The leaves of a cabbage: six broad ones that lie out over the soil and curl back at a frilled rim, three more wrapped half way up its heart. A metre across."""
+    """The leaves of a cabbage: six broad ones, each a round dish that lies out over the soil with a frilled rim, four more cupped about its heart, over each other. A metre across."""
     out = []
-    for k in range(9):
+    for k in range(10):
         low, P = k < 6, []
-        for w in ((-1.0, -0.5, 0.0, 0.5, 1.0) if low else (-1.0, 0.0, 1.0)):
+        for w in (-1.0, -0.5, 0.0, 0.5, 1.0) if low else (-1.0, 0.0, 1.0):
             row = []
-            for v in ((0.0, 0.42, 0.80, 1.0) if low else (0.0, 0.55, 1.0)):
-                if low:                                                # out and up from the stalk, over, and its rim turned back
-                    half = 0.27 * math.sin(math.pi * (0.13 + 0.62 * v))
-                    q = 0.10 + 0.40 * math.sin(math.pi * 0.62 * v) + 0.02 * math.cos(9 * w + k)
-                    up = 0.03 + 0.25 * v ** 1.3 - (0.10 if v == 1.0 else 0.0) + 0.07 * w * w * v + 0.030 * v * math.sin(6 * w + 2.4 * k)
+            for v in (0.22, 0.72, 1.0) if low else (0.0, 0.50, 1.0):      # a low one begins under the heart, where nobody sees its foot
+                if low:                                                # broadest past its middle, dished along its rib and turned up all round
+                    half = 0.33 * math.sin(math.pi * (0.10 + 0.72 * v ** 0.9)) ** 0.8
+                    q = 0.07 + 0.43 * v * (1 - 0.16 * w * w)
+                    up = 0.03 + 0.17 * v + 0.10 * w * w * (0.4 + 0.6 * v) - 0.07 * (v > 0.9) + (0.022 * math.sin(9 * w + 2.4 * k) if abs(w) > 0.9 or v > 0.9 else 0.0)
                 else:
-                    half = 0.23 * math.sin(math.pi * (0.22 + 0.55 * v))
-                    q = 0.12 + 0.13 * math.sin(math.pi * 0.80 * v) - 0.05 * w * w
-                    up = 0.08 + 0.33 * v + 0.02 * math.sin(5 * w + k)
+                    a, R = 0.86 * w * math.sin(math.pi * (0.24 + 0.50 * v)), 0.285 * (1 - 0.30 * v ** 3) + 0.012 * (k % 2)      # laid round the heart, and in over it at its tip
+                    half, q, up = R * math.sin(a), R * math.cos(a), 0.05 + 0.33 * v - 0.05 * w * w
+                    row.append((half, up, q))
+                    continue
                 row.append((w * half, up, q))
             P.append(row)
-        g = tkit.Geo(*kit.skin(P)).xf(rot('y', 60 * k + 11 * math.sin(5 * k) if low else 120 * k + 25))
+        g = tkit.Geo(*kit.skin(P)).xf(rot('y', 60 * k + 11 * math.sin(5 * k) if low else 90 * k + 25))
         if low:
             g = square.facing(g, 'y')
         else:                                                          # seen from outside: turned away from the heart
@@ -389,14 +390,15 @@ def skirt():
 def heart():
     """Its heart: leaves folded over each other, 0.17 m through, a ridge where each ends."""
     fold = lambda k, a, q, y: (q * (1 + 0.07 * math.sin(3 * a + 14 * y)), y + 0.010 * math.sin(3 * a + 2) * (y > 0.08))
-    return square.soft(square.whirl([(0.040, 0.0), (0.086, 0.045), (0.080, 0.100), (0.040, 0.140), (0, 0.150)], 9, fold))
+    return square.soft(square.whirl([(0.106, 0.025), (0.122, 0.090), (0.098, 0.140), (0.050, 0.168), (0, 0.174)], 10, fold))
 
 
 def big_leaf():
     """A marrow's leaf on its stalk, 0.3 m high: five lobes, dished, held level."""
     lobes = lambda k, a, q, y: (q * (1 + 0.20 * math.cos(5 * a)), y + 0.020 * math.cos(5 * a + 2) * (q / 0.15))
     blade = square.whirl([(0, 0.250), (0.080, 0.285), (0.160, 0.262)], 10, lobes)
-    under = tkit.Geo(blade.V - np.array([0, 0.006, 0]), *tkit._flip(blade.L, blade.C))
+    flat = square.whirl([(0, 0.250), (0.160, 0.256)], 10, lobes)           # what little shows from below, in one fan
+    under = tkit.Geo(flat.V, *tkit._flip(flat.L, flat.C))
     return square.skins([square.soft(blade), square.soft(under), square.soft(geo(tube([(0, 0, 0.05), (0, 0.252, 0.0)], [0.009, 0.006], 3, caps=False)))])
 
 
@@ -422,17 +424,18 @@ def kitchen_bed(w=4.4, d=1.9, crop=0):
     b = kit.Lay(m, ('kitchen', crop))
     r = b.r
     lay(m, SOIL, once('w-tilled', tilled, w, d), np.eye(4))
+    lay(m, SOIL, once('w-clod', square.coal), [place(near(r, -w / 2 + 0.2, w / 2 - 0.2), 0.205, near(r, -d / 2 + 0.2, d / 2 - 0.2), 360 * r.random(), 0.014 + 0.032 * r.random() ** 2) for _ in range(10)])
     wattle(m, w, d)
     spots = [(-w / 2 + 0.38 + (w - 0.76) * (i + 0.5 * (j % 2) * 0.6) / 6.3 + near(r, -0.03, 0.03), 0.57 * (j - 1) + near(r, -0.03, 0.03)) for i in range(7) for j in range(3)]
     if crop == 0:
         gone, hearts = {7, 17}, []                                      # two already cut
-        lay(m, 'stone-leaf-box', once('w-skirt', skirt), [place(x, 0.225, z, 360 * r.random(), near(r, 0.46, 0.62)) for k, (x, z) in enumerate(spots) if k not in gone])
+        lay(m, 'stone-leaf-cabbage', once('w-skirt', skirt), [place(x, 0.225, z, 360 * r.random(), near(r, 0.46, 0.62)) for k, (x, z) in enumerate(spots) if k not in gone])
         for k, (x, z) in enumerate(spots):
             if k not in gone:
                 hearts.append(place(x, 0.250, z, 360 * r.random(), near(r, 1.0, 1.3)))
             else:
                 m.add('stone-petal-white', geo(lathe([(0.022, 0), (0.020, 0.05), (0, 0.045)], 6)).xf(shift(x, 0.21, z)))
-        lay(m, 'stone-fruit-green', once('w-heart', heart), hearts)
+        lay(m, 'stone-leaf-heart', once('w-heart', heart), hearts)
         H = place(1.18, 0.20, 0.27, 40) @ rot('z', 11) @ rot('x', -9)  # a hoe left standing in the furrow
         poles(m, WORN, [kit.through(H, [(0, 0.02, 0), (0, 1.42, 0)])], 0.0165)
         b.build(IRON, [bar((0, -0.09, 0.033), (0, 0.04, 0.033), 0.150, 0.008, about=(0, 0, 1)), bar((0, 0.02, 0.028), (0, 0.10, 0.004), 0.040, 0.030)], 'shell', H)
@@ -493,7 +496,7 @@ def can(m, b, M):
 def caps(m, b, spots, crop):
     """What comes up after hours: caps of three sizes in twos and threes between the rows, each with its ring of moss."""
     r = tkit.rng(('caps', crop))
-    tints = (('lit-cyan', 'lit-cyan', 'lit-magenta', 'lit-violet'), ('lit-violet', 'lit-cyan', 'lit-violet', 'lit-magenta'), ('lit-magenta', 'lit-violet', 'lit-cyan', 'lit-cyan'))[crop]
+    tints = (('lit-cap-cyan', 'lit-cap-cyan', 'lit-cap-magenta', 'lit-cap-violet'), ('lit-cap-violet', 'lit-cap-cyan', 'lit-cap-violet', 'lit-cap-magenta'), ('lit-cap-magenta', 'lit-cap-violet', 'lit-cap-cyan', 'lit-cap-cyan'))[crop]
     for k, (x, z) in enumerate(spots[crop::3]):
         big = near(r, 1.3, 2.1) if k % 3 else near(r, 2.2, 2.9)
         cx, cz = x + 0.23, (z + 0.285 if z < 0.4 else z - 0.285) + near(r, -0.05, 0.05)
