@@ -56,6 +56,7 @@ const SLICE_MS = 7;                                                   // how lon
 const REST_MS = 34;                                                   // frames while the visitor stands: at most 30 a second, the room's breath included
 const ASK_REACH = 7;
 const CALL_REACH = 30;
+const HAND = 2.7;                                                      // metres from an eye to a beast that a hand on it can reach
 const SHADOW = 2048;                                                  // a side of each district's shadow map
 const FORECOURT = { id: 'town', bounds: { x: [-42, 42], z: [14, 97] }, high: 17, lamps: { x: [-32, 32], z: [14, 84] },      // what its map covers, and its grid of lamps
   // Whose lamps reach it, of its neighbours': the square, the beds beside the porch, and the back walls of the library and the shrine, each lit by the post that stands
@@ -73,8 +74,8 @@ const OPEN = {
 // aurora's three bands; and how strongly.
 const AIRS = { day: [['#f3ead9', 1], ['#5f9bd6', 1], ['#ffffff', 1]], night: [['#b45cff', 0.7], ['#ff4fc0', 0.6], ['#2fe3e6', 0.7]] };
 const SHINE = { day: 0.9, night: 2.4 };
-const HALO = { lantern: 1.5, porch: 1.6, ember: 1.7, fountain: 2.6, seal: 5 };    // metres across: the glow in the air round a light, by night
-const AIR = { lantern: 0.26, porch: 0.24, ember: 0.18, fountain: 0.3, seal: 0.3, hearth: 0.08 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
+const HALO = { lantern: 1.5, porch: 1.6, ember: 1.7, fountain: 2.6, seal: 5, far: 2 };    // metres across: the glow in the air round a light, by night
+const AIR = { lantern: 0.26, porch: 0.24, ember: 0.18, fountain: 0.3, seal: 0.3, hearth: 0.08, far: 0.95 };   // its strength; a hearth's lies over its own lit walls and burnt them yellow
 const SEAL = [0, 14.03, 31.1];     // the seal in the pediment, by hand from civic.py ('lit-seal', py0 + 1.65 and ez1 - 0.26, and a hand before it): move both. Its light hangs over the forecourt, and a glow there lay on the great dragon's foot
 // What a lamp in the models' lists is out here (paint.js LIGHT); the rest of the list was for the boards.
 const LAMP = { 'lit-lamp': 'lantern', 'lit-fire': 'ember', 'lit-ember': 'ember', 'lit-water': 'fountain', 'lit-seal': 'seal', 'lit-window': 'shop' };
@@ -150,19 +151,25 @@ export async function createVillage(engine, opts) {
       return Math.abs(from.x + way.x * s) < DOOR.half && from.y + way.y * s < DOOR.h && from.y + way.y * s > 0;
     });
   };
+  // What of a figure can be aimed at: an upright of its box's width where it stands. A long beast has more: touch, [how far before its middle, half its width] each.
+  const uprights = (f) => {
+    const { x, y, z } = f.mesh.position;
+    if (!Array.isArray(f.actor.touch) || !f.box.h) return [{ f, x, y, z, r: f.box.r }];
+    const yaw = f.mesh.rotation.y;
+    return f.actor.touch.map(([along, r]) => ({ f, x: x + Math.sin(yaw) * along, y, z: z + Math.cos(yaw) * along, r }));
+  };
   function aim(from, way) {
     const here = now();
     if (!here || !throughDoor(from, way)) return null;
     const flat = way.x * way.x + way.z * way.z;
     if (flat < 1e-6) return null;
     let best = null;
-    for (const f of here.figures) {
-      const { x, y, z } = f.mesh.position;
+    for (const { f, x, y, z, r } of here.figures.flatMap(uprights)) {
       const s = ((x - from.x) * way.x + (z - from.z) * way.z) / flat;
       if (s <= 0 || (best && s > best.distance)) continue;
       const call = f.actor.verb === 'call';
       if (s > (call ? CALL_REACH : ASK_REACH)) continue;
-      const wide = call ? Math.max(0.42, s * 0.035) : f.box.r + 0.12;
+      const wide = call ? Math.max(0.42, s * 0.035) : r + 0.12;
       const at = from.y + way.y * s;
       if (Math.hypot(from.x + way.x * s - x, from.z + way.z * s - z) > wide || at < y - 0.1 || at > y + f.box.h + (call ? wide * 0.6 : 0.12)) continue;
       if (screened(from, way, s) || here.indoors.walled(from, { x, y: at, z })) continue;
@@ -204,6 +211,7 @@ export async function createVillage(engine, opts) {
     verb(aimed) {
       if (aimed && thing(aimed.id)) return indoors()?.verb(aimed.id) ?? 'read';
       const a = aimed && actor(aimed.id);
+      if (a?.touch) return aimed.distance < HAND ? 'stroke' : '';
       if (!a || !KEEPER_VERB[a.verb]) return '';
       if (a.verb === 'call') return pet.at.mode === 'follow' || pet.at.mode === 'lead' ? 'stay' : 'call';
       return postOf(a.id) ? 'ask' : '';
@@ -212,6 +220,13 @@ export async function createVillage(engine, opts) {
       const a = actor(id);
       if (a?.verb === 'call') {
         pet.press();
+        engine.wake();
+        return null;
+      }
+      if (a?.touch) {                                                  // a hand on a beast
+        const f = now()?.figures.find((q) => q.id === id);
+        const v = visitor?.();
+        if (f?.touch && v && uprights(f).some(({ x, z }) => Math.hypot(v.x - x, v.z - z) < HAND + 0.3)) f.touch();
         engine.wake();
         return null;
       }
@@ -284,7 +299,7 @@ export async function createVillage(engine, opts) {
         landed: here?.landed() ?? [],
         waiting: here?.waiting() ?? {},                             // what stands for each district that is not in yet
         visible: here?.shown() ?? null,
-        figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, tris: Math.min(f.mesh.geometry.index.count, f.mesh.geometry.drawRange.count) / 3 })) ?? [],
+        figures: here?.figures.map((f) => ({ id: f.id, keeper: f.actor.keeper, kind: f.actor[engine.inspect().mode].kind, x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, h: f.box.h, gave: f.gave?.() ?? 0, tris: Math.min(f.mesh.geometry.index.count, f.mesh.geometry.drawRange.count) / 3 })) ?? [],
         still: here?.still ?? null,
         interiors: here?.indoors.probe() ?? {},
         sound: sound.probe(),
@@ -385,7 +400,7 @@ async function build(ctx, world) {
     const stood = new THREE.Group();
     stood.name = 'village-' + d.id;
     const smooth = ctx.renderer.getContextAttributes().antialias;
-    const materials = Object.fromEntries(['wall', 'floor', 'stone', 'cards', 'soft'].map((sort) => [sort, villageMaterial(ctx, mode, mine, { sort, smooth })]));
+    const materials = Object.fromEntries(['wall', 'floor', 'land', 'stone', 'cards', 'soft'].map((sort) => [sort, villageMaterial(ctx, mode, mine, { sort, smooth })]));
     return { id: d.id, d, own, uniforms: mine, materials, stood, lit: [], figures: [], people: [], depth: null };
   }
   const home = district(FORECOURT, lights);
@@ -521,7 +536,7 @@ async function build(ctx, world) {
   // ---- the air round the lights, the blind, the sign ----
 
   const distance = await painted;
-  group.add(...distance.map((d) => d.mesh), ...(day ? [] : [halos(ctx, glows), beam(ctx)]));
+  group.add(...distance.map((d) => d.mesh), ...(day ? [] : [halos(ctx, [...glows, ...afar(ctx, scenes['town-night'])]), beam(ctx)]));
   const blinds = blind(ctx);
   group.add(...blinds);
   const board = postSign(ctx);
@@ -764,14 +779,14 @@ async function build(ctx, world) {
     const seen = walking && (out || doorInFrame(camera));
     group.visible = seen;
     village.seen = seen;
-    // Nearest first, the leaves after everything solid, the ground under them last: what is hidden is then never shaded.
+    // Nearest first, the leaves after everything solid, and the country beyond the walls last, though its box is round the visitor: what is hidden is then never shaded.
     const meshes = stages.flatMap((s) => s.stood.children);
     if (seen) {
       if (!out) cone(eye);
       if (shows) sight(meshes, eye, out ? through : planes, camera, renderer.getSize(size).y, !!inside);
       for (const f of figures) if (f.box.h) f.show(eye, out ? sight.behind(f.around(), eye) || (!!through && !through.every((p) => p.dot(rel.subVectors(f.mesh.position, eye)) > -2.4)) : !inCone(rel.subVectors(f.mesh.position, eye), 2.4));
       const drawn = meshes.filter((m) => m.visible && !m.userData.soft);
-      for (const m of drawn) m.userData.near += m.userData.sort === 'cards' ? 1e3 : 0;
+      for (const m of drawn) m.userData.near += { cards: 1e3, land: 2e3 }[m.userData.sort] ?? 0;
       drawn.sort((p, q) => p.userData.near - q.userData.near).forEach((m, i) => { m.renderOrder = -11 + (i / drawn.length) * 0.4; });
     }
     // Inside a building, with none of its openings in the view, nothing of the town is drawn.
@@ -1158,6 +1173,12 @@ async function shade({ THREE, renderer }, s, all, pace) {
   s.uniforms.vlShadowM.value.copy(bias.multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse));
 }
 
+// The lights out in the country (detail.py hillside(), 'lit-far') are nothing else: they light no ground, and are in the same draw.
+const afar = ({ THREE }, scene) => (scene.userData.lamps ?? []).filter(([, key]) => key === 'lit-far').map(([at, , wide], i) => {
+  const seen = new THREE.Vector3(...at);
+  return { kind: 'far', name: 'far-' + i, color: ['#ffae55', '#ff933c', '#ffc27a'][i % 3], pos: seen, seen, wide: wide / 10 };
+});
+
 // The glow in the air round each light: one mesh of quads turned to the eye. Not in the transparent
 // list, whose things are drawn after the blind is taken out: these would then show in a slit window.
 function halos({ THREE, rig }, lights) {
@@ -1170,7 +1191,7 @@ function halos({ THREE, rig }, lights) {
     const c = rig.color(l.color, l.seen.equals(l.pos) ? AIR[l.kind] : AIR.hearth);
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y], k) => {
       at.set(l.kind === 'seal' ? SEAL : l.seen.toArray(), (i * 4 + k) * 3);
-      uv.set([x, y, (l.kind === 'ember' ? -HALO.ember : HALO[l.kind]) / 2], (i * 4 + k) * 3);      // under nought: a fire's lies behind it, or its bowl, its logs and its own white foot are all one orange
+      uv.set([x, y, (l.kind === 'ember' ? -HALO.ember : l.wide ?? HALO[l.kind]) / 2], (i * 4 + k) * 3);      // under nought: a fire's lies behind it, or its bowl, its logs and its own white foot are all one orange
       color.set([c.r, c.g, c.b], (i * 4 + k) * 3);
     });
     index.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);

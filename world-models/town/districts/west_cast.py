@@ -201,9 +201,9 @@ def ewe(name, graze):
     trunk = blend(0.10, ell((0, 0.585, 0.17), (0.205, 0.215, 0.250)), ell((0, 0.600, -0.06), (0.225, 0.220, 0.290)), ell((0, 0.605, -0.28), (0.200, 0.205, 0.200)), path([(0, 0.68, 0.24), (0, 0.76, 0.36)], [0.140, 0.115]))
     curls = lambda P: lumps(P) + 0.016 * np.abs(noise(P, 0.052, 9))
     curly = lambda P: np.clip(grown(P) - 1.1 * np.clip(0.30 - np.abs(noise(P, 0.052, 9)), 0, 1), 0, 2)
-    add('body', trunk.shifted(curls), 0.0110, 7600, WOOL, 'fur', curly, eps=0.007)
+    add('body', trunk.shifted(curls), 0.0110, 7600, WOOL, 'wool', curly, eps=0.007)
     collar = path([(0, 0.70, 0.28), (0, 0.80, 0.41), (0, 0.85, 0.455)], [0.138, 0.118, 0.090])
-    add('spine', collar.shifted(curls), 0.0105, 1900, WOOL, 'fur', curly, eps=0.007)
+    add('spine', collar.shifted(curls), 0.0105, 1900, WOOL, 'wool', curly, eps=0.007)
     # the head: a long dry face, a wool cap between ears that stand out level
     h = np.array([0, 0.90, 0.50])
     H = np.eye(4)
@@ -224,10 +224,10 @@ def ewe(name, graze):
     for g in heads.rims(e, er, 44, 0.0096, 0.0158, FACE, face, 'coat', heavy=1.3) + heads.lips(bare, line, FACE, face, 'coat', philtrum=(0, -0.070, 0.204)):
         r.add('head', 'stone-fur-black', g.xf(H))
     cap = ell((0, 0.066, -0.016), (0.056, 0.040, 0.062))
-    add('head', cap.through(H).shifted(lambda P: 0.5 * lumps(P * 1.6)), 0.0090, 260, WOOL, 'fur', grown)
+    add('head', cap.through(H).shifted(lambda P: 0.5 * lumps(P * 1.6)), 0.0090, 260, WOOL, 'wool', grown)
     for sg in (-1, 1):
         r.add('head', *[(m, g.xf(H)) for m, g in [eye((sg * e[0], e[1], e[2]), er, 'amber', (sg * 22, -3), 0.95, 0.36, 1.9)]][0])
-    add('tail', path([(0, 0.70, -0.44), (0, 0.56, -0.50), (0, 0.44, -0.49)], [0.052, 0.050, 0.036]).shifted(lumps), 0.0110, 330, WOOL, 'fur', lambda P: np.clip(1.5 + 0.3 * noise(P, 0.04, 2), 0, 2))
+    add('tail', path([(0, 0.70, -0.44), (0, 0.56, -0.50), (0, 0.44, -0.49)], [0.052, 0.050, 0.036]).shifted(lumps), 0.0110, 330, WOOL, 'wool', lambda P: np.clip(1.5 + 0.3 * noise(P, 0.04, 2), 0, 2))
     for sg in (-1, 1):
         for z, back in ((0.20, 0.0), (-0.28, 0.05)):
             x = sg * 0.105
@@ -472,6 +472,7 @@ def cast(layer, at, only=None):
             r, pose, down = pup(name, coat, size, rest)
             x, z, yaw = at[name]
             out[name] = (r, place(x, 0, z, yaw), pose, down, {})
+    F.bared(out, only)
     for name, (rig, *_) in out.items():
         print('FIGURE %s: %d triangles' % (name, rig.tris()), flush=True)
     return out

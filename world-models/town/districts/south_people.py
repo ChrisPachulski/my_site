@@ -18,6 +18,7 @@ import tkit
 import forecourt as F_
 from forecourt import both_ends, rests, seated, somebody
 from heads import ease, ear_leaf, eye, lids
+from districts import south_beasts as beasts
 from people import CLOTH, GOLD, GRIP, PINCH, WOOD, Person, held
 from polish import cloth as wear
 from sculpt import F32, Skin, along, blend, both, carve, curve, ell, mould, noise, path, shell, slab, within
@@ -182,8 +183,8 @@ def kin_tail(p):
         ends = np.array(pts)
         way = heads.one(np.gradient(ends, axis=0))
         near_ = lambda P: np.argmin(((np.asarray(P)[:, None] - ends[None]) ** 2).sum(axis=2), axis=1)      # noqa: E731
-        size_ = lambda P: size * np.interp(near_(P), range(len(r)), np.asarray(r) / max(r)) + 0.006      # noqa: E731
-        p.rest(bone, 'stone-scale-teal', heads.pelt(g, f, int(n * (0.4 + 0.6 * P_.RICH)), size_, lambda P: way[near_(P)], back, KIN, 'scale', 4, 0.10, 0.0, 0.86, 0.05))
+        size_ = lambda P: 1.16 * size * np.interp(near_(P), range(len(r)), np.asarray(r) / max(r)) + 0.006      # noqa: E731
+        p.rest(bone, 'stone-scale-teal', heads.pelt(g, f, int(n * (0.4 + 0.6 * P_.RICH) * 0.72), size_, lambda P: way[near_(P)], back, KIN, 'scale', 4, 0.10, 0.0, 0.86, 0.05))
     pts = [line[i] for i in range(2, len(line) - 2, 3)]
     p.rest('tail2', 'stone-membrane', quills([q + [0, 0.02, -0.02] for q in pts], [(0, 0.35, -1)] * len(pts), 0.085, 0.020, [('#3a1048', '#220a30'), ('#d878a8', '#b05a90')], 'tail'))
 
@@ -311,14 +312,14 @@ def hedgehog():
 def spiny_back(p):
     """Its spines come through behind, over its clothes."""
     roots, ways = [], []
-    for j in range(11):
-        y = 1.45 - 0.048 * j
-        for k in range(7):
-            a = (k - 3 + 0.5 * (j % 2)) / 3.5 * 1.25
-            roots.append(np.array([0.150 * p.b * math.sin(a), y, -0.128 * p.b * math.cos(a) - 0.010 - 0.020 * math.sin(math.pi * j / 10)]))
+    for j in range(9):
+        y = 1.45 - 0.060 * j
+        for k in range(6):
+            a = (k - 2.5 + 0.5 * (j % 2)) / 3.0 * 1.25
+            roots.append(np.array([0.150 * p.b * math.sin(a), y, -0.128 * p.b * math.cos(a) - 0.010 - 0.020 * math.sin(math.pi * j / 8)]))
             ways.append((0.9 * math.sin(a), -0.95, -math.cos(a)))
     W = P_.turns(p.rig, p.pose)['chest'] @ np.diag([p.s, p.s, p.s, 1.0])
-    p.hang('chest', 'stone-fur-brown', quills(roots, ways, 0.078, 0.0135, SPINE, 'back').xf(W))
+    p.hang('chest', 'stone-fur-brown', quills(roots, ways, 0.088, 0.0165, SPINE, 'back').xf(W))
 
 
 FROG = [('#1f3a1c', '#0c1c18'), ('#5c8c38', '#245038'), ('#9cbc58', '#4c7c54'), ('#efe6b4', '#9c9c80')]
@@ -393,7 +394,7 @@ def shield(at, yaw, tall, wide, ramp, boss, seed, moon=False):
         trim += [line([(sx * 0.07, tall * 0.5 + sy * 0.10), (sx * 0.16, tall * 0.5 + sy * 0.24), (sx * 0.11, tall * 0.5 + sy * 0.27), (sx * 0.20, tall * 0.5 + sy * 0.42)], 0.0095) for sx in (-1, 1) for sy in (-1, 1)] + [line([(0, tall * 0.5 + sy * 0.12), (0, tall * 0.5 + sy * 0.45)], 0.0085) for sy in (-1, 1)]
     M = place(*at, yaw)
     metal = blend(0.0, *trim, ell((0, tall * 0.5, z(0)), (0.075, 0.075, 0.062)))
-    return [('stone-cloth-red', face.xf(M)), ('stone-bronze', mould(metal, 0.0062, 1300, boss, 'metal', lambda P: np.clip(0.7 + 0.5 * noise(P, 0.04, seed), 0, 1)).xf(M))]
+    return [('stone-cloth-red', face.xf(M)), ('stone-bronze', mould(metal, 0.0062, 1000, boss, 'metal', lambda P: np.clip(0.7 + 0.5 * noise(P, 0.04, seed), 0, 1)).xf(M))]
 
 
 def bar(p, side, a, b, r, ramp=WOOD, finish='wood', material='stone-timber', tint=0.7, seg=8):
@@ -468,11 +469,11 @@ def bird(p, bone, at, yaw, dark=False, size=1.0):
     M = place(*at, yaw, size)
     grey = lambda P: 1.0 * ease(0.195, 0.225, P[:, 1]) + 0.75 * ease(0.09, 0.06, P[:, 1]) + 0.5 * ease(0.045, 0.06, np.abs(P[:, 0]))      # noqa: E731  a grey hood, grey wings, a shaded belly
     coat = lambda P: np.clip(1.75 + 0.3 * noise(P, 0.02, 2) - grey(P), 0, 2)      # noqa: E731
-    g = mould(f, 0.0055, 2300, ramp, 'fur', coat)
+    g = mould(f, 0.0055, 1850, ramp, 'fur', coat)
     p.hang(bone, 'stone-fur-white', g.xf(M))
     back = lambda P: np.tile([0.0, -0.22, -1.0], (len(P), 1))          # noqa: E731
-    p.hang(bone, 'stone-fur-white', heads.pelt(g, f, 40, lambda P: 0.024 * (P[:, 1] < 0.15) + 0.001, back, coat, ramp, 'fur', 5, 0.10, 0.0, 0.62, 0.05).xf(M))
-    P, N = heads.seat(f, [(sg * (0.030 + 0.020 * math.sin(a)), 0.160 + 0.022 * k, 0.082 + 0.004 * k + 0.022 * math.cos(a)) for k in range(3) for a in np.linspace(-0.6, 2.2, 5) for sg in (-1, 1)], 0.0012)
+    p.hang(bone, 'stone-fur-white', heads.pelt(g, f, 26, lambda P: 0.027 * (P[:, 1] < 0.15) + 0.001, back, coat, ramp, 'fur', 5, 0.10, 0.0, 0.62, 0.05).xf(M))
+    P, N = heads.seat(f, [(sg * (0.030 + 0.020 * math.sin(a)), 0.160 + 0.022 * k, 0.082 + 0.004 * k + 0.022 * math.cos(a)) for k in range(3) for a in np.linspace(-0.6, 2.2, 4) for sg in (-1, 1)], 0.0012)
     p.hang(bone, 'stone-fur-green', heads.blades(P, np.tile([0, -1.0, -0.5], (len(P), 1)), N, 0.024, 0.0155, 0.0034, 1.0 + 0.9 * np.sin(np.arange(len(P)) * 1.3), [('#26403c', '#14282a'), ('#4a8070', '#2c6458'), ('#8a6aa0', '#6a4888')], 'hair').xf(M))      # the sheen on its neck
     for sg in (-1, 1):                                               # the wing: coverts in three rows, two dark bars, the long feathers shut over the tail
         rows = [(np.array([sg * 0.066, 0.150 - 0.013 * j - 0.010 * i, 0.034 - 0.034 * i]), 0.044, 0.019, (1.5, 0.25, 1.35, 0.15)[i] - 0.10 * (j % 2)) for i in range(4) for j in range(5 - (i > 1))]
@@ -496,24 +497,24 @@ def at_ease(p, out=11):
     p.pose.update({'foot.L': (0, out, 0), 'foot.R': (0, -out, 0), 'thigh.L': (-2, 0, 3), 'thigh.R': (2, 0, -3)})
 
 
-def watch(p):
-    """Spear upright in the right hand, the left on the shield's rim."""
-    at_ease(p, 14)
+def watch(p, off=0.0):
+    """His weight on one leg and on the spear, the other foot out; the left hand on the shield's rim. He looks up the street, and now and then toward the gate. off: how much farther before him the shield stands."""
     s = p.s
-    rests(p, 'R', (-0.40 * s, 1.17 * s, 0.215 * s), (-GRIP[0], GRIP[1], GRIP[2]), [((0, 0, 1), (0, 1, 0), 1.2), ((0, -1, 0), (0.15, -0.05, 1), 0.4)], elbow=(-0.36 * s, 1.08 * s, -0.10 * s))
-    rests(p, 'L', (0.42 * s, 1.075 * s, 0.215 * s), (-0.018, -0.088, 0.0), [((-1, 0, 0), (-0.15, -1, 0.1), 0.9), ((0, -1, 0), (0.1, -0.25, 1), 0.7)], elbow=(0.40 * s, 1.14 * s, -0.10 * s))
+    p.pose.update({'pelvis': (0, 0, -4), 'spine': (4, 0, 7), 'chest': (3, 0, 3), 'thigh.R': (2, 0, 2), 'foot.R': (-2, -12, 2), 'thigh.L': (-15, 0, 12), 'shin.L': (15, 0, -4), 'foot.L': (0, 20, -4), 'head': (3, -30, -5)})
+    p.act['head'] = (-2, 34, -3)
+    rests(p, 'R', (-0.375 * s, 1.27 * s, 0.215 * s), (-GRIP[0], GRIP[1], GRIP[2]), [((0, 0, 1), (0, 1, 0), 1.2), ((0, -1, 0), (0.15, -0.05, 1), 0.4)], elbow=(-0.37 * s, 1.14 * s, -0.08 * s))
+    rests(p, 'L', (0.42 * s, 1.062 * s, 0.17 * s + 0.120 + off), (-0.022, -0.088, 0.0), [((-1, 0, 0), (-0.15, -1, 0.1), 0.9), ((0, -1, 0), (0.1, -0.35, 1), 0.7)], elbow=(0.42 * s, 1.16 * s, -0.06 * s))
 
 
 def guard_day():
     p = Person('guard-d', h=1.80, bulk=1.08)
     watch(p)
-    p.pose['head'] = (0, 0, 0)
     P_.person(p, ('human', dict(skin='b', hair='black', cut='none', beard='stubble', years=34, nose=1.15, jaw=1.08, brow=1.1, smile=0.2)), {'L': 'relax', 'R': 'grip'}, 'tunic', 'red', girth=1.12, sash='leather', hem=0.56)
     mantle(p, 'red')
     cuirass(p, P_.body(p))
     helmet(p)
     s = p.s
-    spear(p, -0.40 * s, 0.215 * s, 2.25)
+    spear(p, -0.375 * s, 0.215 * s, 2.25)
     for m, g in shield((0.42 * s, 0.0, 0.17 * s), 6, 1.035 * s, 0.62, [CLOTH['red'][0], CLOTH['red'][1], ('#c04a34', '#a04050')], GOLD, 3):
         p.hang('pelvis', m, g)
     return p
@@ -521,24 +522,35 @@ def guard_day():
 
 def guard_night():
     p = Person('guard-n', h=1.84, bulk=1.14)
-    watch(p)
+    watch(p, 0.060)
     trunk = folk(p, KIN_SKIN, kin(), {'L': 'relax', 'R': 'grip'}, 'tunic', 'violet', girth=1.18, cape='violet', head_size=1.16, hem=0.56)
     cuirass(p, trunk, [('#2a2420', '#241c30'), ('#8a6a3a', '#7a5a78'), ('#e8c880', '#d0b0c8')])
     kin_tail(p)
     s = p.s
-    spear(p, -0.40 * s, 0.215 * s, 2.35, axe=True)
-    for m, g in shield((0.42 * s, 0.0, 0.17 * s), 6, 1.035 * s, 0.62, [CLOTH['violet'][0], CLOTH['violet'][1], ('#8a5ac8', '#9a68e0')], GOLD, 3, moon=True):
+    spear(p, -0.375 * s, 0.215 * s, 2.35, axe=True)
+    for m, g in shield((0.42 * s, 0.0, 0.17 * s + 0.060), 6, 1.035 * s, 0.62, [CLOTH['violet'][0], CLOTH['violet'][1], ('#8a5ac8', '#9a68e0')], GOLD, 3, moon=True):
         p.hang('pelvis', m, g)
     return p
 
 
+COIN = {'toll-d': (-0.100, -0.106, 0.029), 'toll-n': (-0.083, -0.100, 0.023)}      # between the tips of thumb and finger, in a left hand that pinches
+
+
 def sums(p):
-    """At the toll's table: the left hand holds the ledger open, the right writes in it."""
+    """At the toll's table: the pen waits over the page while the left hand takes a coin from the dish and sets it on a pile."""
     seated(p, ((9, 6), (-9, -6)), (14, 0, 0))
-    p.pose.update({'chest': (9, 0, 0), 'head': (8, -3, 0)})
+    p.pose.update({'chest': (9, 0, 0), 'head': (8, 14, 0)})
+    p.act['head'] = (9, 4, 0)
     aim = [((0, -1, 0), (0.22, -0.46, 0.86), 0.8)]
-    both_ends(p, 'R', (((-0.115, 0.862, 0.565), (-PINCH[0], PINCH[1], PINCH[2]), aim), {}), (((-0.045, 0.862, 0.575), (-PINCH[0], PINCH[1], PINCH[2]), aim), {}))
-    rests(p, 'L', (0.185, 0.846, 0.560), (-0.018, -0.095, 0.0), [((-1, 0, 0), (-0.1, -1, 0.0), 0.9), ((0, -1, 0), (-0.35, -0.1, 0.93), 0.7)], elbow=(0.36, 0.90, 0.22))
+    rests(p, 'R', (-0.095, 0.862, 0.570), (-PINCH[0], PINCH[1], PINCH[2]), aim)
+    aim = [((0, -1, 0), (0.05, -0.62, 0.78), 0.8), ((-1, 0, 0), (-0.75, -0.6, 0.0), 0.4)]
+    both_ends(p, 'L', (((0.385, 0.848, 0.625), COIN[p.rig.name], aim), {}), (((0.282, 0.846, 0.665), COIN[p.rig.name], aim), {}))
+
+
+def piles(p):
+    """What he has counted, and the coin that is next. The piles go with the hand that is still: whoever borrows this body has none of what its hands have."""
+    p.hang('hand.R', 'stone-gold', shell(tkit.merge([tkit.geo(lathe([(0.0152, 0.0), (0.0174, 0.0027), (0.0152, 0.0054)] + [(0, 0.0054)] * (k == n - 1), 8)).xf(tkit.shift(x + 0.0022 * math.sin(2.3 * k + n), 0.8055 + 0.0054 * k - p.lift, z + 0.0022 * math.cos(1.7 * k))) for n, x, z in ((4, 0.282, 0.665), (6, 0.272, 0.715)) for k in range(n)]), GOLD, 'metal', 1.6))
+    held(p, 'L', 'stone-gold', turn(lathe([(0, -0.0018), (0.0172, -0.0018), (0.0172, 0.0018), (0, 0.0018)], 10), 'x', 37), GOLD, 'metal', 1.8, at=COIN[p.rig.name])
 
 
 def pen(p):
@@ -549,36 +561,39 @@ def pen(p):
 def toll_day():
     p = Person('toll-d', bulk=1.12, lift=0.44 - 0.845)
     sums(p)
-    P_.person(p, ('human', dict(skin='a', hair='grey', cut='fringe', beard='full', years=60, iris='brown', nose=1.3, wide=1.08, look=(0, -8))), {'L': 'flat', 'R': 'pinch'}, 'lap', 'blue', girth=1.12, belly=1.0, sash='red', shoe='boot')
+    P_.person(p, ('human', dict(skin='a', hair='grey', cut='fringe', beard='full', years=60, iris='brown', nose=1.3, wide=1.08, look=(0, -8))), {'L': 'pinch', 'R': 'pinch'}, 'lap', 'blue', girth=1.12, belly=1.0, sash='red', shoe='boot')
     pen(p)
+    piles(p)
     return p
 
 
 def toll_night():
     p = Person('toll-n', h=1.62, bulk=1.12, lift=0.44 - 0.845 * 1.62 / 1.72)
     sums(p)
-    folk(p, OWL_SKIN, owl(), {'L': 'flat', 'R': 'pinch'}, 'lap', 'green', girth=1.08, belly=0.8, head_size=1.28, sash='red', sleeves=1.78, foot=('bird', OWL_SHANK))
+    folk(p, OWL_SKIN, owl(), {'L': 'pinch', 'R': 'pinch'}, 'lap', 'green', girth=1.08, belly=0.8, head_size=1.28, sash='red', sleeves=1.78, foot=('bird', OWL_SHANK))
     pen(p)
+    piles(p)
     return p
 
 
 def send(p, h):
     """The left fist up with a bird on it, the right with the letters."""
     at_ease(p, 10)
-    p.pose.update({'head': (-3, 14, 0), 'chest': (0, 4, 0)})
+    p.pose.update({'head': (4, 16, 0), 'chest': (0, 4, 0)})
+    p.act['head'] = (-14, 14, 0)
     aim = [((-1, 0, 0), (-0.2, -1.0, 0.0), 0.5), ((0, -1, 0), (-0.55, 0.10, 0.80), 0.7)]
-    both_ends(p, 'L', (((0.20 * h, 1.30 * h, 0.36 * h), (-0.02, -0.09, 0.0), aim), dict(elbow=(0.31 * h, 1.12 * h, 0.10 * h))), (((0.20 * h, 1.36 * h, 0.37 * h), (-0.02, -0.09, 0.0), aim), {}))
+    both_ends(p, 'L', (((0.24 * h, 1.25 * h, 0.36 * h), (-0.02, -0.09, 0.0), aim), dict(elbow=(0.33 * h, 1.10 * h, 0.10 * h))), (((0.37 * h, 1.46 * h, 0.38 * h), (-0.02, -0.09, 0.0), [((-1, 0, 0), (-0.2, -1.0, 0.3), 0.5), ((0, -1, 0), (-0.15, 0.40, 0.90), 0.8)]), dict(elbow=(0.33 * h, 1.27 * h, 0.16 * h))))
     rests(p, 'R', (-0.20 * h, 1.06 * h, 0.26 * h), (-GRIP[0], GRIP[1], GRIP[2]), [((0, 0, 1), (0.25, 1, 0.25), 0.8), ((0, -1, 0), (0.5, 0.05, 0.85), 0.5)], elbow=(-0.31 * h, 1.10 * h, -0.02))
 
 
 def perch(p):
-    return p.at('hand.L', -0.02, -0.088, 0.0) + np.array([0, 0.036, 0])
+    return p.at('hand.L', 0.019, -0.060, 0.0)                         # on the back of the hand, before the wrist
 
 
 def post_day():
     p = Person('post-d', h=1.66, bulk=0.95)
     send(p, p.s)
-    P_.person(p, ('human', dict(skin='e', hair='black', cut='curls', years=19, iris='brown', nose=0.95, smile=0.8)), {'L': 'cup', 'R': 'grip'}, 'tunic', 'ochre', girth=0.96, shoe='boot', sash='leather')
+    P_.person(p, ('human', dict(skin='e', hair='black', cut='curls', years=19, iris='brown', nose=0.95, smile=0.8, form='youth')), {'L': 'cup', 'R': 'grip'}, 'tunic', 'ochre', girth=0.96, shoe='boot', sash='leather')
     satchel(p)
     letters(p, 'R', GRIP)
     bird(p, 'hand.L', perch(p), -70, size=0.92)
@@ -647,7 +662,11 @@ def cradle(p, h):
 def mother_day():
     p = Person('mother-d', h=1.62, bulk=0.90)
     cradle(p, p.s)
-    P_.person(p, ('human', dict(skin='a', hair='brown', cut='none', years=27, iris='brown', nose=0.72, jaw=0.84, brow=0.62, wide=0.96, smile=0.75, look=(8, -14))), {'L': 'cup', 'R': 'flat'}, 'long', 'cream', girth=0.86, sash='violet', sleeves=0.92, shoe='boot')
+    P_.person(p, ('human', dict(skin='a', hair='brown', cut='none', years=27, iris='brown', nose=0.72, jaw=0.84, brow=0.62, wide=0.96, smile=0.75, look=(8, -14), form='woman')), {'L': 'cup', 'R': 'flat'}, 'long', 'cream', girth=0.86, sash='violet', sleeves=0.92, shoe='boot')
+    back = p.J['head'][2] - 0.022 * p.s                              # the back of her head and its hair are under the cloth, whoever they are lent to
+    for i, (bone, material, g) in enumerate(p.rig.parts):
+        if bone == 'head' and material in ('stone-skin', 'stone-hair'):
+            p.rig.parts[i] = (bone, material, F_.unseen(g, (g.V[g.L].reshape(-1, 3, 3)[:, :, 2] > back).any(axis=1)))
     mantle(p, 'violet')
     veil(p, 'cream', tris=2200)
     child(p, (0.055 * p.s, 1.185 * p.s, 0.232 * p.s), (1.0, 0.22, -0.06), 'ochre')
@@ -664,21 +683,22 @@ def mother_night():
 
 
 def proclaim(p, h):
-    """On the block, head up: the left hand has the roll, a finger of the right goes down its lines."""
+    """On the block: the left hand has the roll, a finger of the right is on its line; then the head goes back, the hand to the mouth, and he calls it."""
     at_ease(p, 13)
-    p.pose.update({'spine': (-4, 0, 0), 'chest': (-3, 0, 0), 'head': (-6, 0, 0), 'thigh.L': (-10, 0, 3), 'shin.L': (8, 0, 0)})
+    p.pose.update({'spine': (-4, 0, 0), 'chest': (-3, 0, 0), 'head': (13, 9, 0), 'thigh.L': (-10, 0, 3), 'shin.L': (8, 0, 0)})
     aim = [((0, -1, 0), (0.93, 0.18, -0.12), 0.9), ((1, 0, 0), (0.05, -0.45, -0.88), 0.5)]
     y = p.lift
-    both_ends(p, 'R', (((0.085 * h, 1.105 * h + y, 0.385 * h), (0.0, -0.085, 0.0), aim), dict(elbow=(-0.27 * h, 1.04 * h + y, 0.14 * h))), (((0.090 * h, 1.045 * h + y, 0.390 * h), (0.0, -0.085, 0.0), aim), {}))
-    rests(p, 'L', (0.235 * h, 1.13 * h + y, 0.33 * h), GRIP, [((0, 0, 1), (0.05, 1, 0.1), 0.9), ((0, -1, 0), (-0.45, 0.05, 0.9), 0.5)], elbow=(0.32 * h, 1.06 * h + y, 0.02))
+    both_ends(p, 'R', (((0.115 * h, 1.130 * h + y, 0.392 * h), (0.004, -0.170, 0.031), aim), dict(elbow=(-0.22 * h, 1.04 * h + y, 0.20 * h))), (((-0.090 * h, 1.560 * h + y, 0.150 * h), (0.0, -0.110, 0.0), [((0, -1, 0), (0.25, 0.75, 0.55), 0.8), ((1, 0, 0), (0.75, 0.0, -0.65), 0.7)]), dict(elbow=(-0.36 * h, 1.36 * h + y, 0.14 * h))))
+    p.act['head'] = (-15, 0, 0)
+    rests(p, 'L', (0.255 * h, 1.18 * h + y, 0.33 * h), GRIP, [((0, 0, 1), (-1, 0, 0.05), 1.0), ((0, -1, 0), (0.0, 0.25, 0.9), 0.5)], elbow=(0.32 * h, 1.06 * h + y, 0.02))
 
 
 def roll(p):
-    """An open roll in the left hand, its foot curling."""
+    """An open roll, its foot curling: the left fist has the end of its rod."""
     g = p.at('hand.L', *GRIP)
     rows = []
     for u in np.linspace(-0.5, 0.5, 7):
-        col = [g + np.array([0.20 * u + 0.05, 0.10, 0.005 + 0.010 * math.cos(3 * u)])] + [g + np.array([0.20 * u + 0.05, 0.10 - 0.36 * t, 0.012 + 0.030 * math.sin(3.0 * t) + 0.010 * math.cos(3 * u)]) for t in (0.25, 0.5, 0.75, 0.92)] + [g + np.array([0.20 * u + 0.05, -0.255, 0.045]), g + np.array([0.20 * u + 0.05, -0.235, 0.062])]
+        col = [g + np.array([0.20 * u - 0.145, 0.0, 0.005 + 0.010 * math.cos(3 * u)])] + [g + np.array([0.20 * u - 0.145, -0.36 * t, 0.012 + 0.030 * math.sin(3.0 * t) + 0.010 * math.cos(3 * u)]) for t in (0.25, 0.5, 0.75, 0.92)] + [g + np.array([0.20 * u - 0.145, -0.355, 0.045]), g + np.array([0.20 * u - 0.145, -0.335, 0.062])]
         rows.append(col)
     p.hang('hand.L', 'stone-cloth-cream', companions.sheet(rows, 0.003, CREAM, lambda u, v: 1.0))
     lines = []
@@ -686,11 +706,10 @@ def roll(p):
     for k in range(11):
         t = 0.12 + 0.066 * k
         z = 0.012 + 0.030 * math.sin(3.0 * t)
-        for sg in (1, -1):
-            w = 0.075 * (0.7 + 0.3 * r.random())
-            lines.append(tube([g + np.array([0.05 - w, 0.10 - 0.36 * t, z + 0.008 + sg * 0.0035]), g + np.array([0.05 + w * r.random(), 0.10 - 0.36 * t, z + 0.008 + sg * 0.0035])], 0.0024, 3))
+        w, e = 0.075 * (0.7 + 0.3 * r.random()), 0.075 * r.uniform(0.2, 1.0)
+        lines.append(tube([g + np.array([-0.145 - w, -0.36 * t, z + 0.0105]), g + np.array([-0.145 + e, -0.36 * t, z + 0.0105])], 0.0030, 3))
     p.hang('hand.L', 'stone-dark', shell(join(*lines), [('#2a1a14', '#20161e')], 'plain'))
-    p.hang('hand.L', 'stone-timber', shell(tube([g + np.array([-0.07, 0.105, 0.005]), g + np.array([0.17, 0.105, 0.005])], 0.0105, 8), WOOD, 'wood', 0.8))
+    p.hang('hand.L', 'stone-timber', shell(tube([g + np.array([-0.265, 0.0, 0.0]), g + np.array([0.075, 0.0, 0.0])], 0.0105, 8), WOOD, 'wood', 0.8))
 
 
 def crier_day():
@@ -826,24 +845,96 @@ MADE = {
 }
 
 
+CARTER = (-0.76, 115.14)                                            # by the beast's near shoulder, looking to the cart
+
+
+def mending(p, layer, stool, feet):
+    """On a tub turned over, the beast's foot on his thigh: one hand holds it, the other works at it, with a pick by day and a rag after hours."""
+    seated(p, feet, (14, 0, -2))
+    p.pose.update({'chest': (11, 0, -2), 'head': (24, 10, 0)})
+    x, y, z = beasts.HELD[layer]
+    foot = np.array([beasts.AT[0] - x - CARTER[0], y, beasts.AT[1] - z - CARTER[1]])
+    rests(p, 'L', foot + [0.050, -0.012, -0.010], (-0.030, -0.085, 0.0), [((-1, 0, 0), (-0.9, 0.35, -0.1), 0.9), ((0, -1, 0), (-0.35, -0.25, 0.9), 0.6)])
+    aim = [((0, -1, 0), (0.25, -0.75, 0.55), 0.7), ((0, 0, 1), (0.1, -0.85, -0.2), 0.4)]
+    both_ends(p, 'R', ((foot + [-0.025, 0.135, -0.055], (-GRIP[0], GRIP[1], GRIP[2]), aim), dict(elbow=(-0.250, 0.985, 0.090))), ((foot + [0.005, 0.110, 0.020], (-GRIP[0], GRIP[1], GRIP[2]), aim), {}))
+    if layer == 'day':
+        held(p, 'R', 'stone-iron', tube([(0, 0, -0.045), (0, 0, 0.075), (0, 0.010, 0.098), (0, 0.030, 0.104)], [0.0075, 0.0055, 0.0045, 0.0020], 5), STEEL, 'metal', 1.2)
+    else:
+        held(p, 'R', 'stone-cloth-ochre', tkit.block(-0.040, 0.040, -0.012, 0.004, -0.060, 0.105, bevel=0.004), CLOTH['ochre'], 'weave', 0.9)
+    top = stool - 0.020                                              # under the tunic's seat, which hangs a little lower than he sits
+    tub = lathe([(0, top), (0.158, top), (0.166, top * 0.32), (0.174, top * 0.30), (0.180, 0.0)], 12)
+    p.rig.add('pelvis', 'stone-timber', shell(tkit.geo(tub).xf(tkit.shift(0, -p.lift, -0.030)), WOOD, 'wood', 0.8, 30))
+    # his apron, a hide over the lap from the belt to below the knees
+    w, low = 0.190 * p.b, {'day': 0.0, 'night': 0.036}[layer]
+    rows = [[np.array([w * u * wide_, y - low - p.lift - drop * u ** 4, z - 0.4 * drop * u ** 4 * (z > 0.5)]) for u in (-1, -0.86, -0.62, 0, 0.62, 0.86, 1)] for y, z, wide_, drop in ((0.720, 0.222 * p.b, 0.50, 0.0), (0.675, 0.262 * p.b, 0.86, 0.030), (0.656, 0.350, 1.04, 0.062), (0.660, 0.480, 1.06, 0.066), (0.618, 0.578, 1.02, 0.050), (0.455, 0.588, 0.90, 0.015))]
+    p.rig.add('pelvis', 'stone-leather', companions.sheet(rows, 0.006, CLOTH['leather'], lambda u, v: 0.75 + 0.25 * math.sin(9 * u + 5 * v)))
+
+
+def jarred(p):
+    """The jar on a pad of two rings, over ears that stand up beside it."""
+    p.like_crown = 0.262
+    F_.jar_on_head(p)
+    p.rig.add('head', 'stone-cloth-red', shell(tube([(0.066 * math.sin(a), 0.0, 0.066 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 9)], 0.022, 4), CLOTH['red'], 'plain', 0.8).xf(place(*p.at('head', 0, 0.226, -0.015), 90, p.s)))
+
+
+def bowling(p, lit=False):
+    """A hoop kept going beside and before the child with a stick at the back of its rim: the hoop is a bone of its own, which figures.js rolls."""
+    h, r, long, x = p.s, 0.385, 0.24, -0.25 * p.s
+    p.pose.update({'spine': (13, 0, 0), 'chest': (6, 0, 0), 'head': (-8, 0, 0), 'upperarm.L': (18, 0, 12), 'forearm.L': (-62, 0, 0)})
+    way = np.array([0, -math.sin(math.radians(25)), math.cos(math.radians(25))])
+    rim = lambda y: math.sqrt(r * r - (y + long * way[1] - 0.40) ** 2)      # noqa: E731  how far behind the hoop's middle the stick meets it, from a fist at y
+    c = np.array([x, 0.40, 0.17 * h + long * way[2] + rim(1.06 * h)])
+    aim = [((0, 0, 1), tuple(way), 1.2), ((0, -1, 0), (0.2, -0.6, 0.3), 0.3)]
+    fists = [((x, y, c[2] - rim(y) - long * way[2]), (-GRIP[0], GRIP[1], GRIP[2]), aim) for y in (1.06 * h, 0.99 * h)]
+    both_ends(p, 'R', (fists[0], {}), (fists[1], {}))
+    held(p, 'R', 'stone-timber', tube([(0, 0, -0.06 / h), (0, 0, (long + 0.015) / h)], [0.0085, 0.0065], 6), WOOD, 'wood', 1.0)
+    p.rig.bone('hoop', None, tuple(np.round(c, 3)))
+    ring = tube([(0.0, r * math.cos(a), r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 31)], 0.0115, 4)
+    ramp, finish = ([('#ffd884', '#ffc868'), ('#fff0c0', '#ffe6a8')], 'lit') if lit else (WOOD, 'wood')
+    p.rig.add('hoop', 'lit-lamp' if lit else 'stone-timber', shell(ring, ramp, finish, 1.0).xf(place(*c)))
+
+
+def flying(p, lit=False):
+    """After it with a kite up behind: the right fist has the line, the other arm goes with the legs. The kite and its line are a bone of their own at that fist, which figures.js swings."""
+    h = p.s
+    p.pose.update({'spine': (10, 0, 0), 'chest': (4, 0, 0), 'head': (-8, -16, 0), 'upperarm.L': (18, 0, 12), 'forearm.L': (-62, 0, 0)})
+    rests(p, 'R', (-0.20 * h, 1.66 * h, 0.16 * h), (-GRIP[0], GRIP[1], GRIP[2]), [((0, 0, 1), (0, 0.8, -0.6), 0.6), ((0, -1, 0), (0, 1, 0.2), 0.5)])
+    fist = p.at('hand.R', -GRIP[0], GRIP[1], GRIP[2])
+    p.rig.bone('kite', None, tuple(np.round(fist, 3)))
+    up = np.array([-0.10, 1.05, -1.35])                               # from the fist to where the line is tied
+    M = place(*(fist + up), 0) @ tkit.rot('x', 38)
+    a, b, c, d = (0, 0.24, 0), (0.19, 0.06, 0.012), (0, -0.32, 0), (-0.19, 0.06, 0.012)
+    sail = companions.sheet([[np.array(a) + (np.array(d) - a) * v for v in (0, 1)], [np.array([0, -0.04, -0.02]) + (np.array(d) - [0, -0.04, -0.02]) * v for v in (0, 1)], [np.array(c) + (np.array(d) - c) * v for v in (0, 1)]], 0.004, P_.CLOTH['red'], lambda u, v: 1.0)
+    other = companions.sheet([[np.array(q) + (np.array(b) - q) * v for v in (0, 1)] for q in (a, (0, -0.04, -0.02), c)], 0.004, P_.CLOTH['ochre'], lambda u, v: 1.0)
+    p.rig.add('kite', 'stone-cloth-red', sail.xf(M))
+    p.rig.add('kite', 'stone-cloth-ochre', other.xf(M))
+    p.rig.add('kite', 'stone-timber', shell(join(tube([(0, 0.25, -0.004), (0, -0.33, -0.004)], 0.006, 4), tube([d, (0, 0.075, -0.006), b], 0.005, 4)), WOOD, 'wood', 1.0).xf(M))
+    foot = (M @ np.array([*c, 1.0]))[:3]
+    tail_ = curve([foot, foot + [0.05, -0.16, -0.16], foot + [-0.04, -0.30, -0.36], foot + [0.04, -0.40, -0.60]], 3)
+    p.rig.add('kite', 'stone-rope', shell(join(tube([tuple(q) for q in tail_], 0.0028, 3), tube([tuple(fist), tuple(fist + up * 0.5 + [0, -0.05, 0]), tuple(fist + up)], 0.0030, 3)), [('#665d4c', '#5c5262'), ('#aea38b', '#b4a69c')], 'plain', 1.0))
+    for k, q in enumerate(tail_[2::2]):
+        p.rig.add('kite', 'stone-cloth-red', heads.blades(np.array([q, q]), [(1, 0.2, 0), (-1, 0.2, 0)], [(0, 0.3, 1), (0, 0.3, 1)], 0.060, 0.048, 0.004, 1.0, P_.CLOTH['red' if k % 2 else 'ochre'], 'plain'))
+
+
 # Who is about in the street besides them, their bodies lent by the ones above (forecourt.py, "the company"): somebody choosing a card, a woman with a jar on her
-# head, a child bowling a hoop and another after it, somebody shelling beans by the wall, the carter by his shafts. The three that walk are put in the cart: south.js has their ways.
+# head, a child bowling a hoop and another after it, somebody shelling beans by the wall, the carter at his beast's foot. The three that walk are put in the cart: south.js has their ways.
 STOOL = 0.44 - 0.845
+HOOP_BOY = dict(skin='c', hair='auburn', cut='boy', years=9, iris='brown', child=True, nose=0.34, jaw=0.74, brow=0.5, wide=1.02, smile=0.9)      # the other child in the street has his head too, and is darker
 COMPANY = {
     'day': {
-        'buyer-d': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-d', 1.70, 1.02, F_.choosing, dict(body='crier-d', head='post-d', skin='c', hair='brown', dye={'cream': 'woad', 'red': 'ochre', 'teal': 'dun'}))),
-        'carrier-d': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-d', 1.60, 0.90, F_.jar_on_head, dict(body='mother-d', head='mother-d', skin='b', dye={'cream': 'rust', 'violet': 'linen'}, less=('ochre',)))),
-        'hooper-d': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-d', 1.20, 0.95, F_.bowling, dict(body='post-d', head='post-d', skin='c', hair='auburn', dye={'ochre': 'madder', 'cream': 'flax'}, less=('leather',), size=1.20))),
-        'chaser-d': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-d', 1.06, 1.02, F_.chasing, dict(body='post-d', head='mother-d', skin='b', dye={'ochre': 'olive', 'cream': 'wool'}, less=('leather', '#d9ac4a'), size=1.20))),
-        'carter-d': (-1.35, 114.1, (-0.6, 110.0), somebody('carter-d', 1.74, 1.10, F_.leaning, dict(body='post-d', head='toll-d', skin='c', hair='brown', dye={'ochre': 'dun', 'cream': 'flax'}))),
-        'sheller-d': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-d', 1.66, 1.12, F_.shelling, dict(body='toll-d', head='gardener-d', skin='a', dye={'blue': 'flax'}), 0.44 - 0.845 * 1.66 / 1.72, feet=((9, 6), (-9, -6)))),
+        'buyer-d': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-d', 1.76, 0.96, F_.choosing, dict(body='crier-d', head='post-d', skin='c', hair='brown', dye={'cream': 'woad', 'red': 'ochre', 'teal': 'dun'}, build=(0.90, 0.88, 0.0, 0.90), mien=(0.96, 1.03, 1.0, -0.03)), frame=(0.014, 0.010))),
+        'carrier-d': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-d', 1.57, 0.98, F_.jar_on_head, dict(body='mother-d', head='mother-d', skin='b', dye={'cream': 'rust', 'violet': 'linen'}, less=('ochre',), build=(1.14, 1.12, 0.030, 1.10), mien=(1.04, 0.98, 1.0, 0.05), years=0.5), frame=(-0.008, 0.0))),
+        'hooper-d': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-d', 1.20, 0.95, bowling, dict(body='post-d', dye={'ochre': 'madder', 'cream': 'flax'}, less=('leather', '#b08440'), build=(0.92, 0.98, 0.010, 0.86, 0.74)), face=(1.17, HOOP_BOY))),
+        'chaser-d': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-d', 1.06, 1.02, flying, dict(body='post-d', head='hooper-d', skin='b', hair='black', dye={'ochre': 'olive', 'cream': 'wool'}, less=('leather', '#d9ac4a', '#b08440'), size=1.05, build=(0.98, 1.08, 0.020, 0.98, 0.78), mien=(1.05, 0.98, 1.0, 0.05)))),
+        'carter-d': (*CARTER, (CARTER[0], 118.0), somebody('carter-d', 1.74, 1.10, mending, dict(body='toll-d', head='crier-d', skin='c', hair='brown', dye={'blue': 'dun'}, build=(1.06, 1.08, 0.030, 1.05), mien=(1.04, 0.98, 1.0, 0.05)), 0.44 - 0.845 * 1.74 / 1.72, layer='day', stool=0.44, feet=((9, 6), (-9, -6)))),
+        'sheller-d': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-d', 1.66, 1.06, F_.shelling, dict(body='toll-d', head='gardener-d', skin='a', dye={'blue': 'flax'}, build=(1.0, 1.04, 0.030, 0.92)), 0.44 - 0.845 * 1.66 / 1.72, feet=((9, 6), (-9, -6)))),
     },
     'night': {
         'buyer-n': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-n', 1.52, 1.06, F_.choosing, dict(body='crier-n', head='toll-n', dye={'cream': 'teal', 'violet': 'madder'}))),
-        'carrier-n': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-n', 1.30, 0.96, F_.jar_on_head, dict(body='mother-n', head='mother-n', dye={'red': 'linen', 'blue': 'plum'}, less=('ochre', '#6e7078'), size=0.92))),
-        'hooper-n': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-n', 0.98, 1.06, F_.bowling, dict(body='crier-n', head='mother-n', dye={'cream': 'madder', 'red': 'ochre', 'violet': 'olive'}, size=1.02), lit=True)),
-        'chaser-n': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-n', 0.90, 1.06, F_.chasing, dict(body='crier-n', head='gardener-n', dye={'cream': 'ochre'}, size=1.05))),
-        'carter-n': (-1.35, 114.1, (-0.6, 110.0), somebody('carter-n', 1.52, 1.10, F_.leaning, dict(body='gardener-n', head='post-n', dye={'ochre': 'plum', 'cream': 'flax'}, less=('#d8c49c', '#6a6a70', '#8a5f38')))),
+        'carrier-n': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-n', 1.30, 0.96, jarred, dict(body='mother-n', head='mother-n', dye={'red': 'linen', 'blue': 'plum'}, less=('ochre', '#6e7078'), size=0.92))),
+        'hooper-n': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-n', 0.98, 1.06, bowling, dict(body='crier-n', head='mother-n', dye={'cream': 'madder', 'red': 'ochre', 'violet': 'olive'}, size=1.02), lit=True)),
+        'chaser-n': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-n', 0.90, 1.06, flying, dict(body='crier-n', head='gardener-n', dye={'cream': 'ochre'}, size=1.05))),
+        'carter-n': (*CARTER, (CARTER[0], 118.0), somebody('carter-n', 1.52, 1.10, mending, dict(body='toll-n', head='post-n', dye={'green': 'plum'}), 0.44 - 0.845 * 1.52 / 1.72, layer='night', stool=0.44, feet=((9, 6), (-9, -6)))),
         'sheller-n': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-n', 1.50, 1.12, F_.shelling, dict(body='toll-n', head='crier-n', dye={'green': 'woad'}), 0.44 - 0.845 * 1.50 / 1.72, feet=((9, 6), (-9, -6)))),
     },
 }
@@ -869,7 +960,12 @@ def cast(layer, only=None):
             out[rig.name] = (rig, fronted('sleeper'), {'tail2': (0, 0, 0)}, BENCH, {'act': {}, 'calm': 0})
     finally:
         sculpt.LEVEL, heads.human, heads.beast, P_.mould = was, human, beast, moulded
+    beast = {'day': 'donkey', 'night': 'beetle'}[layer]
+    if not only or beast in only:
+        r, pose, act = getattr(beasts, beast)()
+        out[beast] = (r, place(beasts.AT[0], 0, beasts.AT[1], 180), pose, 0.0, {'act': act, 'calm': 0.5})
     F_.company(layer, only, out, COMPANY)
+    F_.bared(out, only)
     for name, (rig, *_) in out.items():
         print('FIGURE %s: %d triangles' % (name, rig.tris()), flush=True)
     return out

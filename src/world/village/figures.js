@@ -18,12 +18,14 @@ import { levelsOf } from './bundle.js';
 const TURN = 1.15;                                                    // how far a head turns to a visitor, radians
 const NOTICE = 6;                                                     // and from how near
 const RAD = Math.PI / 180;
-const STEPS = [0.012, 0.03, 0.07];                                    // metres its corners are brought together by, further off
 const FEET = 16;                                                       // how far off the soft shade under a pigeon is still told
-const CROWD = { steps: [0.012, 0.02, 0.035, 0.06], from: [4, 6.5, 10, 15], still: 15, small: 20, gone: 55 };     // those nobody asks (thinned()): there are many of them in one view. still: from where their likeness stands for them;
+// Everybody's body has fewer corners the smaller it is on the screen, by one rule: corners nearer to each other than a step, in metres, are one from where that step is FINE of
+// its distance, 3 pixels of a page 900 high. The dogs, who come close, keep finer ones (levelsOf()).
+const FINE = 0.004;
+const LEAN = [0.012, 0.02, 0.035, 0.06, 0.1];
+const DOG = { steps: [0.012, 0.03, 0.07], from: [11, 26, 60] };
+const CROWD = { still: 15, small: 20, gone: 55 };                       // those nobody asks. still: from where their likeness stands for them;
                                                                        // gone: one who walks is then 24 pixels tall, and is not drawn
-const FROM = [11, 26, 60];                                             // and from how far
-const ASKED = { steps: CROWD.steps, from: [6, 9, 15, 25] };             // people one can ask, and the beasts of a herd: thinned like the crowd, from further off. At each a corner is out by two pixels of a 900 pixel high page at the most
 const WALKERS = new WeakMap();                                        // a village's: where each who walks is
 const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
 const STAND = 48;                                                     // and how many they may be
@@ -51,14 +53,14 @@ const BEAST = {
 
 // What a figure's skin is: a number for the shader, how rough, how much it gives light of itself (60 is its own colour).
 const WEAR = {
-  plain: [50, 0.72], skin: [51, 0.52], nail: [50, 0.30], fur: [52, 0.86], coat: [53, 0.50], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], hide: [57, 0.62],
-  scale: [58, 0.42], sail: [59, 0.7], eye: [60, 0.10], glow: [60, 0.10, 34], wet: [61, 0.24], metal: [62, 0.34], wood: [50, 0.8], lit: [50, 0.9, 72],
+  plain: [50, 0.72], skin: [51, 0.52], nail: [50, 0.30], fur: [52, 0.86], coat: [53, 0.50], longfur: [54, 0.66], hair: [55, 0.58], weave: [56, 0.94], pleat: [63, 0.94], sleeve: [64, 0.94], hide: [57, 0.62],
+  scale: [58, 0.42], sail: [59, 0.7], eye: [60, 0.10], glow: [60, 0.10, 34], wet: [61, 0.24], metal: [62, 0.34], short: [68, 0.80], shell: [69, 0.26], wool: [70, 0.95], wood: [50, 0.8], lit: [50, 0.9, 72],
 };
 const FACE = `
 // A person's face, drawn on the skin a pixel at a time by the curves it was sculpted to (world-models/town/polish/faces.py: brow_y(), LID, lips()): the brows
 // hair by hair, the lashes, the lips and their seam, blood in the cheeks, stubble, what years leave. Nothing of it is downloaded.
 // q: the spot off the head's joint, a grown head's metres; px: a pixel's width there. Gives the skin's relief; fgGloss, how much smoother it is.
-uniform vec4 fgHead; uniform float fgHeadPart; uniform vec3 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint;
+uniform vec4 fgHead; uniform float fgHeadPart; uniform vec4 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint; uniform float fgSize; uniform vec4 fgMien;
 varying float vFgPart;
 float fgGloss = 0.0;
 float fgFace(vec3 q, float px, inout vec3 paint) {
@@ -68,7 +70,8 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   float cloud = vlNoise(q * 46.0 + 13.0); float pore = vlNoise(q * 540.0);
   paint *= 1.0 + (0.13 * (blot - 0.5) + 0.09 * (cloud - 0.5)) * vec3(0.45, 1.0, 1.15) + (0.10 * (fine - 0.5)) * fgFade(0.0024, px) - 0.13 * smoothstep(0.58, 0.80, pore) * fgFade(0.0022, px);
   relief += 0.30 * (fine - 0.5) * fgFade(0.0024, px) - 0.34 * smoothstep(0.56, 0.80, pore) * fgFade(0.0022, px);
-  vec3 left = fgAt[3];
+  vec3 left = fgAt[3].xyz;
+  bool made = fgAt[0].w > 0.0; vec3 kiss = made ? vec3(fgAt[0].w, fgAt[1].w, fgAt[2].w) : vec3(1.0); float hood = max(0.0, fgAt[3].w - 0.1);      // a face modelled for itself (faces.py, FORMS): its mouth's width and two lips, and how far the skin hangs on its lids
   // a face is not of one colour: yellower over the brow, redder across the middle, cooler round the mouth and the jaw; and none of it is even
   float high = smoothstep(0.104, 0.130, q.y); float low_ = smoothstep(0.046, 0.016, q.y);
   paint *= mix(vec3(1.0), vec3(1.02, 1.015, 0.93), high * front) * mix(vec3(1.0), vec3(0.955, 0.985, 1.03), low_ * smoothstep(-0.05, 0.02, q.z));
@@ -88,16 +91,37 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   // stubble, or the shadow a razor leaves; its dots go before a pixel covers one
   float jaw = max(smoothstep(0.050, 0.030, q.y - 0.60 * max(0.0, ax - 0.034)), 0.85 * smoothstep(0.036, 0.018, ax) * smoothstep(0.0460, 0.036, q.y)) * smoothstep(-0.016, 0.016, q.z) * smoothstep(-0.050, -0.022, q.y);
   // the lips
-  float w = 0.0252 * wide; float u = clamp(ax / w, 0.0, 1.0);
+  float w = 0.0252 * wide * kiss.x; float u = clamp(ax / w, 0.0, 1.0);
   float seam = 0.0212 + 0.0052 * smile * u * u - 0.0006 * cos(u * 9.0) * (1.0 - u);
-  float top = seam + 0.0076 * (1.0 - pow(u, 1.7)) * (1.0 - 0.16 * exp(-(q.x * q.x) / 0.0000068));
-  float low = seam - 0.0094 * (1.0 - pow(u, 2.4));
-  float lip = smoothstep(-0.0008, 0.0009, min(top - q.y, q.y - low)) * (1.0 - smoothstep(0.93, 1.02, ax / w)) * front;
+  float top = seam + 0.0076 * kiss.y * (1.0 - pow(u, 1.7)) * (1.0 - 0.16 * exp(-(q.x * q.x) / 0.0000068));
+  float low = seam - 0.0094 * kiss.z * (1.0 - pow(u, 2.4));
+  float lip = smoothstep(made ? -0.0013 : -0.0008, made ? 0.0015 : 0.0009, min(top - q.y, q.y - low)) * (1.0 - smoothstep(0.93, 1.02, ax / w)) * front;
   float dots = mix(0.5, smoothstep(0.45, 0.70, vlNoise(q * 950.0)), fgFade(0.0011, px));
   paint = mix(paint, mix(paint * vec3(0.60, 0.58, 0.60), fgHairs, 0.14), jaw * (1.0 - lip) * min(0.9, beard * (0.48 + 0.85 * dots)));
   float cracks = vlNoise(vec3(q.x / 0.0010, q.y / 0.0075, 2.0)) - 0.5;
   paint *= mix(vec3(1.0), (q.y > seam ? vec3(0.80, 0.47, 0.44) : vec3(0.95, 0.60, 0.56)) * (1.0 + 0.22 * cracks * fgFade(0.0020, px)), lip * red);
   relief += lip * cracks * 0.22 * fgFade(0.0020, px);
+  if (made) {                                                          // what two rows of corners cannot round: the lips, the ridges over them, the corners, the crease and the hole of the nose, the fold beside it
+    float s = q.y > seam ? (q.y - seam) / max(top - seam, 0.0004) : (seam - q.y) / max(seam - low, 0.0004);
+    relief += lip * (q.y > seam ? 0.55 : 0.90) * (4.0 * s * (1.0 - s)) * (1.0 - 0.75 * u * u);
+    paint *= 1.0 + lip * (q.y > seam ? -0.10 : 0.12 * exp(-(s - 0.45) * (s - 0.45) * 14.0) * (1.0 - u));
+    float over_ = smoothstep(0.0005, 0.0050, q.y - top) * smoothstep(0.0420, 0.0360, q.y) * front;
+    relief += over_ * (0.26 * exp(-(ax - 0.0052) * (ax - 0.0052) / 0.0000060) - 0.16 * exp(-ax * ax / 0.0000090));
+    vec2 cor = vec2(ax - 1.03 * w, q.y - 0.0212 - 0.0052 * smile) / vec2(0.0034, 0.0030); paint *= mix(vec3(1.0), vec3(0.62, 0.52, 0.50), exp(-dot(cor, cor)) * front);
+    float small = kiss.x < 0.86 ? 0.80 : 1.0;                         // a child's nose
+    float ring = abs(length(vec2(ax - 0.0116 * small, (q.y - 0.0512) * 0.95)) - 0.0088 * small);
+    float wing = (small < 1.0 ? 0.3 : 1.0) * (1.0 - smoothstep(0.0002, 0.0026, ring)) * smoothstep(0.0125 * small, 0.0165 * small, ax) * smoothstep(0.0415, 0.0460, q.y) * smoothstep(0.0630, 0.0570, q.y) * smoothstep(0.078, 0.086, q.z);
+    relief -= 0.45 * wing; paint *= mix(vec3(1.0), vec3(0.72, 0.60, 0.57), 0.55 * wing);
+    vec2 hole = vec2(ax - 0.0074, q.z - 0.1035) / vec2(0.0036, 0.0062); paint *= mix(vec3(1.0), vec3(0.34, 0.22, 0.20), 0.62 * smoothstep(1.3, 0.3, dot(hole, hole)) * smoothstep(0.0490, 0.0465, q.y) * smoothstep(0.0385, 0.0410, q.y));      // seen from under: before the face its floor hides it
+    float down = clamp((0.0535 - q.y) / 0.0345, 0.0, 1.0); float groove = (1.0 - smoothstep(0.0002, 0.0036 + 0.0030 * old, abs(ax - 0.0205 - 0.0280 * down + 0.0155 * down * down))) * smoothstep(0.0, 0.10, down) * smoothstep(1.0, 0.70, down) * front;
+    relief -= (0.15 + 0.65 * old) * groove; paint *= mix(vec3(1.0), vec3(0.78, 0.68, 0.64), (0.10 + 0.42 * old) * groove);      // broad and shallow: narrow and deep it was a scar
+    if (old > 0.0) {                                                   // the skin has come loose: fine creases round the eyes and over the cheeks, two from the mouth's corners down
+      float loose = vlNoise(vec3(q.x * 210.0 + q.y * 90.0, q.y * 420.0 - ax * 160.0, 6.0)) - 0.5; float where_ = smoothstep(0.100, 0.082, q.y) * smoothstep(0.018, 0.034, ax) * front;
+      relief += old * 0.55 * where_ * loose * fgFade(0.0032, px); paint *= 1.0 + old * 0.16 * where_ * loose * fgFade(0.0032, px);
+      float sad = (1.0 - smoothstep(0.0002, 0.0026, abs(ax - 1.06 * w - 0.0035 * (0.0212 - q.y) / 0.0212))) * smoothstep(0.0200, 0.0150, q.y) * smoothstep(-0.0060, 0.0030, q.y) * front;
+      relief -= 0.8 * old * sad; paint *= 1.0 - 0.26 * old * sad;
+    }
+  }
   paint *= 1.0 - 0.72 * (1.0 - smoothstep(0.0002, 0.0013, abs(q.y - seam))) * (1.0 - smoothstep(0.97, 1.06, ax / w)) * front;
   fgGloss += 0.16 * lip + 0.10 * exp(-dot(q - vec3(0.0, 0.052, 0.112), q - vec3(0.0, 0.052, 0.112)) / 0.00020) + 0.04 * smoothstep(0.118, 0.140, q.y) * front + 0.02 * bald * smoothstep(0.150, 0.175, q.y);
   if (bald > 0.0) { float crown = smoothstep(0.140, 0.165, q.y); float spots = smoothstep(0.64, 0.80, vlNoise(q * 115.0 + 40.0)); relief += crown * 0.55 * (vlNoise(q * 60.0) - 0.5) * fgFade(0.016, px); paint *= mix(vec3(1.0), vec3(0.80, 0.70, 0.62), 0.55 * crown * spots); }
@@ -118,7 +142,12 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   paint *= mix(vec3(1.0), vec3(0.86, 0.72, 0.70), by * (smoothstep(0.0085, 0.0010, up) * step(0.0, up) + 0.7 * smoothstep(0.0060, 0.0008, dn) * step(0.0, dn)));
   paint = mix(paint, vec3(0.022, 0.013, 0.010), by * 0.92 * (1.0 - smoothstep(0.0006, 0.0017, abs(up - 0.0004))));
   paint = mix(paint, paint * vec3(0.40, 0.28, 0.26), by * 0.75 * (1.0 - smoothstep(0.0003, 0.0011, abs(dn - 0.0003))));
-  paint *= 1.0 - 0.30 * by * (1.0 - smoothstep(0.0003, 0.0014, abs(up - 0.0056 + 0.0020 * e * e)));
+  if (made) {                                                          // the fold where the lid goes in under the skin above it, and the wet edge of the lower one
+    float fold = 1.0 - smoothstep(0.0001, 0.0024, abs(up - 0.0058 + 0.0030 * hood + 0.0022 * e * e + 0.0010 * hood * e));
+    float reach = (1.0 - smoothstep(1.06, 1.34, abs(e))) * front;
+    relief -= 0.45 * reach * fold; paint *= mix(vec3(1.0), vec3(0.60, 0.50, 0.49), 0.62 * reach * fold);
+    float wet = by * (1.0 - smoothstep(0.0002, 0.0010, abs(dn - 0.0012))); paint = mix(paint, paint * vec3(1.22, 1.04, 1.02) + 0.02, 0.6 * wet); fgGloss += 0.22 * wet;
+  } else paint *= 1.0 - 0.30 * by * (1.0 - smoothstep(0.0003, 0.0014, abs(up - 0.0056 + 0.0020 * e * e)));
   // the brows
   float t = (ax - 0.0090) / (0.0435 * wide); float tc = clamp(t, 0.0, 1.0);
   float over = q.y - (0.1040 + 0.0076 * sin(2.2 * tc) - 0.0070 * tc * tc * tc);
@@ -134,7 +163,7 @@ float fgFace(vec3 q, float px, inout vec3 paint) {
   float lift_ = q.y - 0.0017 * (1.0 - cos(min(ax, 0.05) * 90.0)) - 0.0034 * (vlNoise(vec3(q.x * 30.0, 3.0, 1.0)) - 0.5);
   float at_ = (lift_ - 0.1205) / 0.0098; float which = floor(at_ + 0.5); float off_ = (at_ - which) * 0.0098;
   float deep_ = step(-0.5, which) * step(which, 2.5) * (0.55 + 0.45 * vlHash(vec3(which, 5.0, 2.0))) * smoothstep(0.22, 0.50, vlNoise(vec3(q.x * 40.0 + which * 7.0, which * 3.0, 4.0))) * smoothstep(0.052, 0.018, ax + 0.004 * which);
-  float lines = 0.95 * deep_ * (1.0 - smoothstep(0.0002, 0.0028, abs(off_))) * front;
+  float lines = (made ? 0.62 : 0.95) * deep_ * (1.0 - smoothstep(0.0002, made ? 0.0046 : 0.0028, abs(off_))) * front;      // on a modelled face a soft furrow and no line
   lines = max(lines, 0.8 * (1.0 - smoothstep(0.0002, 0.0014, abs(ax - 0.0062 - 0.05 * (q.y - 0.1)))) * smoothstep(0.094, 0.099, q.y) * smoothstep(0.116, 0.108, q.y) * front);
   vec2 feet = vec2(ax - ew - 0.0150, q.y - 0.0870); float far_ = length(feet);
   float crow = pow(0.5 + 0.5 * cos(atan(feet.y, max(feet.x, 1e-4)) * 8.0 + 0.4), 5.0) * smoothstep(0.0030, 0.0060, far_) * smoothstep(0.0170, 0.0100, far_) * step(0.0, feet.x);
@@ -166,6 +195,10 @@ float fgHair(vec3 p, vec3 lie, float each, float px) {     // lie is one way for
   vec3 q = p - f * dot(p, f) * 0.94;
   return (vlNoise(q / each) - 0.5) * fgFade(each, px) + 0.6 * (vlNoise(q / (each * 0.42) + 9.0) - 0.5) * fgFade(each * 0.42, px);
 }
+float fgShort(vec3 p, vec3 lie, float each, float px) {    // the same, hairs a fifth as long
+  vec3 q = p - lie * dot(p, lie) * 0.80;
+  return (vlNoise(q / each) - 0.5) * fgFade(each, px) + 0.5 * (vlNoise(q / (each * 0.5) + 9.0) - 0.5) * fgFade(each * 0.5, px);
+}
 float fgWorn = 0.0;                                                  // cloth: how far its dye has gone
 float fgCells(vec3 p) {                                              // scales: how near the edge of its cell a spot is
   vec3 i = floor(p); float a = 9.0; float b = 9.0;
@@ -189,6 +222,39 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
     return vec2(0.25 * h + 0.70 * c, 1.05 * h + 0.85 * c + 0.45 * grey + 0.22 * coat - 0.10);
   }
   if (kind == 53.0) { float h = fgHair(p, vec3(0.0, -0.32, -1.0), 0.0034, px); float b = vlNoise(p * 55.0) - 0.5; return vec2(0.55 * h + 0.5 * b, 0.24 * h + 0.16 * b); }      // short and close: a sheen that breaks over the muscle
+  if (kind == 68.0) {                                                 // a donkey's: short, laid back along the neck and the trunk and down the legs, with a pale tip here and there, worn in patches
+    vec3 back = vec3(0.0, -0.45, -0.89); vec3 down = vec3(0.0, -1.0, 0.06); float leg = smoothstep(0.60, 0.52, p.y);
+    float h = 0.0; float c = 0.0;
+    if (leg < 1.0) { h += (1.0 - leg) * fgShort(p, back, 0.0030, px); c += (1.0 - leg) * fgShort(p + 3.0, back, 0.0085, px); }
+    if (leg > 0.0) { h += leg * fgShort(p, down, 0.0028, px); c += leg * fgShort(p + 3.0, down, 0.0075, px); }
+    float tip = px < 0.0018 ? smoothstep(0.62, 0.88, vlNoise((p - back * dot(p, back) * 0.95) / 0.0021 + 21.0)) * fgFade(0.0023, px) : 0.0;
+    float worn = vlNoise(p * vec3(15.0, 13.0, 9.0) + 2.0) - 0.5;
+    return vec2(0.40 * h + 0.70 * c, 0.95 * h + 0.50 * c + 0.30 * tip + 0.26 * worn + 0.07);
+  }
+  if (kind == 70.0) {                                                 // a fleece: small locks, each wound round on itself, dark where they part
+    if (px < 0.014) {                                                 // no lock has a straight side: where they lie is drawn off by a noise of their own size
+      vec3 q = (p + 0.017 * (vec3(vlNoise(p * 52.0), vlNoise(p * 52.0 + 17.0), vlNoise(p * 52.0 + 31.0)) - 0.5)) / vec3(0.031, 0.036, 0.031); vec3 i = floor(q); float a = 9.0; float b = 9.0; vec3 to = vec3(0.0); float turn = 0.0;
+      for (int x = -1; x < 2; x++) for (int y = -1; y < 2; y++) for (int z = -1; z < 2; z++) {
+        vec3 c = i + vec3(x, y, z); vec3 d = c + 0.5 + 0.90 * (vec3(vlHash(c), vlHash(c + 31.0), vlHash(c + 57.0)) - 0.5) - q; float l = dot(d, d);
+        if (l < a) { b = a; a = l; to = d; turn = vlHash(c + 11.0) * 6.283; } else if (l < b) b = l;
+      }
+      vec3 u = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))); vec3 v = cross(n, u);
+      float near = fgFade(0.031, px); float dome = 1.0 - smoothstep(0.05, 0.85, sqrt(a)); float part = smoothstep(0.0, 0.62, sqrt(b) - sqrt(a));
+      float wound = sin(sqrt(a) * 15.0 + atan(dot(to, u), dot(to, v)) + turn + 2.4 * (vlNoise(p * 130.0) - 0.5)) * smoothstep(0.0, 0.5, part) * fgFade(0.0125, px);
+      float yarn = (vlNoise(p * vec3(300.0, 420.0, 300.0)) - 0.5) * fgFade(0.0028, px) + 0.5 * (vlNoise(p * 760.0) - 0.5) * fgFade(0.0013, px);
+      return vec2((2.0 * dome + 0.9 * part) * near + 0.75 * wound + 0.5 * yarn, (0.36 * (dome - 0.45) + 0.42 * (part - 0.68)) * near + 0.24 * wound + 0.42 * yarn + 0.24 * (vlNoise(p * 9.0) - 0.5) - 0.05);
+    }
+    return vec2(0.0, 0.22 * (vlNoise(p * 9.0) - 0.5));
+  }
+  if (kind == 69.0) {                                                 // a beetle's back: rows of pits between fine lines along the wing cases (south_beasts.py: they part at z 0.15), pricks all over the shield
+    if (p.z > 0.158) { float v = smoothstep(0.66, 0.80, vlNoise(p * 165.0)) * fgFade(0.0075, px); return vec2(-0.9 * v, -0.34 * v); }
+    float row = atan(p.x, max(p.y - 0.42, 0.01)) * 13.0 / 3.14159 * 2.0; float n_ = floor(row); vec2 q = vec2(row - n_ - 0.5, fract(p.z / 0.017 + 0.37 * n_) - 0.5);
+    float far_ = length(vec2(p.x, p.y - 0.42)) * 0.1208;                // how wide a row is there
+    float v = (1.0 - smoothstep(0.0022, 0.0044, length(q * vec2(far_, 0.017)))) * fgFade(0.0080, px);
+    float line = (1.0 - smoothstep(0.0005, 0.0017, (0.5 - abs(q.x)) * far_)) * fgFade(0.0040, px);
+    float dust = vlNoise(p * 24.0) - 0.5;
+    return vec2(-1.3 * v - 0.6 * line, -0.42 * v - 0.26 * line + 0.10 * dust);
+  }
   if (kind == 54.0) { float h = fgHair(p, vec3(0.0, -0.80, -0.75), 0.0085, px); return vec2(1.9 * h, 0.90 * h); }
   if (kind == 55.0) { float h = fgHair(p, vec3(0.0, -1.0, 0.35), 0.0056, px); return vec2(1.5 * h, 0.85 * h); }
   if (kind == 56.0) {                                                 // a thread, the yarn's streaks, what sitting and carrying have creased, and the small folds between those that are modelled
@@ -225,6 +291,26 @@ vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
     return vec2(0.14 * v + 0.6 * s, 0.34 * s - 0.24 * v * v);
   }
   return vec2(0.0);
+}
+// What hangs from two shoulders and is held by a belt: folds that fan from each shoulder down the breast, sag between the two, are pushed together over the belt, start narrow
+// under it and fall wide to the hem. u: the spot at rest, of a figure of 1.72 m. A fold has a sharp crest and a broad hollow, steeper on one side.
+float fgCrest(float t) { t = fract(t); float x = 1.0 - (t < 0.62 ? pow(t / 0.62, 1.7) : pow((1.0 - t) / 0.38, 1.25)); return 1.012 - sqrt(x * x + 0.024); }      // round at the top by a hair, or its line had teeth
+vec2 fgPleats(vec3 u, float px, bool sleeve) {
+  float w = vlNoise(vec3(u.x * 9.0, u.y * 2.3, u.z * 9.0)); float w2 = vlNoise(u * vec3(5.0, 3.0, 5.0) + 11.0); float ax = abs(u.x); float h = 0.0;
+  if (sleeve) {                                                       // from the top of the shoulder down and a little round
+    h = (0.35 + 0.7 * w2) * fgCrest(u.z * 13.0 + ax * 7.0 + 0.9 * w + u.y * 2.2) * smoothstep(1.30, 1.19, u.y);      // measured straight across: round the arm's middle line, which a lowered sleeve all but touches, it tore
+  } else {
+    float a = atan(u.x, u.z) / 6.2832;
+    float wide = fgCrest(a * 12.0 + 1.1 * w); float tight = fgCrest(a * 27.0 + 0.9 * w2 + 0.3);
+    float skirt = mix(0.34 * tight, (0.55 + 0.75 * w2) * wide, smoothstep(1.00, 0.76, u.y));
+    vec2 d = vec2(ax - 0.150, 1.440 - u.y); float r = length(d);
+    float fan = fgCrest(atan(d.x, d.y) * 2.3 + 0.9 * w + (u.x > 0.0 ? 0.35 : 0.0)) * smoothstep(0.03, 0.14, r) * smoothstep(0.44, 0.20, r) * smoothstep(0.004, 0.062, ax) * smoothstep(0.235, 0.180, ax) * (0.35 + 0.9 * w2);      // none at the middle, where the two would meet in a seam
+    float sag = 0.5 - 0.5 * cos((u.y - 3.0 * u.x * u.x) * 78.0 + 3.0 * w); sag *= smoothstep(0.085, 0.020, ax) * smoothstep(1.21, 1.29, u.y) * smoothstep(0.02, 0.07, u.z);      // round ones: nothing pulls there
+    float bag = exp(-(u.y - 1.105) * (u.y - 1.105) / 0.0016) * (0.35 + 0.9 * w2) + 0.42 * tight * smoothstep(1.17, 1.07, u.y);
+    h = mix(skirt, min(1.2, fan + 0.40 * sag + bag), smoothstep(1.025, 1.050, u.y));
+  }
+  h *= fgFade(0.050, px);
+  return vec2(7.0 * h, 0.34 * (h - 0.42));
 }` + FACE;
 
 const need = (source, find, put) => {
@@ -233,16 +319,16 @@ const need = (source, find, put) => {
 };
 // face: what the figure's file says of its face (faces.py, card()), if it has one; head: the number of its head's bone.
 // What of a figure the shader is told besides its turned parts: its face. In a throng (throng()) it is read from the book, a row to each.
-const FACE_OF = 'uniform vec4 fgHead; uniform float fgHeadPart; uniform vec3 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint;';
+const FACE_OF = 'uniform vec4 fgHead; uniform float fgHeadPart; uniform vec4 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint; uniform float fgSize; uniform vec4 fgMien;';
 const FOUR = `uniform highp sampler2D fgBook; attribute float fgWho; flat varying float vFgWho;
 mat4 fgFour(int at) { int row = int(fgWho + 0.5); return mat4(texelFetch(fgBook, ivec2(at, row), 0), texelFetch(fgBook, ivec2(at + 1, row), 0), texelFetch(fgBook, ivec2(at + 2, row), 0), texelFetch(fgBook, ivec2(at + 3, row), 0)); }`;
 function dress(material, { rig, mode }, face, head, book = null) {
-  const [at, hair] = face ? [face.at, rig.color(mode === 'day' ? face.hair[0][0] : face.hair[0][1])] : [Array(12).fill(0), { r: 0, g: 0, b: 0 }];
-  const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] }, fgLamp: { value: [0, 0, 0, 0] }, fgTint: { value: [0, 0, 0] } };
+  const [at, hair] = face ? [[0, 1, 2, 3].flatMap((k) => [...face.at.slice(k * 3, k * 3 + 3), face.at[12 + k] ?? 0]), rig.color(mode === 'day' ? face.hair[0][0] : face.hair[0][1])] : [Array(16).fill(0), { r: 0, g: 0, b: 0 }];
+  const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] }, fgLamp: { value: [0, 0, 0, 0] }, fgTint: { value: [0, 0, 0] }, fgSize: { value: 1 }, fgMien: { value: face?.mien ?? [1, 1, 1, 0] } };
   if (book) Object.assign(own, { fgBook: { value: book } });
   material.userData.fg = own;
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => (book ? 'village-throng-5' : 'village-figure-7');
+  material.customProgramCacheKey = () => (book ? 'village-throng-8' : 'village-figure-10');
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     Object.assign(shader.uniforms, own);
@@ -263,15 +349,16 @@ function dress(material, { rig, mode }, face, head, book = null) {
   #endif`);
     f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `${book ? `{ int row = int(vFgWho + 0.5); int at = VL_PARTS * 4 + 4;
   fgHead = texelFetch(fgBook, ivec2(at, row), 0); vec4 last = texelFetch(fgBook, ivec2(at + 5, row), 0); fgHairs = last.rgb; fgHeadPart = last.a;
-  for (int i = 0; i < 4; i++) fgAt[i] = texelFetch(fgBook, ivec2(at + 1 + i, row), 0).rgb;
-  fgLamp = texelFetch(fgBook, ivec2(at + 6, row), 0); fgTint = texelFetch(fgBook, ivec2(at + 7, row), 0).rgb; }
-` : ''}float fgKind = floor(vVl.z + 0.5);
+  for (int i = 0; i < 4; i++) fgAt[i] = texelFetch(fgBook, ivec2(at + 1 + i, row), 0);
+  fgLamp = texelFetch(fgBook, ivec2(at + 6, row), 0); vec4 tint = texelFetch(fgBook, ivec2(at + 7, row), 0); fgTint = tint.rgb; fgSize = tint.a; fgMien = texelFetch(fgBook, ivec2(at + 8, row), 0); }
+` : ''}float fgKind = floor(vVl.z + 0.5); bool fgSleeve = fgKind == 64.0; bool fgHung = fgSleeve || fgKind == 63.0; if (fgHung) fgKind = 56.0;
 #ifndef VL_DAY
 if (fgKind == 56.0) diffuseColor.rgb = diffuseColor.rgb * vec3(1.14, 1.05, 0.96) + vec3(0.024, 0.018, 0.015);
 else if (fgKind == 52.0 || fgKind == 54.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.15 + vec3(0.007, 0.006, 0.008), smoothstep(0.34, 0.06, dot(diffuseColor.rgb, vec3(0.33))));      // a dark coat was a hole over a bright shirt: its hairs have grey in them
 #endif
 float fgPx = length(fwidth(vFg));
 vec2 fgUp = fgRelief(fgKind, vFg, normalize(vFgN), fgPx);
+if (fgHung) fgUp += fgPleats(vFg / max(fgSize, 0.1), fgPx / max(fgSize, 0.1), fgSleeve);
 vec3 fgLie = vec3(0.0, -1.0, 0.0); float fgSheen = 0.0;
 if (fgKind == 56.0) {                                                 // a dark dye shows its yarn as a pale one does; and all of them go toward the wool they are on
   float grey = dot(diffuseColor.rgb, vec3(0.30, 0.55, 0.15));
@@ -288,8 +375,11 @@ if (fgHead.w > 0.0 && fgKind == 51.0) {                                // under 
 }
 if (fgHead.w > 0.0 && abs(vFgPart - fgHeadPart) < 0.5) {
   vec3 q = (vFg - fgHead.xyz) / fgHead.w; float px = fgPx / fgHead.w;
+  q.yz /= fgMien.yz; q.x /= fgMien.x * (1.0 + fgMien.w * clamp((0.070 - q.y) / 0.09, -0.6, 1.0));
   if (fgKind == 51.0) fgUp = vec2(fgUp.x + fgFace(q, px, diffuseColor.rgb), fgUp.y);
-  else if (fgKind == 60.0) diffuseColor.rgb *= mix(1.0, 0.80, smoothstep(0.28, 0.55, dot(diffuseColor.rgb, vec3(0.33)))) * mix(1.0, 0.42, smoothstep(-0.0020, 0.0048, q.y - 0.0880)) * mix(1.0, 0.72, smoothstep(0.0070, 0.0140, abs(abs(q.x) - fgAt[0].x)));      // the upper lid's shade on the ball
+  else if (fgKind == 60.0) { diffuseColor.rgb *= mix(1.0, 0.80, smoothstep(0.28, 0.55, dot(diffuseColor.rgb, vec3(0.33)))) * mix(1.0, 0.42, smoothstep(-0.0020, 0.0048, q.y - 0.0880)) * mix(1.0, 0.72, smoothstep(0.0070, 0.0140, abs(abs(q.x) - fgAt[0].x)));      // the upper lid's shade on the ball
+    if (fgAt[0].w > 0.0) { vec2 sky = vec2(q.x - sign(q.x) * fgAt[0].x - 0.0022, q.y - 0.0896); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.95, 1.0), 0.85 * smoothstep(0.0015, 0.0007, length(sky))); }      // and the sky in it
+  }
   else if (fgKind == 55.0) { vec2 s = fgStrands(q, px, fgLie); fgUp = vec2(0.9 * s.x + 0.9 * s.y, 1.45 * s.x + 0.80 * s.y);
     if (fgAt[0].z > 0.7) {                                            // the years go grey at the temples first, and at the chin
       float temple = smoothstep(0.048, 0.068, abs(q.x)) * smoothstep(0.155, 0.110, q.y) * smoothstep(-0.075, -0.020, q.z);
@@ -312,12 +402,12 @@ vec3 vlPaint = diffuseColor.rgb;`);
 {
   float edge = 1.0 - abs(dot(normal, normalize(vViewPosition)));       // a normal that leans past the edge is as near it as one that does not: taken as none, it had the whole of the light in teeth
   if (fgKind == 55.0 && fgSheen > 0.0) reflectedLight.directSpecular *= 0.8 * fgSheen;                 // the ring of light on combed hair, broken by its strands
-  if (fgKind == 52.0 || fgKind == 54.0 || fgKind == 56.0) reflectedLight.directSpecular *= 0.2;        // by the forge black fur shone white
+  if (fgKind == 52.0 || fgKind == 54.0 || fgKind == 56.0 || fgKind == 68.0 || fgKind == 70.0) reflectedLight.directSpecular *= 0.2;        // by the forge black fur shone white
   vec3 lit = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
   // Fur and wool catch the light along their edge; blood shows through skin where it turns away.
-  if (fgKind >= 52.0 && fgKind <= 56.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
+  if ((fgKind >= 52.0 && fgKind <= 56.0) || fgKind == 68.0 || fgKind == 70.0) reflectedLight.indirectDiffuse += lit * edge * edge * edge * (fgKind == 53.0 ? 0.25 : fgKind == 56.0 ? 0.6 : 0.4);
   else if (fgKind == 51.0) reflectedLight.indirectDiffuse += lit * vec3(0.17, 0.055, 0.035) * edge * edge + diffuseColor.rgb * (vec3(0.030, 0.012, 0.008) + FG_WASH * 0.9 * vec3(0.105, 0.072, 0.052));      // and by day what the paving throws back
-  else if (fgKind == 60.0 || fgKind == 61.0) {                       // a window's worth of sky in a wet eye, wherever the sun is
+  else if (fgKind == 60.0 || fgKind == 61.0 || fgKind == 69.0) {                       // a window's worth of sky in a wet eye, wherever the sun is
     vec3 r = reflect(-normalize(vViewPosition), normal);
     float w = pow(max(dot(r, normalize(vec3(-0.42, 0.62, 0.66))), 0.0), fgKind == 60.0 ? 420.0 : 26.0);
     reflectedLight.directSpecular += vec3(fgKind == 60.0 ? 1.5 : 0.22) * w;
@@ -331,7 +421,7 @@ vec3 vlPaint = diffuseColor.rgb;`);
 // levelsOf() for those there are many of, who are seen from further off: a corner is joined to every other of its cell, part and finish that is much of its colour and
 // looks the same way, front or back, where levelsOf() keeps nine ways and finer dyes apart; a face that is there already is left out. That leaves a third of a
 // figure at twelve metres and a sixth at twenty-four. What is thinner than a cell and longer (a staff, a strap) stays as it was.
-function thinned({ THREE }, geometry, steps, bones = []) {
+function thinned({ THREE }, geometry, steps, bones = [], neck = null, quick = false) {
   const head = bones.indexOf('head');
   const { position: P, normal: N, color: C, vlAux: A, vlPart: B } = geometry.attributes;
   const whole = geometry.index.array;
@@ -339,18 +429,32 @@ function thinned({ THREE }, geometry, steps, bones = []) {
   const own = Uint16Array.from({ length: P.count }, (_, i) => {
     const [r, g, b] = [C.getX(i), C.getY(i), C.getZ(i)];
     const all = r + g + b + 1e-4;
-    const key = [B.getX(i), A.getZ(i), N.getZ(i) > 0, Math.round((r / all) * 5), Math.round((g / all) * 5), Math.round(Math.sqrt(all / 3) * 2)].join();
+    const key = ((((Math.round(B.getX(i)) * 256 + Math.round(A.getZ(i))) * 2 + (N.getZ(i) > 0 ? 1 : 0)) * 8 + Math.round((r / all) * 5)) * 8 + Math.round((g / all) * 5)) * 8 + Math.round(Math.sqrt(all / 3) * 2);
     if (!kinds.has(key)) kinds.set(key, kinds.size);
     return kinds.get(key);
   });
+  // Where two of those kinds meet, each has its own corner on the same spot: these come first, spot by spot, so that both sides of a seam are joined to one and it does not gape.
+  const spots = new Map(); const at_ = new Uint32Array(P.count); const split = new Uint8Array(P.count);
+  for (let i = 0; i < P.count && !quick; i += 1) {
+    const key = ((Math.round(P.getX(i) * 5000) + 16384) * 32768 + Math.round(P.getY(i) * 5000) + 16384) * 32768 + Math.round(P.getZ(i) * 5000) + 16384;
+    const on = spots.get(key);
+    if (on === undefined) spots.set(key, i); else if (own[on] !== own[i]) split[on] = 1;
+    at_[i] = on ?? i;
+  }
+  const by_ = new Map(); const rest = [];
+  for (let i = 0; i < P.count; i += 1) if (quick || !split[at_[i]]) rest.push(i); else if (by_.has(at_[i])) by_.get(at_[i]).push(i); else by_.set(at_[i], [i]);
+  const seams = [...by_.values()].flat(); const order = Uint32Array.from([...seams, ...rest]);
+  const light = (i) => C.getX(i) + C.getY(i) + C.getZ(i);
   const to = new Uint32Array(P.count);
-  // Round the eyes the cells grow five times slower: in a body's own the skin of a face closed over them, from six metres on.
+  const trim = new Uint8Array(P.count); if (neck) for (let i = 0; i < P.count; i += 1) if (A.getZ(i) === WEAR.pleat[0] && P.getY(i) > neck[1] - 0.20 && P.getY(i) < neck[1] + 0.08 && Math.hypot(P.getX(i), P.getZ(i) - neck[2]) < 0.16) trim[i] = 1;
+  // Round the eyes (1) the cells grow five times slower: in a body's own the skin of a face closed over them, from six metres on. The rest of a head (2) has them half as wide:
+  // in whole ones a mouth went askew at five metres, a muzzle's whiskers ran together into white blots and the clerk's spectacles were gone.
   const face = new Uint8Array(P.count);
   if (head >= 0) {
     const eyes = [[0, 0, 0, 0], [0, 0, 0, 0]];                         // left and right: the sum of its corners, and how many
     const its = (i) => B.getX(i) === head;
     for (let i = 0; i < P.count; i += 1) if (its(i) && A.getZ(i) === WEAR.eye[0]) { const e = eyes[P.getX(i) > 0 ? 1 : 0]; e[0] += P.getX(i); e[1] += P.getY(i); e[2] += P.getZ(i); e[3] += 1; }
-    for (let i = 0; i < P.count; i += 1) if (its(i)) face[i] = eyes.some(([x, y, z, n]) => n && Math.hypot(P.getX(i) - x / n, P.getY(i) - y / n, P.getZ(i) - z / n) < 0.030) ? 1 : 0;
+    for (let i = 0; i < P.count; i += 1) if (its(i)) face[i] = eyes.some(([x, y, z, n]) => n && Math.hypot(P.getX(i) - x / n, P.getY(i) - y / n, P.getZ(i) - z / n) < 0.030) ? 1 : 2;
   }
   // Writing somebody holds, plain and all but black, stays whole: its lines are thinner than any cell.
   const ink = Uint8Array.from({ length: P.count }, (_, i) => (A.getZ(i) === WEAR.plain[0] && /^hand/.test(bones[B.getX(i)]) && Math.max(C.getX(i), C.getY(i), C.getZ(i)) < 0.03 ? 1 : 0));
@@ -365,16 +469,18 @@ function thinned({ THREE }, geometry, steps, bones = []) {
   const turned = (p, q, r, a, b, c) => { facing(was, p, q, r); facing(is, a, b, c); return was[0] * is[0] + was[1] * is[1] + was[2] * is[2] < 0; };
   const lists = [whole];
   for (const step of steps) {
-    const first = new Map();
-    for (let i = 0; i < P.count; i += 1) {
-      to[i] = i;
-      if (ink[i]) continue;
-      const by = face[i] ? step * 0.2 : A.getY(i) > 60 ? Math.min(step, 0.02) : step;         // a light keeps its shape
+    const first = new Map(); const group = new Uint32Array(P.count); const stands = [];
+    for (let n = 0; n < order.length; n += 1) {
+      const i = order[n];
+      if (ink[i]) { group[i] = stands.length; stands.push(-1 - i); continue; }
+      const by = face[i] ? step * (face[i] === 1 ? 0.2 : 0.5) : A.getY(i) > 60 || trim[i] ? Math.min(step, 0.02) : step;      // a light keeps its shape, and so does the edge of a neckline
       const key = ((cell(P.getX(i), by) * 1024 + cell(P.getY(i), by)) * 1024 + cell(P.getZ(i), by)) * 4096 + own[i];
-      const at = first.get(key);
-      if (at === undefined) first.set(key, i);
-      to[i] = at ?? i;
+      let g = first.get(key);
+      if (g === undefined) { first.set(key, g = stands.length); stands.push(n < seams.length ? -1 - i : i); }
+      else if (stands[g] >= 0 && light(i) > light(stands[g])) stands[g] = i;      // the lightest, where no seam is: a sleeve's lining lies in one cell with its outside, and painted it dark
+      group[i] = g;
     }
+    for (let i = 0; i < P.count; i += 1) { const s = stands[group[i]]; to[i] = s < 0 ? -1 - s : s; }
     const got = [];
     const there = new Set();
     for (let t = 0; t < whole.length; t += 3) {
@@ -434,8 +540,185 @@ function unpack(source) {
 // body; shut: its eyes are; dye: [[the middle colour of a cloth's ramp by day, the ramp it wears instead], ...]; less: those colours, left off, and 'tail'; skin: the ramp of a face's skin, neck's and hands', instead of the head's own; iris, hair: its eyes' two colours, its hair's and beard's ramp }. Each part is rigid to one bone
 // and the skeletons are one, joint for joint, so a part is taken from its own joint to this figure's and sized as this one is. What the lender holds stays
 // with them, and the body's skin is the head's. Gives pieces as makeFigure() gathers them, and the face that comes with the head.
+// build: [how broad, how deep, how far the belly stands out in metres, how thick the limbs, and how thick the neck where it does not go by them] of one whose body is not to be the lender's over again (built());
+// years: how old the face is drawn, 0 to 1, whatever that head's are. less may also have 'arms' and 'feet', for who has its own.
+const ramped = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Where a spot at rest goes for a build. s: the figure's size against 1.72 m; at: its joints; name: the bone the spot is on. Shoulders keep more of their own breadth than the waist, a belly
+// hangs over the belt and holds the skirt off below it, a limb is thicker round its own bone and the same again at the wrist and the ankle.
+function built([broad, deep, belly, limb, neck = 1 + (limb - 1) * 0.6], own, s, name, p) {
+  const [x, y, z] = [p.x / s, p.y / s, p.z / s];
+  if (/^(pelvis|spine|chest|neck)$/.test(name)) {
+    if (name === 'neck') {                                              // as long as it is from the breast to the head, which is not the same for all
+      const [n, h] = [own.get('neck').at[1], own.get('head').at[1]];
+      p.y = n + (p.y - n) * ((h - n) / (0.07 * s));
+    }
+    const wide = name === 'neck' ? neck : 1 + (broad - 1) * (1 - 0.55 * ramped(y, 1.22, 1.42)) * (0.75 + 0.25 * ramped(y, 0.55, 0.92));
+    const thick = name === 'neck' ? wide : 1 + (deep - 1) * (1 - 0.70 * ramped(y, 1.25, 1.42)) * (0.60 + 0.40 * ramped(y, 0.55, 0.92));
+    const out = belly * (y > 1.06 ? Math.exp(-(((y - 1.06) / 0.135) ** 2)) : 0.42 + 0.58 * ramped(y, 0.82, 1.06)) * ramped(z, -0.01, 0.11) * Math.max(0, 1 - (x / 0.27) ** 2);
+    const lap = 1 - ramped(z, 0.20, 0.30);                             // what lies over a sitter's thighs is neither thicker nor further out
+    return p.set(p.x + (wide - 1) * Math.min(0.26, Math.max(-0.26, x)) * s, p.y, p.z + (thick - 1) * Math.min(0.18, Math.max(-0.20, z)) * s + (name === 'neck' ? 0 : out * lap * s));
+  }
+  const part = name.match(/^(upperarm|forearm|thigh|shin)/)?.[0];
+  if (!part) return p;
+  const { at } = own.get(name);
+  const down = Math.min(1, Math.max(0, (at[1] - p.y) / (0.26 * s)));
+  // A thin one's round ends, over the joints, are shorter too: the upper arm's stood out below the elbow of a bent one.
+  const end = own.get(name.replace('upperarm', 'forearm').replace('thigh', 'shin'))?.at[1] ?? at[1];
+  if (p.y > at[1]) p.y = at[1] + (p.y - at[1]) * Math.min(1, limb); else if (end < at[1] && p.y < end) p.y = end + (p.y - end) * Math.min(1, limb);
+  const by = part === 'forearm' ? 1 + (limb - 1) * (1 - 0.8 * down) : part === 'shin' ? 1 + (limb - 1) * (1 - 0.7 * Math.min(1, (at[1] - p.y) / (0.40 * s))) : limb;
+  return p.set(at[0] + (p.x - at[0]) * by, p.y, at[2] + (p.z - at[2]) * by);
+}
+// mien: [how broad, how high, how deep, how much broader at the jaw] a head is against the one lent, so that two who wear one head are not twins. The shader undoes it before it draws the face (fgMien).
+const JAW = (y) => Math.min(1, Math.max(-0.6, (0.070 - y) / 0.09));
+// The cloth a figure's tunic is of, by the middle colour of its ramp: the one its right sleeve is made of, for a toga is over the left.
+const named = (s, o, i) => s.userData.bones[Math.round(o.geometry.attributes.color.getW(i) * 255)]?.[0] ?? '';
+const TUNIC = new WeakMap();
+function tunicOf(s) {
+  if (TUNIC.has(s)) return TUNIC.get(s);
+  let most = 0; let its = null;
+  s.traverse((o) => {
+    const { ramp, finish } = o.geometry?.userData ?? {};
+    if (!ramp || finish !== 'weave') return;
+    let n = 0; const on = new Set();
+    for (let i = 0; i < o.geometry.attributes.color.count; i += 1) { const name = named(s, o, i); on.add(name); if (name === 'upperarm.R') n += 1; }
+    if (n > most && on.has('chest')) [most, its] = [n, ramp[Math.min(1, ramp.length - 1)][0]];
+  });
+  TUNIC.set(s, its);
+  return its;
+}
+// Who sits has the lap's own folds in the cloth: only what is above the belt is drawn on.
+const sits = (pose) => Math.min(pose?.['thigh.L']?.[0] ?? 0, pose?.['thigh.R']?.[0] ?? 0) < -40;
+const part_ = (name, seated) => (/arm/.test(name) ? 'sleeve' : seated && name === 'pelvis' ? 'weave' : 'pleat');
+// A ball that shines is round, whatever its file has: [centre, radius] of the spots given, if they are a ball's.
+function ballOf(THREE, spots) {
+  const box = new THREE.Box3().setFromPoints(spots); const mid = box.getCenter(new THREE.Vector3()); const r = spots.reduce((n, p) => n + p.distanceTo(mid), 0) / spots.length;
+  const { x, y, z } = box.getSize(new THREE.Vector3());               // and not a hoop's, which are all as far from its middle too
+  return spots.length > 11 && Math.min(x, y, z) > 0.8 * Math.max(x, y, z) && spots.every((p) => Math.abs(p.distanceTo(mid) - r) < 0.06 * r) ? [mid, r] : null;
+}
+// A tunic is one surface from the breast down the arm. It comes as two, a yoke laid over the arm as its first wearer holds it and a sleeve set on; so both are cut back from the joint, the yoke by a
+// ball about it and the sleeve straight across, and between the two rims a new shoulder is drawn: from each spot of the one to that of the other, leaving each the way its cloth goes. Its rows turn
+// with the arm by thirds, each on a bone of its own after the figure's (makeFigure(), slings): between(w) of the way. cloth: [{ position, normal, color, index, bone, ramp, finish }]; joined: is given the names of the joints that were made.
+const TAILOR = { yoke: 0.085, sleeve: 0.100, elbow: 0.050, lining: 0.030, round: 24 };
+// The joints, both sides: the bone the one rim is on, the other's, how many rows, and what share of the turn the bones between them have (their numbers go on from the figure's own).
+const JOINTS = ['L', 'R'].flatMap((side, n) => [
+  { name: 'upperarm.' + side, of: 'chest', first: n * 3, share: [1 / 3, 2 / 3, 1], rows: 7 },
+  { name: 'forearm.' + side, of: 'upperarm.' + side, first: 6 + n * 2, share: [1 / 2, 1], rows: 6 },
+]);
+const EXTRA = 10;
+const bentBy = (THREE, turn = [0, 0, 0]) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn.map((a) => a * RAD), 'ZYX'));
+function tailored({ THREE }, cloth, bones, pose, quick, joined) {
+  if (!cloth.length) return [];
+  const own = new Map(bones.map(([name, , at], i) => [name, { i, at }]));
+  const size = own.get('pelvis').at[1] / 0.98;
+  const V = THREE.Vector3; const TAU = 2 * Math.PI; const M = TAILOR.round;
+  // Each corner as [where, its normal, its colour, its bone].
+  const all = cloth.map(({ position: p, normal: n, color: c, index, bone, ramp }) => ({ ramp, spots: Array.from({ length: p.count }, (_, i) => [new V(p.getX(i), p.getY(i), p.getZ(i)), new V(n.getX(i), n.getY(i), n.getZ(i)), [c.getX(i), c.getY(i), c.getZ(i)], bone(i)]), at: Array.from({ length: index.count }, (_, k) => index.getX(k)) }));
+  const mixed = (a, b, k) => [a[0].clone().lerp(b[0], k), a[1].clone().lerp(b[1], k).normalize(), a[2].map((x, q) => x + (b[2][q] - x) * k)];
+  for (const { name, of, first: slot, share, rows: many } of quick || bones.length + EXTRA > PARTS ? [] : JOINTS) {
+    const { i: arm, at } = own.get(name); const { i: trunk } = own.get(of); const joint = new V(...at); const out = Math.sign(at[0]); const elbow = of !== 'chest';
+    const on = bentBy(THREE, pose[name]);
+    if (elbow && (on.angleTo(new THREE.Quaternion()) < 0.05 || !all.some(({ spots }) => spots.some((s) => s[3] === arm)))) continue;      // a sleeve that ends above it, or a straight arm
+    const yoke = TAILOR.yoke + 0.032 * ramped(cloth[0].was?.[name]?.angleTo(on) ?? 0, 0.25, 0.70);      // made over a raised arm it stands high round it: more of it goes for a lowered one
+    // Round each rim by an angle: about the way the one bone goes on, and the same frame turned to the other. hand: which way round that is.
+    const way = elbow ? new V(0, -1, 0) : new V(out, 0, 0); const hand = elbow ? -1 : out; const down = new V(0, -1, 0).applyQuaternion(on); const turn = new THREE.Quaternion().setFromUnitVectors(way, down);
+    
+    // Where the first wearer held the arm out the flank went out with it: what of it is where this one's sleeve is goes back to the inner side of that.
+    const inner = way.clone().negate().addScaledVector(down, way.dot(down)); const beside = ramped(inner.length(), 0.6, 0.9); inner.normalize();
+    if (!elbow && beside) for (const { spots } of all) for (const [p, , , b] of spots) if (b === trunk && p.x * out > 0) {
+      const d = p.clone().sub(joint).divideScalar(size); const along = d.dot(down); const m = d.dot(inner); d.addScaledVector(down, -along).addScaledVector(inner, -m);
+      if (m < 0.064) p.addScaledVector(inner, size * (0.064 - m) * 0.9 * beside * ramped(along, 0.02, 0.07) * (1 - ramped(along, 0.16, 0.25)) * (1 - ramped(d.length(), 0.075, 0.120)));
+    }
+    const frames = [0, 1].map((k) => (elbow ? [new V(0, 0, 1), new V(1, 0, 0)] : [new V(0, 1, 0), new V(0, 0, 1)]).map((e) => (k ? e.applyQuaternion(turn) : e))); const q = new V();
+    const rims = [new Map(), new Map()];                               // the cut's corners by where they are, on the one bone and on the other, each with those after it
+    const node = (s, k) => {
+      const key = s[0].toArray().map((x) => Math.round(x * 5000)).join(); const has = rims[k].get(key); if (has) { has.s[1].add(k ? s[1].clone().applyQuaternion(on) : s[1]); return has; }
+      const p = s[0].clone(); const m = s[1].clone(); if (k) { p.sub(joint).applyQuaternion(on).add(joint); m.applyQuaternion(on); }
+      q.copy(p).sub(joint); const [y, z] = frames[k].map((e) => q.dot(e)); const made = { s: [p, m, s[2]], a: Math.atan2(z, y), r: Math.hypot(y, z), next: [] }; rims[k].set(key, made); return made;
+    };
+    const kept = all.map(({ spots, at: at_ }) => {
+      const made = new Map(); const left = [];
+      const far = spots.map(([p, m, , b]) => {
+        if (b !== arm && b !== trunk) return 1;
+        const [x, y, z] = [(p.x - at[0]) / size, (p.y - at[1]) / size, (p.z - at[2]) / size];
+        const lining = (b === arm || elbow) && x * m.x + z * m.z < -0.7 * Math.hypot(x, z) ? TAILOR.lining : 0;      // ends further off, or it would come through
+        if (elbow) return Math.abs(y) - TAILOR.elbow - lining + (b === arm ? (y > 0 ? -1 : 0) : y < 0 ? -1 : 0);
+        if (b === arm) return -y - TAILOR.sleeve - lining;
+        return p.x * out <= 0 ? 1 : Math.min(Math.hypot(Math.min(x * out, 0), y, z) - yoke, Math.max(0.02 - x * out, -0.15 - y));      // and all that goes on outward along the arm
+      });
+      const between = (a, b) => { const key = Math.min(a, b) * 65536 + Math.max(a, b); if (!made.has(key)) { made.set(key, spots.length); spots.push([...mixed(spots[a], spots[b], far[a] / (far[a] - far[b])), spots[a][3]]); } return made.get(key); };
+      for (let t = 0; t < at_.length; t += 3) {
+        const three = at_.slice(t, t + 3);
+        if (three.every((i) => far[i] >= 0)) { left.push(...three); continue; }
+        if (three.every((i) => far[i] < 0)) continue;
+        const poly = []; const edge = [];
+        three.forEach((a, k) => { const b = three[(k + 1) % 3]; if (far[a] >= 0) poly.push(a); if (far[a] >= 0 !== far[b] >= 0) { const m = between(a, b); poly.push(m); edge[far[a] >= 0 ? 0 : 1] = m; } });
+        for (let k = 2; k < poly.length; k += 1) left.push(poly[0], poly[k - 1], poly[k]);
+        const [from, to] = edge.map((m) => node(spots[m], spots[three[0]][3] === arm ? 1 : 0)); if (from !== to) { from.next.push(to); to.led = true; }
+      }
+      return left;
+    });
+    const rings = rims.map((rim, k_) => {
+      let best = null;                                                 // the line that goes once round, the way the outside does: the lining's goes the other
+      const sense = k_ ? hand : -hand;
+      const loose = [];                                                // where a shawl hides the yoke its cloth is left out, and the rim is in pieces
+      for (const from of [...rim.values()].sort((p, q_) => !!p.led - !!q_.led)) while (from.next.length) {
+        const line = []; let [s, sum, wide] = [from, 0, 0];
+        while (s && !(line.length && s === from)) { line.push({ ...s }); const to = s.next.pop(); if (!to) { sum += wrap(from.a - s.a); break; } sum += wrap(to.a - s.a); wide += s.r; s = to; }
+        wide /= line.length;
+        if (sum * sense > 5.5 && (!best || wide > best.wide)) best = { line, wide }; else if (from !== s) loose.push({ line, sum: line.reduce((n_, p, i) => n_ + (i ? wrap(p.a - line[i - 1].a) : 0), 0) });
+      }
+      if (!best) {
+        const own_ = loose.filter((l) => l.sum * sense > 0); if (own_.reduce((n_, l) => n_ + Math.abs(l.sum), 0) < 3) return null;
+        best = { line: own_.sort((p, q_) => (p.line[0].a - q_.line[0].a) * sense).flatMap((l) => l.line) };
+      }
+      const { line } = best; if (sense < 0) line.reverse();
+      // From its top on, its angle never going back where a fold does.
+      const first = line.reduce((m, s, i) => (Math.abs(s.a) < Math.abs(line[m].a) ? i : m), 0); const rim_ = [...line.slice(first), ...line.slice(0, first)];
+      let at_ = rim_[0].a; let last = at_; rim_.forEach((s, i) => { if (i) { at_ += wrap(s.a - line[(first + i - 1) % line.length].b); last = Math.max(last, Math.min(at_, rim_[0].a + TAU)); } s.b = s.a; s.a = last; s.s[1].normalize(); });
+      const even = Array.from({ length: M }, (_, k) => {                // and as many spots as the joint has lines, evenly round it
+        const a = rim_[0].a + (((k * TAU) / M - rim_[0].a) % TAU + TAU) % TAU; const i = Math.max(0, rim_.findLastIndex((s) => s.a <= a)); const [p, r] = [rim_[i], rim_[(i + 1) % rim_.length]]; const span = i + 1 < rim_.length ? r.a - p.a : rim_[0].a + TAU - p.a;
+        return { s: mixed(p.s, r.s, span > 1e-6 ? (a - p.a) / span : 0) };
+      });
+      return { even, rim: rim_ };
+    });
+    if (!rings[1] && !elbow) { all.forEach((piece, i) => { piece.at = kept[i]; }); continue; }      // under a toga, where the tunic has no sleeve: nothing of it is over the arm
+    if (rings.some((r) => !r)) continue;
+    all.forEach((piece, i) => { piece.at = kept[i]; });
+    // Every line of it is a curve between the two rims: it leaves each the way the cloth there goes, the less so the more that is away from the other.
+    const lines = rings[0].even.map(({ s: a }, k) => {
+      const b = rings[1].even[k].s; const to = b[0].clone().sub(a[0]); const long = to.length() || 1e-6; to.divideScalar(long);
+      const close = 1 - ramped(long / size, 0.050, 0.100);              // in the pit of the arm the one rim lies behind the other: straight to it there, or the cloth stands off in a lip
+      const along = (s, d, way_) => { d.addScaledVector(s[1], -d.dot(s[1])).normalize(); d.lerp(to, close * ramped(-way_ * to.dot(s[1]), -0.1, 0.4)).normalize(); return d.multiplyScalar(long * (elbow ? 1.35 : 1) * (0.15 + 0.85 * ramped(d.dot(to), -0.5, 0.5))); };      // round an elbow's point it goes further out, or the arm in it comes through
+      const [ta, tb] = [along(a, elbow ? way.clone() : joint.clone().sub(a[0]), 1), along(b, down.clone(), -1)];
+      return Array.from({ length: many - 1 }, (_, i) => { const t = (i + 1) / many; const [t2, t3] = [t * t, t * t * t]; const s = mixed(a, b, t); s[0].copy(a[0]).multiplyScalar(2 * t3 - 3 * t2 + 1).addScaledVector(ta, t3 - 2 * t2 + t).addScaledVector(b[0], 3 * t2 - 2 * t3).addScaledVector(tb, t3 - t2); return s; });
+    });
+    lines.forEach((line, k) => line.forEach((s, i) => { const row = (d) => (i + d < 0 ? rings[0].even[k].s : i + d >= line.length ? rings[1].even[k].s : line[i + d])[0]; const n_ = lines[(k + 1) % M][i][0].clone().sub(lines[(k + M - 1) % M][i][0]).cross(row(1).clone().sub(row(-1))).multiplyScalar(hand); if (n_.lengthSq() > 1e-12) s[1].copy(n_.normalize()); }));
+    const rows = [rings[0].rim, ...Array.from({ length: many - 1 }, (_, i) => lines.map((line, k) => ({ s: line[i], a: (k * TAU) / M }))), rings[1].rim];
+    const spots = []; const at_ = []; const starts = rows.map((row, i) => { const w = Math.round((share.length * i) / many); const from = spots.length; for (const { s } of row) spots.push([...s, w ? bones.length + slot + w - 1 : trunk]); return from; });
+    for (let r = 0; r < rows.length - 1; r += 1) {
+      const [a, b] = [rows[r], rows[r + 1]]; let [i, j] = [0, 0];
+      const angle = (row, k) => (k < row.length ? row[k].a : row[k - row.length].a + TAU);
+      while (i < a.length || j < b.length) {
+        const [p, q] = [starts[r] + (i % a.length), starts[r + 1] + (j % b.length)];
+        const first = j >= b.length || (i < a.length && angle(a, i + 1) <= angle(b, j + 1)); const next = first ? starts[r] + ((i + 1) % a.length) : starts[r + 1] + ((j + 1) % b.length);
+        at_.push(...(hand > 0 ? [p, next, q] : [p, q, next]));
+        if (first) i += 1; else j += 1;
+      }
+    }
+    all.push({ ramp: all[0].ramp, spots, at: at_ }); joined?.add(name);
+  }
+  const seated = sits(pose); const part = (b) => part_(bones[b]?.[0] ?? (b - bones.length < 6 ? 'chest' : 'forearm'), seated);
+  return all.flatMap(({ ramp, spots, at }) => ['pleat', 'sleeve', 'weave'].flatMap((finish) => {      // its sleeves have their folds round the arm and not round the body
+    const mine = new Map(); const index = [];
+    for (let t = 0; t < at.length; t += 3) if (part(spots[at[t]][3]) === finish) for (const k of at.slice(t, t + 3)) { if (!mine.has(k)) mine.set(k, mine.size); index.push(mine.get(k)); }
+    if (!index.length) return [];
+    const got = [...mine.keys()].map((k) => spots[k]); const flat = (q) => new THREE.BufferAttribute(new Float32Array(got.flatMap((s) => s[q].toArray())), 3);
+    return [{ finish, ramp, position: flat(0), normal: flat(1), index: new THREE.BufferAttribute(new Uint32Array(index), 1), color: { itemSize: 4, count: got.length, getX: (k) => got[k][2][0], getY: (k) => got[k][2][1], getZ: (k) => got[k][2][2] }, bone: (k) => got[k][3] }];
+  }));
+}
+const PLAIN = [1, 1, 0, 1];
 const DRAWN = 0.36;                                                    // how much of a cloak's flare is left
-function lent({ THREE }, source, bones) {
+function lent({ THREE }, source, bones, joined) {
   const { like, pose = {} } = source.userData;
   const own = new Map(bones.map(([name, , at], i) => [name, { i, at }]));
   const dye = new Map(like.dye);
@@ -460,6 +743,9 @@ function lent({ THREE }, source, bones) {
     return new Map(list.map(([name], i) => [name, all[i]]));
   };
   const mine = stance(bones, pose);
+  const quick = !!source.kin;                                          // of the coarse copy, seen from eighteen metres: no folds, no shoulders put right, no normals of a build
+  const tunic = body && !quick && tunicOf(body);
+  const cloth = [];                                                    // the tunic, for tailored()
   const plumb = (s) => { const theirs = stance(s.userData.bones, s.userData.pose ?? {}); return (name) => mine.get(name).clone().invert().multiply(theirs.get(name)); };
   const pelvis = (list) => list.find(([name]) => name === 'pelvis')[2][1];
   const leant = (normal, by, drawn = () => false) => {
@@ -472,6 +758,12 @@ function lent({ THREE }, source, bones) {
     return new THREE.BufferAttribute(N, 3);
   };
   const flesh = (s, on) => { let r = null; s.traverse((o) => { const u = o.geometry?.userData; if (!r && u?.ramp && (u.finish === 'skin' || u.finish === 'fur' || u.finish === 'scale') && on(o)) r = u; }); return r; };
+  // A normal, by how the spots about it are moved: here, and go(d) a little further along d.
+  const turned_ = (n, here, go, e) => {
+    const [dx, dy, dz] = [go('x'), go('y'), go('z')]; for (const d of [dx, dy, dz]) d.sub(here).divideScalar(e);
+    const { x, y, z } = n;
+    return n.set((dy.y * dz.z - dy.z * dz.y) * x + (dz.y * dx.z - dz.z * dx.y) * y + (dx.y * dy.z - dx.z * dy.y) * z, (dy.z * dz.x - dy.x * dz.z) * x + (dz.z * dx.x - dz.x * dx.z) * y + (dx.z * dy.x - dx.x * dy.z) * z, (dy.x * dz.y - dy.y * dz.x) * x + (dz.x * dx.y - dz.y * dx.x) * y + (dx.x * dy.y - dx.y * dy.x) * z).normalize();
+  };
   const joints = (s) => s.userData.bones.map(([name, , at]) => ({ name, at }));
   const partOf = (o, i) => Math.round(o.geometry.attributes.color.getW(i) * 255);
   const has = (s, name) => { const n = joints(s).findIndex((b) => b.name === name); return (o) => { for (let i = 0; i < o.geometry.attributes.color.count; i += 1) if (partOf(o, i) === n) return true; return false; }; };
@@ -483,68 +775,114 @@ function lent({ THREE }, source, bones) {
     const flesh_ = theirSkin?.finish;
     const bare = JSON.stringify(theirSkin?.ramp);
     const theirs = joints(s);
+    const byName = new Map(theirs.map((b) => [b.name, b]));
     const times = pelvis(bones) / pelvis(s.userData.bones);
     const hang = like.plumb && role === 'body' ? plumb(s)('chest') : null;
     const behind = -0.19 * pelvis(bones);
+    const size = pelvis(bones) / 0.98;
+    const headSize = s.userData.face?.head[3] ?? 1;
+    // Where the lender's other arm is held more as this one is, the sleeve is that side's, seen in a mirror.
+    const euler = (held, side) => bentBy(THREE, held?.['upperarm.' + side]);
+    const held_ = role === 'body' && Object.fromEntries(['L', 'R'].map((side) => ['upperarm.' + side, euler(s.userData.pose, side)]));
+    const twins = role === 'body' && tunic ? ['L', 'R'].filter((side) => { const on = euler(pose, side); const same = euler(s.userData.pose, side).angleTo(on); const { x, y, z, w } = euler(s.userData.pose, side === 'L' ? 'R' : 'L'); return same > 0.6 && new THREE.Quaternion(x, -y, -z, w).angleTo(on) < same - 0.2; }) : [];
+    const palm = role === 'body' && like.palm;                         // the lender's left hand is closed round something: its right one, in a mirror, instead
     const reach = (side) => { const [a, b] = ['upperarm.', 'forearm.'].map((n) => theirs.find((q) => q.name === n + side).at); return v.toArray().reduce((n, x, k) => n + (x - a[k]) * (b[k] - a[k]), 0) / a.reduce((n, x, k) => n + (b[k] - x) ** 2, 0); };      // how far down the upper arm the spot in v is
     s.traverse((o) => {
       if (!o.isMesh) return;
       const { ramp, finish } = o.geometry.userData;
       const middle = ramp[Math.min(1, ramp.length - 1)][0];
       if (!top && like.less.includes(middle)) return;
+      const hangs = role === 'body' && finish === 'weave' && middle === tunic;
       const { position, normal, color } = o.geometry.attributes;
       const own_ = !top && JSON.stringify(ramp) === bare;               // arms, hands and feet: a frog's are a frog's, whoever the body is of
       const at = [];
       const kept = new Map();
+      const asked = new Int8Array(position.count);                     // each corner is asked once: it is in half a dozen faces
+      const took = (i) => (asked[i] ||= takes(i) ? 1 : -1) > 0;
       const takes = (i) => {
         const { name } = theirs[partOf(o, i)];
+        if (/^(shin|foot)/.test(name) && role === 'body' && like.less.includes('feet') && (own_ || middle === '#cfc2b0')) return false;
         if (/^tail/.test(name) && like.less.includes('tail')) return false;
+        if (palm && name === 'hand.L') return false;
         if ((name === 'head' || /^tail/.test(name) || (name === 'pelvis' && finish === 'skin')) !== top || !own.has(name)) return false;      // the tail is the head's
+        if (role === 'body' && like.less.includes('arms') && (own_ || middle === '#cfc2b0') && /^(upperarm|forearm|hand)/.test(name)) return false;      // who has wings has them of its own
         if (role === 'limbs' && !(/^(upperarm|forearm|hand|shin|foot)/.test(name) && (JSON.stringify(ramp) === bare || (finish === 'hide' && /^foot/.test(name))))) return false;
         if (/^hand/.test(name) && !own_ && finish !== 'nail' && middle !== '#cfc2b0') return false;         // but a paw's claws
-        if (role === 'limbs' && /^upperarm/.test(name) && (v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld), reach(name.at(-1))) < 0.72) return false;      // an arm thicker than the sleeve lent with it came through the cloth
+        if (role === 'limbs' && /^upperarm/.test(name) && (v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld), reach(name.at(-1))) < 0.45) return false;      // an arm thicker than the sleeve lent with it came through the cloth
         return !(name === 'chest' && finish === 'skin' && v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).y < pelvis(s.userData.bones) * 1.385);      // a child in the arm
       };
+      const MIRROR = position.count;                                   // a corner's number with this over it is that corner in the mirror
+      const whose = (i) => { const b = theirs[partOf(o, i % MIRROR)]; return i < MIRROR || !/[.][LR]$/.test(b.name) ? b : byName.get(b.name.slice(0, -1) + (b.name.endsWith('L') ? 'R' : 'L')); };
+      const spot = (i) => { v.fromBufferAttribute(position, i % MIRROR).applyMatrix4(o.matrixWorld); if (i >= MIRROR) v.x = -v.x; return v; };
       const index = o.geometry.index;
       for (let t = 0; t < index.count; t += 3) {
         const three = [0, 1, 2].map((k) => index.getX(t + k));
-        if (three.every(takes)) for (const i of three) { if (!kept.has(i)) kept.set(i, kept.size); at.push(kept.get(i)); }
+        if (!(took(three[0]) && took(three[1]) && took(three[2]))) continue;
+        const add = (list) => { for (const i of list) { if (!kept.has(i)) kept.set(i, kept.size); at.push(kept.get(i)); } };
+        const { name } = theirs[partOf(o, three[0])]; const side = hangs && /arm/.test(name) && name.at(-1);
+        if (!twins.includes(side)) add(three);
+        if ((palm && name === 'hand.R') || (side && twins.includes(side === 'L' ? 'R' : 'L'))) add([three[0], three[2], three[1]].map((i) => i + MIRROR));
       }
       if (!at.length) return;
       const from = [...kept.keys()];
       const hung = hang && middle === like.plumb;                      // a cloak draped on one who bends over a table
       const P = new Float32Array(from.length * 3);
+      const N = !top && (like.build || hangs || (palm && from.some((i) => i >= MIRROR))) ? new Float32Array(from.length * 3) : top && like.mien ? new Float32Array(from.length * 3) : null;
       from.forEach((i, k) => {
-        const b = theirs[partOf(o, i)];
+        const b = whose(i);
         const to = own.get(b.name).at;
-        v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+        spot(i);
+        if (role === 'limbs' && /^upperarm/.test(b.name)) { const f = 0.74 + 0.26 * ramped(reach(b.name.at(-1)), 0.60, 0.86); v.x = b.at[0] + (v.x - b.at[0]) * f; v.z = b.at[2] + (v.z - b.at[2]) * f; }      // drawn in where the sleeve is, and there when it rides up
+        if (N && !top) {                                                       // moved to its build, and its normal by how the spots about it are moved
+          const bone = b.name;
+          const n = new THREE.Vector3(normal.getX(i % MIRROR) * (i < MIRROR ? 1 : -1), normal.getY(i % MIRROR), normal.getZ(i % MIRROR));
+          v.sub(new THREE.Vector3(...b.at));
+          if (hung) v.applyQuaternion(hang);
+          v.multiplyScalar(times).add(new THREE.Vector3(...to));
+          const shape = !like.build ? PLAIN : hangs || finish !== 'weave' ? like.build : like.build.map((x, k) => (k === 3 ? Math.max(1, x) : x));      // a mantle's sleeve is no thinner for a thin arm: it stood off from what hangs over it
+          const moved = like.build || bone === 'neck'; const e = 0.004 * size;      // one of the lender's own build is where the lender is
+          const go = (d) => { const q = v.clone(); if (d) q[d] += e; return built(shape, own, size, bone, q); };
+          const here = moved ? go() : v;
+          if (hung) n.applyQuaternion(hang);
+          (moved && !quick ? turned_(n, here, go, e) : n.normalize()).toArray(N, k * 3);
+          here.toArray(P, k * 3);
+          return;
+        }
         const by = b.name === 'head' ? times * like.size : times;
         v.set(...[0, 1, 2].map((a) => (v.getComponent(a) - b.at[a]) * by));
         if (hung) {
           v.applyQuaternion(hang);
           if (v.z < behind) v.z = behind + (v.z - behind) * DRAWN;       // and cut wide, to clear a bent back: drawn in to a straight one
         }
+        if (N && b.name === 'head') {
+          const [broad, high, deep, jaw] = like.mien; const by_ = broad * (1 + jaw * JAW(v.y / (headSize * by)));
+          v.set(v.x * by_, v.y * high, v.z * deep);
+          new THREE.Vector3(normal.getX(i) / by_, normal.getY(i) / high, normal.getZ(i) / deep).normalize().toArray(N, k * 3);
+        } else if (N) new THREE.Vector3(normal.getX(i), normal.getY(i), normal.getZ(i)).toArray(N, k * 3);
         P.set([0, 1, 2].map((a) => v.getComponent(a) + to[a]), k * 3);
       });
-      const pick = (a, size) => ({ itemSize: size, count: from.length, getX: (k) => a.getX(from[k]), getY: (k) => a.getY(from[k]), getZ: (k) => a.getZ(from[k]) });
+      const pick = (a, size) => ({ itemSize: size, count: from.length, getX: (k) => a.getX(from[k] % MIRROR), getY: (k) => a.getY(from[k] % MIRROR), getZ: (k) => a.getZ(from[k] % MIRROR) });
       // The shade was laid in the lender's pose: an armpit's is on the outside of a sleeve in another. So an arm keeps little of it, and the breast not all.
       // And the yoke of a tunic, laid over a raised arm, ends dark where a lowered one uncovers it.
       const out_ = Math.abs(theirs.find((b) => b.name === 'upperarm.L').at[0]) * 0.72;
       const least = from.map((i) => {
-        const { name } = theirs[partOf(o, i)];
-        const yoke = finish === 'weave' && name === 'chest' && Math.abs(v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).x) > out_;
-        return top ? [0, 0] : yoke || /arm|hand/.test(name) ? [0.74, 0.5] : [0.5, 0.25];
+        const { name } = whose(i);
+        const yoke = finish === 'weave' && name === 'chest' && Math.abs(spot(i).x) > out_;
+        return top ? [0, 0] : hangs && (yoke || /arm/.test(name)) ? [0.92, 0.74] : yoke || /arm|hand/.test(name) ? [0.74, 0.5] : [0.5, 0.25];
       });
-      const laid = { ...pick(color, 4), getX: (k) => Math.max(least[k][0], color.getX(from[k])), getY: (k) => Math.max(least[k][1], color.getY(from[k])), getZ: (k) => Math.max(finish === 'weave' && least[k][0] > 0.7 ? 0.27 : 0, color.getZ(from[k])) };
+      const laid = { ...pick(color, 4), getX: (k) => Math.max(least[k][0], color.getX(from[k] % MIRROR)), getY: (k) => Math.max(least[k][1], color.getY(from[k] % MIRROR)), getZ: (k) => Math.max(finish === 'weave' && least[k][0] > 0.7 ? 0.27 : 0, color.getZ(from[k] % MIRROR)) };
       const shut = top && like.shut && (finish === 'eye' || finish === 'glow');      // asleep: the ball of the eye is the lid's
-      out.push({
-        finish: shut || (own_ && finish === flesh_) ? skin.finish : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
-        bone: (k) => own.get(theirs[partOf(o, from[k])].name).i,
+      const piece = {
+        finish: shut || (own_ && finish === flesh_) ? skin.finish : hangs ? 'pleat' : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: N ? new THREE.BufferAttribute(N, 3) : hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
+        bone: (k) => own.get(whose(from[k]).name).i,
         ramp: shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
-      });
+      };
+      if (hangs) piece.was = held_;
+      (piece.finish === 'pleat' ? cloth : out).push(piece);
     });
-    if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size] };
+    if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : i === 3 && like.years !== undefined ? like.years : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size], mien: like.mien };
   }
+  out.push(...tailored({ THREE }, cloth, bones, pose, quick, joined));
   // What is in the hands, if another has the same.
   if (holds) {
     const theirs = joints(holds);
@@ -560,6 +898,7 @@ function lent({ THREE }, source, bones) {
         const b = theirs[partOf(o, i)];
         v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
         v.set(...[0, 1, 2].map((a) => (v.getComponent(a) - b.at[a]) * times)).applyQuaternion(turned[partOf(o, i)]);
+        if (/^(pelvis|spine)$/.test(b.name)) { const [mine_, his] = [like.build, holds.userData.like?.build].map((w) => w ?? PLAIN); v.x *= mine_[0] / his[0]; v.z *= mine_[1] / his[1]; }      // at the belt: as far out as the one is broad who wears it
         P.set([0, 1, 2].map((a) => v.getComponent(a) + own.get(b.name).at[a]), i * 3);
       }
       out.push({ finish, color: { itemSize: 4, count: color.count, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: (i) => color.getZ(i) }, ramp, position: new THREE.BufferAttribute(P, 3), normal: leant(normal, (i) => turned[partOf(o, i)]), index: o.geometry.index, bone: (i) => own.get(theirs[partOf(o, i)].name).i });
@@ -619,16 +958,18 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   }
   geometry.setAttribute('fgWho', new THREE.BufferAttribute(who, 4));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
-  const wide = PARTS * 4 + 12;
+  const wide = PARTS * 4 + 13;
   const page = new Float32Array(wide * all.length * 4);
   const unseen = new THREE.MeshBasicMaterial({ visible: false });     // not their own, unseen: the card would make its program, for nobody
   const book = new THREE.DataTexture(page, wide, all.length, 1023, 1015);                 // three's RGBAFormat and FloatType, names rig.js does not hand on
   all.forEach((f, i) => {
     const row = (i * wide + PARTS * 4 + 4) * 4;
     page.set(f.fg.fgHead.value, row);
-    f.fg.fgAt.value.forEach((v, k) => { page[row + 4 + Math.floor(k / 3) * 4 + (k % 3)] = v; });
+    page.set(f.fg.fgAt.value, row + 4);
     page.set([...f.fg.fgHairs.value, f.fg.fgHeadPart.value], row + 20);
     if (f.lamp) page.set(f.lamp.tint.toArray(), row + 28);
+    page[row + 31] = f.fg.fgSize.value;
+    page.set(f.fg.fgMien.value, row + 32);
     f.mesh.material.dispose();
     f.mesh.material = unseen;
   });
@@ -732,14 +1073,17 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
   const paint = painter(ctx);
-  const lean = !actor.verb ? CROWD : actor.verb === 'call' ? null : ASKED;      // the companion, who comes close, is not
-  const from = lean ? lean.from : FROM;
+  const { steps: lean, from } = who.kind === 'dog' ? DOG : { steps: LEAN, from: LEAN.map((s) => s / FINE) };
+  const level = (off) => from.filter((d) => off > d).length;
   // Their body, all levels of it in one geometry, [first corner, how many] each; and the face it came with.
   async function embody(source, rough) {
+    const rough_ = rough;
     const mass = gather(ctx);
     unpack(source);
     await breathe();
     source.updateMatrixWorld(true);
+    const own = [];                                                    // the tunic of who has one of their own, for tailored()
+    const moved = (a, by) => { const p = new THREE.Vector3(); const to = new THREE.BufferAttribute(new Float32Array(a.count * 3), 3); for (let i = 0; i < a.count; i += 1) to.setXYZ(i, ...p.fromBufferAttribute(a, i).applyMatrix4(by).toArray()); return to; };
     const ramps = [];                                                  // a primitive's colours, and each of its vertices' place on them
     // like.whole: another of its file whose every part this one wears, in a pose and at a size of its own; dye: its colours, as lent() has them; shut: its eyes are; less: the bones it goes without, by the first of their names.
     const { like } = source.userData;
@@ -748,6 +1092,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     if (twin) { unpack(twin); twin.updateMatrixWorld(true); }
     const grown = new THREE.Matrix4().makeScale(...Array(3).fill(twin ? bones[0][2][1] / twin.userData.bones[0][2][1] : 1));
     const dyes = new Map(twin ? like.dye : []);
+    const tunic = twin || rough ? null : tunicOf(source);
     const bare = twin && like.less ? bones.map(([name]) => like.less.includes(name.split('.')[0])) : null;
     const kept = ({ index, attributes: { color } }) => {                 // the faces of the bones that are left
       const all = Array.from({ length: index.count }, (_, i) => index.getX(i));
@@ -764,11 +1109,25 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       const [kind, rough, light = 0] = WEAR[finish];
       const { color, position, normal } = o.geometry.attributes;
       const plain = { itemSize: 4, getX: (i) => color.getX(i), getY: (i) => color.getY(i), getZ: () => 128 / 255, getW: (i) => color.getW(i) };
+      if (finish === 'weave' && from === source && !twin && ramp[Math.min(1, ramp.length - 1)][0] === tunic) {      // the tunic hangs in folds: a piece for the body, one for the sleeves
+        own.push({ position: moved(position, o.matrixWorld), normal, color, index: o.geometry.index, ramp, finish: 'pleat', bone: (i) => Math.round(color.getW(i) * 255) });
+        return;
+      }
+      const round_ = finish === 'lit' && !rough_ && ballOf(THREE, Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i)));
+      if (round_) {
+        const ball = new THREE.SphereGeometry(round_[1], 28, 18).translate(...round_[0].toArray()); const spot = ball.attributes.position; const p = new THREE.Vector3(); const q = new THREE.Vector3();
+        const near = Array.from({ length: spot.count }, (_, i) => { p.fromBufferAttribute(spot, i); let [least, its] = [9, 0]; for (let k = 0; k < position.count; k += 1) { const d = q.fromBufferAttribute(position, k).distanceToSquared(p); if (d < least) [least, its] = [d, k]; } return its; });
+        const of = (a) => ({ itemSize: 4, count: spot.count, getX: (i) => a.getX(near[i]), getY: (i) => a.getY(near[i]), getZ: (i) => a.getZ(near[i]), getW: (i) => a.getW(near[i]) });
+        mass.add({ geometry: { attributes: { position: spot, normal: ball.attributes.normal, color: of(plain) }, index: ball.index } }, o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
+        ramps.push({ at: of(color), stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
+        return;
+      }
       mass.add({ geometry: { attributes: { position, normal, color: plain }, index: from === twin && bare ? kept(o.geometry) : o.geometry.index } }, from === twin ? new THREE.Matrix4().multiplyMatrices(grown, o.matrixWorld) : o.matrixWorld, { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
       ramps.push({ at: color, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
     });
-    const loan = like && !twin ? lent(ctx, source, bones) : null;
-    for (const { finish, ramp, color, position, normal, index, bone } of loan?.parts ?? []) {
+    const joined = new Set();
+    const loan = like && !twin ? lent(ctx, source, bones, joined) : null;
+    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, held, false, joined), ...(loan?.parts ?? [])]) {
       const [kind, rough, light = 0] = WEAR[finish];
       mass.add({ geometry: { attributes: { position, normal, color: { ...color, getZ: () => 128 / 255, getW: (i) => bone(i) / 255 } }, index } }, source.matrixWorld.clone().identity(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
       ramps.push({ at: { count: position.count, getZ: color.getZ }, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
@@ -779,17 +1138,19 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     await breathe();
     let levels;
     if (rough) {
-      const [whole, still] = thinned(ctx, geometry, [ROUGH.still]);
-      levels = [...from.map(() => whole), still];
-    } else levels = lean ? thinned(ctx, geometry, lean.steps, bones.map(([name]) => name)) : levelsOf(ctx, geometry, STEPS);
-    return { geometry, levels, rough, face: loan?.face ?? source.userData.face };
+      const [whole, still] = thinned(ctx, geometry, [ROUGH.still], [], null, true);
+      levels = [whole, ...lean.map((s) => (s < ROUGH.still ? whole : still))];
+    } else levels = who.kind === 'dog' ? levelsOf(ctx, geometry, lean) : thinned(ctx, geometry, lean, bones.map(([name]) => name), bones.find(([name]) => name === 'neck')?.[2]);
+    return { geometry, levels, rough, joined, face: loan?.face ?? source.userData.face };
   }
   const plain = !source.userData.like && !source.children.some((o) => o.geometry?.userData.ramp);      // a stand-in is coarse as it is
   const first_ = await embody(rough && !plain ? coarse(ctx, source) : source, rough && !plain);
-  let { geometry, levels } = first_;
+  let { geometry, levels, joined } = first_;
   const turns = new Float32Array(PARTS * 16);
   const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, first_.face, bones.findIndex(([name]) => name === 'head')));
   mesh.name = 'actor-' + actor.id;
+  mesh.userData.turns = turns;                                        // for whoever takes pictures: the material is the throng's (scripts/shoot-figures.mjs)
+  mesh.material.userData.fg.fgSize.value = (bones.find(([name]) => name === 'pelvis')?.[2][1] ?? 0.98) / 0.98;
 
   const root = new THREE.Group();
   const rest = new Map();
@@ -804,9 +1165,19 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const orbs = ['orb0', 'orb1', 'orb2'].flatMap((name) => (rest.has(name) ? [{ o: rest.get(name).o, at: rest.get(name).o.position.clone() }] : []));      // lights that float over a hand
   const trunk = bones.find(([, parent]) => parent < 0)[0];
   const skin = new THREE.Matrix4();
+  // The bones between two, each with its share of what the second has turned from where it is held (tailored()): the last turns as that does, the others lie on the line from the one's to its.
+  const slings = rest.has('chest') && rest.has('forearm.R') && bones.length + EXTRA <= PARTS ? JOINTS.map(({ name, of, first, share }) => {
+    const i = bones.findIndex(([b]) => b === name); const at = new THREE.Vector3(...bones[i][2]); const to = (joints.length + first) * 16;
+    share.forEach((w, k) => { turns[to + k * 16 + 15] = 1; });
+    return { name, i: i * 16, of: bones.findIndex(([b]) => b === of) * 16, to, share, held: new THREE.Matrix4().makeRotationFromQuaternion(bentBy(THREE, rest.get(name).base).invert()).setPosition(at).multiply(new THREE.Matrix4().makeTranslation(at.negate())).elements };
+  }) : [];
   function settle() {
     root.updateMatrixWorld(true);
     joints.forEach(({ o, back }, i) => skin.multiplyMatrices(o.matrixWorld, back).toArray(turns, i * 16));
+    for (const { name, i, of, to, share, held: h } of slings) if (joined.has(name)) for (let c = 0; c < 16; c += 4) for (let r = 0; r < 3; r += 1) {      // written out: it is done for forty people a frame
+      const a = turns[of + c + r]; const b = turns[i + r] * h[c] + turns[i + 4 + r] * h[c + 1] + turns[i + 8 + r] * h[c + 2] + (c === 12 ? turns[i + 12 + r] : 0);
+      for (let k = 0; k < share.length; k += 1) turns[to + k * 16 + c + r] = a + (b - a) * share[k];
+    }
   }
 
   const [x, z] = actor.at;
@@ -824,7 +1195,22 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const raise = (y) => { const r = rest.get(trunk); r.o.position.y = r.y + y; };
   const between = (a, b, k) => [0, 1, 2].map((i) => (a?.[i] ?? 0) + ((b?.[i] ?? 0) - (a?.[i] ?? 0)) * k);
   const phase = (x * 7.3 + z * 3.1) % 6.283;
+  const long = rest.has('chest') && !rest.has('neck');                 // a hatchling: its long neck is called spine and chest
+  const nods = calm === 0 && !rest.has('neck') ? rest.get('head') : null;
   const look = { yaw: 0, pitch: 0, on: 0 };
+  // What a beast gives for a hand on it (touch()), 0 to 1 and back: k, and s, the seconds since. One that sleeps (calm 0) stirs besides when somebody comes up to it, and so does one marked stirs.
+  const given = { k: 0, s: 99, at: -99, asked: false, by: false, times: 0 };
+  function giving(t, dt, eye) {
+    if ((calm === 0 || actor.stirs) && eye) {
+      const d = Math.hypot(eye.x - mesh.position.x, eye.z - mesh.position.z);
+      if (d < 2.4 && !given.by) given.by = given.asked = true;
+      else if (d > 3.6) given.by = false;
+    }
+    if (given.asked) Object.assign(given, { asked: false, at: given.k > 0.5 ? t - 0.5 : t, times: given.times + 1 });
+    given.s = t - given.at;
+    given.k += ((given.s < 3.6 ? 1 : 0) - given.k) * (1 - Math.exp(-dt / 0.24));
+    return given.k;
+  }
 
   // How tall it stands in its pose, and how high its head is.
   for (const name of rest.keys()) turn(name);
@@ -832,7 +1218,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   settle();
   const v = new THREE.Vector3();
   let top = 0;
-  { const { position, vlPart } = geometry.attributes; for (let i = 0; i < position.count; i += 1) top = Math.max(top, v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)).y); }
+  let foot = Infinity;                                                 // one on a bale or a rail has its own some way up
+  { const { position, vlPart } = geometry.attributes; for (let i = 0; i < position.count; i += 1) { const { y } = v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)); top = Math.max(top, y); foot = Math.min(foot, y); } }
   const headY = v.setFromMatrixPosition(rest.get('head')?.o.matrixWorld ?? root.matrixWorld).y;
   const beastly = who.kind in BEAST;
   const box = { h: top, r: beastly ? 0.24 : actor.pose === 'sit' ? 0.31 : 0.27 };
@@ -853,7 +1240,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       const d = Math.hypot(dx, dz);
       const to = wrap(Math.atan2(dx, dz) - facing);
       if (d < reach && Math.abs(to) < 2.3) {
-        ty = clamp(to, -TURN, TURN);
+        ty = clamp(to, ...(actor.turn ?? [-TURN, TURN]));
         tp = clamp(-Math.atan2(eye.y - (mesh.position.y + up), d), -0.6, 0.5);
         on = 1;
       }
@@ -869,7 +1256,12 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const breath = Math.sin(s * 1.5);
     const sway = Math.sin(s * 0.43);
     regard(eye, yaw, headY, dt, NOTICE);
-    const on = look.on * calm;
+    const give = actor.touch || actor.stirs || calm === 0 ? giving(t, dt, eye) : 0;
+    const swell = give * Math.sin(Math.PI * clamp((given.s - 0.5) / 1.9, 0, 1));             // a deep breath,
+    const snort = give * Math.sin(Math.PI * clamp((given.s - 2.1) / 0.55, 0, 1));            // and out with it
+    const side = clamp(look.yaw * 3, -1, 1) * give;
+    const heed = calm && calm + (1 - calm) * 0.8 * give;                                    // how much of its head it gives
+    const on = look.on * heed;
     const p = (name) => rest.get(name)?.base ?? [0, 0, 0];
     // How far it is toward the other end of its work.
     let k = 0;
@@ -879,24 +1271,28 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     } else if (actor.pose === 'hold') k = 0.5 - 0.5 * Math.cos(s * 2.1);                    // the bellows
     else if (actor.claps) k = smooth(clamp(Math.sin(s * 0.5) * 3 - 0.6, 0, 1)) * (0.5 - 0.5 * Math.cos(s * 15));      // a burst of it, and hands together between
     else k = smooth(clamp(Math.sin(s * (actor.pose === 'point' ? 0.9 : 0.6)) * 3 - 1.6, 0, 1));   // a counter put down, a finger on the sum, a hand opened
+    if (give) k *= 1 - give;                                            // no beast goes on grazing under a hand
     const now = (name) => (act[name] ? between(p(name), act[name], k) : p(name));
     const spine = now('spine');
     const chest = now('chest');
     raise(lift);
-    turn('spine', spine, 0, 0.02 * sway, 0.008 * sway);
-    turn('chest', chest, 0.010 * breath, 0, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
-    turn('neck', null, 0, 0.32 * calm * look.yaw, 0);
+    turn('spine', spine, give && (calm ? (calm < 1 ? -0.10 : -0.03) * give - Math.max(0, spine[0] - 20) * 0.6 * RAD * give : -0.16 * give), 0.02 * sway + (long && calm ? 0.42 * give * look.yaw : (calm < 1 ? 0.16 : 0.03) * side), 0.008 * sway);      // up from what it was at; one in harness keeps its shoulders in it
+    turn('chest', chest, 0.010 * breath + 0.05 * swell - (long ? 0.16 * give : 0), long ? (0.20 + 0.40 * give) * heed * look.yaw : 0, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
+    turn('neck', null, -0.10 * swell - 0.06 * give, 0.32 * heed * look.yaw, -0.10 * side);      // it leans into the hand
     // Looking up from the work: the pose's own tilt of the head and the back is given back.
-    const h = p('head');
-    turn('head', [h[0] * (1 - on), h[1] * (1 - on), h[2]], (look.pitch - (spine[0] + chest[0]) * RAD) * on + 0.015 * breath, calm * look.yaw * 0.62 - (spine[1] + chest[1]) * RAD * on + 0.05 * calm * sway, 0.03 * Math.sin(s * 0.31));
+    const h = now('head');
+    if (nods) nods.o.position.y = nods.y + 0.018 * give;               // a sleeper's comes off its paws
+    turn('head', [h[0] * (1 - on), h[1] * (1 - on), h[2]], (look.pitch - (spine[0] + chest[0]) * RAD) * on + 0.015 * breath + 0.26 * snort - (calm ? 0 : 0.30 * give + 0.05 * swell), heed * look.yaw * 0.62 - (spine[1] + chest[1]) * RAD * on + 0.05 * calm * sway, 0.03 * Math.sin(s * 0.31) - 0.06 * side);
     for (const side of ['L', 'R']) {
-      turn('upperarm.' + side, now('upperarm.' + side), (side === 'L' ? 0.008 : -0.008) * breath);
+      turn('upperarm.' + side, now('upperarm.' + side), (side === 'L' ? 0.008 : -0.008) * breath, 0, (side === 'L' ? 1 : -1) * give * (0.16 + 0.05 * Math.sin(given.s * 9)));      // a hatchling's are its wings
       turn('forearm.' + side, now('forearm.' + side));
       turn('hand.' + side, now('hand.' + side));
     }
     orbs.forEach(({ o, at }, i) => { const a = s * (0.9 + 0.16 * i) + i * 2.1; o.position.set(at.x + 0.022 * Math.sin(a * 1.7), at.y + 0.045 * Math.cos(a), at.z + 0.045 * Math.sin(a)); });
-    turn('tail', null, 0, 0.2 * Math.sin(s * 1.1), 0);
-    turn('tail2', null, 0, 0.28 * Math.sin(s * 1.1 - 0.7), 0);
+    const wag = give * (calm ? 0.34 : 0.12) * Math.sin(given.s * (top - foot < 0.6 && calm ? 13 : 5));
+    turn('tail', null, 0, 0.2 * Math.sin(s * 1.1) + wag, 0);
+    turn('tail2', null, 0, 0.28 * Math.sin(s * 1.1 - 0.7) + 1.3 * wag, 0);
+    for (const [name, way, late] of [['ear.L', 1, 0], ['ear.R', -1, 1.3]]) turn(name, p(name), 0.12 * snort, way * 0.10 * Math.sin(s * 1.9 + late) + 0.90 * side + 0.30 * give * Math.sin(given.s * 5.2 + late * 1.6), way * 0.38 * smooth(clamp(Math.sin(s * 1.3 + late) * Math.sin(s * 0.37) * 4 - 2.6, 0, 1)));      // a fly on one of them; a feeler
   }
 
   // The companion, as companion.js has it: { x, z, yaw, speed, gait, mode, look }, its friends each with a rest of their own.
@@ -1009,6 +1405,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   let aside = 0;                                                       // metres to their right: two who meet each give way by it
   function walk(t, dt, eye) {
     const ran = actor.pace > 1.6;
+    const robed = actor.robe === true || actor.robe === mode;            // a long dress is rigid to the hips, and a full stride came through it
     const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
     const [ex, ez] = eye ? [eye.x - mesh.position.x, eye.z - mesh.position.z] : [99, 99];
     const near = Math.hypot(ex, ez);
@@ -1033,15 +1430,15 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     mesh.updateMatrixWorld(true);
     people(t, dt, eye);
     const tall = headY / 1.55;
-    stride += (pace * dt * 3.1) / (tall * (ran ? 1.45 : 1));           // radians: two steps, 1.4 m and 2 m at a run, to a round
+    stride += (pace * dt * 3.1) / (tall * (ran && !robed ? 1.45 : 1));           // radians: two steps, 1.4 m and 2 m at a run, to a round
     const much = Math.min(1, pace / actor.pace);
-    const swing = (ran ? 0.72 : actor.robe ? 0.17 : 0.42) * much;        // robe: a long dress is rigid to the hips, and a full stride came through it
+    const swing = (ran ? (robed ? 0.23 : 0.72) : robed ? 0.17 : 0.42) * much;
     raise(lift + (Math.abs(Math.cos(stride)) - 0.8) * (ran ? 0.055 : 0.022) * much * tall);
     turn('pelvis', null, 0, 0.09 * much * Math.sin(stride), 0.02 * much * Math.cos(stride));
     for (const [side, s] of [['L', 0], ['R', Math.PI]]) {
       const a = Math.sin(stride + s);
       const lifted = Math.max(0, Math.cos(stride + s));                // this leg is coming forward
-      const knee = (ran ? 1.25 : actor.robe ? 0.18 : 0.72) * lifted * much + (ran ? 0.25 : 0.06) * much;
+      const knee = (ran ? (robed ? 0.42 : 1.25) : robed ? 0.18 : 0.72) * lifted * much + (ran && !robed ? 0.25 : 0.06) * much;
       turn('thigh.' + side, null, -swing * a - 0.35 * knee * lifted);
       turn('shin.' + side, null, knee);
       turn('foot.' + side, null, 0.45 * swing * a - 0.25 * knee);
@@ -1051,11 +1448,12 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       }
     }
     turn('hoop', null, gone / 0.385);
+    turn('kite', null, 0.07 * Math.sin(t * 2.7), 0.20 * Math.sin(t * 1.3), 0.05 * Math.sin(t * 1.9));
     shaded(0.62);
     if (eye) {
       mesh.visible = near < CROWD.gone;
       steps.mesh.visible = near < CROWD.small;
-      geometry.setDrawRange(...levels[from.filter((d) => near > d).length]);
+      geometry.setDrawRange(...levels[level(near)]);
     }
   }
 
@@ -1084,14 +1482,14 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     mesh.visible = !hidden && !this.away;
     hidden_ = !mesh.visible;
     const near = off_ = mesh.position.distanceTo(eye);
-    geometry.setDrawRange(...levels[from.filter((d) => near > d).length]);
+    geometry.setDrawRange(...levels[level(near)]);
   }
   // It as it stands now, in the town's axes, for a bundle to draw from far off (bundle.js KIND.away): [{ geometry, paint, dyed }], one for each strength
   // its parts shine at.
   function likeness() {
     mesh.updateMatrixWorld(true);
     const { position, normal, color, vlAux, vlPart } = geometry.attributes;
-    const [from, count] = levels.at(-1);
+    const [from, count] = levels[Math.min(level(this.far ?? 60) + 1, levels.length - 1)];      // a step coarser than they are from where it takes their place (sight.js): it serves from there on
     const by = new Map();
     for (let i = from; i < from + count; i += 3) {
       const light = vlAux.getY(geometry.index.getX(i));
@@ -1106,7 +1504,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
         skin.fromArray(turns, vlPart.getX(i) * 16).premultiply(mesh.matrixWorld);
         v.fromBufferAttribute(position, i).applyMatrix4(skin).toArray(P, k * 3);
         v.fromBufferAttribute(normal, i).transformDirection(skin).toArray(N, k * 3);
-        const pale = mode !== 'day' && vlAux.getZ(i) === 56;             // as dress() has their cloth after hours, and near enough its rim
+        const pale = mode !== 'day' && vlAux.getZ(i) === 56 || vlAux.getZ(i) >= 63;             // as dress() has their cloth after hours, and near enough its rim
         dyed.set(pale ? [color.getX(i) * 1.32 + 0.03, color.getY(i) * 1.21 + 0.024, color.getZ(i) * 1.1 + 0.02] : [color.getX(i), color.getY(i), color.getZ(i)], k * 3);
       });
       const g = new THREE.BufferGeometry();
@@ -1120,13 +1518,14 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const fill = first_.rough ? () => embody(source, false) : null;
   function take(own) {
     own.geometry.boundingSphere = geometry.boundingSphere;
-    own.geometry.setDrawRange(...own.levels[from.filter((d) => off_ > d).length]);
+    own.geometry.setDrawRange(...own.levels[level(off_)]);
     geometry.dispose();
-    ({ geometry, levels } = own);
+    ({ geometry, levels, joined } = own);
     mesh.geometry = this.geometry = geometry;
+    settle();                                                          // it has joints the coarse one had not
     this.fill = null;
   }
-  return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
@@ -1140,7 +1539,6 @@ const COATS = [
   ['#2b1a14', '#6b4334', '#9c7360', '#c9b09e', '#6d5a48', '#74485a', '#efe6da'],      // a red one
 ];
 const FLOCK_STEPS = [0.006, 0.012, 0.022];
-const FLOCK_FROM = [3.5, 7, 13];
 const SCARE = 2;
 const FLOCK_AT = 1.9;                                                 // how far from a roost's middle they walk
 const alarm = { at: null, t: -1e3, to: 0 };                           // the last to go up, for the rest of them, whichever mesh they are in
@@ -1298,7 +1696,7 @@ function flock(ctx, actor, uniforms, source) {
     geometry.boundingSphere.radius = 0.4 + Math.max(...birds.map((b) => Math.hypot(b.x - mesh.position.x - c.x, b.y + 0.1 - c.y, b.z - mesh.position.z - c.z)));
     if (eye) {
       const far = Math.min(...birds.map((b) => Math.hypot(b.x - eye.x, b.z - eye.z)));
-      geometry.setDrawRange(...levels[FLOCK_FROM.filter((d) => far > d).length]);
+      geometry.setDrawRange(...levels[FLOCK_STEPS.filter((s) => far > s / FINE).length]);
       shades.mesh.visible = far < FEET;
       mesh.visible = far < (birds.some((b) => b.y > 0.9) ? 32 : CROWD.small);      // and so is a pigeon with its wings out, or a third of that on the ground
     }
@@ -1351,6 +1749,7 @@ function shining(ctx, geometry, mesh, strong = 1) {
   return by.size ? glowing(ctx, geometry, mesh, [...by.values()], strong) : null;
 }
 // ones: a corner of each light, all of them in one draw; strong: how much of a glow they have. One of several has its glow by its own size and lays none on the ground.
+// It is a fifth as strong for whoever stands before it (vFar), or it whitens the one who carries it.
 function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, mesh, ones, strong) {
   const small = ones.length > 1;
   const v = new THREE.Vector3();
@@ -1382,8 +1781,8 @@ function glowing({ THREE }, { attributes: { position, color, vlAux, vlPart } }, 
   const glow = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms: { at: { value: lights.map((l) => l.position) }, ground: { value: y + 0.012 } },
     // up: it is gone before it reaches the ground, or the paving cut it off in a line
-    vertexShader: 'attribute vec4 corner; attribute vec4 tint; uniform vec3 at[' + ones.length + ']; uniform float ground; varying vec3 vAt; varying float vUp; varying vec3 vTint; void main() { vAt = corner.xyz; vTint = tint.rgb; vec3 own = at[int(corner.w + 0.5)]; vUp = own.y + corner.y * tint.w; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(own, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ground, o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(own, 1.0); p.xyz += vec3(corner.xy * tint.w, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'varying vec3 vTint; varying vec3 vAt; varying float vUp; void main() { float r = length(vAt.xy); float a = pow(max(1.0 - r, 0.0), vAt.z > 0.5 ? 1.7 : 2.4) * (vAt.z > 0.5 ? 0.16 : 0.42 * smoothstep(0.03, 0.50, vUp)); gl_FragColor = vec4(vTint * a, 1.0);\n#include <colorspace_fragment>\n}',
+    vertexShader: 'attribute vec4 corner; attribute vec4 tint; uniform vec3 at[' + ones.length + ']; uniform float ground; varying vec3 vAt; varying float vUp; varying vec3 vTint; varying float vFar; void main() { vAt = corner.xyz; vFar = 1.0; vTint = tint.rgb; vec3 own = at[int(corner.w + 0.5)]; vUp = own.y + corner.y * tint.w; vec4 p; if (corner.z > 0.5) { vec4 o = modelMatrix * vec4(own, 1.0); p = viewMatrix * vec4(o.x + corner.x * 1.5, ground, o.z + corner.y * 1.5, 1.0); p.xyz *= 0.978; } else { p = modelViewMatrix * vec4(own, 1.0); vFar = 0.2 + 0.8 * smoothstep(0.8, 3.4, length(p.xyz)); p.xyz += vec3(corner.xy * tint.w, 0.0) - normalize(p.xyz) * 0.12; } gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'varying vec3 vTint; varying vec3 vAt; varying float vUp; varying float vFar; void main() { float r = length(vAt.xy); float a = vFar * pow(max(1.0 - r, 0.0), vAt.z > 0.5 ? 1.7 : 2.4) * (vAt.z > 0.5 ? 0.16 : 0.42 * smoothstep(0.03, 0.50, vUp)); gl_FragColor = vec4(vTint * a, 1.0);\n#include <colorspace_fragment>\n}',
     blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false,
   }));
   glow.name = 'village-shining';

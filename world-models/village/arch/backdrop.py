@@ -127,11 +127,19 @@ m.box(TRIM, X0 - 0.3, X1, G + 10.2, G + 10.75, -35, end + 1, skip='r', step=60)
 with m.into('night'):                                       # the water's light, over the channel's lip
     m.box('glow-cryo', X0 - 0.02, X0 + 0.3, G + 10.75, G + 10.95, -35, end + 1, skip='br')
 
-# The country between the walls and the first hills: without it the sky showed under them.
-for i in range(24):
-    j = (i + 1) % 24
-    ring = [(r * math.sin(math.tau * k / 24), G - 0.62, 50 + r * math.cos(math.tau * k / 24)) for r, k in ((60, i), (60, j), (240, j), (240, i))]
-    m.face('paint-grass', ring, (0, 1, 0), m.jitter(0.06))
+# The country between the walls and the first hills: without it the sky showed under them. Flat to well past the walls, then in low swells, so that one field
+# stands behind another, and on under the foot of the slope. world-models/town/detail.py country() has the same numbers, and stands trees on them.
+def swell(d, k):
+    ease = lambda a, b: min(1.0, max(0.0, (d - a) / (b - a))) ** 2 * (3 - 2 * min(1.0, max(0.0, (d - a) / (b - a))))      # noqa: E731
+    x, z = d * math.sin(math.tau * k), 50 + d * math.cos(math.tau * k)
+    return x, G - 0.62 + ease(124, 150) * (1 - ease(176, 200)) * (1.3 + 1.3 * math.sin(0.050 * x + 1.4 * math.sin(0.022 * z)) * math.sin(0.043 * z + 0.7)), z
+
+
+for i in range(54):
+    for d0, d1 in ((60, 124), (124, 141), (141, 156), (156, 171), (171, 189), (189, 236)):
+        a, b, c, d = swell(d0, i / 54), swell(d0, (i + 1) / 54), swell(d1, (i + 1) / 54), swell(d1, i / 54)
+        for tri in ((a, b, d), (b, c, d)):
+            m.face('paint-hill', tri, (0, 1, 0))
 
 # The near hills: one slope round the whole country, folded into spurs, its crest uneven. The mountains behind it are the
 # engine's (src/world/village/distance.js). world-models/town/detail.py stands trees and farms on this slope and has the same numbers.
@@ -151,4 +159,4 @@ for i in range(N):
         for tri in ((a, b, d), (b, c, d)):
             m.face('paint-hill', tri, (-a[0], 60, 50 - a[2]))
 
-m.finish({'steps': ((0, 1.6, 31), (0, 5, 120), 55), 'east': ((10, 1.15, 45), (58, 6, 20), 60), 'above': ((-60, 90, 10), (0, 0, 110), 55)}, reach=1.6, ground=GROUND - 0.05, rays=24, size=80.0)
+m.finish({'steps': ((0, 1.6, 31), (0, 5, 120), 55), 'east': ((10, 1.15, 45), (58, 6, 20), 60), 'above': ((-60, 90, 10), (0, 0, 110), 55)}, smooth=('paint-hill',), reach=1.6, ground=GROUND - 0.05, rays=24, size=80.0)

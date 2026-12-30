@@ -37,7 +37,7 @@ const PERCH = [-40.1, 10.7];                                          // two bal
 const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
 const nobody = (figure) => ({ kind: 'nobody', figure });
 const person = (id, x, z, yaw, pose, day, night) => ({ id, at: [x, z], faces: spot([x, z, yaw], 0, 1), pose, verb: 'ask', keeper: null, ...who(day, night) });
-const kept = (id, x, z, yaw, day, night) => ({ id, at: [x, z], faces: spot([x, z, yaw], 0, 1), pose: 'stand', verb: 'none', keeper: null, day, night });      // asked nothing: it lives here
+const kept = (id, x, z, yaw, day, night) => ({ id, at: [x, z], faces: spot([x, z, yaw], 0, 1), pose: 'stand', verb: 'none', keeper: null, touch: true, day, night });      // asked nothing: it lives here, and takes a hand on it
 
 // What is in the wall's arches and at its foot: world-models/town/polish/west/wall.py has the same (SPRINGS, SHRINES, WHEELS, SEATS, arch_u()).
 const RUN = { w: (u) => [-62.2, u, 90], n: (u) => [u, -33.2, 0], s: (u) => [u, 151.2, 180] };
@@ -150,8 +150,8 @@ export const west = {
     person('clerk', 10.95, -26.5, 285, 'point', 'clerk', 'fox-clerk'),
     person('laundress', -45.68, 59.05, 90, 'stand', 'laundress', 'mouse-laundress'),
     person('lookout', -49.95, 150.25, 63, 'stand', 'lookout', 'cat-watch'),
-    kept('pup-red', -42.95, 18.75, 120, { kind: 'roman', figure: 'pup-red' }, nobody('hatch-ember')),
-    kept('pup-black', -42.3, 18.2, 215, { kind: 'roman', figure: 'pup-black' }, nobody('hatch-ember')),
+    { ...kept('pup-red', -42.95, 18.75, 120, { kind: 'roman', figure: 'pup-red' }, nobody('hatch-ember')), touch: false, stirs: true },         // F reads what their basket has to tell,
+    { ...kept('pup-black', -42.3, 18.2, 215, { kind: 'roman', figure: 'pup-black' }, nobody('hatch-ember')), touch: false, stirs: true },       // so they wag at whoever comes up
     person('treader', -10.083, -23.309, 100, 'hold', 'treader', 'badger-treader'),
     ...FLOCK.map(([x, z, yaw, day, night], k) => kept('flock-' + (k + 1), x, z, yaw, { kind: 'roman', figure: day }, night ? { kind: 'folk', figure: night } : nobody('hatch-ember'))),
     ...MORE.map(([x, z, yaw, night]) => kept(night, x, z, yaw, nobody('ewe-stand'), { kind: 'folk', figure: night })),

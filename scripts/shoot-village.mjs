@@ -113,7 +113,7 @@ const pet = CAST.find((c) => c.id === 'companion');
 // One of the cast, d metres off, a few degrees round from the way it faces: what it works at is then not before it.
 const ROUND = { companion: 25, 'player-a': 38, 'player-b': -38, watcher: 60, smith: -35, apprentice: 40, banker: 30, client: -50, treader: 90, clerk: -125, laundress: 142, mason: 30, 'pipe-joiner': 55 };
 const LOOK = { sit: 0.78, wait: 0.24 };
-const OVER = { treader: 1.5, laundress: 1.5, 'hatch-asleep': 0.1, 'hatch-drink': 0.15 };                       // who stands on something: how high to look
+const OVER = { treader: 1.5, laundress: 1.5, 'hatch-feeler': 0.1, 'hatch-antler': 0.15 };                       // who stands on something: how high to look
 const FAR = flag('far', '2,6').split(',').map(Number);
 const HOME = people && flag('district') ? DISTRICTS.find((d) => d.id === flag('district')) : null;
 const CROWD = HOME ? HOME.cast : [...CAST, ...DISTRICTS.flatMap((d) => d.cast ?? [])];

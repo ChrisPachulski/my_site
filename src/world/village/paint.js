@@ -129,14 +129,14 @@ export const TOWN = {
   'lit-spray': ['#a9c8d4', '#63dfe8', 'spray', 0, 0.8],
   'lit-splash': ['#d2e2e8', '#8feaf0', 'splash', 0, 0.8],
   'stone-sprig-olive': ['#727f5a', '#364a4e', 'sprig', 0, 0],
-  'stone-sprig-box': ['#56763f', '#2a4a44', 'broad', 0, 0],
+  'stone-sprig-box': ['#56763f', '#365459', 'broad', 0, 0],
   'lit-blaze': ['#ff8a3a', '#ff8a3a', 'blaze', 1, 1.3],
   'lit-fall': ['#cfe2ea', '#63dfe8', 'fall', 0.25, 0.8],
   'stone-leaf-cypress': ['#7ba062', '#1d3338', 'leaf', 0, 0],
   'stone-leaf-pine': ['#4c7436', '#223f38', 'leaf', 0, 0],
   'stone-leaf-olive': ['#87936a', '#33464a', 'leaf', 0, 0],
   'stone-leaf-dry': ['#8f6a40', '#3a3444', 'leaf', 0, 0],      // fallen, and brown
-  'stone-leaf-box': ['#54743c', '#24403c', 'leaf', 0, 0],
+  'stone-leaf-box': ['#54743c', '#3c5a60', 'leaf', 0, 0.14],
   'stone-bark': ['#80756c', '#352c36', 'bark', 0, 0],
   'stone-bark-olive': ['#8b8475', '#3a323a', 'gnarl', 0, 0],
   'stone-bread': ['#d9a65a', '#8a6a4a', 'bread', 0, 0],
@@ -161,7 +161,7 @@ export const TOWN = {
   'stone-leaf-cabbage': ['#6f9a4a', '#30584a', 'leaf', 0, 0],
   'stone-leaf-heart': ['#86a552', '#3a6852', 'leaf', 0, 0],
   'stone-bract': ['#b04fc4', '#7a52c4', 'leaf', 0, 0],
-  'stone-box': ['#3b5a2a', '#1b352f', 'box', 0, 0],                   // clipped: one skin of small leaves
+  'stone-box': ['#3b5a2a', '#17322a', 'box', 0, 0],                   // clipped: one skin of small leaves
   'stone-cap-blue': ['#3f6468', '#33498c', 'cap', 0, 0],             // a toadstool's skin
   'stone-cap-red': ['#83391f', '#7e2c3c', 'cap', 0, 0],
   'lit-cap-cyan': ['#8fc7d8', '#7ff0ff', 'cap', 0, 1.4],          // a small mushroom's, lit from its gills
@@ -239,10 +239,12 @@ export const TOWN = {
   'stone-ash': ['#9a948a', '#5c5866', 'ware', 0, 0],
   'stone-paper': ['#d8c296', '#a3928a', 'paper', 0, 0],
   'stone-wax': ['#e6d9bc', '#c8b8a4', 'ware', 0, 0],
-  'stone-petal-red': ['#c23a34', '#8a3048', 'ware', 0, 0],
+  'stone-petal-red': ['#c23a34', '#d2557a', 'ware', 0, 0.38],
   'stone-petal-poppy': ['#b4140a', '#7a2434', 'ware', 0, 0],
-  'stone-petal-white': ['#eee8dc', '#a8a4bc', 'ware', 0, 0],
+  'stone-petal-white': ['#eee8dc', '#cfcae2', 'ware', 0, 0.22],
   'stone-petal-violet': ['#7a55b8', '#6a48b0', 'ware', 0, 0],
+  'stone-petal-mauve': ['#a5859a', '#6d5a8e', 'ware', 0, 0],         // an acanthus' hoods
+  'stone-petal-lip': ['#d6c3cb', '#9486b4', 'ware', 0, 0],           // and what hangs out from under them
   'stone-petal-gold': ['#e2ae34', '#94743c', 'ware', 0, 0],
   'stone-cheese': ['#dccb9a', '#8c7e5e', 'cheese', 0, 0],
   'stone-sooty': ['#40302a', '#1d1517', 'metal', 0, 0],
@@ -250,7 +252,7 @@ export const TOWN = {
   'stone-steel': ['#6c6f72', '#4a5162', 'metal', 0, 0],
   'stone-fish': ['#98a5ab', '#6c7a8c', 'ware', 0, 0],
   'stone-fruit-green': ['#7f9a44', '#46664c', 'fruit', 0, 0],
-  'stone-fruit-rose': ['#cf7a62', '#865060', 'fruit', 0, 0],
+  'stone-fruit-rose': ['#cf7a62', '#c47c92', 'fruit', 0, 0.3],
   'lit-phial-cyan': ['#a3b574', '#3fdfee', 'phial', 0, 1.1],
   'lit-phial-magenta': ['#7a1b1e', '#ff5fcf', 'phial', 0, 1.1],
   'lit-phial-amber': ['#c4822a', '#ffb347', 'phial', 0, 1.1],

@@ -93,7 +93,7 @@ def leaning(M):
     p.pose.update({'chest': (15, 0, 0), 'head': (-20, 0, 0)})
     rests(p, 'L', (0.030, 0.10, 0.60), (-0.015, -0.085, 0), [((0, -1, 0), (-0.75, 0.10, 0.62), 0.5), ((-1, 0, 0), (-0.45, -0.75, -0.45), 0.3)], elbow=(0.20, 0.20, 0.40))
     rests(p, 'R', (-0.022, 0.14, 0.615), (0.015, -0.085, 0), [((0, -1, 0), (0.75, 0.10, 0.62), 0.5), ((1, 0, 0), (0.45, -0.75, -0.45), 0.3)], elbow=(-0.20, 0.20, 0.40))
-    P_.person(p, ('human', dict(skin='b', hair='black', cut='crop', beard='stubble', years=29, nose=1.0, smile=0.7)), {'L': 'fist', 'R': 'cup'}, 'lap', 'red', girth=1.0, sleeves=1.42)
+    P_.person(p, ('human', dict(skin='b', hair='black', cut='crop', beard='stubble', years=29, nose=1.0, smile=0.7)), {'L': 'cup', 'R': 'cup'}, 'lap', 'red', girth=1.0, sleeves=1.42)
     return p
 
 
@@ -204,7 +204,7 @@ def conjurer(M):
         light = P_.shell(ball(r * p.s, tuple(at), 2), [(tone, tone), (core, core)], 'lit')
         light.K = np.clip((light.V[:, 1] - at[1]) / (r * p.s) + 1.15, 0, 1)
         p.rig.add('orb%d' % k, 'lit-wisp', light)
-    p.glows = 0.3                                                    # at 1 the three of them, an arm's length off, burnt the folds out of the pale robe
+    p.glows = 0.5                                                    # at 1 the light before the face burns it white from 1 m, at 0.3 they hardly glow from 5 m (figures.js dims them close by)
     return p
 
 
@@ -214,7 +214,7 @@ def badger(M):
     p.pose.update({'chest': (9, 0, 0), 'head': (-13, 0, 0)})
     rests(p, 'L', (0.055, 0.14, 0.55), (-0.015, -0.085, 0), [((0, -1, 0), (-0.70, 0.10, 0.68), 0.6), ((-1, 0, 0), (-0.45, -0.75, -0.45), 0.4)], elbow=(0.29, 0.22, 0.34))
     rests(p, 'R', (-0.035, 0.185, 0.565), (0.015, -0.085, 0), [((0, -1, 0), (0.70, 0.10, 0.68), 0.6), ((1, 0, 0), (0.45, -0.75, -0.45), 0.4)], elbow=(-0.29, 0.22, 0.34))
-    P_.person(p, ('badger', dict(look=(0, 2))), {'L': 'fist', 'R': 'cup'}, 'lap', 'brown', girth=1.24, belly=0.9, head_size=1.18, sleeves=1.55, hem=1.24)      # a robe to the ankles
+    P_.person(p, ('badger', dict(look=(0, 2))), {'L': 'cup', 'R': 'cup'}, 'lap', 'brown', girth=1.24, belly=0.9, head_size=1.18, sleeves=1.55, hem=1.24)      # a robe to the ankles
     return p
 
 
@@ -236,6 +236,8 @@ def listener(name, h, body, lend, pose, seat='madder', calm=0.6, **k):      # ca
     def make(M):
         p = Person(name, h=h, bulk=1.22 if body == 'east-badger' else 1.0, lift=0.085 - 0.93 * h / 1.72, calm=calm)
         F.like(p, body, **lend)
+        if body == 'east-second':                                    # his left is closed round his stick: a stump on another's knee
+            p.like['palm'] = 1
         if not calm:
             p.like['shut'] = 1
         if body == 'east-badger':                                    # the lanterns are behind them: a robe as pale as those on the piazza was a hole in the dark
@@ -259,7 +261,7 @@ def clapping(p):
 
 def on_knee(p, side, over=0.0):
     s = 1 if side == 'L' else -1
-    rests(p, side, (s * 0.135 * p.b, 0.150 * p.s, 0.400 * p.s), (0, -0.075, 0), [((-s, 0, 0), (0, -1, 0.1), 0.8), ((0, -1, 0), (-0.25 * s, -0.25, 0.9), 0.5)], elbow=(s * 0.275 * p.b, 0.27 * p.s, 0.12))
+    rests(p, side, (s * 0.125 * p.b, (0.192 + 0.06 * (p.b - 1)) * p.s, 0.425 * p.s), (0, -0.075, 0), [((-s, 0, 0), (0, -1, 0.1), 0.8), ((0, -1, 0), (-0.25 * s, -0.25, 0.9), 0.5)], elbow=(s * 0.275 * p.b, 0.27 * p.s, 0.12))
 
 
 def pointing(p):
@@ -283,21 +285,21 @@ def dozing(p):
     h = p.s
     p.pose.update({'spine': (9, 0, 5), 'chest': (9, 0, 6), 'head': (32, 6, 9)})
     for side, s in (('L', 1), ('R', -1)):
-        rests(p, side, (0.035 * s, 0.180 + 0.012 * s, 0.215 * h), (0, -0.075, 0), [((0, -1, 0), (-0.80 * s, -0.10, 0.55), 0.6), ((-s, 0, 0), (0, -0.75, -0.5), 0.5)], elbow=(s * 0.27 * p.b, 0.26 * h, 0.03))
+        rests(p, side, (0.035 * s, 0.180 + 0.012 * s + 0.15 * (p.b - 1), (0.215 + 0.60 * (p.b - 1)) * h), (0, -0.075, 0), [((0, -1, 0), (-0.80 * s, -0.10, 0.55), 0.6), ((-s, 0, 0), (0, -0.75, -0.5), 0.5)], elbow=(s * 0.27 * p.b, 0.26 * h, 0.03))
 
 
 def arm_round(p):
     """An arm behind the child on the right, the other hand on the knee."""
     h, y = p.s, p.lift
     p.pose.update({'spine': (3, 0, 3), 'chest': (2, 0, 3), 'head': (4, -26, 5)})
-    rests(p, 'R', (-0.50 * h, 1.10 * h + y, -0.06 * h), (0.01, -0.085, 0), [((0, -1, 0), (-0.85, -0.25, 0.30), 0.6), ((1, 0, 0), (0.0, -0.2, 0.9), 0.4)], elbow=(-0.36 * h, 1.17 * h + y, -0.13 * h))
+    rests(p, 'R', (-0.48 * h, 1.10 * h + y, -0.21 * h), (0.01, -0.085, 0), [((0, -1, 0), (-0.95, -0.20, 0.02), 0.6), ((1, 0, 0), (0.0, -0.2, 0.9), 0.4)], elbow=(-0.34 * h, 1.15 * h + y, -0.20 * h))      # behind the child: further forward it came out of the child's belly
     on_knee(p, 'L')
 
 
 def cheering(p):
     """Both arms up."""
     h, y = p.s, p.lift
-    p.pose.update({'spine': (-3, 0, 0), 'chest': (-3, 0, 0), 'head': (-10, 0, 0)})
+    p.pose.update({'spine': (7, 0, 0), 'chest': (8, 0, 0), 'head': (-28, 0, 0)})      # up from a seat, forward: thrown back, the blouse stood off from the belt of one who leans
     for side, s in (('L', 1), ('R', -1)):
         aim = [((0, -1, 0), (0.25 * s, 0.95, 0.15), 0.7), ((-s, 0, 0), (-0.5 * s, 0, 0.8), 0.4)]
         both_ends(p, side, (((s * 0.27 * h, 1.66 * h + y, 0.13 * h), (0, -0.085, 0), aim), {}), (((s * 0.20 * h, 1.74 * h + y, 0.17 * h), (0, -0.085, 0), aim), {}))
@@ -410,4 +412,5 @@ def cast(layer, only=None):
         print('FIGURE %s: %d triangles at %.2f, %.2f' % (name, out[name][0].tris(), x, z), flush=True)
     if layer in COMPANY:
         coarse(LEVEL, lambda: F.company(layer, only, out, COMPANY))
+    F.bared(out, only)
     return out

@@ -6,6 +6,7 @@
 // open sky the spot sees, the piece's own tone, and a figure's bone or the way a board's grain runs. The backdrop's (world-models/village)
 // is a grey: the shade alone.
 import { GLOW, LEAF, PAINT, TOWN, TUNED } from './paint.js';
+import { inRows } from './blades.js';
 import { FINISH } from './finish.js';
 import { KIND } from './bundle.js';
 import { sliced, whole } from '../pace.js';
@@ -476,7 +477,7 @@ const SOFT = new Set(['blaze', 'fall', 'spray', 'splash'].map((k) => FINISH[k]))
 // its corners. Of other cards (scrub, pots, grass) the file has a third or so: each is laid again here, turned about its own stalk and set
 // a little aside, which costs a visitor nothing to fetch. [turn, aside along x and z, up, size], in the card's own size.
 const AGAIN = [[2.1, 0.22, 0.13, 0.05, 0.92], [4.0, -0.17, -0.21, -0.12, 0.84], [5.3, 0.06, -0.26, -0.24, 0.94]];
-const TWICE = new Map([['frond', 3], ['needle', 3], ['sprig', 3], ['broad', 3], ['blade', 2], ['crown', 1]].map(([k, n]) => [FINISH[k], n]));
+const TWICE = new Map([['frond', 3], ['needle', 3], ['sprig', 3], ['broad', 3], ['blade', 2], ['crown', 0]].map(([k, n]) => [FINISH[k], n]));
 // A tree's leaves the same way: each card of its mesh is laid again beside itself, [turn, aside, out, up, size], where the crown is
 // open enough to need it.
 const THICK = new Map([['frond', 1], ['needle', 2], ['sprig', 2]].map(([k, n]) => [FINISH[k], n]));
@@ -689,6 +690,7 @@ function* laying(ctx, model, paint, pile, apart) {
     }
     let like = null;
     let own_ = null;
+    let rowed_ = null;
     let box_ = null;
     const grown = new Map();
     for (const some of by.values()) {
@@ -708,9 +710,11 @@ function* laying(ctx, model, paint, pile, apart) {
       if (CUT.has(finish)) {
         own_ ??= seated(ctx, mesh);
         const again = [null, ...AGAIN.slice(0, TWICE.get(finish)).map(([turn, x, z, y, s]) => new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(s, s, s)).setPosition(x, y, z))];
+        const rows = finish === FINISH.blade;                          // grass: each card is cut to its blades (blades.js)
+        if (rows) rowed_ ??= inRows(ctx, own_);
         for (const [card, turned] of again.entries()) for (const u of some) for (let i = 0; i < u.geometry.attributes.position.count; i += 1) {
           read(u.geometry.attributes, i);
-          pile('cards', group).add(own_, turned ? at.multiplyMatrices(M, turned) : M, paint(u.material.name), { laid: own(u.geometry.attributes.color, i), own: true, card, vast: finish === FINISH.crown });
+          pile('cards', group).add(rows ? rowed_ : own_, turned ? at.multiplyMatrices(M, turned) : M, paint(u.material.name), { laid: own(u.geometry.attributes.color, i), own: true, card, rows, vast: finish === FINISH.crown });
         }
         continue;
       }

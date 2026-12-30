@@ -329,7 +329,8 @@ function doves(ctx, source, day, light) {
     const line = new ctx.THREE.CatmullRomCurve3(pts.map((p) => new V3(...p)), false, 'centripetal');
     Object.assign(b, { perch: to, line, long: line.getLength(), gone: 0, pace: 0, does: 'fly', beat: r() * TAU, open: true });
   }
-  function one(b, t, dt, calm) {
+  let came = false;                                                    // whether somebody has come under them
+  function one(b, t, dt, calm, eye) {
     b.floor = b.perch.y;
     if (b.does === 'fly') {
       const left = b.long - b.gone;
@@ -377,7 +378,12 @@ function doves(ctx, source, day, light) {
       const k = r();
       b.until = t + 0.35 + 1.5 * r();
       b.want = k < 0.7 ? [(r() - 0.5) * 2.4, (r() - 0.35) * 0.5] : k < 0.86 ? [(r() < 0.5 ? -1 : 1) * 2.5, 0.55] : [0, 1.0];
-      if (r() < 0.22) b.face = Math.PI / 2 + (r() - 0.5) * 2.6;
+      if (eye && r() < 0.75) {                                          // who is that: one eye on them, and then the other
+        const to = wrap(Math.atan2(eye.x - b.x, eye.z - b.z) - b.yaw);
+        const far = Math.hypot(eye.x - b.x, eye.z - b.z);
+        b.want = [clamp(to + (r() < 0.5 ? -0.75 : 0.75), -2.2, 2.2), clamp(Math.atan2(b.y - eye.y, far), 0, 1.0) * 0.8];
+        b.until = t + 0.5 + 0.9 * r();
+      } else if (r() < 0.22) b.face = Math.PI / 2 + (r() - 0.5) * 2.6;
       if (r() < 0.07) Object.assign(b, { does: 'in', since: t, full: b.size });
     }
     const [turn, nod] = b.want ?? [0, 0];
@@ -389,7 +395,11 @@ function doves(ctx, source, day, light) {
     b.right = -b.left;
     b.thrust = 0;
   }
-  function update(t, dt, calm) {
+  function update(t, dt, calm, eye) {
+    const far = eye ? Math.hypot(eye.x - FRONT.ledge, eye.z - 143) : 99;
+    const by = far < 11 ? eye : null;                                   // from the street they are seen; from under them the ledges hide them
+    if (!came && far < 7) { came = true; next = Math.min(next, t + 0.25); }      // and one of them had rather be elsewhere
+    else if (far > 12) came = false;
     if (!calm && t > next) {
       next = t + (day ? 1.6 + 2.6 * r() : 4 + 5 * r());
       const up = all.filter((b) => b.does === 'stand');
@@ -397,7 +407,7 @@ function doves(ctx, source, day, light) {
     }
     for (const b of all) {
       if (calm && b.does === 'fly') Object.assign(b, { does: 'stand', open: false, pitch: 0, roll: 0, left: 0, right: 0, x: FRONT.ledge, y: b.perch.y, z: b.perch.z, yaw: Math.PI / 2, face: 0, nod: 0 });
-      if (!calm || b.settled !== true) one(b, t, dt, calm);
+      if (!calm || b.settled !== true) one(b, t, dt, calm, by);
       b.settled = calm;
       flock.set(b.i, b);
     }

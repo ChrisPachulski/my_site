@@ -604,7 +604,7 @@ export function createWalk(engine) {
       made = stands;
       town = made;
       townJob = null;
-      if (import.meta.env.DEV) window.__village = { ...made.probe(), probe: made.probe, ground: made.ground, aim: made.aim, stand: made.stand, settled: made.settled, clear: made.ground.clear };  // for scripts/check-village.mjs; not in the build
+      if (import.meta.env.DEV) window.__village = { ...made.probe(), probe: made.probe, ground: made.ground, aim: made.aim, verb: made.verb, press: made.press, stand: made.stand, settled: made.settled, clear: made.ground.clear };  // for scripts/check-village.mjs; not in the build
       if (plan) opened();
       doorSign();
       if (on) town.start(visitor);
