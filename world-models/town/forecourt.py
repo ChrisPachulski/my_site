@@ -620,7 +620,7 @@ def telling(p, feet):
     h = p.s
     aim = [((0, -1, 0), (-0.35, 0.10, 0.9), 0.6), ((1, 0, 0), (0.5, 0.8, 0.2), 0.7)]
     both_ends(p, 'R', (((-0.24 * h, 0.70, 0.40), (0, -0.09, 0), aim), {}), (((-0.34 * h, 0.86, 0.42), (0, -0.09, 0), aim), {}))
-    over = 0.132 if p.like['body'] == 'player-d0' else 0.158              # the fist lies on the cloth of the lap, not in it: a robe's is the thicker
+    over = 0.132 if p.like['body'] == 'player-d0' else 0.178              # the fist lies on the cloth of the lap, not in it: a robe's is the thicker
     rests(p, 'L', p.at('shin.L', 0.0, over, -0.05) + np.array([0, p.lift, 0]), (-0.015, -0.085, 0), [((-1, 0, 0), (0, -1, 0.1), 0.8), ((0, -1, 0), (-0.1, -0.15, 1), 0.6)])
     held(p, 'L', 'stone-cloth-cream', turn(join(cylinder(0.014, 0.17, (0, -0.085, 0), 9, 0.002)), 'x', 90), CREAM, 'plain', 0.9)
 
