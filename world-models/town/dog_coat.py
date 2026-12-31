@@ -4,7 +4,7 @@ Standing: the same with --over DIR/DOG, the maps groom.py made, and --eyed EYED.
 A lying dog that is awake: --eyed as above, and --stands STANDING-eyed.glb --nose X Y Z (its nose, mm), so that the head has the standing one's colours.
 Marks, mm in the skin's own frame (y up): nose, leather (how far round it the bare nose may reach), lids (a line of spots for each shut eye), toes, strap (its colour, which is no coat), like (the dog in groom.py).
 --was MOVED.glb: the same skin with _WAS, where each corner was before its neck was bent. --size: texels a side of a lying dog's maps.
-Marks may also have: dust (how much of the grey about the mouth stays, 0 to 1), even (places to calm: x, y, z, how far round), plain (pale specks to paint over, the same way), tan (marks to paint, the same way).
+Marks may also have: mouth (its corners: the lips are then a thin brown line), warm (how much of the grey goes out of a red coat's head), ears (where they are, to be a shade deeper), dust (how much of the grey about the mouth stays, 0 to 1), even (places to calm: x, y, z, how far round), plain (pale specks to paint over, the same way), tan (marks to paint, the same way).
 --as: a colour map whose middle tone this one takes, --much of the way, so that a dog does not change colour as she gets up.
 A lying dog's hair lies away from the nose along the skin, by the heat method: over the back, down the legs, out to the tail's tip.
 """
@@ -320,6 +320,23 @@ def main(args: argparse.Namespace) -> None:
             fine = 1 + (fine - 1) * (1 - 0.7 * w)
         C = C * fine[:, None] ** 0.8
         wet_too = wet
+        if marks.get('ears'):                                                           # a shade deeper than the coat: how far out they begin, how low they hang, from where to where along the head
+            out, low_, hind, fore = marks['ears']
+            C = C * (1 - np.array([0.30, 0.38, 0.40]) * (g.ease(out, out + 7, np.abs(P[:, 0])) * g.ease(low_, low_ + 12, P[:, 1]) * g.ease(hind, hind + 12, P[:, 2]) * g.ease(fore, fore - 12, P[:, 2]))[:, None])
+        if marks.get('warm'):                                                           # a red coat has no grey and no green in it
+            sat = 1 - C.min(axis=1) / np.maximum(C.max(axis=1), 1e-4)
+            tan = np.median(C[(tip > 40) & (tip < 110) & (sat > 0.7) & (lum(C) > 0.12)], axis=0)
+            w = marks['warm'] * g.ease(0.76, 0.60, sat) * g.ease(0.03, 0.09, lum(C)) * g.ease(150, 120, tip) * g.ease(0.3, 0.05, wet * (tip < 32))
+            C += (tan * (lum(C) / lum(tan))[:, None] ** 0.8 - C) * w[:, None]
+        soft = np.zeros(len(P))
+        if marks.get('mouth'):                                                          # no black lips: the sculpt's own soft mouth, and in it a thin brown line that ends before the corner
+            lips = g.ease(0.02, 0.10, wet) * g.ease(18, 24, tip) * g.ease(eyed[0]['r'] + 6, eyed[0]['r'] + 12, to_eye)
+            soft = lips
+            wet_too = wet * (1 - lips)
+            corner = np.min([np.linalg.norm(P - q, axis=1) for q in marks['mouth']], axis=0)
+            line = lips * g.ease(0.50, 0.69, wet) * g.ease(3.0, 16.0, corner)
+            C += (np.maximum(C, 0.45 * broad(P, C, 9.0)) - C) * lips[:, None]           # nor any black the sculpt had there
+            C += (np.array([0.060, 0.026, 0.014]) - C) * (0.60 * line)[:, None]
         for c in marks.get('corners', []):                                              # the lips end where the mouth's hollow was
             d = np.linalg.norm(P - c, axis=1)
             ring = np.nonzero((d > 8) & (d < 14) & (wet < 0.1))[0]
@@ -357,6 +374,11 @@ def main(args: argparse.Namespace) -> None:
             I, left = g.grown(I, on, 12)
             I[~left] = REST[name]
             g.saved(args.out + '-' + name + '.png', I[::-1])
+        comb = had['comb']                                                              # and short hair over it
+        comb[on] = np.column_stack([comb[on][:, :2], np.maximum(comb[on][:, 2], soft * 1.6 / g.FULL)])
+        I, left = g.grown(comb, on, 12)
+        I[~left] = REST['comb']
+        g.saved(args.out + '-comb.png', I[::-1])
         print('STANDING ' + json.dumps({'skin off the sculpt, mm: middle, 99 of 100, most': off, 'colour taken times': gain.round(2).tolist()}), flush=True)
         return
     dye = lambda C, to, w: C + (to - C) * np.clip(w, 0, 1)[:, None]                      # noqa: E731
