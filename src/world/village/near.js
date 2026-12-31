@@ -363,7 +363,7 @@ void main() {
 const SHARED = `
 varying vec2 vNf; varying vec2 vNfSort; varying vec3 vNfRest; varying vec3 vVlPos; varying vec3 vVlNormal; varying vec2 vNfTown;
 float nfGrit(vec2 p) { vec2 i = floor(p); vec2 f = p - i; f *= f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(i.x, i.x + 1.0, i.x, i.x + 1.0) * 127.1 + vec4(i.yy, i.yy + 1.0) * 311.7) * 4375.85); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
-uniform sampler2D nfColour; uniform sampler2D nfLean; uniform sampler2D nfFine; uniform sampler2D nfTwill; uniform sampler2D nfStreaks; uniform sampler2D nfNap; uniform vec2 nfSheet;
+uniform float nfLips; uniform sampler2D nfColour; uniform sampler2D nfLean; uniform sampler2D nfFine; uniform sampler2D nfTwill; uniform sampler2D nfStreaks; uniform sampler2D nfNap; uniform vec2 nfSheet;
 float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; float nfOff = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0);
 ${LIGHT}
 ${'' /* his own shadow on himself */}
@@ -492,6 +492,13 @@ const ENDS = `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
+
+// How high they are, metres: what is seen from behind above their chin is the inside of their mouth.
+function topOf({ attributes: { position } }) {
+  let top = 0;
+  for (let i = 0; i < position.count; i += 1) top = Math.max(top, position.getY(i));
+  return top;
+}
 
 function clad({ THREE }, uniforms, own, sort, first, dots) {
   const m = new THREE.ShaderMaterial({
@@ -875,7 +882,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     // the town's sun is a lamp of the scene's: its colour is asked for each time, for it goes over into the evening's
     let sun = null;
     ctx.scene.traverse((o) => { if (o.isDirectionalLight) sun ??= o; });
-    const light = { ...uniforms, vlParts: { value: turns }, nfSunOf: { value: new THREE.Color() }, nfShown: shown };
+    const light = { ...uniforms, vlParts: { value: turns }, nfSunOf: { value: new THREE.Color() }, nfShown: shown, nfLips: { value: Math.min(1.5, 0.84 * topOf(geometry.skin)) } };
     const group = new THREE.Group();
     const rise = { value: 0 };
     const [tall, more] = [{ value: 1000 }, { value: 1 }];               // pixels the picture is high; and how much thicker each hair is where fewer are drawn

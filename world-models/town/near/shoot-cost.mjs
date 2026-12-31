@@ -1,11 +1,14 @@
-// What the old man costs to draw, in milliseconds: DEV=<address> node world-models/town/near/shoot-cost.mjs
+// What the old man costs to draw, in milliseconds: DEV=<address> node world-models/town/near/shoot-cost.mjs [WHO LIKE FOLDER]
+// WHO LIKE FOLDER: somebody who has no place in the town's files yet, in LIKE's place, as in shoot-turn.mjs.
 // Drawn in the town's own scene, with its sun and its surroundings, everything else out of sight; the same without him is taken off. (Drawn by himself he had no sun: a cheaper
 // shader, and numbers a good deal too low, up to 31 Dec 2026 02:30.) Each is drawn 2 and 18 times into a picture of 2880 x 2000, the difference divided by 16, the least of 24:
 // other programs on the card can only add time.
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
 const errors = [];
+const [who, like = 'talk-a', folder] = process.argv.slice(2);
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -17,6 +20,17 @@ try {
     for (const [a, b] of JSON.parse(process.env.TRY)) { if (!body.includes(a)) throw new Error('not in near.js: ' + a); body = body.replaceAll(a, () => b); }
     await route.fulfill({ response: res, body });
   });
+  if (who) {
+    await page.route('**/src/world/village/index.js*', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace(/const NEAR = new Set\([^;]*\);/, () => 'const NEAR = new Set(' + JSON.stringify([like]) + ');') });
+    });
+    await page.route('**/world/near/' + like + '*', (route) => {
+      const end = new URL(route.request().url()).pathname.split('/near/' + like)[1];
+      const raw = folder + '/../sheets/' + end.slice(1).replace('.avif', '.png');
+      return end.endsWith('.avif') ? route.fulfill({ body: readFileSync(raw), contentType: 'image/png' }) : route.fulfill({ body: readFileSync(folder + '/' + who + end), contentType: 'application/octet-stream' });
+    });
+  }
   await page.goto(process.env.DEV, { waitUntil: 'domcontentloaded' });
   for (let go = 0; ; go += 1) {
     try { await page.waitForSelector('html[data-world="live"]', { timeout: 60000 }); break; } catch (e) { if (go > 3) throw e; await page.reload({ waitUntil: 'domcontentloaded' }); }
@@ -24,7 +38,7 @@ try {
   await page.locator('.walk-enter').click();
   await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 180000 });
   await page.evaluate(() => window.__village.settled());
-  await page.evaluate(() => {
+  await page.evaluate((id) => {
     const { renderer } = window.__world.inspect();
     const was = renderer.render.bind(renderer);
     renderer.render = (scene, camera) => {
@@ -32,10 +46,10 @@ try {
       if (camera.isOrthographicCamera && scene.children?.[0]?.name === 'near-cloth') window.__cast = { scene, camera, children: [...scene.children], target: renderer.getRenderTarget() };
       return was(scene, camera);
     };
-    const f = window.__village.probe().figures.find((q) => q.id === 'talk-a');
+    const f = window.__village.probe().figures.find((q) => q.id === id);
     window.__him = f;
     window.__walk.debug().run({ from: { x: f.x, z: f.z - 2, level: 'town', stair: false, pitch: 0 }, yaw: Math.PI, held: [], dt: 0, frames: 0 });
-  });
+  }, like);
   await page.waitForFunction(() => window.__cast, null, { timeout: 60000 });
   await page.waitForTimeout(2000);
   const said = await page.evaluate(async ([size, at]) => {
