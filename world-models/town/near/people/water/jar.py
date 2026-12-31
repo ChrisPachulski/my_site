@@ -1,5 +1,6 @@
 # Her water jar: thrown on a wheel of coarse red clay, two strap handles, full, and wet where the water ran over the lip.
 #   jar(rings, sides) -> (V, T, uv, N) in metres, standing on its foot at 0, its handles along x; uv: (round, down) 0 to 1, the handles' own strip under it
+#   line() -> the line it is turned from, foot to water: (half its width, its height) a row, evenly along it
 #   stands(fig, V, J) -> 4x4: where the town's figure has it on her left shoulder (forecourt.py, jar_on_shoulder), let down onto this body's
 import math
 
@@ -51,11 +52,15 @@ def grid(P, uv, out):
     return V, T, uv.reshape(-1, 2), unit(N.reshape(-1, 3))
 
 
-def jar(rings=46, sides=56):
+def line(rings, inner=6):
+    return np.concatenate([curve(OUT, rings), curve([OUT[-1], *IN], inner)[1:]])
+
+
+def jar(rings=42, sides=84):
     q = np.random.default_rng(41)
     a = np.linspace(0, 2 * math.pi, sides + 1)
     p1, p2, p3 = q.random(3) * 2 * math.pi
-    L = np.concatenate([curve(OUT, rings), curve([OUT[-1], *IN], 9)[1:]])
+    L = line(rings)
     s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]
     s /= s[-1]
     # no hand's work is round: a slow lean of the neck, a belly a little fuller to one side, the ridges the fingers left
@@ -64,16 +69,16 @@ def jar(rings=46, sides=56):
     r = (L[:, 0] + ridge)[:, None] * (1 + 0.010 * np.cos(2 * a + p1) * np.sin(math.pi * y / HIGH)[:, None] + 0.006 * np.cos(3 * a + p2) + 0.014 * np.cos(2 * a + p3) * (y > 0.37)[:, None])
     P = np.stack([r * np.cos(a) + 0.0045 * (y / HIGH)[:, None] ** 2, y[:, None] + 0.0016 * np.sin(a + p2) * (y / HIGH)[:, None], r * np.sin(a)], -1)
     P[:, -1] = P[:, 0]
-    uv = np.stack(np.broadcast_arrays(a / (2 * math.pi), 1 - s[:, None] * 0.86), -1)
+    uv = np.stack(np.broadcast_arrays(a / (2 * math.pi), 0.84 * (1 - s[:, None])), -1)
     axis = lambda V: V * [1, 0, 1] * np.where(np.arange(len(V)) < rings * (sides + 1), 1, -1)[:, None]      # noqa: E731
     parts = [grid(P, uv, axis)]
-    for at, up, v in ((P[0], -1, 0.985), (None, 1, 0.12)):    # its underside, and the water in its neck
+    for at, up, u0 in ((P[0], -1, 0.03), (None, 1, 0.10)):    # its underside, and the water in its neck
         ring = at if at is not None else np.stack([0.0390 * np.cos(a) + 0.004, np.full(sides + 1, WATER), 0.0390 * np.sin(a)], -1)
         mid = ring[:-1].mean(0) + [0, 0.004 if up < 0 else 0, 0]
         net = np.stack([ring, mid + (ring - mid) * 0.5, np.tile(mid, (sides + 1, 1)) + (ring - mid) * 0.02])
-        parts.append(grid(net, np.stack([0.02 + 0.03 * np.cos(np.tile(a, (3, 1))) * [[1], [0.5], [0.02]], v + 0.01 * np.sin(np.tile(a, (3, 1))) * [[1], [0.5], [0.02]]], -1), lambda V, u=up: np.tile([0.0, u, 0.0], (len(V), 1))))
+        parts.append(grid(net, np.stack([u0 + 0.015 * np.cos(np.tile(a, (3, 1))) * [[1], [0.5], [0.02]], 0.981 + 0.010 * np.sin(np.tile(a, (3, 1))) * [[1], [0.5], [0.02]]], -1), lambda V, u=up: np.tile([0.0, u, 0.0], (len(V), 1))))
     for k, g in enumerate((-1, 1)):                           # a strap pulled from the clay, pressed on with a thumb below
-        path = curve(np.array([(0.044, 0.366, 0), (0.060, 0.371, 0), (0.083, 0.366, 0), (0.099, 0.346, 0), (0.1045, 0.320, 0.001 * g), (0.105, 0.296, 0.002 * g), (0.1075, 0.274, 0.003 * g)]) * [g, 1, 1], 20)
+        path = curve(np.array([(0.033, 0.363, 0), (0.058, 0.3705, 0), (0.083, 0.366, 0), (0.099, 0.346, 0), (0.1045, 0.320, 0.001 * g), (0.105, 0.296, 0.002 * g), (0.1075, 0.274, 0.003 * g)]) * [g, 1, 1], 20)
         way = unit(np.gradient(path, axis=0))
         side = unit(np.cross(way, [0, 0, 1.0]))
         t = np.linspace(0, 1, len(path))
@@ -84,7 +89,7 @@ def jar(rings=46, sides=56):
         H = path[:, None] + side[:, None] * (np.cos(b) * groove)[None, :, None] * thick[:, None, None] + np.array([0, 0, 1.0]) * np.sin(b)[None, :, None] * wide[:, None, None]
         H[:, -1] = H[:, 0]
         mid = np.repeat(path, len(b), 0)
-        parts.append(grid(H, np.stack([0.08 + 0.46 * k + 0.40 * np.tile(t[:, None], (1, len(b))), 0.885 + 0.085 * np.tile(b / (2 * math.pi), (len(t), 1))], -1), lambda V, m=mid: V - m))
+        parts.append(grid(H, np.stack([0.08 + 0.46 * k + 0.40 * np.tile(t[:, None], (1, len(b))), 0.862 + 0.090 * np.tile(b / (2 * math.pi), (len(t), 1))], -1), lambda V, m=mid: V - m))
     n = np.cumsum([0] + [len(p[0]) for p in parts])
     return np.concatenate([p[0] for p in parts]), np.concatenate([p[1] + o for p, o in zip(parts, n)]), np.concatenate([p[2] for p in parts]), np.concatenate([p[3] for p in parts])
 
