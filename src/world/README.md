@@ -1003,7 +1003,9 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
 - a finish belongs to one sort (`SORTS`), and each sort is a program and a draw call a district. With all of them in one program every surface was a quarter to a half dearer, whichever it was:
   a new finish goes in the smallest sort that will have it, and only `floor` and `stone` can mirror;
 - a map's slope goes in `vlRise`, not in `hgt`: a height read by `dFdx` has one slope for every four pixels, and shows as blocks close to;
-- noise is read from one table of random numbers the card draws once (`randoms()`); worked out in the shader it doubled the frame;
+- noise is read from a table of random numbers the card draws once (`randoms()`); worked out in the shader it doubled the frame. A card blends what it reads in 256 steps: within a metre or so a height
+  of them was a stair, and its slopes lay in contour lines on the fountain's rim and in its water. So `vlN2()`, which heights are made of, reads four corners at one spot (`corners`) and blends them itself, for no read more;
+  `vlNoise()` leaves it to the card, and is for colour or for what is finer than a pixel;
 - a loop over the lamps in every pixel is dear: `vlMirror` over 0.02 puts a pixel through the one in `vlGlints()`, and the wet street has only the lamps in view in it (`mirrored()`, `sight.js`), which won
   about 1 ms of a frame. Do not write a second such loop, nor wet a wide floor that needs none; a lamp looked up by a number from another list is as dear as the whole loop, so the list itself is made short;
 - work done in every pixel adds up, text that no pixel runs costs next to nothing: from one landing to the next richer finishes took 1.9 ms by day at the street's mouth, no single one to blame. Time a new one there;
