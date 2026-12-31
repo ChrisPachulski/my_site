@@ -137,6 +137,7 @@ HAND = {'L': {'finger1': (18, 26, 34), 'finger2': (58, 74, 46), 'finger3': (62, 
 #   a name      fist and talk (the old man's left and right), loose (hanging, or laid on a hip), flat (laid against something)
 #   "grip"      closed round a handle so many metres thick, the thumb over it     "like"   one of the names, for the fingers that are not said
 #   "up"        metres the whole hand is higher than the town's bones hold it, the forearm going along: a palm laid on stone is thicker than the plain figure's
+#   "wrist"     degrees the hand is bent at the wrist from how the town's bones have it: toward its back, toward the thumb's side, and round its own length, the thumb toward the palm
 #   "fingerN"   its three joints, and if there is a fourth number, how many degrees it is spread toward the thumb's side (below 0: away from it)
 HANDS = {'fist': HAND['L'], 'talk': HAND['R'],
          'loose': {'finger1': (6, 14, 14), 'finger2': (14, 22, 12), 'finger3': (18, 26, 14), 'finger4': (22, 30, 16), 'finger5': (26, 32, 18)},
@@ -160,7 +161,7 @@ def fingers(who, s, H, E):
             out[f] = (min(88.0, half[0] + 22), min(105.0, half[0] + half[1]), min(75.0, half[1] + half[2]))
         far = 0.4 + 0.6 * said['grip'] / 0.034 * 0.045 / long('finger2-1')
         out['finger1'] = [(0.55, 0.50 * far, 0.45), (0.50, 0.70 * far, -0.30), (0.45, 0.02, -0.90)]
-    known = {'grip', 'like', 'up', *HAND[s]}
+    known = {'grip', 'like', 'up', 'wrist', *HAND[s]}
     if set(said) - known:
         raise SystemExit(f'hands {s}: {sorted(set(said) - known)} is not one of {sorted(known)}')
     out.update({f: tuple(v) for f, v in said.items() if f in HAND[s]})
@@ -247,6 +248,11 @@ def posed(data, fig, act=0.0, clear=0.0, share=1.0):
             fore = at(between(wrist - elbow, wrist + to - elbow), elbow) @ long @ fore
             hand = hand.copy()
             hand[:3, 3] += to
+        bent = who.get('hands', {}).get(s)
+        if isinstance(bent, dict) and 'wrist' in bent:
+            long_, wide_ = unit(H['finger3-1.' + s] - Wr), unit(H['finger2-1.' + s] - H['finger5-1.' + s])
+            back, aside, turn = [v * RAD * share for v in bent['wrist']]
+            hand = hand @ at(about(np.cross(long_, wide_), aside) @ about(wide_, far * back) @ about(long_, far * turn), Wr)      # one hand is the other's mirror
         for b_ in ('upperarm01.', 'upperarm02.'):
             M[b_ + s], own[b_ + s] = up_, 'upperarm.' + s
         M['lowerarm01.' + s], own['lowerarm01.' + s] = fore, 'forearm.' + s

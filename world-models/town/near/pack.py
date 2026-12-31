@@ -220,8 +220,6 @@ def main(figure, shape_, sheets, out):
         thick = np.round(h['wide'] * 10000) > np.where(kind == 2, np.where(level > 0, 60, 85), 55)      # as near.js has it
         many = {k: int(sum((16 * g['flat'] * thick + 2 * g['hairs'] * g['steps'])[kind == k])) for k, g in enumerate(grown_) if (kind == k).any()}
         print('HAIR', sum(many.values()), 'triangles, by kind', many, '' if sum(many.values()) <= 100000 else 'OVER 100000')
-    if fig.get('person', {}).get('relief'):                   # one relief for all of an age (layout.json)
-        doc['relief'] = fig['person']['relief']
     head = json.dumps(doc, separators=(',', ':')).encode()
     head += b' ' * (-len(head) % 4)
     raw = len(head).to_bytes(4, 'little') + head + b''.join(blobs)
