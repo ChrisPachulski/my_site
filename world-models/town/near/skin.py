@@ -54,37 +54,6 @@ def unfolded(R, V, F, times=40):
     return out
 
 
-def bared(b, W, names, uv, n):
-    """The pieces of the sheet for arms, lower legs and head as bare as they can be: where they lie on it goes by MakeHuman's mesh, which is one for everybody."""
-    out = []
-    for size, q in ((1.0, ('head', 'neck')), (1.1, ('hand.L',)), (1.1, ('hand.R',)), (0.95, ('upperarm.L', 'forearm.L')), (0.95, ('upperarm.R', 'forearm.R')), (0.6, ('shin.L',)), (0.6, ('shin.R',)), (0.68, ('foot.L',)), (0.68, ('foot.R',))):
-        on = W[b['F']][..., [names.index(i) for i in q]].sum(-1).min(1) > 0.5
-        F, FT = b['F'][on], b['FT'][on]
-        lab = connected(FT, len(uv))[FT[:, 0]]
-        for i in np.unique(lab):
-            t = np.unique(FT[lab == i])
-            if (lab == i).sum() > (900 if 'head' in q else 60):
-                out.append([*np.round(uv[t].min(0) * n - 2).tolist(), *np.round(uv[t].max(0) * n + 2).tolist(), size])
-    return out
-
-
-def placed_(boxes):
-    """Every piece in the place layout.json keeps for it, so that one relief does for all of an age; or nothing, when one has no room there."""
-    file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'layout.json')
-    if not os.path.isfile(file):
-        return boxes, None
-    kept, spots, out = json.load(open(file)), {}, []
-    for i, a, b, size, many in boxes:
-        room = next((q for q in kept if (np.array(q['from']) <= a + 0.6).all() and (np.array(q['to']) >= b - 0.6).all()), None)
-        if room is None:
-            print('NO ROOM', np.round(a).tolist(), np.round(b).tolist())
-            return boxes, None
-        a, b = np.array(room['from'], float), np.array(room['to'], float)
-        spots[i] = (*room['at'], room['turn'], room['scale'], a)
-        out.append([i, a, b, size, many])
-    return out, spots
-
-
 def unturned(V, F, near):
     """V with every bit of skin near a bent joint that still lies inside out eased with what is round it, until none does."""
     V, tri = V.copy(), wear.tris(F)
@@ -482,13 +451,7 @@ def main(data, image, b, s, out, who=None):
         print('ISLAND', i, boxes[-1][4], np.round(boxes[-1][2] - boxes[-1][1]).tolist(), size)
     px = SKIN_PX
     k = 1.6
-    if not his:
-        told_ = [[*np.round(q[1]).tolist(), *np.round(q[2]).tolist(), q[3]] for q in boxes] + bared(b, W, names, uv, n)
-        json.dump(told_, open(out + '/islands.json', 'w'))
-        boxes, set_ = placed_(boxes)
-        if who.get('relief') and not set_:
-            raise SystemExit('Error: shows more skin than layout.json has room for, so it must have its own relief')
-    while his or not set_:                                              # shelves, the tallest first, turned on their side where that is lower
+    while True:                                               # shelves, the tallest first, turned on their side where that is lower
         spots, X, Y, high_, ok = {}, 2, 2, 0, True
         for i, a_, b_, size, _ in sorted(boxes, key=lambda q: -max(q[2] - q[1]) * q[3]):
             wh = (b_ - a_) * size * k + 4
@@ -504,8 +467,6 @@ def main(data, image, b, s, out, who=None):
         if ok:
             break
         k *= 0.97
-    if not his and set_:
-        spots, k = set_, 0.0                                   # 0: by the layout all share
     print('LAID at', round(k, 3))
     new = np.zeros_like(uv)
     sheet, hs, ss, full = np.zeros((px, px, 3)), np.zeros((px, px)), np.full((px, px), 0.4), np.zeros((px, px), bool)
