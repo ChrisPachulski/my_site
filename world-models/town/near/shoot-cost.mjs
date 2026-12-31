@@ -1,5 +1,6 @@
-// What the old man costs to draw, in milliseconds: DEV=<address> node world-models/town/near/shoot-cost.mjs [WHO LIKE FOLDER]
-// WHO LIKE FOLDER: somebody who has no place in the town's files yet, in LIKE's place, as in shoot-turn.mjs.
+// What somebody costs to draw, in milliseconds: DEV=<address> node world-models/town/near/shoot-cost.mjs WHO [LIKE FOLDER]
+// WHO: one of public/world/near; with LIKE and FOLDER somebody who has no place there yet, in LIKE's place, as in shoot-turn.mjs. The three numbers go into "cost" in their person.json.
+// WHO+OTHER: both of them together, as they stand in the town, seen from 2.2 m before the middle of them.
 // Drawn in the town's own scene, with its sun and its surroundings, everything else out of sight; the same without him is taken off. (Drawn by himself he had no sun: a cheaper
 // shader, and numbers a good deal too low, up to 31 Dec 2026 02:30.) Each is drawn 2 and 18 times into a picture of 2880 x 2000, the difference divided by 16, the least of 24:
 // other programs on the card can only add time.
@@ -8,7 +9,9 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
 const errors = [];
-const [who, like = 'talk-a', folder] = process.argv.slice(2);
+const [who, like = who, folder] = process.argv.slice(2);
+if (!who) { console.error('shoot-cost.mjs WHO [LIKE FOLDER], or WHO+OTHER: more than one person is in public/world/near'); process.exit(1); }
+const names = like.split('+');
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -20,12 +23,12 @@ try {
     for (const [a, b] of JSON.parse(process.env.TRY)) { if (!body.includes(a)) throw new Error('not in near.js: ' + a); body = body.replaceAll(a, () => b); }
     await route.fulfill({ response: res, body });
   });
-  if (who) {
+  {
     await page.route('**/src/world/village/index.js*', async (route) => {
       const res = await route.fetch();
-      await route.fulfill({ response: res, body: (await res.text()).replace(/const NEAR = new Set\([^;]*\);/, () => 'const NEAR = new Set(' + JSON.stringify([like]) + ');') });
+      await route.fulfill({ response: res, body: (await res.text()).replace(/const NEAR = new Set\([^;]*\);/, () => 'const NEAR = new Set(' + JSON.stringify(names) + ');') });
     });
-    await page.route('**/world/near/' + like + '*', (route) => {
+    if (folder) await page.route('**/world/near/' + like + '*', (route) => {
       const end = new URL(route.request().url()).pathname.split('/near/' + like)[1];
       const raw = folder + '/../sheets/' + end.slice(1).replace('.avif', '.png');
       return end.endsWith('.avif') ? route.fulfill({ body: readFileSync(raw), contentType: 'image/png' }) : route.fulfill({ body: readFileSync(folder + '/' + who + end), contentType: 'application/octet-stream' });
@@ -38,7 +41,7 @@ try {
   await page.locator('.walk-enter').click();
   await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 180000 });
   await page.evaluate(() => window.__village.settled());
-  await page.evaluate((id) => {
+  await page.evaluate(([id, other]) => {
     const { renderer } = window.__world.inspect();
     const was = renderer.render.bind(renderer);
     renderer.render = (scene, camera) => {
@@ -48,15 +51,24 @@ try {
     };
     const f = window.__village.probe().figures.find((q) => q.id === id);
     window.__him = f;
-    window.__walk.debug().run({ from: { x: f.x, z: f.z - 2, level: 'town', stair: false, pitch: 0 }, yaw: Math.PI, held: [], dt: 0, frames: 0 });
-  }, like);
-  await page.waitForFunction(() => window.__cast, null, { timeout: 60000 });
+    const g = window.__village.probe().figures.find((q) => q.id === other) ?? f;
+    // before the middle of them, square to the line between two
+    const [mx, mz, l] = [(f.x + g.x) / 2, (f.z + g.z) / 2, Math.hypot(g.x - f.x, g.z - f.z)];
+    const [nx, nz] = l ? [(g.z - f.z) / l, -(g.x - f.x) / l] : [0, -1];
+    window.__pair = l ? { mx, mz, nx, nz } : null;
+    window.__walk.debug().run({ from: { x: mx + nx * 2.2, z: mz + nz * 2.2, level: 'town', stair: false, pitch: 0 }, yaw: Math.atan2(nx, nz), held: [], dt: 0, frames: 0 });
+  }, names);
+  await page.waitForFunction((many) => { let n = 0; window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-cloth' && o.parent.visible && o.material.uniforms.nfShown.value === 1 ? 1 : 0; }); return window.__cast && n === many; }, names.length, { timeout: 60000 });
   await page.waitForTimeout(2000);
   const said = await page.evaluate(async ([size, at]) => {
     const { renderer, camera, scene } = window.__world.inspect();
     const f = window.__him;
     const cast = window.__cast;
-    const group = cast.children[0].parent;
+    const groups = [];
+    scene.traverse((o) => { if (o.name === 'near-cloth' && o.parent.visible) groups.push(o.parent); });
+    const group = window.__pair ? groups[0] : cast.children[0].parent;
+    if (!window.__pair) groups.splice(0, 9, group);
+    const own = groups.map((g) => [...g.children]);
     const RT = cast.target.constructor;
     const gl = renderer.getContext();
     const big = new RT(Math.round(2880 * size), Math.round(2000 * size));
@@ -83,24 +95,25 @@ try {
     const children = [...group.children];
     // out of sight: all that is drawn but him. Lights stay.
     const hid = [];
-    scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !children.includes(o)) hid.push([o, o.layers.mask]); });
+    scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !own.flat().includes(o)) hid.push([o, o.layers.mask]); });
     out.shadow = least(() => { cast.scene.children = cast.children; renderer.render(cast.scene, cast.camera); cast.scene.children = []; }, cast.target);
     const cam = camera.clone();
     cam.clearViewOffset();
     cam.fov = 50; cam.aspect = 1.44; cam.updateProjectionMatrix();
-    for (const d of at) {
+    for (const d of window.__pair ? [2.2] : at) {
       const a = 195 * Math.PI / 180;
       cam.position.set(f.x + Math.sin(a) * d, f.y + 1.6, f.z + Math.cos(a) * d);
       cam.lookAt(f.x, f.y + (d < 1 ? 1.3 : 1), f.z);
+      if (window.__pair) { const { mx, mz, nx, nz } = window.__pair; cam.position.set(mx + nx * d, f.y + 1.6, mz + nz * d); cam.lookAt(mx, f.y + 1, mz); }
       cam.updateMatrixWorld(true);
       for (const [o] of hid) o.layers.mask = 0;
       const seen = [];
-      for (let o = group; o; o = o.parent) if (!o.visible) { seen.push(o); o.visible = true; }
-      const without = (() => { group.children = []; const t = least(() => renderer.render(scene, cam), big); group.children = children; return t; })();
+      for (const g of groups) for (let o = g; o; o = o.parent) if (!o.visible) { seen.push(o); o.visible = true; }
+      const without = (() => { groups.forEach((g) => { g.children = []; }); const t = least(() => renderer.render(scene, cam), big); groups.forEach((g, i) => { g.children = own[i]; }); return t; })();
       const mine = () => +(least(() => renderer.render(scene, cam), big) - without).toFixed(3);
       const row = { empty: without, all: mine() };
-      for (const m of children.filter((c) => !/first/.test(c.name))) { group.children = [...children.filter((c) => c.name === m.name.replace('near-', 'near-first-')), m]; row[m.name] = mine(); }
-      group.children = children;
+      if (!window.__pair) for (const m of children.filter((c) => !/first/.test(c.name))) { group.children = [...children.filter((c) => c.name === m.name.replace('near-', 'near-first-')), m]; row[m.name] = mine(); }
+      groups.forEach((g, i) => { g.children = own[i]; });
       for (const [o, mask] of hid) o.layers.mask = mask;
       for (const o of seen) o.visible = false;
       out[d] = row;

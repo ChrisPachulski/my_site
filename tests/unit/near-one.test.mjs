@@ -1,35 +1,74 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amongFirst, comesAndGoes, oneAtATime, risen } from '../../src/world/village/one.js';
+import { amongFirst, closest, comesAndGoes, costs, risen } from '../../src/world/village/one.js';
 
-const person = () => ({ left: 0, leave() { this.left += 1; } });
+const person = () => ({ woken: 0, wake() { this.woken += 1; } });
+// somebody so many radians from the middle of a view one radian wide to each side
+const at = (off, cost = 0.5, far = 2) => ({ off, half: 1, far, cost });
+const settled = (place, all, t) => { for (const [who, now] of all) place.asks(who, now, t); return all.map(([who, now]) => place.asks(who, now, t)); };
 
-test('only the nearest of two is drawn close up, and the last one is told to go', () => {
-  const place = oneAtATime(0.6);
+test('two in view are both drawn close while the two together stay under the time', () => {
+  const place = closest({ time: 1.2 });
   const [a, b] = [person(), person()];
-  assert.equal(place.asks(a, 4), true);
-  assert.equal(place.asks(b, 2), true);
-  assert.equal(a.left, 1);
-  assert.equal(place.asks(a, 4), false);
+  assert.deepEqual(settled(place, [[a, at(0.1, 0.55)], [b, at(0.4, 0.5)]], 0), [true, true]);
+  assert.deepEqual(settled(place, [[a, at(0.1, 0.8)], [b, at(0.4, 0.5)]], 1), [true, false]);
+  assert.ok(b.woken > 0);
 });
 
-test('two at nearly the same distance do not change places', () => {
-  const place = oneAtATime(0.6);
+test('where two do not fit the one nearer the middle of the view wins, whoever is nearer', () => {
+  const place = closest({ time: 1.2 });
   const [a, b] = [person(), person()];
-  place.asks(a, 2);
-  for (const far of [1.9, 2.1, 1.5, 1.45]) assert.equal(place.asks(b, far), false);
-  assert.equal(a.left, 0);
-  assert.equal(place.asks(b, 1.3), true);
-  assert.equal(place.asks(a, 1.0), false);
+  assert.deepEqual(settled(place, [[a, at(0.9, 1.1, 0.7)], [b, at(0, 0.7, 0.9)]], 0), [false, true]);
 });
 
-test('one who walks out of reach gives the place up at once', () => {
-  const place = oneAtATime(0.6);
+test('whoever is outside the view does not count, however near', () => {
+  const place = closest();
   const [a, b] = [person(), person()];
-  place.asks(a, 2);
-  assert.equal(place.asks(a, Infinity), false);
-  assert.equal(place.asks(b, 8), true);
-  assert.equal(a.left, 0);
+  assert.deepEqual(settled(place, [[a, at(2.5, 1.1, 0.5)], [b, at(0.3, 0.9)]], 0), [false, true]);
+});
+
+test('never more than two, and a third takes the place of the one furthest from the middle', () => {
+  const place = closest();
+  const all = [person(), person(), person()];
+  assert.deepEqual(settled(place, all.map((p, i) => [p, at([0.2, 0.7, 0.4][i], 0.3)]), 0), [true, false, true]);
+});
+
+test('two as far from the middle as each other do not change places at every breath', () => {
+  const place = closest({ step: 0.12 });
+  const [a, b] = [person(), person()];
+  settled(place, [[a, at(0.3, 1)], [b, at(0.35, 1)]], 0);
+  for (const off of [0.25, 0.35, 0.2]) assert.deepEqual(settled(place, [[a, at(0.3, 1)], [b, at(off, 1)]], 1), [true, false]);
+  assert.deepEqual(settled(place, [[a, at(0.3, 1)], [b, at(0.1, 1)]], 2), [false, true]);
+});
+
+test('one who goes out of view keeps the place a moment, and is woken until it is over', () => {
+  const place = closest({ lag: 0.5 });
+  const a = person();
+  assert.equal(place.asks(a, at(0.9), 0), true);
+  assert.equal(place.asks(a, at(1.3), 1), true);       // a little outside
+  assert.equal(a.woken, 0);
+  assert.equal(place.asks(a, at(2), 1.3), true);
+  assert.ok(a.woken > 0);
+  assert.equal(place.asks(a, at(2), 1.6), false);
+  assert.equal(place.asks(a, at(1.3), 1.7), false);
+  assert.equal(place.asks(a, at(1.1), 1.8), true);
+});
+
+test('one who cannot be shown gives the place up at once', () => {
+  const place = closest();
+  const [a, b] = [person(), person()];
+  settled(place, [[a, at(0, 1)], [b, at(0.5, 1)]], 0);
+  assert.equal(place.asks(a, null, 1), false);
+  assert.equal(place.asks(b, at(0.5, 1), 1), true);
+});
+
+test('what somebody costs lies between the distances it was measured at', () => {
+  const table = [1.16, 0.88, 0.5];
+  assert.equal(costs(table, 0.3), 1.16);
+  assert.equal(costs(table, 0.9), 0.88);
+  assert.equal(costs(table, 5), 0.5);
+  assert.ok(costs(table, 1.5) < 0.88 && costs(table, 1.5) > 0.5);
+  assert.equal(costs(undefined, 2), 1.2);
 });
 
 test('only the nearest few are made ready, and one who goes makes room', () => {

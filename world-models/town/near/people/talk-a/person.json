@@ -38,5 +38,6 @@
     ["mouth/mouth-laugh-lines-in", 0.4],
     ["ears/l-ear-scale-incr", 0.35],
     ["ears/r-ear-scale-incr", 0.35]
-  ]
+  ],
+  "cost": [1.16, 0.88, 0.5]
 }
