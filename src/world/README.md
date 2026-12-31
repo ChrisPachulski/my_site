@@ -1075,7 +1075,7 @@ every slug in it is in the catalogue. Opening a keeper's post counts them as met
 **The companion.** Aim at it, up to 30 m off: "Call". By day it is the first of three dachshunds, and the other two go where it goes, settling near it
 and clear of each other. Called from where they lie they get up one after another, half a second apart, and step out of each other's way; to a visitor who stands
 they come at a trot. After hours the wyrmling comes alone. It follows 2 m behind and to one side; when the
-visitor stands for 2 s it leads to the nearest keeper not yet met, stops 2 m short and looks back. F again, at it or at nothing
+visitor has stood for 2 s, and it by them for one, it leads to the nearest keeper not yet met, stops 2 m short and looks back. F again, at it or at nothing
 outdoors, and it sits and stays. It waits on the porch while the visitor is in the room.
 
 **Who is about.** Besides those who can be asked, some thirty people stand, sit and walk on the piazza and six in the street, each with an animal villager in the same place after hours

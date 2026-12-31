@@ -181,6 +181,23 @@ test('told to stay as soon as they are called, all three still turn to the visit
   }
 });
 
+test('after a run it comes to who called and stands by them before it leads them anywhere', () => {
+  for (const fps of [15, 30, 60]) {
+    const pet = makeCompanion(makeGround());
+    const step = (v) => pet.update(1 / fps, v);
+    for (let t = 0; t < 1; t += 1 / fps) step({ x: 0.25, z: 38.9, speed: 0, out: true });
+    pet.press();
+    let v = { x: 0.25, z: 38.9, speed: 0, out: true };
+    for (let t = 0; t < 1; t += 1 / fps) step(v);
+    for (let gone = 0; gone < 15.5; gone += 13 / fps) step(v = { x: 0.25 + gone * Math.SQRT1_2, z: 38.9 + gone * Math.SQRT1_2, speed: 13, out: true });
+    v = { ...v, speed: 0 };
+    let by = 0;
+    for (let t = 0; t < 8 && pet.at.mode === 'follow'; t += 1 / fps) { step(v); if (pet.at.mode === 'follow' && !pet.at.speed && Math.hypot(pet.at.x - v.x, pet.at.z - v.z) < 3) by += 1 / fps; }
+    assert.equal(pet.at.mode, 'lead');
+    assert.ok(by > 0.8, 'by them for ' + by.toFixed(2) + ' s at ' + fps + ' frames a second');
+  }
+});
+
 test('till they are called the dachshunds lie and keep still, and the wyrmling stands and turns to who comes', () => {
   for (const [mode, rest, turned] of [['day', 'lie', false], ['night', null, true]]) {
     const g = makeGround();

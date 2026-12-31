@@ -15,7 +15,7 @@
 import { CAST } from './plan.js';
 import { actorAt, KEEPERS } from './ground.js';
 
-export const FOLLOW = { back: 1.7, side: 1.05, r: 0.27, rest: 2, stop: 2, start: 0.55, top: 34, lead: 62 };        // lead: a keeper further than this from the visitor is nowhere to lead them to: across the piazza is 60
+export const FOLLOW = { back: 1.7, side: 1.05, r: 0.27, rest: 2, by: 1, stop: 2, start: 0.55, top: 34, lead: 62 };        // rest, by: they have stood so many seconds, and it by them, before it leads; lead: a keeper further than this from the visitor is nowhere to lead them to: across the piazza is 60
 export const CALLED = { apart: 0.5, stand: 0.5, clear: 0.6, trot: 1.1, near: 2.6 };      // they get up one after another, so far apart in seconds, and stand so long before a step; the first one so many metres clear of who lies against it; to somebody who stands they come at a trot, m/s, from so near
 export const FRIEND = { r: 0.22, near: 0.72, far: 1.05, apart: 0.62, shy: 0.75, crumb: 0.2, body: 0.38, aside: 0.7 };   // near, far: how close to it they settle; apart: from each other; shy: from the visitor; body: no nearer to another dog, or it steps aside, so many m/s
 const PORCH = [1.1, 17.4];                                            // where it waits while the visitor is in the room
@@ -158,6 +158,7 @@ export function makeCompanion(ground) {
   const trail = [];                                                   // where it has been, the latest first
   const met = new Set();
   let still = 0;                                                      // how long the visitor has stood
+  let there = 0;                                                      // how long it has been by them
   let way = null;                                                     // the way they last went, a unit vector
   let was = null;
   let stand = null;                                                   // before the keeper it leads to
@@ -222,7 +223,7 @@ export function makeCompanion(ground) {
       if (go({ x: PORCH[0], z: PORCH[1] }, 9, dt)) face(0, 0, dt);
     } else {
       if (at.mode === 'lead' && still === 0) at.mode = 'follow';
-      if (at.mode === 'follow' && still >= FOLLOW.rest) {
+      if (at.mode === 'follow' && still >= FOLLOW.rest && (there >= FOLLOW.by || still >= 2 * FOLLOW.rest)) {
         const keeper = nextKeeper(v);
         stand = keeper && standBy(keeper);
         if (stand) at.mode = 'lead';
@@ -233,7 +234,9 @@ export function makeCompanion(ground) {
         const goal = heel(v);
         const pace = still === 0 && dt > 0 ? Math.min(gone / dt, FOLLOW.top) : 0;   // as they went, not as they meant to: against a wall it is nothing
         const top = still > 0 && near < CALLED.near + FOLLOW.back ? CALLED.trot : Math.max(4.5, pace * 1.35, near * 1.6);
-        if (go(goal, Math.min(FOLLOW.top, top), dt, pace) && near > 0.5) face(v.x, v.z, dt);
+        const by = go(goal, Math.min(FOLLOW.top, top), dt, pace);
+        there = by ? there + dt : 0;
+        if (by && near > 0.5) face(v.x, v.z, dt);
       }
     }
     // It blocks the visitor's way only at rest, and never where they already stand.
