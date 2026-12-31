@@ -432,7 +432,7 @@ const DUSK_MS = 420;
 // the start of a walk, so the bronze leaves are lit the same before the town stands and after it; it then takes them over (furnish()).
 export const PORCH = [['#cdb4ff', 160, 26, [0, 16.5, 34.5]], ['#ffa552', 48, 13, [-3.1, 5.3, 23.6]], ['#ffa552', 48, 13, [3.1, 5.3, 23.6]]];
 const outside = (color, intensity, distance, pos, lamp = null) => ({ kind: 'point', name: 'outside', color: rig.color(color), intensity, distance, decay: 2, pos, reach: distance, centre: pos, out: true, lamp });
-const walkScore = (d, pose) => lightScore(d, pose) * (pose.pos.z > DOOR_Z === !!d.out ? 1 : OTHER_SIDE);
+const walkScore = (d, pose) => lightScore(d, pose) * (pose.out === !!d.out ? 1 : OTHER_SIDE);
 
 // How much of a light a pose sees: nothing when its region is wholly outside a generous cone round
 // the view direction, else its intensity weighted by how much of the frame its region covers.
@@ -2021,7 +2021,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         free.quat.copy(next.quat);
         free.fov = next.fov ?? free.fov;
         free.lamp = next.lamp ?? 1;
-        free.out = !!next.out;
+        free.out = next.out ?? next.pos.z > DOOR_Z;                     // a script that sets a view of its own does not say
         freeScores = null;
       }
       const to = next ? 1 : 0;
