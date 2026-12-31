@@ -849,6 +849,8 @@ def baked(low: dict, s: dict, K: dict, dog: dict, tree: BVHTree, rng: np.random.
     high[on] = lock * furry
     gy, gx = np.gradient(grown(high, on, 3)[0])
     gx, gy = gx[on] * 0.115 / mm, gy[on] * 0.115 / mm
+    for e in eyed:                                                                      # there the low skin has its new lids, and the fine skin's old ones would shade them wrongly
+        Nd = one(Nd + (N - Nd) * ease(e['r'] + 20, e['r'] + 10, np.linalg.norm(P - e['c'], axis=1))[:, None])
     bend = np.stack([dot(Nd, m['u'][g]), dot(Nd, m['v'][g]), np.maximum(dot(Nd, N), 0.2)], axis=1)
     normal = one(bend + np.stack([-gx, -gy, 0 * gx], axis=1))
     wet = np.maximum(k['rim'], 0.7 * np.maximum(k['nose'], k['lips']))

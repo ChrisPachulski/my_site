@@ -1,0 +1,314 @@
+"""The coat of a low skin from the painting on the sculpt it was made of: broad colours from there, drawn out along the hair.
+Lying: blender -b --factory-startup --python dog_coat.py -- --skin LYING-skin.glb --sculpt LYING-rodin.glb --marks dog_marks/DOG-lying.json --as STANDING-colour.png --much 1 --out DIR/DOG-lying
+Standing: the same with --over DIR/DOG, the maps groom.py made, and --eyed EYED.glb of dog_lids.py; only their colour is made anew, and keeps its fine hairs, its rims, its nose and lips.
+Marks, mm in the skin's own frame (y up): nose, leather (how far round it the bare nose may reach), lids (a line of spots for each shut eye), toes, strap (its colour, which is no coat), like (the dog in groom.py).
+--as: a colour map whose middle tone this one takes, --much of the way, so that a dog does not change colour as she gets up.
+A lying dog's hair lies away from the nose along the skin, by the heat method: over the back, down the legs, out to the tail's tip.
+"""
+###############  what is asked  ###############
+import argparse
+import json
+import math
+import os
+import sys
+
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import groom as g                                                                       # noqa: E402
+from dog_lids import opened, welded                                                     # noqa: E402
+
+SHEET = g.SHEET
+LONG = ([0, 14, 55, 120, 200], [1.6, 1.9, 2.8, 4.6, 6.4])                               # mm from the nose along the skin, mm of hair
+REST = {'colour': [0.5, 0.35, 0.25], 'normal': [0.5, 0.5, 1.0], 'comb': [0.5, 0.5, 0.0]}
+
+
+###############  the sculpt on the skin  ###############
+def sculpted(path: str) -> dict:
+    """The sculpt with y up: corners, triangles, a triangle's uv, its painting."""
+    bpy.ops.import_scene.gltf(filepath=path)
+    bpy.context.view_layer.update()
+    o = max((o for o in bpy.data.objects if o.type == 'MESH'), key=lambda o: len(o.data.polygons))
+    me = o.data
+    me.calc_loop_triangles()
+    P = np.array([o.matrix_world @ v.co for v in me.vertices])
+    uv = np.array([d.uv for d in me.uv_layers.active.data])
+    I = max((i for i in bpy.data.images if i.size[0]), key=lambda i: i.size[0])
+    A = np.zeros(I.size[0] * I.size[1] * 4, dtype=np.float32)
+    I.pixels.foreach_get(A)
+    return {'V': np.stack([P[:, 0], P[:, 2], -P[:, 1]], axis=1), 'T': np.array([t.vertices for t in me.loop_triangles]), 'uv': uv[np.array([t.loops for t in me.loop_triangles])], 'I': A.reshape(I.size[1], I.size[0], 4)[..., :3].astype(float)}
+
+
+def laid(V: np.ndarray, T: np.ndarray, R: np.ndarray, F: np.ndarray) -> tuple:
+    """R brought onto V by size, turn and shift, tried from twelve sides; and how far V lies from it, mm: middle, 99 of 100, most."""
+    volume = lambda V, T: abs(np.einsum('ij,ij->i', V[T[:, 0]], np.cross(V[T[:, 1]], V[T[:, 2]])).sum() / 6)      # noqa: E731
+    tree, some = BVHTree.FromPolygons(R.tolist(), F.tolist()), V[np.random.default_rng(1).choice(len(V), 700, False)]
+    best = None
+    for yaw in np.radians(np.arange(0, 360, 30)):
+        c, s = math.cos(yaw), math.sin(yaw)
+        A = (volume(R, F) / volume(V, T)) ** (1 / 3) * np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
+        t = R.mean(axis=0) - A @ V.mean(axis=0)
+        for _ in range(40):
+            hit = [tree.find_nearest(Vector(q)) for q in some @ A.T + t]
+            to, d = np.array([h[0] for h in hit]), np.array([h[3] for h in hit])
+            ok = d <= np.percentile(d, 90)
+            x, y = some[ok] - some[ok].mean(axis=0), to[ok] - to[ok].mean(axis=0)
+            U, S, W = np.linalg.svd(y.T @ x)
+            E = np.array([1, 1, np.sign(np.linalg.det(U @ W))])
+            A = (S * E).sum() / (x * x).sum() * (U * E) @ W
+            t = to[ok].mean(axis=0) - A @ some[ok].mean(axis=0)
+        k = np.cbrt(np.linalg.det(A))
+        off = np.percentile(d, [50, 99, 100]) / k
+        if best is None or off[0] < best[0][0]:
+            best = (off, A, t)
+    off, A, t = best
+    return (R - t) @ np.linalg.inv(A).T, off.round(2).tolist()
+
+
+###############  the way the hair lies  ###############
+def away(V: np.ndarray, F: np.ndarray, start: np.ndarray, near: list) -> tuple:
+    """At each corner the way straight on from the start along the skin, and how far it is by then, mm."""
+    n = len(V)
+    a, b, c = (V[F[:, i]] for i in range(3))
+    N = np.cross(b - a, c - a)
+    twice = np.maximum(np.linalg.norm(N, axis=1), 1e-9)
+    N = N / twice[:, None]
+    L, M = np.zeros((n, n)), np.zeros(n)
+    for i in range(3):
+        p, q, r = F[:, i], F[:, (i + 1) % 3], F[:, (i + 2) % 3]
+        cot = np.clip(((V[p] - V[r]) * (V[q] - V[r])).sum(axis=1) / twice, 0.02, 20) / 2
+        np.add.at(L, (p, q), -cot)
+        np.add.at(L, (q, p), -cot)
+        np.add.at(L, (p, p), cot)
+        np.add.at(L, (q, q), cot)
+        np.add.at(M, p, twice / 6)
+    h = np.mean(np.linalg.norm(b - a, axis=1))
+    hot = np.exp(-(np.linalg.norm(V - start, axis=1) / 5.0) ** 2) * M
+    u = np.linalg.solve(np.diag(M) + 6 * h * h * L, hot)
+    u = np.log(np.maximum(u, 1e-300))                                                   # the same way, and no loss far off
+    G = sum(u[F[:, i]][:, None] * np.cross(N, V[F[:, (i + 2) % 3]] - V[F[:, (i + 1) % 3]]) for i in range(3)) / twice[:, None]
+    X = -g.one(G)
+    div = np.zeros(n)
+    for i in range(3):
+        p, q, r = F[:, i], F[:, (i + 1) % 3], F[:, (i + 2) % 3]
+        e, f = V[q] - V[p], V[r] - V[p]
+        ce = np.clip(((V[p] - V[r]) * (V[q] - V[r])).sum(axis=1) / twice, 0.02, 20)
+        cf = np.clip(((V[p] - V[q]) * (V[r] - V[q])).sum(axis=1) / twice, 0.02, 20)
+        np.add.at(div, p, (ce * (e * X).sum(axis=1) + cf * (f * X).sum(axis=1)) / 2)
+    far = np.linalg.solve(L + np.eye(n) * 1e-9 * M.mean(), -div)
+    way = np.zeros((n, 3))
+    for i in range(3):
+        np.add.at(way, F[:, i], X * twice[:, None])
+    out = np.zeros((n, 3))
+    np.add.at(out, F.ravel(), np.repeat(N * twice[:, None], 3, axis=0))
+    out = g.one(out)
+    for _ in range(6):
+        way = way / np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9)
+        way = np.array([way[i] + way[list(j)].mean(axis=0) if j else way[i] for i, j in enumerate(near)])
+        way -= out * (way * out).sum(axis=1, keepdims=True)
+    return g.one(way), far - far[np.argmin(np.linalg.norm(V - start, axis=1))]
+
+
+def beside(P: np.ndarray, line: np.ndarray) -> np.ndarray:
+    """mm from a line of spots."""
+    L = np.concatenate([a + (b - a) * np.linspace(0, 1, 24)[:, None] for a, b in zip(line, line[1:])])
+    return np.linalg.norm(P[:, None] - L[None], axis=2).min(axis=1)
+
+
+def written_map(path: str) -> np.ndarray:
+    """A map as its file has it, rows going up."""
+    return np.array(bpy.data.images.load(path).pixels[:]).reshape(SHEET, SHEET, 4)[..., :3]
+
+
+def light(A: np.ndarray) -> np.ndarray:
+    return np.where(A <= 0.04045, A / 12.92, ((A + 0.055) / 1.055) ** 2.4)
+
+
+def broad(P: np.ndarray, A: np.ndarray, size: float) -> np.ndarray:
+    """Values at spots without anything finer than size mm, over seams and all."""
+    lo = P.min(axis=0) - 2 * size
+    n = ((P.max(axis=0) - lo) / size).astype(int) + 4
+    q = (P - lo) / size
+    i, f = np.floor(q).astype(int), q - np.floor(q)
+    corner = [((x, y, z), np.where(x, f[:, 0], 1 - f[:, 0]) * np.where(y, f[:, 1], 1 - f[:, 1]) * np.where(z, f[:, 2], 1 - f[:, 2])) for x in (0, 1) for y in (0, 1) for z in (0, 1)]
+    at = [(((i[:, 0] + x) * n[1] + i[:, 1] + y) * n[2] + i[:, 2] + z, w) for (x, y, z), w in corner]
+    sums, many = np.zeros((n.prod(), A.shape[1])), np.zeros(n.prod())
+    for k, w in at:
+        many += np.bincount(k, w, n.prod())
+        for c in range(A.shape[1]):
+            sums[:, c] += np.bincount(k, w * A[:, c], n.prod())
+    sums = sums / np.maximum(many, 1e-9)[:, None]
+    return sum(sums[k] * w[:, None] for k, w in at)
+
+
+###############  the maps  ###############
+def main(args: argparse.Namespace) -> None:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    (a, T), rng = opened(args.skin)[0]['skin'], np.random.default_rng(7)
+    marks = json.load(open(args.marks))
+    dog = g.DOGS[marks['like']]
+    V, uv = a['POSITION'].astype(float) * 1000, a['TEXCOORD_0'].astype(float)
+    low = {'V': V, 'T': T, 'uv': np.stack([uv[T][..., 0], 1 - uv[T][..., 1]], axis=-1), 'N': g.one(a['NORMAL'].astype(float))}
+    S = sculpted(args.sculpt)
+    S['V'], off = laid(V, T, S['V'], S['T'])
+    W, inv, F, near, _ = welded(V, T)
+    way_, far_ = away(W, F, np.array(marks['nose']), [sorted(j) for j in near])
+
+    m = g.sheeted(low)
+    on = m['tri'] >= 0
+    t, w = m['tri'][on], m['w'][on]
+    w = w / w.sum(axis=1, keepdims=True)
+    at = lambda A: (A[T[t]] * w[..., None]).sum(axis=1)                                  # noqa: E731
+    P, N = at(V), g.one(at(low['N']))
+    way, far = at(way_[inv]), (far_[inv][T[t]] * w).sum(axis=1)
+    way = g.one(way - N * g.dot(way, N)[:, None])
+    flat = g.one(np.stack([g.dot(way, m['u'][t]), g.dot(way, m['v'][t])], axis=1))
+    dirs = np.zeros((SHEET, SHEET, 2))
+    dirs[on] = flat
+    if args.over:
+        had = {k: written_map(args.over + '-' + k + '.png') for k in REST}
+        flat = g.one(had['comb'][on][:, :2] * 2 - 1)
+        dirs[on] = flat
+        way = g.one(m['u'][t] * flat[:, :1] + m['v'][t] * flat[:, 1:])
+    mm = m['mm'][t]
+    over = g.crossed(P, way, dirs, on, mm)
+
+    tree = BVHTree.FromPolygons(S['V'].tolist(), S['T'].tolist())
+    C = np.zeros((len(P), 3))
+    h, wide = S['I'].shape[:2]
+    for i, (p, n) in enumerate(zip(P, N)):
+        q, f, j, d = tree.find_nearest(Vector(p))
+        if f.dot(Vector(n)) < -0.2:                                                     # the other side of an ear
+            hit = tree.ray_cast(Vector(p + n * 3), Vector(-n), 8)
+            if hit[0] is not None and hit[1].dot(Vector(n)) > 0:
+                q, f, j, d = hit
+        A = S['V'][S['T'][j]]
+        e, k, r = A[1] - A[0], A[2] - A[0], np.array(q) - A[0]
+        ee, ek, kk, re, rk = e @ e, e @ k, k @ k, r @ e, r @ k
+        det = max(ee * kk - ek * ek, 1e-12)
+        b, c = np.clip((kk * re - ek * rk) / det, 0.02, 0.96), np.clip((ee * rk - ek * re) / det, 0.02, 0.96)
+        x = S['uv'][j][0] * max(1 - b - c, 0) + S['uv'][j][1] * b + S['uv'][j][2] * c
+        C[i] = S['I'][min(int(x[1] * h), h - 1), min(int(x[0] * wide), wide - 1)]
+    C = light(C)
+
+    blue = g.linear(marks['strap'])                                                     # what is strap, or has its colour cast on it, is filled from the coat beside it
+    of = lambda A: A / np.maximum(A.sum(axis=-1, keepdims=True), 1e-6)                  # noqa: E731
+    lean = ((of(C) - of(np.array([0.35, 0.13, 0.05]))) @ (of(blue) - of(np.array([0.35, 0.13, 0.05])))) / ((of(blue) - of(np.array([0.35, 0.13, 0.05]))) ** 2).sum()
+    tip = np.linalg.norm(P - marks['nose'], axis=1)
+    toe = np.min([np.linalg.norm(P - q, axis=1) for q in marks['toes']], axis=0)
+    ring = opened(args.skin)[0].get('collar')
+    by = np.full(len(P), 99.0)
+    if ring:
+        from mathutils.kdtree import KDTree
+        kd = KDTree(len(ring[0]['POSITION']))
+        for i, q in enumerate(ring[0]['POSITION'].astype(float) * 1000):
+            kd.insert(q, i)
+        kd.balance()
+        by = np.array([kd.find(p)[2] for p in P])
+    under = (by < 9) | ((lean > 0.35) & (by < 24))
+    grid = np.zeros((SHEET, SHEET), dtype=bool)
+    grid[on] = under
+    good = np.nonzero(~under & (by < 34))[0]
+    good = good[rng.permutation(len(good))[:2500]]
+    for part in np.array_split(np.nonzero(under)[0], 40):
+        if len(part) and len(good):
+            k = np.exp(-(np.linalg.norm(P[part][:, None] - P[good][None], axis=2) / 6.0) ** 2) + 1e-15
+            C[part] = (k @ C[good]) / k.sum(axis=1, keepdims=True)
+
+    leather = g.ease(1.10, 0.75, tip / marks['leather']) * g.ease(0.110, 0.060, broad(P, C, 2.5) @ [0.3, 0.6, 0.1])
+    steps = np.clip(4.0 / mm, 2, 16)
+    soft = np.zeros((SHEET, SHEET))
+    drawn = np.zeros_like(C)
+    for i in range(3):                                                                  # the painting's weave goes as it is drawn out along the hair
+        soft[on] = C[:, i]
+        drawn[:, i] = g.drawn(soft, dirs, on, steps, over)
+    C = drawn + (C - drawn) * np.maximum(leather, 0.0)[:, None]
+    stand = written_map(getattr(args, 'as')).reshape(-1, 3)
+    stand = light(stand[np.abs(stand - REST['colour']).max(axis=1) > 0.004])
+    red = lambda A: A[(A[:, 0] > 1.4 * A[:, 1]) & (A[:, 0] > 0.10)] if marks['like'] == 'poppy' else A   # noqa: E731
+    gain = np.median(red(stand), axis=0) / np.median(red(C), axis=0)
+    C = C * (1 + (gain - 1) * args.much)
+    if marks['like'] == 'poppy':                                                        # no violet in the shades of a red coat
+        C[:, 2] = np.minimum(C[:, 2], 0.62 * C[:, 1])
+    if args.over:
+        old, wet = light(had['colour'][on]), 1 - had['normal'][on][:, 2]
+        (now, ex), lum = opened(args.eyed), lambda A: A @ [0.3, 0.6, 0.1]                # noqa: E731
+        eyed = [{'c': np.array(e['at']) * 1000, 'r': e['r'] * 1000, 'look': g.one(np.array(e['look'])), 'rim': np.array(r) * 1000, 'clean': dog.get('clean', 6.0)} for e, r in zip(ex['eyes'], ex['rims'])]
+        to_eye = np.min([np.linalg.norm(P - e['c'], axis=1) for e in eyed], axis=0)
+        if 'coat' in dog:                                                               # painted shine on a dark coat is no colour of it; the brow's spots and the skin beside the nose are the photographs'
+            _, lo, hi, _ = dog['coat']
+            sat = 1 - C.min(axis=1) / np.maximum(C.max(axis=1), 1e-4)
+            base = g.linear(dog['coat'][0])
+            red = g.ease(1.25, 1.6, old[:, 0] / np.maximum(old[:, 1], 1e-4) / (base[0] / base[1])) * g.ease(120, 150, tip) * g.ease(0.10, 0.05, lum(broad(P, old, 6.0)))
+            plain = old + (base * np.minimum(lum(old) / lum(base), 1.15)[:, None] - old) * red[:, None]      # a speck of the strap's red is no hair
+            C = C + (plain - C) * (0.9 * g.ease(hi, lo, sat) * g.ease(0.30, 0.10, lum(C)) * g.ease(60, 95, tip))[:, None]
+            C = C + (old - C) * (g.ease(0.035, 0.07, lum(broad(P, old, 1.5))) * g.ease(40, 32, to_eye) * (P[:, 1] > eyed[0]['c'][1] + 6))[:, None]
+            C = C + (old - C) * (marks.get('beside', 0.0) * g.ease(48, 22, tip))[:, None]
+            C[:, 2] = np.minimum(C[:, 2], np.maximum(0.62 * C[:, 1], np.minimum(C[:, 0], C[:, 1]) * 1.0))
+        C = g.lidded(C, at(now['skin'][0]['POSITION'].astype(float) * 1000), eyed, dog)[0]
+        fine = np.clip((old @ [0.3, 0.6, 0.1]) / np.maximum(broad(P, old, args.fine) @ [0.3, 0.6, 0.1], 1e-4), 0.55, 1.6)
+        fine = 1 + (fine - 1) * g.ease(6.0, 14.0, by)
+        C = C * fine[:, None] ** 0.8
+        C = C + (old - C) * g.ease(0.12, 0.5, wet)[:, None]
+        I = np.zeros((SHEET, SHEET, 3))
+        I[on] = g.written(np.clip(C, 0.001, 1))
+        I, left = g.grown(I, on, 12)
+        I[~left] = REST['colour']
+        g.saved(args.out + '-colour.png', I[::-1])
+        print('STANDING ' + json.dumps({'skin off the sculpt, mm: middle, 99 of 100, most': off, 'colour taken times': gain.round(2).tolist()}), flush=True)
+        return
+    dye = lambda C, to, w: C + (to - C) * np.clip(w, 0, 1)[:, None]                      # noqa: E731
+
+    rim = np.zeros(len(P))
+    for line in marks['lids']:
+        d = beside(P, np.array(line))
+        out = np.nonzero((d > 6.5) & (d < 11))[0][::4]
+        fix = np.nonzero(d < 7)[0]
+        k = np.exp(-(np.linalg.norm(P[fix][:, None] - P[out][None], axis=2) / 5.0) ** 2) + 1e-12
+        mean = (k @ C[out]) / k.sum(axis=1, keepdims=True)
+        C[fix] += (mean - C[fix]) * (0.75 * g.ease(7.0, 3.0, d[fix]))[:, None]
+        C = dye(C, g.linear(dog['lids']), 0.55 * g.ease(3.6, 0.6, d))
+        rim = np.maximum(rim, g.ease(1.15, 0.45, d))
+
+    grain = np.zeros((SHEET, SHEET))
+    grain[on] = g.noise(P, 0.9, 51) * 0.6 + g.noise(P, 1.7, 52) * 0.4
+    lock = g.drawn(grain, dirs, on, np.clip(4.5 / mm, 3, 20), over)
+    lock = np.clip((lock - lock.mean()) / lock.std(), -2.5, 2.5)
+    bare = np.maximum(leather, rim)
+    long = np.interp(far, *LONG)
+    long = np.where(toe < 22, np.minimum(long, 2.2 + 0.15 * toe), long) * (1 - bare)
+    furry = g.ease(0.8, 3.5, long) * (1 - bare)
+    C = C * (1 + 0.045 * lock * furry)[:, None]
+    C = dye(dye(C, g.linear(dog['nose']), 0.93 * leather), g.linear(dog['rim']), rim)
+    high = np.zeros((SHEET, SHEET))
+    high[on] = lock * furry
+    gy, gx = np.gradient(g.grown(high, on, 3)[0])
+    normal = g.one(np.stack([-gx[on] * 0.085 / mm, -gy[on] * 0.085 / mm, np.ones(len(P))], axis=1))
+    wet = np.maximum(0.8 * rim, 0.7 * leather)
+    maps = {'colour': g.written(np.clip(C, 0.001, 1)), 'normal': np.column_stack([normal[:, :2] * 0.5 + 0.5, 1 - wet]), 'comb': np.column_stack([flat * 0.5 + 0.5, np.clip(long * (by > 7) / g.FULL, 0, 1)])}
+    for name, v in maps.items():
+        I = np.zeros((SHEET, SHEET, 3))
+        I[on] = v
+        I, left = g.grown(I, on, 12)
+        I[~left] = REST[name]
+        g.saved(args.out + '-' + name + '.png', I[::-1])
+    print('LYING ' + json.dumps({'skin off the sculpt, mm: middle, 99 of 100, most': off, 'mm a texel': np.percentile(mm, [5, 50, 95]).round(2).tolist(), 'colour taken times': gain.round(2).tolist(), 'of the coat under the strap %': round(float(under.mean() * 100), 1),
+                                 'nose to farthest hair, mm along the skin': round(float(far.max())), 'hair mm': np.percentile(long, [2, 50, 98]).round(1).tolist(), 'nose cm2': round(float((leather * mm * mm).sum() / 100), 1)}), flush=True)
+
+
+def asked() -> argparse.Namespace:
+    p = argparse.ArgumentParser()
+    for k in ('skin', 'sculpt', 'marks', 'as', 'out'):
+        p.add_argument('--' + k, required=True)
+    p.add_argument('--over', default='')
+    p.add_argument('--eyed', default='')
+    p.add_argument('--much', type=float, default=0.45)
+    p.add_argument('--fine', type=float, default=5.0)
+    return p.parse_args(sys.argv[sys.argv.index('--') + 1:])
+
+
+if __name__ == '__main__':
+    main(asked())
