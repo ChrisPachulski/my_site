@@ -222,8 +222,8 @@ def cloths(s):
     thin_ = smooth(grain(p.shape[:2], (16, 26), seed=61) + 0.5 * crest, 1.35, 2.3)
     pale = np.clip(0.75 * rub + 0.30 * thin_, 0, 0.75)[..., None]
     base = base * (1 - pale) + rgb('#96593f') * pale
-    lint = smooth(grain(p.shape[:2], (0.8, 1.6), seed=62), 3.1, 3.7)
-    base = base * (1 - 0.45 * lint[..., None]) + rgb('#c9b79c') * 0.45 * lint[..., None]
+    lint = nd.gaussian_filter(smooth(grain(p.shape[:2], (0.8, 1.6), seed=62), 3.1, 3.7), 0.9)
+    base = base * (1 - 0.55 * lint[..., None]) + rgb('#b09a80') * 0.55 * lint[..., None]
     dust = smooth(p[..., 1], 0.62, 0.30) * (0.30 + 0.70 * smooth(fine[r] + 0.8 * cloud[r], -1.0, 1.4)) * (0.55 + 0.45 * crest)
     base = base * (1 - 0.42 * dust[..., None]) + rgb('#8a6e54') * 0.42 * dust[..., None]
     col[r] = base
@@ -257,11 +257,14 @@ def cloths(s):
         low = long - b
         # two stripes from the shoulders down, before and behind, woven in: the dyed wool beaten up until it hides the other thread, so it is ribbed across
         off = np.abs(np.abs(a) - 0.187 - 0.0006 * np.sin(b * 31) - 0.0005 * fine[r])
-        stripe = smooth(off + 0.0003 * end_[r], 0.0137, 0.0122)      # its edge goes in steps of single threads
+        stripe = smooth(off + 0.0007 * end_[r] + 0.0003 * fine[r], 0.0146, 0.0112)      # its edge is lost over two threads, some reaching further than others
         rib = 0.5 + 0.5 * np.cos(2 * math.pi * b / 0.0034)
-        dye = rgb('#3b2731') * (1 + 0.10 * fine[r] + 0.09 * bar / 0.42 + 0.16 * (rib - 0.5))[..., None]
+        dye = rgb('#6b3d31') * (1 + 0.12 * fine[r] + 0.13 * cloud[r] + 0.12 * bar / 0.42 + 0.14 * (rib - 0.5))[..., None]
+        lit = smooth(unit(n)[..., 1], 0.10, 0.85) * smooth(p[..., 1], 0.95, 1.40)      # where the sun has lain on it for years
+        worn_ = np.clip(0.10 + 0.24 * lit + 0.16 * smooth(o, 0.55, 0.95) + 0.10 * smooth(fine[r] + cloud[r], 0.2, 2.0), 0, 0.5)      # paler where the sun lies and where it is rubbed, and the white thread comes through
+        dye = dye * (1 - worn_[..., None]) + base * [0.80, 0.66, 0.62] * worn_[..., None]
         base = base * (1 - stripe[..., None]) + dye * stripe[..., None]
-        high[r] += stripe * (0.00030 + 0.00016 * rib)
+        high[r] += stripe * (0.00012 + 0.00012 * rib)
         guide = np.exp(-((off - 0.0165) / 0.0011) ** 2) + 0.7 * np.exp(-((off - 0.0200) / 0.0011) ** 2)      # heavier ends beside it
         high[r] += 0.00060 * guide
         base *= (1 - 0.09 * guide)[..., None]

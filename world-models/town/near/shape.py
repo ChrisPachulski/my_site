@@ -66,7 +66,7 @@ def cords(t, X, NX, WX, light):
             w = np.concatenate([w, np.repeat(w[-1:], 6, 0)])
         p = rod(P, r, (SIDE + 0.005, 2.485), (min(0.78, far[-1]), 0.030), sides)
         i = cKDTree(P).query(p.V)[1]
-        p.W = w[i]
+        p.W, p.line = w[i], (P, r, w, sides, p.uv[0, 0], p.uv[len(P) * (sides + 1) - 1, 0], TABBY)
         out.append(p)
     return out
 
@@ -85,6 +85,7 @@ def fringe(m, M, WM):
             P = at + way * (0.0025 * (1 - np.exp(-t * 9)))[:, None] + down * (long * t ** 1.3)[:, None]
             p = rod(P, [0.0013, 0.0012, 0.0011, 0.0011, 0.0024, 0.0010], (SIDE + 0.01 + q.uniform(0, 0.5), 2.534), (0.10, 0.018), 4, False)
             p.W = np.tile(WM[end[j]], (len(p.V), 1))
+            p.line = (P, [0.0013, 0.0012, 0.0011, 0.0011, 0.0024, 0.0010], np.tile(WM[end[j]], (len(P), 1)), 4, p.uv[0, 0], p.uv[-1, 0], TWILL)
             out.append(p)
     for end, inner in ((ids[0], ids[4]), (ids[-1], ids[-5])):      # and at each corner a thicker cord with its knot
         for j in (0, -1):
@@ -92,11 +93,20 @@ def fringe(m, M, WM):
             P = M[end[j]] + unit(M[end[j]] - M[inner[j]]) * (0.010 * (1 - np.exp(-t * 9)))[:, None] + np.array([0.02, -1.0, 0.01]) * (0.125 * t)[:, None]
             p = rod(P, [0.0026, 0.0025, 0.0024, 0.0025, 0.0024, 0.0048, 0.0050, 0.0026, 0.0040], (SIDE + 0.01, 2.534), (0.12, 0.018), 6, False)
             p.W = np.tile(WM[end[j]], (len(p.V), 1))
+            p.line = (P, [0.0026, 0.0025, 0.0024, 0.0025, 0.0024, 0.0048, 0.0050, 0.0026, 0.0040], np.tile(WM[end[j]], (len(P), 1)), 6, p.uv[0, 0], p.uv[-1, 0], TWILL)
             out.append(p)
     print('FRINGE', len(out), 'threads')
     p = joined(out)
     p.kind[:] = TWILL
-    return p
+    return p, [q.line for q in out]
+
+
+def lines(all_, corners, open_, give):
+    """The cords and the fringe as the lines they were spun round: the page spins them again (near.js), which is a tenth of sending the threads."""
+    P = np.concatenate([q[0] for q in all_])
+    i = cKDTree(corners).query(P)[1]
+    each = np.array([[len(q[0]), q[3], q[6], q[4], q[5]] for q in all_], float)      # how many points, how many sides, of what cloth, and its stretch of the sheet
+    return {'line.P': P, 'line.r': np.concatenate([q[1] for q in all_]), 'line.W': np.concatenate([q[2] for q in all_]), 'line.each': each, 'line.open': open_[i], 'line.give': give[i]}
 
 
 def given(fig, W, X, act):
@@ -413,9 +423,10 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         pieces['sandal' + s] = sandal(bvh, foot, yaw, row('foot.' + s))
     mid = np.array([0.0, float(X[np.abs(X[:, 1] - 1.085) < 0.02][:, 2].mean())])
     pieces['belt'] = belt(X, mid, 1.085)
-    pieces['cord'] = joined(cords(t, X, NX, WX, pieces['tunic']))
+    spun = cords(t, X, NX, WX, pieces['tunic'])
+    pieces['cord'] = joined(spun)
     pieces['cord'].kind[:] = TABBY
-    pieces['fringe'] = fringe(m, M, WM)
+    pieces['fringe'], tassels = fringe(m, M, WM)
     pieces['belt'].W = lent(pieces['belt'].V, None, V, W, skin & (share('pelvis', 'spine', 'chest') > 0.95), 12)
     pieces['roll'] = roll(J)
     pieces['roll'].W = np.tile(row('hand.L'), (len(pieces['roll'].V), 1))
@@ -461,8 +472,11 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     print('GIVES at most', np.linalg.norm(give, axis=1).max().round(3))
     for n, p in pieces.items():
         print(n, len(p.V), 'corners', len(p.T), 'triangles')
+    both = [pieces['cord'], pieces['fringe']]
+    gone = np.concatenate([give[len(pieces['tunic'].V):], np.zeros((len(both[1].V), 3))])
+    spun = lines([q.line for q in spun] + tassels, np.concatenate([q.V for q in both]), np.concatenate([q.open for q in both]), gone)
     rows = {f'{n}.{k}': getattr(p, k) for n, p in pieces.items() for k in ('V', 'T', 'uv', 'N', 'W', 'kind', 'open')}
-    np.savez_compressed(out, sink=sink, give=give, names=names, skin=F[keep], skinT=b['FT'][keep], sb=sb, NB=NB, X=X, NX=NX, M=M, NM=NM, sx=sx, sm=sm, ids=t['ids'], idm=m['ids'], h=h, hm=hm, nx=t['nx'], **rows)
+    np.savez_compressed(out, sink=sink, give=give, names=names, skin=F[keep], skinT=b['FT'][keep], sb=sb, NB=NB, X=X, NX=NX, M=M, NM=NM, sx=sx, sm=sm, ids=t['ids'], idm=m['ids'], h=h, hm=hm, nx=t['nx'], **rows, **spun)
 
 
 if __name__ == '__main__':

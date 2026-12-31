@@ -1,0 +1,60 @@
+// Pictures of somebody near, in the page: DEV=<address> node world-models/town/near/shoot-near.mjs JOB.json
+// JOB: {out, modes: ['day', 'night'], w, shots: [{name, id, d, deg, look, eye, fov, wait}]}: d metres off, deg round them, eye and look heights over their feet.
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
+import { mkdirSync, readFileSync } from 'node:fs';
+const job = JSON.parse(readFileSync(process.argv[2]));
+mkdirSync(job.out, { recursive: true });
+const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist','--enable-webgl','--use-angle=metal','--disable-background-timer-throttling','--disable-renderer-backgrounding'] });
+try {
+  for (const mode of job.modes ?? ['day']) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: job.dpr ?? 2 });
+    const errors = [];
+    page.on('console', (m) => { if (m.type() !== 'debug' && !/vite|preload|DevTools/.test(m.text())) errors.push(m.type() + ' ' + m.text().slice(0, 1200)); });
+    page.on('pageerror', (e) => errors.push('PAGEERR ' + e.message));
+    await page.addInitScript((t) => localStorage.setItem('display-mode', t), mode === 'day' ? 'office-hours' : 'after-hours');
+    await page.goto(process.env.DEV + (job.query ?? ''), { waitUntil: 'domcontentloaded' });
+    for (let go = 0; ; go += 1) {
+      try { await page.waitForSelector('html[data-world="live"]', { timeout: 45000 }); break; } catch (e) {
+        console.log('not live, try', go, errors.slice(0, 5).join(' | ').slice(0, 600));
+        if (go > 3) throw e;
+        await page.reload({ waitUntil: 'domcontentloaded' });
+      }
+    }
+    await page.locator('.walk-enter').click();
+    await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 180000 });
+    await page.evaluate(() => window.__village.settled());
+    await page.waitForTimeout(1500);
+    await page.addStyleTag({ content: '.nav, .walk-hud, .walk-shade { display: none !important; }' });
+    for (const s of job.shots) {
+      
+      const said = await page.evaluate(async (s) => {
+        const V = window.__village; const p = V.probe(); const f = p.figures.find((q) => q.id === s.id);
+        const y0 = f ? f.y : V.ground.height(...(s.at));
+        const [x, z] = f ? [f.x, f.z] : s.at;
+        const c = window.__world.inspect().camera.clone(); c.clearViewOffset();
+        const a = (s.deg * Math.PI) / 180;
+        const ty = y0 + (s.look ?? 1.0); const ey = y0 + (s.eye ?? 1.6);
+        // stands at the place first so that what loads by nearness does, then the camera alone
+        window.__walk.debug().run({ from: { x: x + Math.sin(a) * Math.max(s.d, 0.8), z: z + Math.cos(a) * Math.max(s.d, 0.8), level: 'town', stair: false, pitch: 0 }, yaw: a, held: [], dt: 0, frames: 0 });
+        window.__shotView = { x, z, a, ty, ey };
+        return f ? { tris: f.tris, x, z } : { x, z };
+      }, s);
+      await page.waitForTimeout(s.wait ?? 2500);
+      await page.evaluate((s) => {
+        const { x, z, a, ty, ey } = window.__shotView;
+        const c = window.__world.inspect().camera.clone(); c.clearViewOffset();
+        c.position.set(x + Math.sin(a) * s.d, ey, z + Math.cos(a) * s.d);
+        c.lookAt(x + (s.dx ?? 0) * Math.cos(a), ty, z - (s.dx ?? 0) * Math.sin(a));
+        window.__world.setView({ pos: c.position.clone(), quat: c.quaternion.clone(), fov: s.fov ?? 50 }, 0);
+      }, s);
+      await page.waitForTimeout(s.after ?? 700);
+      const w = s.w ?? job.w ?? 900, h = s.h ?? job.h ?? 1000;
+      await page.screenshot({ path: job.out + '/' + s.name + '-' + mode + '.png', clip: { x: (1440 - w) / 2, y: (1000 - h) / 2, width: w, height: h } });
+      if (job.eval) said.eval = await page.evaluate(job.eval);
+      console.log(s.name, mode, JSON.stringify(said));
+    }
+    if (errors.length) console.log('CONSOLE', [...new Set(errors)].slice(0, 12).join('\n'));
+    await page.close();
+  }
+} finally { await browser.close(); }

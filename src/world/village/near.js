@@ -2,8 +2,8 @@
 // place of the one everybody sees from further off (figures.js), whose bones move them. A trial (branch trial/near-folk): one person, the old man by the fountain, by day.
 //
 //   public/world/near/<name>.near            made by world-models/town/near/ (pack.py says how it is written), gzipped as it stands
-//   public/world/near/<name>-cloth.webp      the cloths laid flat, the leather, the papyrus and the bronze; -cloth-n: which way each spot leans, and how open it lies
-//   public/world/near/<name>-skin.webp       his skin and an eye; -skin-n: which way it leans, and how it shines
+//   public/world/near/<name>-cloth.avif      the cloths laid flat, the leather, the papyrus and the bronze; -cloth-n: which way each spot leans, and how open it lies
+//   public/world/near/<name>-skin.avif       his skin and an eye; -skin-n: which way it leans, and how it shines
 //
 // What is finer than those is worked out here and not fetched: the thread of the two weaves, the skin's grain, and the hairs of a lock.
 //
@@ -51,6 +51,73 @@ function leaning(q) {
     if (z < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)];
     const l = Math.hypot(x, y, z) || 1;
     out.set([x / l, y / l, z / l], i * 3);
+  }
+  return out;
+}
+// The triangles, told as a walk from one to the next across an open side (pack.py, walked, says the steps), and for each corner the three it is expected from.
+function walked(data, { corners, faces, walk, older, olds }) {
+  const face = new Uint16Array(faces * 3);
+  const around = new Uint16Array(corners * 3);
+  const [from, to, behind, before, after, there] = [0, 1, 2, 3, 4, 5].map(() => new Int32Array(faces * 3));      // the sides
+  const begins = new Int32Array(corners).fill(-1);                     // the newest side that begins at a corner
+  const open = [];
+  let [many, made, sides, step, old] = [0, 0, 0, walk, 0];
+  const met = (a, b, c) => { around.set([a, b, c], many * 3); many += 1; return many - 1; };
+  const side = (u, v, w, p, q) => {
+    const k = sides;
+    sides += 1;
+    [from[k], to[k], behind[k], before[k], after[k], there[k]] = [u, v, w, p, q, 1];
+    begins[u] = k;
+    if (p >= 0) after[p] = k;
+    if (q >= 0) before[q] = k;
+    open.push(k);
+    return k;
+  };
+  const back = () => { const b = data[older + old] + (data[older + olds + old] << 8); old += 1; return b; };
+  while (made < faces) {
+    while (open.length && !there[open[open.length - 1]]) open.pop();
+    const s = data[step];
+    step += 1;
+    if (s === 6) {
+      const [a, b, c] = [0, 1, 2].map(() => { const b_ = back(); const last = Math.max(0, many - 1); return b_ ? many - b_ : met(last, last, last); });
+      face.set([a, b, c], made * 3);
+      made += 1;
+      const p = side(a, b, c, -1, -1);
+      side(c, a, b, side(b, c, a, p, -1), p);
+      continue;
+    }
+    const h = open.pop();
+    if (!s) continue;
+    const [u, v, p, q] = [from[h], to[h], before[h], after[h]];
+    there[h] = 0;
+    const w = s === 1 ? met(u, v, behind[h]) : s === 5 ? many - back() : s === 3 ? to[q] : from[p];
+    face.set([v, u, w], made * 3);
+    made += 1;
+    if (s === 2 || s === 4) there[p] = 0;
+    if (s === 3 || s === 4) there[q] = 0;
+    if (s === 4) { after[before[p]] = after[q]; before[after[q]] = before[p]; }
+    else if (s === 2) side(w, v, u, before[p], q);
+    else if (s === 3) side(u, w, v, p, after[q]);
+    else {
+      const k = s === 5 && begins[w] >= 0 && there[begins[w]] ? begins[w] : -1;      // the rim is pinched in two there
+      const last = k < 0 ? 0 : before[k];
+      const one = side(u, w, v, p, k < 0 ? q : k);
+      side(w, v, u, k < 0 ? one : last, q);
+    }
+  }
+  return { face, around };
+}
+// Rows of n numbers, each what it differs by from what the corners round it lead one to expect: a + b - c of a place, a's own of anything else.
+function grown(data, at, count, n, wide, around, places) {
+  const out = wide === 2 ? new Uint16Array(count * n) : new Uint8Array(count * n);
+  for (let c = 0; c < n; c += 1) {
+    const low = at + c * count;
+    for (let i = 0; i < count; i += 1) {
+      const z = data[low + i] + (wide === 2 ? data[low + n * count + i] << 8 : 0);
+      const [a, b, d] = [around[i * 3], around[i * 3 + 1], around[i * 3 + 2]];
+      const was = !i ? 0 : places ? out[a * n + c] + out[b * n + c] - out[d * n + c] : out[a * n + c];
+      out[i * n + c] = was + (z & 1 ? -(z + 1) / 2 : z / 2);      // it wraps round at 16 bits, or 8
+    }
   }
   return out;
 }
@@ -111,6 +178,48 @@ function weave(THREE, threads, each, over, seed) {
     high[y * size + x] = best;
   }
   return tile(THREE, size, size, high, 2.1);
+}
+// Loose short fibres on fulled wool, some lying one way and some another: a tile five centimetres wide.
+function nap(THREE, seed) {
+  const size = 512;
+  const next = chance(seed);
+  const high = new Float32Array(size * size);
+  for (let k = 0; k < 9000; k += 1) {
+    let [x, y, way] = [next() * size, next() * size, next() * 6.283];
+    const [long, bend, up] = [8 + 26 * next() ** 2, 0.09 * (next() - 0.5), 0.25 + 0.75 * next()];
+    for (let t = 0; t < long; t += 0.8) {
+      x += 0.8 * Math.cos(way);
+      y += 0.8 * Math.sin(way);
+      way += bend;
+      const [i, j] = [Math.floor(x), Math.floor(y)];
+      const tall = up * Math.sin((3.1416 * t) / long);
+      for (let q = 0; q < 4; q += 1) {
+        const [a, b] = [i + (q & 1), j + (q >> 1)];
+        const at = ((b + size * 4) % size) * size + ((a + size * 4) % size);
+        high[at] = Math.max(high[at], tall * (1 - Math.abs(x - a)) * (1 - Math.abs(y - b)));
+      }
+    }
+  }
+  return tile(THREE, size, size, high.map((v) => 0.12 + 0.88 * v), 1.8);
+}
+// What is broad in a weave, half a metre of it, drawn once from the weave's own tile so that a spot needs one look and not eight: red, threads spun thicker
+// and thinner; green, several together of one fleece; blue, where the fuller has trodden it close; alpha, bars of looser and of closer rows.
+function streaks({ THREE, renderer }, fine) {
+  const target = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: 1008, wrapS: 1000, wrapT: 1000, anisotropy: 4 });      // the numbers tile() uses
+  const material = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false, uniforms: { nfFine: { value: fine } }, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }',
+    fragmentShader: `uniform sampler2D nfFine; varying vec2 at; float z(vec2 k, float o) { return texture2D(nfFine, at * k + o).z; }
+void main() { gl_FragColor = vec4(0.5 * (z(vec2(1.0, 14.0), 0.21) + z(vec2(14.0, 1.0), 0.43)), 0.5 * (z(vec2(1.0, 5.0), 0.57) + z(vec2(5.0, 1.0), 0.11)), smoothstep(0.9, 1.3, z(vec2(1.0), 0.4) + 0.5 * z(vec2(2.0), 0.2)), smoothstep(0.35, 0.75, 0.6 * z(vec2(1.0, 5.0), 0.13) + 0.6 * z(vec2(1.0, 12.0), 0.61))); }`,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+  quad.frustumCulled = false;
+  const was = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  renderer.render(quad, new THREE.OrthographicCamera());
+  renderer.setRenderTarget(was);
+  quad.geometry.dispose();
+  material.dispose();
+  return target.texture;
 }
 // Skin at a hand's breadth: small cells with creases between them, pores in some.
 function pores(THREE, seed) {
@@ -175,7 +284,7 @@ attribute vec3 nfWay; varying vec3 vNfWay;
 const TURN = `mat4 vlTurn = vlParts[int(nfWho.x + 0.5)] * nfMuch.x + vlParts[int(nfWho.y + 0.5)] * nfMuch.y + vlParts[int(nfWho.z + 0.5)] * nfMuch.z + vlParts[int(nfWho.w + 0.5)] * nfMuch.w;`;
 const SHARED = `
 varying vec2 vNf; varying vec2 vNfSort; varying vec3 vNfRest;
-uniform sampler2D nfColour; uniform sampler2D nfLean; uniform sampler2D nfFine; uniform sampler2D nfTwill; uniform vec2 nfSheet;
+uniform sampler2D nfColour; uniform sampler2D nfLean; uniform sampler2D nfFine; uniform sampler2D nfTwill; uniform sampler2D nfStreaks; uniform sampler2D nfNap; uniform vec2 nfSheet;
 uniform highp sampler2DShadow nfShade; uniform mat4 nfShadeM;
 float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0);
 ${'' /* his own shadow on himself */}
@@ -190,10 +299,7 @@ float nfOwn(vec3 n) {
   }
   return sum / 12.0;
 }
-float nfHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float nfSoft(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(nfHash(i), nfHash(i + vec2(1.0, 0.0)), f.x), mix(nfHash(i + vec2(0.0, 1.0)), nfHash(i + vec2(1.0, 1.0)), f.x), f.y); }
-${'' /* loose short fibres, some lying one way and some another */}
-float nfLint(vec2 m) { vec2 a = vec2(0.80 * m.x + 0.60 * m.y, 0.80 * m.y - 0.60 * m.x); vec2 b = vec2(0.50 * m.x - 0.87 * m.y, 0.50 * m.y + 0.87 * m.x); return 0.36 * nfSoft(a * vec2(330.0, 2900.0)) + 0.36 * nfSoft(b * vec2(300.0, 2700.0)) + 0.28 * nfSoft(m * 1500.0); }`;
+`;
 // Along and down a sheet on the surface, as paint.py had them (frames()), from how the places on it change from pixel to pixel.
 const LEAN = `
 {
@@ -208,15 +314,15 @@ const CLOTH = `
 {
   vec4 c = texture2D(nfColour, vNf); vec4 l = texture2D(nfLean, vNf); vec2 m = vNf * nfSheet; float kind = floor(vNfSort.x + 0.5);
   vec2 stray = 0.0009 * vec2(sin(m.y * 37.0 + 2.0 * sin(m.x * 11.0)), sin(m.x * 41.0 + 2.0 * sin(m.y * 13.0)));      // no row of a hand loom is straight
-  vec3 tab = texture2D(nfFine, (m + stray) / (kind < 1.5 ? 0.0400 : 0.0304)).xyz; vec3 twi = texture2D(nfTwill, m / 0.0400).xyz;
-  bool wool = kind < 2.5; vec3 w = kind < 1.5 ? tab : twi;
+  bool wool = kind < 2.5; vec2 mx = dFdx(m); vec2 my = dFdy(m); vec4 broad = texture2D(nfStreaks, m / 0.5);
+  vec3 w = kind < 1.5 ? textureGrad(nfFine, (m + stray) / 0.0400, mx / 0.0400, my / 0.0400).xyz : textureGrad(nfTwill, m / 0.0400, mx / 0.0400, my / 0.0400).xyz;
   float px = length(fwidth(m)); float near = 1.0 - smoothstep(0.0006, 0.0030, px);
   nfOpen = wool ? l.b : vNfSort.y; vec2 lean = l.rg * 2.0 - 1.0;
   if (wool) {
     float dyed = kind < 1.5 ? 1.0 - smoothstep(0.020, 0.075, dot(c.rgb, vec3(0.30, 0.55, 0.15))) : 0.0;      // his tunic's stripes: beaten so close that only the one thread is seen
-    float slack = kind < 1.5 ? smoothstep(0.35, 0.75, 0.6 * texture2D(nfFine, vec2(m.x * 0.23, m.y * 9.0) + 0.13).z + 0.6 * texture2D(nfFine, vec2(m.x * 0.31, m.y * 23.0) + 0.61).z) : 0.0;      // bars of looser and of closer rows
+    float slack = kind < 1.5 ? broad.a : 0.0;      // bars of looser and of closer rows
     float row = 6.2832 * (m.y + stray.y) / 0.0015;
-    float fulled = kind < 1.5 ? 0.0 : 0.45 + 0.45 * smoothstep(0.9, 1.3, texture2D(nfFine, m * 1.7 + 0.4).z + 0.5 * texture2D(nfFine, m * 4.3 + 0.2).z);      // trodden in the fuller's vat until the weave shows only here and there
+    float fulled = kind < 1.5 ? 0.0 : 0.45 + 0.45 * broad.b;      // trodden in the fuller's vat until the weave shows only here and there
     lean += mix((w.xy * 2.0 - 1.0) * (kind < 1.5 ? 0.80 + 0.20 * slack : 0.62 * (1.0 - fulled)), vec2(0.10 * sin(6.2832 * m.x / 0.0021), 0.42 * sin(row)), dyed) * near;
     c.rgb *= mix(1.0, mix(0.50 + 0.98 * smoothstep(0.10 + 0.16 * slack, 0.86, w.z), 0.86 + 0.28 * cos(row), dyed), 0.85 * near);
     if (kind < 1.5) {      // here and there a thread spun double or from a darker fleece, and a burr
@@ -227,16 +333,13 @@ const CLOTH = `
       c.rgb *= 1.0 + 0.10 * burr * near; lean += (m - at) / 0.0021 * burr * near * 0.35;
     }
     if (kind < 1.5) c.rgb *= 1.0 - 0.07 * (slack - 0.5) * (1.0 - dyed);
-    float yarn = texture2D(nfFine, m * vec2(3.1, 0.35) + 0.3).z + texture2D(nfFine, m * vec2(0.35, 3.1) + 0.7).z;      // streaks of another spinning, a hand's breadth and more
-    c.rgb *= 1.0 + (kind < 1.5 ? 0.0 : 0.055) * (yarn - 1.10);
-    float slub = texture2D(nfFine, m * vec2(2.0, 27.0) + 0.21).z + texture2D(nfFine, m * vec2(27.0, 2.0) + 0.43).z;      // threads spun thicker and thinner, dyed deeper and paler
+    float slub = 2.0 * broad.r;      // threads spun thicker and thinner, dyed deeper and paler
     c.rgb *= 1.0 + (kind < 1.5 ? 0.08 : 0.42) * (slub - 1.10);
-    float heather = texture2D(nfFine, m * vec2(0.8, 9.0) + 0.57).z + texture2D(nfFine, m * vec2(9.0, 0.8) + 0.11).z;      // and several together, of one fleece
+    float heather = 2.0 * broad.g;      // and several together, of one fleece
     c.rgb *= 1.0 + (kind < 1.5 ? 0.05 : 0.50) * (heather - 1.10);
     if (kind > 1.5) {      // a nap of loose fibres lies over it, combed no way in particular
-      vec2 bend = m + 0.0011 * vec2(nfSoft(m * 120.0), nfSoft(m * 120.0 + 7.3));
-      float f0 = nfLint(bend); float f1 = nfLint(bend + vec2(0.00035, 0.0)); float f2 = nfLint(bend + vec2(0.0, 0.00035));
-      lean += vec2(f0 - f1, f0 - f2) * 0.62 * near * fulled; c.rgb *= mix(1.0, 0.62 + 0.76 * f0, near * fulled);
+      vec3 f0 = textureGrad(nfNap, m / 0.05, mx / 0.05, my / 0.05).xyz;
+      lean += (f0.xy * 2.0 - 1.0) * 0.60 * near * fulled; c.rgb *= mix(1.0, 0.62 + 0.84 * f0.z, near * fulled);
     }
     nfRough = 0.94;
   } else if (kind < 3.5) { float g = dot(c.rgb, vec3(0.33)); nfRough = clamp(0.70 - 1.0 * g, 0.40, 0.75); lean += (texture2D(nfFine, m / 0.021 + 0.37).xy * 2.0 - 1.0) * 0.10 * near; }
@@ -266,7 +369,7 @@ const HAIR = `
   diffuseColor.rgb = mix(vec3(0.42, 0.355, 0.285), vec3(0.94, 0.84, 0.70), clamp(h.r * 0.95 + 0.25 * (vNfSort.y - 0.5), 0.0, 1.0)) * mix(0.62, 1.0, nfOpen); nfDeep = 7.0;
 }`;
 
-function clad(ctx, mode, uniforms, turns, own, sort) {
+function clad(ctx, mode, uniforms, turns, own, sort, first) {
   const { THREE } = ctx;
   const smooth = ctx.renderer.getContextAttributes().antialias;
   const m = villageMaterial(ctx, mode, uniforms, { parts: turns });
@@ -276,7 +379,8 @@ function clad(ctx, mode, uniforms, turns, own, sort) {
   m.defines = { ...m.defines, ['NF_' + sort.toUpperCase()]: '' };
   if (sort === 'hair' && smooth) m.alphaToCoverage = true;
   const base = m.onBeforeCompile;
-  m.customProgramCacheKey = () => 'village-near-1-' + sort;
+  m.customProgramCacheKey = () => 'village-near-2-' + sort + (first ? '-first' : '');
+  if (first) m.colorWrite = false;
   m.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     Object.assign(shader.uniforms, own);
@@ -286,7 +390,8 @@ function clad(ctx, mode, uniforms, turns, own, sort) {
     v = need(v, 'vVl = vlAux;', 'vVl = vec4(200.0, 0.0, 0.0, 255.0); vNf = nfAt; vNfSort = nfSort; vNfRest = position;' + (sort === 'hair' ? '\nvNfWay = mat3(modelMatrix) * mat3(vlTurn) * nfWay;' : ''));
     v = need(v, 'attribute vec4 vlAux;', '');
     if (sort === 'cloth') v = need(v, '#include <begin_vertex>', '#include <begin_vertex>\ntransformed += nfGive * nfFar;');
-    shader.vertexShader = v;
+    shader.vertexShader = 'invariant gl_Position;\n' + v;
+    if (first) { shader.fragmentShader = 'void main() {}'; return; }      // how far off he is and no more
     let f = shader.fragmentShader;
     f = need(f, '#include <color_fragment>', '#include <color_fragment>\n' + { cloth: CLOTH, skin: SKIN, hair: HAIR }[sort]);
     f = need(f, 'float vlShade(vec3 n) {', SHARED + (sort === 'hair' ? '\nvarying vec3 vNfWay;' : '') + '\nfloat vlShade(vec3 n) {');
@@ -309,7 +414,7 @@ function clad(ctx, mode, uniforms, turns, own, sort) {
   #elif defined(NF_CLOTH)
   ${'' /* wool has a down that catches what light there is along its edges */}
   ${'' /* undyed wool in shade is grey: its folds light one another with their own colour, not the sky's */}
-  if (nfDeep < 1.5) { vec3 ind = reflectedLight.indirectDiffuse; reflectedLight.indirectDiffuse = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * mix(vec3(1.10, 1.0, 0.80), vec3(1.05, 1.0, 0.86), nfOpen), ind, 0.18) * (1.0 + 0.25 * (1.0 - nfOpen)); }
+  if (nfDeep < 1.5) { vec3 ind = reflectedLight.indirectDiffuse; reflectedLight.indirectDiffuse = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * mix(vec3(1.10, 1.0, 0.80), vec3(1.05, 1.0, 0.86), nfOpen) * mix(vec3(1.30, 0.94, 0.72), vec3(1.0), smoothstep(0.08, 0.26, diffuseColor.g)), ind, 0.18) * (1.0 + 0.25 * (1.0 - nfOpen)); }
   if (nfDeep > 1.5 && nfDeep < 2.5) { vec3 ind = reflectedLight.indirectDiffuse; float g = dot(ind, vec3(0.45, 0.45, 0.10)); reflectedLight.indirectDiffuse = mix(vec3(g) * vec3(1.25, 0.92, 0.80), ind, 0.62) * 1.12; }      ${'' /* and dyed wool in shade is browner, not redder */}
   if (nfDeep < 2.5) { float down = edge * edge * edge * (nfDeep > 1.5 ? 1.7 : 1.0); reflectedLight.directDiffuse += (sun_ * nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0)) + vlSky * 0.45 * nfOpen * (nfDeep > 1.5 ? vec3(1.1, 0.85, 0.62) : vec3(1.0))) * (diffuseColor.rgb * 0.7 + 0.05) * down; }
   #elif defined(NF_HAIR)
@@ -429,25 +534,107 @@ function rounded(THREE, g) {
   return whole;
 }
 
+// Which way each corner of the cloths looks, from the triangles round its spot. Those that turn more than 60 degrees from its own are left out: that is an edge of leather or bronze.
+function facing(P, face) {
+  const n = P.length / 3;
+  const own = new Float32Array(n * 3);
+  for (let t = 0; t < face.length; t += 3) {
+    const [a, b, c] = [face[t] * 3, face[t + 1] * 3, face[t + 2] * 3];
+    const [ux, uy, uz, vx, vy, vz] = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2], P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
+    const [x, y, z] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    for (const k of [a, b, c]) { own[k] += x; own[k + 1] += y; own[k + 2] += z; }
+  }
+  const spots = new Map();
+  for (let i = 0; i < n; i += 1) {
+    const key = P[i * 3] + ' ' + P[i * 3 + 1] + ' ' + P[i * 3 + 2];
+    if (spots.has(key)) spots.get(key).push(i * 3); else spots.set(key, [i * 3]);
+  }
+  const out = new Float32Array(n * 3);
+  const long = (A, i) => Math.hypot(A[i], A[i + 1], A[i + 2]) || 1;
+  for (const all of spots.values()) for (const i of all) {
+    for (const j of all) {
+      const same = own[i] * own[j] + own[i + 1] * own[j + 1] + own[i + 2] * own[j + 2];
+      if (i === j || same > 0.5 * long(own, i) * long(own, j)) for (let c = 0; c < 3; c += 1) out[i + c] += own[j + c];
+    }
+    const l = long(out, i);
+    for (let c = 0; c < 3; c += 1) out[i + c] /= l;
+  }
+  return out;
+}
+
+// The cords along the tunic's edges and the mantle's fringe, spun round the lines they were sent as, and put to the cloths they hang from.
+function spun(THREE, g, { doc, data }) {
+  const L = doc.lines;
+  const row = (at, n, wide) => rows(data, at, L.points, n, wide);
+  const [P, fat, who, much, sort, give] = [placed(row(L.place, 3, 2), doc), row(L.fat, 1, 1), row(L.who, 4, 1), row(L.much, 4, 1), row(L.sort, 2, 1), row(L.give, 3, 2)];
+  const more = { position: [], normal: [], nfAt: [], nfWho: [], nfMuch: [], nfSort: [], nfGive: [] };
+  const face = [...g.index.array];
+  const first = g.attributes.position.count;
+  const [p, way, a, b, ring] = [0, 1, 2, 3, 4].map(() => new THREE.Vector3());
+  let at = 0;
+  let many = first;
+  for (const [points, sides, kind, u0, u1] of L.each) {
+    const [v0, dv] = L.across[kind];
+    a.set(0.3, 0.9, 0.2);
+    for (let i = 0; i < points; i += 1) {
+      const k = at + i;
+      const [before, after] = [at + Math.max(0, i - 1), at + Math.min(points - 1, i + 1)];
+      way.fromArray(P, after * 3).sub(p.fromArray(P, before * 3)).normalize();
+      p.fromArray(P, k * 3);
+      if (!i) a.cross(way);
+      a.addScaledVector(way, -a.dot(way)).normalize();
+      b.crossVectors(way, a);
+      for (let s = 0; s <= sides; s += 1) {
+        const t = (s / sides) * 2 * Math.PI;
+        ring.copy(a).multiplyScalar(Math.cos(t)).addScaledVector(b, Math.sin(t));
+        more.normal.push(...ring);
+        more.position.push(...ring.multiplyScalar(fat[k] * 0.00002).add(p));
+        more.nfAt.push((u0 + ((u1 - u0) * i) / (points - 1)) * 65535, (v0 + (dv * s) / sides) * 65535);
+        for (let c = 0; c < 4; c += 1) { more.nfWho.push(who[k * 4 + c]); more.nfMuch.push(much[k * 4 + c]); }
+        more.nfSort.push(sort[k * 2], sort[k * 2 + 1] / 31);
+        for (let c = 0; c < 3; c += 1) more.nfGive.push((give[k * 3 + c] - 32768) * 0.0005);
+        const q = many + i * (sides + 1) + s;
+        if (i && s) face.push(q - sides - 2, q - sides - 1, q, q - sides - 2, q, q - 1);
+      }
+    }
+    for (const [i, turn] of [[0, 1], [points - 1, 0]]) {               // its two ends are shut
+      const q = many + i * (sides + 1);
+      for (let s = 2; s < sides; s += 1) face.push(q, q + s - turn, q + s - 1 + turn);
+    }
+    many += points * (sides + 1);
+    at += points;
+  }
+  const whole = new THREE.BufferGeometry();
+  for (const [name, { array, itemSize, normalized }] of Object.entries(g.attributes)) {
+    const all = new array.constructor(many * itemSize);
+    all.set(array);
+    all.set(more[name], array.length);
+    whole.setAttribute(name, new THREE.BufferAttribute(all, itemSize, normalized));
+  }
+  whole.setIndex(face);
+  return whole;
+}
+
 function shapes(THREE, { doc, data }) {
   const out = {};
   for (const m of doc.meshes) {
     const g = new THREE.BufferGeometry();
     const n = m.corners;
-    g.setAttribute('position', new THREE.BufferAttribute(placed(rows(data, m.place, n, 3, 2), doc), 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(leaning(rows(data, m.lean, n, 2, 1)), 3));
-    g.setAttribute('nfAt', new THREE.BufferAttribute(rows(data, m.spot, n, 2, 2), 2, true));
-    g.setAttribute('nfWho', new THREE.BufferAttribute(rows(data, m.who, n, 4, 1), 4));
-    g.setAttribute('nfMuch', new THREE.BufferAttribute(rows(data, m.much, n, 4, 1), 4, true));
-    g.setAttribute('nfSort', new THREE.BufferAttribute(Float32Array.from(rows(data, m.sort, n, 2, 1), (v, i) => (i % 2 ? v / 255 : v)), 2));
-    g.setIndex(new THREE.BufferAttribute(rows(data, m.face, m.faces, 3, 2), 1));
+    const { face, around } = walked(data, m);
+    g.setAttribute('position', new THREE.BufferAttribute(placed(grown(data, m.place, n, 3, 2, around, true), doc), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(m.lean === undefined ? facing(g.attributes.position.array, face) : leaning(grown(data, m.lean, n, 2, 1, around)), 3));
+    g.setAttribute('nfAt', new THREE.BufferAttribute(grown(data, m.spot, n, 2, 2, around, true).map((v) => (v * 65535) / 8191), 2, true));
+    g.setAttribute('nfWho', new THREE.BufferAttribute(grown(data, m.who, n, 4, 1, around), 4));
+    g.setAttribute('nfMuch', new THREE.BufferAttribute(grown(data, m.much, n, 4, 1, around), 4, true));
+    g.setAttribute('nfSort', new THREE.BufferAttribute(Float32Array.from(grown(data, m.sort, n, 2, 1, around), (v, i) => (i % 2 ? v / 31 : v)), 2));
+    g.setIndex(new THREE.BufferAttribute(face, 1));
     if (m.gives) {
       const far = new Float32Array(n * 3);
       const which = rows(data, m.which, m.gives, 1, 2);
       rows(data, m.give, m.gives, 3, 2).forEach((v, i) => { far[which[(i / 3) | 0] * 3 + (i % 3)] = (v - 32768) * 0.0005; });
       g.setAttribute('nfGive', new THREE.BufferAttribute(far, 3));
     }
-    out[m.name] = m.name === 'skin' ? rounded(THREE, g) : g;      // thin things with sharp edges, his belt and his hems, are only crumpled by it
+    out[m.name] = m.name === 'skin' ? rounded(THREE, g) : spun(THREE, g, { doc, data });      // thin things with sharp edges, his belt and his hems, are only crumpled by it
   }
   // The locks: each a ribbon along a bow through its three points, a little hollow across, in five rows of three corners.
   const { locks, who } = doc.hair;
@@ -503,7 +690,7 @@ export function makeNear(ctx, f, uniforms, name) {
 
   async function fetched() {
     const file = (part) => 'world/near/' + name + part;
-    const [what, cloth, clothN, skin, skinN] = await Promise.all([opened(file('.near')), picture(ctx, file('-cloth.webp'), true), picture(ctx, file('-cloth-n.webp')), picture(ctx, file('-skin.webp'), true), picture(ctx, file('-skin-n.webp'))]);
+    const [what, cloth, clothN, skin, skinN] = await Promise.all([opened(file('.near')), picture(ctx, file('-cloth.avif'), true), picture(ctx, file('-cloth-n.avif')), picture(ctx, file('-skin.avif'), true), picture(ctx, file('-skin-n.avif'))]);
     const back = heldBack(THREE, what.doc);
     const geometry = shapes(THREE, what);
     const tabby = weave(THREE, 32, 8, (i, j) => (i + j) % 2 === 0, 5);
@@ -513,7 +700,9 @@ export function makeNear(ctx, f, uniforms, name) {
     map.minFilter = map.magFilter = THREE.LinearFilter;
     const target = new THREE.WebGLRenderTarget(SHADE, SHADE, { format: THREE.RedFormat, depthTexture: map });
     const shadeM = { value: new THREE.Matrix4() };
-    const own = (colour, lean, fine) => ({ nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: { value: map }, nfShadeM: shadeM });
+    const broad = streaks(ctx, tabby);
+    const fluff = nap(THREE, 23);
+    const own = (colour, lean, fine) => ({ nfStreaks: { value: broad }, nfNap: { value: fluff }, nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: { value: map }, nfShadeM: shadeM });
     const group = new THREE.Group();
     const rise = { value: 0 };
     const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: own(skin, skinN, pores(THREE, 3)), hair: own(null, null, hairs(THREE, 41)) };
@@ -523,6 +712,13 @@ export function makeNear(ctx, f, uniforms, name) {
       mesh.name = 'near-' + sort;
       mesh.renderOrder = -11;
       mesh.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.25);
+      group.add(mesh);
+    }
+    // All of him but his hair is drawn first for its depth alone, so that no fold behind another is worked out only to be covered.
+    for (const sort of ['cloth', 'skin']) {
+      const mesh = new THREE.Mesh(geometry[sort], clad(ctx, mode, uniforms, turns, parts[sort], sort, true));
+      mesh.name = 'near-first-' + sort;
+      mesh.renderOrder = -11.5;
       group.add(mesh);
     }
     group.visible = false;
