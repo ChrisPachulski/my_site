@@ -35,7 +35,8 @@ def shaped(figure, b, t, g, out):
     fig = json.load(open(figure))
     names, W, V, F = [str(n) for n in b['names']], b['W'].astype(float), b['V'], b['F']
     J = dict(zip([str(n) for n in b['jnames']], b['J']))
-    size, broad, made, _ = measures(fig['person'], J)
+    size, broad, _, _ = measures(fig['person'], J)
+    made = json.loads(str(t['cut']))                          # as it was cut when it fell
     share = lambda *who: W[:, [names.index(w) for w in who]].sum(1)      # noqa: E731
     row = lambda n: np.eye(len(names))[names.index(n)]        # noqa: E731
     skin = np.arange(len(V)) < 13380
@@ -133,7 +134,7 @@ def shaped(figure, b, t, g, out):
         print(n, len(p.V), 'corners', len(p.T), 'triangles')
     threads = lines([q.line for q in spun], pieces['cord'].V, pieces['cord'].open, give[len(pieces['tunic'].V):])
     rows = {f'{n}.{k}': getattr(p, k) for n, p in pieces.items() for k in ('V', 'T', 'uv', 'N', 'W', 'kind', 'open')}
-    np.savez_compressed(out + '/shape.npz', sink=sink, give=give, names=names, skin=F[keep], skinT=b['FT'][keep], sb=sb, NB=NB, X=X, NX=NX, sx=sx, M=M, NM=NM, sm=sm, cut=json.dumps(made), ids=t['ids'], nx=t['nx'], h=t['h'], idg=ids, idl=idl, rest=r, hm=g['h'], **rows, **threads)
+    np.savez_compressed(out + '/shape.npz', person=json.dumps(fig['person']), who='knot-a', room=1.0, sink=sink, give=give, names=names, skin=F[keep], skinT=b['FT'][keep], sb=sb, NB=NB, X=X, NX=NX, sx=sx, M=M, NM=NM, sm=sm, cut=json.dumps(made), ids=t['ids'], nx=t['nx'], h=t['h'], idg=ids, idl=idl, rest=r, hm=g['h'], **rows, **threads)
 
 
 def spot(shape, at, r, seed, ragged=0.18):
@@ -143,9 +144,8 @@ def spot(shape, at, r, seed, ragged=0.18):
 
 
 def painted(s, sheets):
-    # the leather's, the papyrus's and the cords' column is the old man's; his mantle is given it as a rag of nine corners, painted over below
-    rag = dict(s, M=np.zeros((9, 3)) + np.arange(9)[:, None] * [0.001, 0.0, 0.0007], NM=np.tile([0, 0, 1.0], (9, 1)), sm=np.ones(9), idm=np.arange(9).reshape(3, 3), hm=0.001, room=1.0)
-    col, high, sky, on, lean, wide, down, k = paint.cloths(rag)
+    # the leather's, the papyrus's and the cords' column is as everybody has it
+    col, high, sky, on, lean, wide, down, k = paint.cloths({q: v for q, v in s.items() if q not in ('M', 'NM')})
     h, w = high.shape
     Y, X = (np.mgrid[0:h, 0:w] + 0.5) / k
     cloud, fine = grain((h, w), 90, 40, seed=101), grain((h, w), 11, 5, seed=102)
@@ -281,9 +281,6 @@ def painted(s, sheets):
     col[red] = np.where(tag[..., None], rgb('#d2c4a0') * (1 + 0.05 * fine[red])[..., None], col[red])
     body = r[0], slice(int(SIDE * k), int((SIDE + 0.36) * k))
     col[body] = col[body] / rgb('#c9ab74') * rgb(PAPYRUS)
-    # the tunic's cords in its own wool
-    r = (slice(int((2.472 + DROP) * k), int((2.528 + DROP) * k)), slice(int(SIDE * k), w))
-    col[r] = col[r] / rgb('#b9ae92') * rgb('#7a6850')
     if os.environ.get('GREY'):
         col[:] = rgb('#a5a5a5')
     saved(col, sheets + '/cloth.png')

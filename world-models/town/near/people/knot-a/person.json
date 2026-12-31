@@ -60,7 +60,7 @@
     ]
   ],
   "eyes": "#54331c",
-  "sun": 0.45,
+  "sun": 0.3,
   "hair": {
     "style": "none",
     "colour": "#cfc8bb",
@@ -80,5 +80,40 @@
     "eyebrows-{}-inner-up": -0.25,
     "eyebrows-{}-extern-up": 0.18,
     "eye-{}-slit": 0.06
+  },
+  "clothes": {
+    "wool": "#7a6850",
+    "stripes": false
+  },
+  "hands": {
+    "R": {
+      "like": "talk",
+      "finger1": [
+        22,
+        24,
+        18
+      ],
+      "finger2": [
+        34,
+        42,
+        22
+      ],
+      "finger3": [
+        16,
+        22,
+        12
+      ],
+      "finger4": [
+        20,
+        26,
+        14
+      ],
+      "finger5": [
+        22,
+        28,
+        16,
+        -6
+      ]
+    }
   }
 }
