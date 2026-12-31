@@ -190,7 +190,10 @@ float nfOwn(vec3 n) {
   }
   return sum / 12.0;
 }
-float nfHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`;
+float nfHash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float nfSoft(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(nfHash(i), nfHash(i + vec2(1.0, 0.0)), f.x), mix(nfHash(i + vec2(0.0, 1.0)), nfHash(i + vec2(1.0, 1.0)), f.x), f.y); }
+${'' /* loose short fibres, some lying one way and some another */}
+float nfLint(vec2 m) { vec2 a = vec2(0.80 * m.x + 0.60 * m.y, 0.80 * m.y - 0.60 * m.x); vec2 b = vec2(0.50 * m.x - 0.87 * m.y, 0.50 * m.y + 0.87 * m.x); return 0.36 * nfSoft(a * vec2(330.0, 2900.0)) + 0.36 * nfSoft(b * vec2(300.0, 2700.0)) + 0.28 * nfSoft(m * 1500.0); }`;
 // Along and down a sheet on the surface, as paint.py had them (frames()), from how the places on it change from pixel to pixel.
 const LEAN = `
 {
@@ -213,7 +216,8 @@ const CLOTH = `
     float dyed = kind < 1.5 ? 1.0 - smoothstep(0.020, 0.075, dot(c.rgb, vec3(0.30, 0.55, 0.15))) : 0.0;      // his tunic's stripes: beaten so close that only the one thread is seen
     float slack = kind < 1.5 ? smoothstep(0.35, 0.75, 0.6 * texture2D(nfFine, vec2(m.x * 0.23, m.y * 9.0) + 0.13).z + 0.6 * texture2D(nfFine, vec2(m.x * 0.31, m.y * 23.0) + 0.61).z) : 0.0;      // bars of looser and of closer rows
     float row = 6.2832 * (m.y + stray.y) / 0.0015;
-    lean += mix((w.xy * 2.0 - 1.0) * (kind < 1.5 ? 0.80 + 0.20 * slack : 0.62), vec2(0.10 * sin(6.2832 * m.x / 0.0021), 0.42 * sin(row)), dyed) * near;
+    float fulled = kind < 1.5 ? 0.0 : 0.45 + 0.45 * smoothstep(0.9, 1.3, texture2D(nfFine, m * 1.7 + 0.4).z + 0.5 * texture2D(nfFine, m * 4.3 + 0.2).z);      // trodden in the fuller's vat until the weave shows only here and there
+    lean += mix((w.xy * 2.0 - 1.0) * (kind < 1.5 ? 0.80 + 0.20 * slack : 0.62 * (1.0 - fulled)), vec2(0.10 * sin(6.2832 * m.x / 0.0021), 0.42 * sin(row)), dyed) * near;
     c.rgb *= mix(1.0, mix(0.50 + 0.98 * smoothstep(0.10 + 0.16 * slack, 0.86, w.z), 0.86 + 0.28 * cos(row), dyed), 0.85 * near);
     if (kind < 1.5) {      // here and there a thread spun double or from a darker fleece, and a burr
       vec2 th = (m + stray) / 0.00125; vec2 nr = floor(th);
@@ -229,6 +233,11 @@ const CLOTH = `
     c.rgb *= 1.0 + (kind < 1.5 ? 0.08 : 0.42) * (slub - 1.10);
     float heather = texture2D(nfFine, m * vec2(0.8, 9.0) + 0.57).z + texture2D(nfFine, m * vec2(9.0, 0.8) + 0.11).z;      // and several together, of one fleece
     c.rgb *= 1.0 + (kind < 1.5 ? 0.05 : 0.50) * (heather - 1.10);
+    if (kind > 1.5) {      // a nap of loose fibres lies over it, combed no way in particular
+      vec2 bend = m + 0.0011 * vec2(nfSoft(m * 120.0), nfSoft(m * 120.0 + 7.3));
+      float f0 = nfLint(bend); float f1 = nfLint(bend + vec2(0.00035, 0.0)); float f2 = nfLint(bend + vec2(0.0, 0.00035));
+      lean += vec2(f0 - f1, f0 - f2) * 0.62 * near * fulled; c.rgb *= mix(1.0, 0.62 + 0.76 * f0, near * fulled);
+    }
     nfRough = 0.94;
   } else if (kind < 3.5) { float g = dot(c.rgb, vec3(0.33)); nfRough = clamp(0.70 - 1.0 * g, 0.40, 0.75); lean += (texture2D(nfFine, m / 0.021 + 0.37).xy * 2.0 - 1.0) * 0.10 * near; }
   else if (kind < 4.5) nfRough = 0.34;
@@ -301,7 +310,8 @@ function clad(ctx, mode, uniforms, turns, own, sort) {
   ${'' /* wool has a down that catches what light there is along its edges */}
   ${'' /* undyed wool in shade is grey: its folds light one another with their own colour, not the sky's */}
   if (nfDeep < 1.5) { vec3 ind = reflectedLight.indirectDiffuse; reflectedLight.indirectDiffuse = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * mix(vec3(1.10, 1.0, 0.80), vec3(1.05, 1.0, 0.86), nfOpen), ind, 0.18) * (1.0 + 0.25 * (1.0 - nfOpen)); }
-  if (nfDeep < 2.5) { float down = edge * edge * edge; reflectedLight.directDiffuse += (sun_ * nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0)) + vlSky * 0.45 * nfOpen) * (diffuseColor.rgb * 0.7 + 0.05) * down; }
+  if (nfDeep > 1.5 && nfDeep < 2.5) { vec3 ind = reflectedLight.indirectDiffuse; float g = dot(ind, vec3(0.45, 0.45, 0.10)); reflectedLight.indirectDiffuse = mix(vec3(g) * vec3(1.25, 0.92, 0.80), ind, 0.62) * 1.12; }      ${'' /* and dyed wool in shade is browner, not redder */}
+  if (nfDeep < 2.5) { float down = edge * edge * edge * (nfDeep > 1.5 ? 1.7 : 1.0); reflectedLight.directDiffuse += (sun_ * nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0)) + vlSky * 0.45 * nfOpen * (nfDeep > 1.5 ? vec3(1.1, 0.85, 0.62) : vec3(1.0))) * (diffuseColor.rgb * 0.7 + 0.05) * down; }
   #elif defined(NF_HAIR)
   reflectedLight.indirectDiffuse = mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(0.30, 0.55, 0.15))) * vec3(1.10, 1.0, 0.87), reflectedLight.indirectDiffuse, 0.35) * 1.3;      ${'' /* white hair takes the sky's blue; so many of them together do not */}
   { vec3 w = normalize(vNfWay); vec3 h = normalize(vlSunDir + to); float s = sqrt(max(0.0, 1.0 - pow(dot(w, h), 2.0)));
@@ -503,7 +513,7 @@ export function makeNear(ctx, f, uniforms, name) {
     map.minFilter = map.magFilter = THREE.LinearFilter;
     const target = new THREE.WebGLRenderTarget(SHADE, SHADE, { format: THREE.RedFormat, depthTexture: map });
     const shadeM = { value: new THREE.Matrix4() };
-    const own = (colour, lean, fine) => ({ nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.56) }, nfShade: { value: map }, nfShadeM: shadeM });
+    const own = (colour, lean, fine) => ({ nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: { value: map }, nfShadeM: shadeM });
     const group = new THREE.Group();
     const rise = { value: 0 };
     const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: own(skin, skinN, pores(THREE, 3)), hair: own(null, null, hairs(THREE, 41)) };

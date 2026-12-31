@@ -19,11 +19,12 @@ import wear                                                  # noqa: E402
 from tunic import SLIT                                       # noqa: E402
 from wear import Piece, TAU, joined, rod, smooth, swept, tris, unit      # noqa: E402
 
-SHEET = (2.88, 2.56)
-TUNIC_AT = ((0.518, 1.145), (1.552, 1.145))  # the middle of the front's shoulder on the sheet, and the back's
+SHEET = (2.88, 2.78)
+TUNIC_AT = ((0.518, 1.365), (1.552, 1.365))  # the middle of the front's shoulder on the sheet, and the back's
 SIDE = 2.075                                 # where the small things' column begins
+DROP = 0.22                                  # and how much lower than they are written here, since the mantle is deeper
 SKIN, TABBY, TWILL, HIDE, BRONZE, ROLL, EYE = range(7)
-MANY = {'mantle': int(os.environ.get('MANTLE_TRIS', 11500)), 'tunic': int(os.environ.get('TUNIC_TRIS', 10800))}
+MANY = {'mantle': int(os.environ.get('MANTLE_TRIS', 17000)), 'tunic': int(os.environ.get('TUNIC_TRIS', 10800))}
 
 
 def lent(P, N, body, W, allowed, spread=6):
@@ -68,6 +69,34 @@ def cords(t, X, NX, WX, light):
         p.W = w[i]
         out.append(p)
     return out
+
+
+def fringe(m, M, WM):
+    """The mantle's warp left long at its short ends: twisted two and two, uneven, knotted."""
+    ids, q = m['ids'], np.random.default_rng(77)
+    out = []
+    step = 0.020 / float(m['h'])
+    for end, inner in ((ids[0], ids[4]), (ids[-1], ids[-5])):
+        for j in np.arange(1, len(end) - 1, step) + q.uniform(-0.6, 0.6, len(np.arange(1, len(end) - 1, step))):
+            j = int(np.clip(round(j), 0, len(end) - 1))
+            at, way, long = M[end[j]], unit(M[end[j]] - M[inner[j]]), q.uniform(0.060, 0.092)
+            t = np.array([0, 0.25, 0.62, 0.90, 0.95, 1.0])
+            down = np.array([0, -1.0, 0]) + q.normal(0, 0.16, 3) * [1, 0, 0.5]
+            P = at + way * (0.0025 * (1 - np.exp(-t * 9)))[:, None] + down * (long * t ** 1.3)[:, None]
+            p = rod(P, [0.0013, 0.0012, 0.0011, 0.0011, 0.0024, 0.0010], (SIDE + 0.01 + q.uniform(0, 0.5), 2.534), (0.10, 0.018), 4, False)
+            p.W = np.tile(WM[end[j]], (len(p.V), 1))
+            out.append(p)
+    for end, inner in ((ids[0], ids[4]), (ids[-1], ids[-5])):      # and at each corner a thicker cord with its knot
+        for j in (0, -1):
+            t = np.array([0, 0.2, 0.45, 0.7, 0.84, 0.88, 0.92, 0.95, 1.0])
+            P = M[end[j]] + unit(M[end[j]] - M[inner[j]]) * (0.010 * (1 - np.exp(-t * 9)))[:, None] + np.array([0.02, -1.0, 0.01]) * (0.125 * t)[:, None]
+            p = rod(P, [0.0026, 0.0025, 0.0024, 0.0025, 0.0024, 0.0048, 0.0050, 0.0026, 0.0040], (SIDE + 0.01, 2.534), (0.12, 0.018), 6, False)
+            p.W = np.tile(WM[end[j]], (len(p.V), 1))
+            out.append(p)
+    print('FRINGE', len(out), 'threads')
+    p = joined(out)
+    p.kind[:] = TWILL
+    return p
 
 
 def given(fig, W, X, act):
@@ -346,7 +375,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         print(kind, 'squares', len(Q), 'kept', int(keep.sum()))
         dear = (P[:, 1] > 1.27) & (np.abs(P[:, 0]) < 0.15) & (P[:, 2] > 0) if kind == TABBY else None      # his neck, where one looks
         p, T, uv, N = wear.thin(P, Q[keep], uvq[keep], many, dear)
-        if dear is not None:
+        if kind == TABBY:
             print('AT THE NECK', int(((p[:, 1] > 1.27) & (np.abs(p[:, 0]) < 0.15) & (p[:, 2] > 0)).sum()), 'of', len(p))
         k = cKDTree(P)
         far, i = k.query(p, k=4)
@@ -386,11 +415,13 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     pieces['belt'] = belt(X, mid, 1.085)
     pieces['cord'] = joined(cords(t, X, NX, WX, pieces['tunic']))
     pieces['cord'].kind[:] = TABBY
+    pieces['fringe'] = fringe(m, M, WM)
     pieces['belt'].W = lent(pieces['belt'].V, None, V, W, skin & (share('pelvis', 'spine', 'chest') > 0.95), 12)
     pieces['roll'] = roll(J)
     pieces['roll'].W = np.tile(row('hand.L'), (len(pieces['roll'].V), 1))
-    for n in ('sandalL', 'sandalR', 'belt', 'roll', 'cord'):
+    for n in ('sandalL', 'sandalR', 'belt', 'roll', 'cord', 'fringe'):
         p = pieces[n]
+        p.uv[:, 1] += DROP
         p.open = wear.sky(all_, p.V, p.N, 40, 0.4, 0.006)
         if n == 'belt':
             keep = (p.open[p.T] > 0.02).any(1)
@@ -413,7 +444,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     a, b_ = np.abs(t['rest'][i][:, 0]), -t['rest'][i][:, 1]
     edge = np.minimum(np.hypot(np.maximum(a - 0.170, 0), b_), np.where(b_ < 0.28, np.abs(t['rest'][:, 0]).max() - a, 9))
     sink = 0.016 * smooth(edge, 0.010, 0.050) * (under < 0.06) * (V[:, 1] > 1.0) * smooth(share('head', 'neck', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R'), 0.5, 0.1)
-    keep = see[F].all(1) & ((sb[F] > 0.015).any(1) | arm[F].all(1))
+    keep = see[F].all(1) & ((sb[F] > 0.015).any(1) | (arm | (share('forearm.L', 'hand.L') > 0.5))[F].all(1))      # his left wrist too, seen between the folds
     print('SKIN squares', int(keep.sum()), 'head', int((keep & (share('head')[F] > 0.5).all(1)).sum()))
     if look:
         import show

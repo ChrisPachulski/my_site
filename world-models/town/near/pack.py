@@ -18,7 +18,7 @@ import numpy as np                                           # noqa: E402
 from shape import SHEET                                      # noqa: E402
 from wear import unit                                        # noqa: E402
 
-NAMES = ('tunic', 'cord', 'mantle', 'sandalL', 'sandalR', 'belt', 'roll')
+NAMES = ('tunic', 'cord', 'mantle', 'fringe', 'sandalL', 'sandalR', 'belt', 'roll')
 
 
 def packed(A, wide):

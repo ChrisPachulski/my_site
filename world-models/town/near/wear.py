@@ -97,7 +97,7 @@ def sky(bvh, P, N, rays=72, far=0.55, off=0.004):
 
 
 def thin(V, F, uv, many, dear=None):
-    """A sheet in about that many triangles, its places on the cloth going with it. uv: a corner of a face each. dear: corners that are to keep more of them."""
+    """A sheet in about that many triangles, its places on the cloth going with it. uv: a corner of a face each. dear: corners that are to keep more of them; few, or none are left for the rest."""
     me = bpy.data.meshes.new('thin')
     me.from_pydata([tuple(p) for p in V], [], [tuple(int(i) for i in f) for f in F])
     layer = me.uv_layers.new(name='uv')

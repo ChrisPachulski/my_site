@@ -41,7 +41,7 @@ def landmarks(R):
 def main(data, image, b, s, out):
     F, FT = s['skin'], s['skinT']
     lab = connected(FT, len(b['uv']))[FT[:, 0]]                # the mouth's inside and the eyes' are nobody's to see
-    dim = s['sb'][F].mean(1) < 0.16
+    dim = (s['sb'][F].mean(1) < 0.16) & (b['W'][F][..., list(b['names']).index('head')].mean(1) > 0.5)      # only in his head: a covered forearm is dim too, and his hand is on it
     keep = np.array([dim[lab == i].mean() < 0.6 for i in range(lab.max() + 1)])[lab]
     print('UNSEEN', int((~keep).sum()))
     F, FT = F[keep], FT[keep]
