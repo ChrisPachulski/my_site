@@ -23,7 +23,7 @@ LIP = dict(flat=1, hairs=8, steps=3, wide=1.50, long=[0.70, 1.15], fat=0.080, wa
 LOOSE = dict(flat=0, hairs=2, steps=5, wide=1.0, long=[0.75, 1.10], fat=0.050, wave=0.030, tone=[0.35, 0.95], odd=0, stray=0.5)      # single hairs that have got away
 HEADS = {
     'short': dict(flat=1, hairs=11, steps=3, wide=1.25, long=[0.85, 1.12], fat=0.075, wave=0.020, tone=[0.22, 0.85], odd=0, stray=0.30),
-    'tied': dict(flat=1, hairs=10, steps=4, wide=1.20, long=[1.0, 1.12], fat=0.070, wave=0.010, tone=[0.20, 0.90], odd=0, stray=0.14),
+    'tied': dict(flat=1, hairs=6, steps=3, wide=1.20, long=[1.0, 1.12], fat=0.088, wave=0.010, tone=[0.20, 0.90], odd=0, stray=0.14),
     'curly': dict(flat=1, hairs=6, steps=5, wide=1.05, long=[0.97, 1.08], fat=0.080, wave=0.012, tone=[0.25, 1.0], odd=0, stray=0.10),
 }
 HEADS['covered'] = HEADS['tied']
