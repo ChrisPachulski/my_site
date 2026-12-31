@@ -287,7 +287,13 @@ vec3 nfAir(vec3 n, float open_, float sunny, float ground) {
 const CORNERS = `
 attribute vec4 nfWho; attribute vec4 nfMuch; attribute vec2 nfSort; attribute vec2 nfAt; uniform mat4 vlParts[${PARTS}];
 #ifdef NF_CLOTH
-attribute vec3 nfGive; uniform float nfFar;
+attribute vec3 nfGive; uniform float nfFar; uniform sampler2D nfColour; varying vec4 vNfDye;
+// CLOTH_LIT's numbers for wool in shade were found for undyed wool, the brown of its stripes, and a madder red mantle. How far another dye is from those, and what its own shade is:
+vec4 nfDyed(float kind, vec3 c) {
+  bool twill = kind > 1.5; vec3 hue = c / max(dot(c, twill ? vec3(0.45, 0.45, 0.10) : vec3(0.30, 0.55, 0.15)), 0.001);
+  vec3 off = hue - (twill ? vec3(1.61, 0.53, 0.34) : vec3(1.16, 1.0, 0.68)); float brown = twill ? 0.0 : clamp(dot(off, vec3(1.038, -0.449, -0.351)), 0.0, 1.0);
+  return vec4(twill ? mix(vec3(1.0), hue, 0.4) : hue * vec3(0.94, 1.0, 1.20), smoothstep(0.10, 0.17, length(off - brown * vec3(0.74, -0.32, -0.25)) - 0.15 * brown));
+}
 #endif
 varying vec2 vNf;
 #ifdef NF_HAIR
@@ -316,6 +322,9 @@ void main() {
   vec3 n = mat3(m) * normal; n /= max(length(n), 0.001); float ground = nfGround(w.xyz, n); float town = nfTownOn(w.xyz + n * 0.07);
   #ifndef NF_HAIR
   vNfSort = nfSort; vNfRest = position; vVlPos = w.xyz; vVlNormal = n; vNfTown = vec2(town, ground);
+  #ifdef NF_CLOTH
+  vNfDye = nfDyed(nfSort.x, textureLod(nfColour, nfAt, 3.0).rgb);
+  #endif
   #endif
   #endif
   #ifdef NF_HAIR
@@ -463,18 +472,10 @@ const LIT = `
 `;
 const CLOTH_LIT = `
   // undyed wool in shade is grey: its folds light one another with their own colour, not the sky's; and dyed wool in shade is browner, not redder
-  bool twill = nfDeep > 1.5; float other = 0.0;
-  if (nfDeep < 2.5) {
-    // other: how far its hue is from those the numbers here were found for, undyed wool and the brown of its stripes, or a madder red mantle. Any other dye keeps its own hue in shade
-    vec3 much = twill ? vec3(0.45, 0.45, 0.10) : vec3(0.30, 0.55, 0.15); vec3 hue = paint / max(dot(paint, much), 0.001);
-    vec3 off = hue - (twill ? vec3(1.61, 0.53, 0.34) : vec3(1.16, 1.0, 0.68)); float brown = twill ? 0.0 : clamp(dot(off, vec3(1.038, -0.449, -0.351)), 0.0, 1.0);
-    other = smoothstep(0.10, 0.17, length(off - brown * vec3(0.74, -0.32, -0.25)) - 0.15 * brown);
-    vec3 grey = twill ? vec3(1.25, 0.92, 0.80) : mix(vec3(1.10, 1.0, 0.80), vec3(1.05, 1.0, 0.86), nfOpen) * mix(vec3(1.30, 0.94, 0.72), vec3(1.0), smoothstep(0.08, 0.26, diffuseColor.g));
-    grey = mix(grey, twill ? mix(vec3(1.0), hue, 0.4) : hue * vec3(0.94, 1.0, 1.20), other);
-    ind = mix(dot(ind, much) * grey, ind, twill ? 0.62 : 0.18) * (twill ? 1.12 : 1.0 + 0.25 * (1.0 - nfOpen));
-  }
+  if (nfDeep < 1.5) ind = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * mix(mix(vec3(1.10, 1.0, 0.80), vec3(1.05, 1.0, 0.86), nfOpen) * mix(vec3(1.30, 0.94, 0.72), vec3(1.0), smoothstep(0.08, 0.26, diffuseColor.g)), vNfDye.rgb, vNfDye.a), ind, 0.18) * (1.0 + 0.25 * (1.0 - nfOpen));
+  else if (nfDeep < 2.5) ind = mix(vec3(dot(ind, vec3(0.45, 0.45, 0.10))) * mix(vec3(1.25, 0.92, 0.80), vNfDye.rgb, vNfDye.a), ind, 0.62) * 1.12;
   // wool has a down that catches what light there is along its edges
-  if (nfDeep < 2.5) sum += (light * nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0)) + vlSky * 0.45 * nfOpen * (twill ? mix(vec3(1.1, 0.85, 0.62), vec3(0.95), other) : vec3(1.0))) * (diffuseColor.rgb * 0.7 + 0.05) * (edge * edge * edge * (nfDeep > 1.5 ? 1.7 : 1.0));`;
+  if (nfDeep < 2.5) sum += (light * nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0)) + vlSky * 0.45 * nfOpen * (nfDeep > 1.5 ? mix(vec3(1.1, 0.85, 0.62), vec3(0.95), vNfDye.a) : vec3(1.0))) * (diffuseColor.rgb * 0.7 + 0.05) * (edge * edge * edge * (nfDeep > 1.5 ? 1.7 : 1.0));`;
 const SKIN_LIT = `
   // blood under it: light that went in where the sun is comes out a little way round the corner, red
   if (nfDeep < 0.5) sum += light * nfSun * diffuseColor.rgb * 0.3183 * (clamp((ndl + 0.35) / 1.35, 0.0, 1.0) - clamp(ndl, 0.0, 1.0)) * vec3(0.55, 0.17, 0.10);`;
@@ -494,7 +495,7 @@ function topOf({ attributes: { position } }) {
 function clad({ THREE }, uniforms, own, sort, first, dots) {
   const m = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}) }, vertexShader: CORNERS,
-    fragmentShader: first ? (dots ? DOTS : 'void main() {}') : sort === 'hair' ? HAIR : SHARED + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
+    fragmentShader: first ? (dots ? DOTS : 'void main() {}') : sort === 'hair' ? HAIR : SHARED + (sort === 'cloth' ? '\nvarying vec4 vNfDye;' : '') + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
   });
   m.name = 'village-near-' + sort + (first ? '-first' : '');
   if (first) m.colorWrite = false;      // how far off he is and no more
