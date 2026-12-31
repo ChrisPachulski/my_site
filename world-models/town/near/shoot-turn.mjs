@@ -35,23 +35,45 @@ try {
   await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 180000 });
   await page.evaluate(() => window.__village.settled());
   await page.addStyleTag({ content: '.nav, .walk-hud, .walk-shade { display: none !important; }' });
-  const view = (deg, d, look, eye, fov) => page.evaluate(([id, deg_, d_, look_, eye_, fov_]) => {
+  // Where they are at this moment, by their own bones: the lowest and the highest spot of all they are and wear, wherever the ground under them is (a step, a bench), and the middle of
+  // their eyes, wherever they turn or stoop. deg: round them from the front.
+  const view = (deg, d, what, fov) => page.evaluate(([id, deg_, d_, what_, fov_]) => {
     const f = window.__village.probe().figures.find((q) => q.id === id);
-    let mesh = null;
-    window.__world.inspect().scene.traverse((o) => { if (o.name === 'near-skin') mesh = o; });
-    const yaw = mesh ? Math.atan2(mesh.matrixWorld.elements[8], mesh.matrixWorld.elements[10]) : 0;
-    const a = yaw + (deg_ * Math.PI) / 180;
-    window.__walk.debug().run({ from: { x: f.x + Math.sin(a) * 1.2, z: f.z + Math.cos(a) * 1.2, level: 'town', stair: false, pitch: 0 }, yaw: a, held: [], dt: 0, frames: 0 });
+    const meshes = [];
+    window.__world.inspect().scene.traverse((o) => { if (o.name === 'near-skin' || o.name === 'near-cloth') meshes.push(o); });
+    const { atan2, cos, sin, min, max, PI } = Math;
+    const yaw = meshes.length ? atan2(meshes[0].matrixWorld.elements[8], meshes[0].matrixWorld.elements[10]) : 0;
+    const a = yaw + (deg_ * PI) / 180;
+    window.__walk.debug().run({ from: { x: f.x + sin(a) * 1.2, z: f.z + cos(a) * 1.2, level: 'town', stair: false, pitch: 0 }, yaw: a, held: [], dt: 0, frames: 0 });
+    let [low, top] = [Infinity, -Infinity];
+    const eyes = [0, 0, 0, 0];
+    for (const mesh of meshes) {
+      const { position: p, nfWho: who, nfMuch: much, nfSort: sort } = mesh.geometry.attributes;
+      const parts = mesh.material.uniforms.vlParts.value;
+      const through = (m, o, v) => [0, 1, 2].map((r) => m[o + r] * v[0] + m[o + 4 + r] * v[1] + m[o + 8 + r] * v[2] + m[o + 12 + r]);
+      for (let i = 0; i < p.count; i += 1) {
+        let k = 0;
+        for (let c = 1; c < 4; c += 1) if (much.getComponent(i, c) > much.getComponent(i, k)) k = c;
+        const v = through(mesh.matrixWorld.elements, 0, through(parts, who.getComponent(i, k) * 16, [p.getX(i), p.getY(i), p.getZ(i)]));
+        low = min(low, v[1]);
+        top = max(top, v[1]);
+        if (mesh.name === 'near-skin' && sort.getX(i) > 5.5) { v.forEach((q, c) => { eyes[c] += q; }); eyes[3] += 1; }
+      }
+    }
+    if (!meshes.length) [low, top] = [f.y, f.y + 1.7];
+    const tall = top - low;
+    const eye = eyes[3] ? eyes.slice(0, 3).map((q) => q / eyes[3]) : [f.x, top - 0.115, f.z];
+    const [at, up, open] = what_ === 'whole' ? [[f.x, low + tall * 0.52, f.z], tall * 0.10, fov_ * (tall / 1.75)] : [eye, what_, fov_];
     const c = window.__world.inspect().camera.clone();
     c.clearViewOffset();
-    const y = mesh ? mesh.matrixWorld.elements[13] : f.y;
-    c.position.set(f.x + Math.sin(a) * d_, y + eye_, f.z + Math.cos(a) * d_);
-    c.lookAt(f.x, y + look_, f.z);
-    window.__world.setView({ pos: c.position.clone(), quat: c.quaternion.clone(), fov: fov_ }, 0);
-  }, [like, deg, d, look, eye, fov]);
-  await view(20, 1.2, 1, 1.5, 40);
+    c.position.set(at[0] + sin(a) * d_, at[1] + up, at[2] + cos(a) * d_);
+    c.lookAt(...at);
+    window.__world.setView({ pos: c.position.clone(), quat: c.quaternion.clone(), fov: open }, 0);
+    return `stands at ${(low - f.y).toFixed(2)} tall ${tall.toFixed(2)} eyes at ${(eye[1] - low).toFixed(3)}`;
+  }, [like, deg, d, what, fov]);
+  await view(20, 1.2, 'whole', 40);
   await page.waitForFunction(() => { let n = 0; window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-skin' ? 1 : 0; }); return n === 1; }, null, { timeout: 90000 });
-  const high = await page.evaluate(() => {
+  await page.evaluate(() => {
     const { scene, renderer } = window.__world.inspect();
     // the rooms seen through doors are scenes of their own
     const draw = renderer.render.bind(renderer);
@@ -62,13 +84,7 @@ try {
     };
     // and no shade of the town's falls on them: its map is looked up beside itself
     scene.traverse((o) => { if (/^near-/.test(o.name)) for (const { uniforms } of [o.material].flat()) if (uniforms?.vlShadowM) { const m = uniforms.vlShadowM.value.clone(); m.elements[12] += 50; uniforms.vlShadowM = { value: m }; } });
-    let top = 0;
-    scene.traverse((o) => {
-      if (o.name === 'near-skin') { const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i += 1) top = Math.max(top, p.getY(i)); }
-    });
-    return top;
   });
-  console.log('HIGH', high.toFixed(3));
   // hidden anew before each picture: rooms and whoever stands about come in as one walks
   const alone = () => page.evaluate(() => {
     const { scene } = window.__world.inspect();
@@ -80,8 +96,7 @@ try {
       if (!o.userData.nfGone) { o.userData.nfGone = true; o.layers.disableAll(); Object.defineProperty(o, 'visible', { get: () => false, set() {}, configurable: true }); }
     });
   });
-  const face = high - 0.115 * (high > 1.4 ? 1 : 0.95);
-  const shots = [['front', 15, 3.0, high * 0.52, high * 0.62, 32 * (high / 1.75)], ['side', 100, 3.0, high * 0.52, high * 0.62, 32 * (high / 1.75)], ['back', 195, 3.0, high * 0.52, high * 0.62, 32 * (high / 1.75)], ['face', 12, 0.62, face, face + 0.02, 30], ['cheek', 62, 0.62, face, face + 0.03, 30], ['nape', 160, 0.68, face, face + 0.05, 30]];
+  const shots = [['front', 15, 3.0, 'whole', 32], ['side', 100, 3.0, 'whole', 32], ['back', 195, 3.0, 'whole', 32], ['face', 12, 0.62, 0.02, 30], ['cheek', 62, 0.62, 0.03, 30], ['nape', 160, 0.68, 0.05, 30]];      // name, degrees, metres, all of them or how far over their eyes, how wide
   let settled = false;
   for (const mode of (process.env.MODES ?? 'full,grey').split(',')) {
     if (mode === 'grey') await page.evaluate(() => {
@@ -100,6 +115,7 @@ try {
     for (const [name, ...at] of shots.filter(([n]) => !process.env.SHOTS || process.env.SHOTS.split(',').includes(n))) {
       await view(...at);
       if (name === shots[0][0] || !settled) { await page.waitForTimeout(2500); await view(...at); settled = true; }      // they may still be turning to whoever has come
+      if (name === shots[0][0]) console.log('HIGH', await view(...at));
       await page.waitForTimeout(500);
       await alone();
       await page.waitForTimeout(300);
