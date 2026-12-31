@@ -121,9 +121,17 @@ def cord(wrist, way, thick):
     return out
 
 
-def strap(X, at):
-    """A strip of leather round the tunic at height at, over the pleats and not into them; its knot at his left side, a little before the hip, and two ends that hang."""
-    near = X[np.abs(X[:, 1] - at) < 0.012]
+def tied(X, t):
+    """The tunic's corners along the thread it is tied by (tunic.py's rows), one above it and one below: not what hangs over them."""
+    cut, h, I, nx = json.loads(str(t['cut'])), float(t['h']), t['ids'], int(t['nx'])      # noqa: E741
+    row, half = round(cut['belt'] / h), round(cut['half'] / h)
+    up = [round(0.035 / h * math.cos(math.pi * i * h / (2 * cut['half'])) ** 2) for i in range(-half, half + 1)]      # before it is tied nearer the shoulder
+    i = np.concatenate([[I[0, row - u + k, nx + c], I[1, row + k, nx + c]] for k in (-1, 0, 1) for c, u in zip(range(-half, half + 1), up)])
+    return X[i[i >= 0]]
+
+
+def strap(near, at):
+    """A strip of leather over those corners near, over the pleats and not into them; at: how high. Its knot is at his left side, a little before the hip, and two ends hang from it."""
     mid = np.array([0.0, (near[:, 2].max() + near[:, 2].min()) / 2])
     deg = np.linspace(0, 360, 97)[:-1]
     a, r = np.degrees(np.arctan2(near[:, 0], near[:, 2] - mid[1])) % 360, np.hypot(near[:, 0], near[:, 2] - mid[1])
@@ -173,7 +181,10 @@ def pieces(b, J, share, X, Q, folder, size):
     string = cord(at, way, np.interp(np.linspace(0, TAU, 25), ang[o], r[near][o], period=TAU))
     W = b['W'].astype(float)
     string.W = lent(string.V, None, b['V'], W, skin & (share('forearm.L', 'hand.L') > 0.9), 8)
-    belt = strap(X, fig['person']['clothes']['tunic']['at'])
+    with np.load(folder + '/tunic.npz') as t:
+        waist = tied(X, t)
+    print('WAIST', len(waist), 'corners from', np.round(waist.min(0), 3), 'to', np.round(waist.max(0), 3))
+    belt = strap(waist, fig['person']['clothes']['tunic']['at'])
     belt.W = lent(belt.V, None, b['V'], W, skin & (share('pelvis', 'spine', 'chest') > 0.95), 12)
     return {'ladle': wood, 'string': string, 'strap': belt}
 
