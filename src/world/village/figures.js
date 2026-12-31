@@ -1363,6 +1363,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     look.on += (on - look.on) * k;
   }
 
+  // Who walks turns the shoulders against the hips by twist (walk()), and the neck gives the rest back: the head goes level. What is held up, on a shoulder or a head, takes half of it: it would swing.
+  const twist = { hips: 0, chest: 0 };
+  const counter = ['L', 'R'].some((side) => (held['upperarm.' + side]?.[0] ?? 0) < -45) ? 0.095 : 0.19;
   function people(t, dt, eye) {
     const s = t + phase;
     const breath = Math.sin(s * 1.5);
@@ -1389,8 +1392,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const chest = now('chest');
     raise(lift);
     turn('spine', spine, give && (calm ? (calm < 1 ? -0.10 : -0.03) * give - Math.max(0, spine[0] - 20) * 0.6 * RAD * give : -0.16 * give), 0.02 * sway + (long && calm ? 0.42 * give * look.yaw : (calm < 1 ? 0.16 : 0.03) * side), 0.008 * sway);      // up from what it was at; one in harness keeps its shoulders in it
-    turn('chest', chest, 0.010 * breath + 0.05 * swell - (long ? 0.16 * give : 0), long ? (0.20 + 0.40 * give) * heed * look.yaw : 0, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
-    turn('neck', null, -0.10 * swell - 0.06 * give, 0.32 * heed * look.yaw, -0.10 * side);      // it leans into the hand
+    turn('chest', chest, 0.010 * breath + 0.05 * swell - (long ? 0.16 * give : 0), long ? (0.20 + 0.40 * give) * heed * look.yaw : twist.chest, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
+    turn('neck', null, -0.10 * swell - 0.06 * give, 0.32 * heed * look.yaw - twist.hips - twist.chest, -0.10 * side);      // it leans into the hand
     // Looking up from the work: the pose's own tilt of the head and the back is given back.
     const h = now('head');
     if (nods) nods.o.position.y = nods.y + 0.018 * give;               // a sleeper's comes off its paws
@@ -1612,6 +1615,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     mesh.rotation.y = yaw;
     mesh.updateMatrixWorld(true);
     gait.step(dt, pace, (s) => { const [ax, az] = s ? along(gone + s) : [px, pz]; return [ax - aside * Math.cos(yaw), az + aside * Math.sin(yaw), yaw]; }, height);
+    Object.assign(twist, { hips: gait.hips(), chest: counter * gait.fore('L') });
     people(t, dt, eye);
     gait.stand(x_, floor, z_, yaw);
     const much = Math.min(1, pace / top_);
@@ -1793,11 +1797,13 @@ export function strider(THREE, bones, rest, foot, { ran = false, robed = false, 
       leg.air = long * (ran ? (robed ? 0.04 : 0.18) : robed ? 0.025 : 0.055) * Math.max(0.5, much) * smooth(Math.min(1, k / 0.35)) * smooth(Math.min(1, (1 - k) / 0.65));
     }
   }
+  const fore_ = (side) => much * Math.cos(phase(legs[side === 'L' ? 0 : 1]) * 2 * Math.PI - 0.2);
+  const hips = () => -0.09 * fore_('L');                              // the hip goes with its leg
   // The bones for it, of a body that stands at x, y, z and is turned by yaw.
   function stand(x, y, z, yaw) {
     const f = phase(legs[0]) * 2 * Math.PI;
     const tall = long / 0.85;
-    turned.setFromEuler(euler.set(0, -0.09 * much * Math.cos(f - 0.2), 0.025 * much * Math.sin(f), 'ZYX'));      // the hip goes with its leg, and is higher where that stands
+    turned.setFromEuler(euler.set(0, hips(), 0.025 * much * Math.sin(f), 'ZYX'));      // higher where a leg stands
     pelvis.o.quaternion.copy(turned);
     back.copy(turned).invert();
     const over = (ran ? 0.006 : 0.016) * tall * much * Math.sin(f);    // over the foot that is down
@@ -1840,7 +1846,7 @@ export function strider(THREE, bones, rest, foot, { ran = false, robed = false, 
       leg.knee = knee;
     }
   }
-  return { step, stand, legs, round, get much() { return much; }, fore: (side) => much * Math.cos(phase(legs[side === 'L' ? 0 : 1]) * 2 * Math.PI - 0.2) };      // fore: how far that leg is before the other, 1 to -1
+  return { step, stand, legs, round, hips, fore: fore_ };      // hips: how they are turned, radians; fore: how far that leg is before the other, 1 to -1
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
