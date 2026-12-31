@@ -186,9 +186,9 @@ def cloths(s):
     P, N, S = s['M'][s['idm']], s['NM'][s['idm']], s['sm'][s['idm']]
     hm = float(s['hm'])
     nu, nv = np.array(P.shape[:2]) - 1
-    mx, my = nu * hm, nv * hm
-    r = (slice(0, math.ceil((my + 0.02) * k)), slice(0, math.ceil((mx + 0.02) * k)))
-    a, b = x[r] - 0.01, y[r] - 0.01                          # along it, across it
+    mx, my, room = nu * hm, nv * hm, float(s['room'])         # room: metres of cloth to a metre of sheet
+    r = (slice(0, math.ceil((my / room + 0.02) * k)), slice(0, math.ceil((mx / room + 0.02) * k)))
+    a, b = (x[r] - 0.01) * room, (y[r] - 0.01) * room                          # along it, across it
     p, n, o = fields(P, N, S, a / hm, b / hm)
     du, dv = np.gradient(P, hm, axis=0), np.gradient(P, hm, axis=1)
     wide[r], down[r] = [np.stack([nd.map_coordinates(A[..., c], [a / hm, b / hm], order=1, mode='nearest') for c in range(3)], -1) for A in (du, dv)]
@@ -240,9 +240,9 @@ def cloths(s):
         J = I[far[0], far[1]]                                 # noqa: N806    past its edge, the edge's own
         P, N, S = XX[J], NX[J], SX[J]
         c, t = TUNIC_AT[side]
-        r = (slice(int((t - 0.008) * k), min(h, math.ceil((t + (len(I) - 1) * H + 0.012) * k))), slice(max(0, int((c - SLEEVE - 0.002) * k)), math.ceil((c + SLEEVE + 0.002) * k)))
+        r = (slice(int((t - 0.008) * k), min(h, math.ceil((t + (len(I) - 1) * H / room + 0.012) * k))), slice(max(0, int((c - SLEEVE / room - 0.002) * k)), math.ceil((c + SLEEVE / room + 0.002) * k)))
         g = 1 if side == 0 else -1
-        a, b = (x[r] - c) * g, y[r] - t
+        a, b = (x[r] - c) * g * room, (y[r] - t) * room
         i, j = b / H, a / H + nx
         p, n, o = fields(P, N, S, i, j)
         dy, dx = np.gradient(P, H, axis=0), np.gradient(P, H, axis=1) * g

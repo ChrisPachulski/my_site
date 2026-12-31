@@ -1,6 +1,6 @@
 # His mantle: one oblong of wool, laid round him over the tunic as a philosopher wore it: over the left shoulder and arm, across the back, under the right arm, its upper
 # edge gathered into a thick loose roll over the hips, up to the left forearm and over it. It is laid roughly where it goes, and falls into its folds by its own weight.
-#   blender --background --factory-startup --python mantle.py -- FIGURE.json BODY.npz TUNIC.npz OUT.npz MESH_MM [LOOK.png]      its measures: measures.py and person.json's "clothes"
+#   python3.11 mantle.py -- FIGURE.json BODY.npz TUNIC.npz OUT.npz MESH_MM      not in Blender; make-cloths.sh runs it, look.py draws it;     its measures: measures.py and person.json's "clothes"
 import json
 import math
 import os
@@ -15,7 +15,6 @@ import cloth                                                 # noqa: E402
 from measures import measures                                # noqa: E402
 
 BEGIN, OFF = 76, 372                                         # degrees round him from the front by his left: where it begins, and where it leaves him for the forearm
-GREY = [(20, 2.6, 0.95, 45), (-65, 2.6, 0.95, 45), (110, 2.6, 0.95, 45), (200, 2.6, 0.95, 45), (15, 0.9, 1.10, 45), (75, 1.0, 1.15, 45)]      # all round; the roll across his belly; his left arm and what hangs from it
 
 
 def smooth(x, a=0.0, b=1.0):
@@ -42,13 +41,14 @@ def hull(P, mid, ys, m=120):
     return out
 
 
-def main(figure, body_, tunic_, out, mm, look=None):
+def main(figure, body_, tunic_, out, mm):
     h = float(mm) / 1000
     b, t = np.load(body_), np.load(tunic_)
     names, W, V = list(b['names']), b['W'], b['V']
     J = dict(zip(b['jnames'], b['J']))
     size, broad, _, made = measures(json.load(open(figure))['person'], J)
     WIDE, OVER, HANG, ROPE, PLEATS = (made[k] for k in ('wide', 'over', 'hang', 'rope', 'pleats'))      # noqa: N806
+    h *= min(1.0, size)                                       # as in tunic.py
     print('MEASURES', round(size, 4), round(broad, 4), {k: v for k, v in made.items() if k != 'edge'})
     F = cloth.tris(b['F'])
     share = lambda *who: W[:, [names.index(w) for w in who]].sum(axis=1)      # noqa: E731
@@ -204,12 +204,8 @@ def main(figure, body_, tunic_, out, mm, look=None):
         soft = s.aB.copy()
         for stiff, many, damp in ((float(os.environ.get('STIFF', 10)), 30, 0.997), (4, 30, 0.998), (1, 100, 0.9995), (1, 50, 0.996)):
             s.aB = soft / stiff
-            s.run(many, still, pins, lift=0.006, mu=0.3 if stiff > 1 else 0.55, say=25, steps=30, damp=damp)
+            s.run(many, still, pins, lift=0.006 * min(1.0, size), mu=0.3 if stiff > 1 else 0.55, say=25, steps=30, damp=damp)
     np.savez_compressed(out, X=s.X, rest=flat, quads=quads, ids=ids, h=h)
-    if look:
-        import show
-        import wear
-        show.shots([dict(V=V, F=b['F'], color=(0.36, 0.36, 0.36)), dict(V=X, F=t['quads'], color=(0.42, 0.42, 0.42), rough=0.95), dict(V=wear.eased(s.X, wear.edges(quads), 6), F=quads, color=(0.55, 0.55, 0.55), rough=0.95)], look, GREY)
 
 
 if __name__ == '__main__':
