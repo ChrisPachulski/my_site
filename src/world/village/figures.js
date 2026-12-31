@@ -1113,6 +1113,63 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const bones = [...source.userData.bones];
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
+  const ran = actor.pace > 1.6;
+  const robed = actor.robe === true || actor.robe === mode;            // a long dress is rigid to the hips, and a full stride came through it
+  // Under one the legs above its hem are seen by nobody, and came out through it: they end there.
+  function tuck({ attributes: { position, vlPart } }) {
+    const part = (name) => bones.findIndex(([b]) => b === name);
+    const hips = part('pelvis');
+    let hem = Infinity;
+    for (let i = 0; i < position.count; i += 1) if (vlPart.getX(i) === hips) hem = Math.min(hem, position.getY(i));
+    for (const side of ['L', 'R']) {
+      const i = part('shin.' + side);
+      const [knee, ankle] = [bones[i][2], bones[part('foot.' + side)][2]];
+      for (let k = 0; k < position.count; k += 1) {
+        if (vlPart.getX(k) !== i) continue;
+        const y = position.getY(k);
+        const f = 1 - smooth(clamp((y - hem) / 0.06, 0, 1));
+        const to = Math.min(y, hem + 0.05);
+        const [x, z] = [0, 2].map((a) => ankle[a] + ((knee[a] - ankle[a]) * (to - ankle[1])) / (knee[1] - ankle[1]));
+        position.setXYZ(k, x + (position.getX(k) - x) * f, to, z + (position.getZ(k) - z) * f);
+      }
+    }
+  }
+  // The thigh of who walks in a short tunic, which the figures come without: at a step the shin came out from under it with nothing above. As thick as the shin at the
+  // knee, round there, and of its skin. parts: those lent() has.
+  function thigh(parts, side) {
+    const [i, up] = ['shin.', 'thigh.'].map((name) => bones.findIndex(([b]) => b === name + side));
+    const of = parts.find((p) => { for (let k = 0; k < p.position.count; k += 1) if (p.bone(k) === i) return true; return false; });
+    if (!of || parts.some((p) => { for (let k = 0; k < p.position.count; k += 1) if (p.bone(k) === up) return true; return false; })) return null;
+    const [knee, hip] = [bones[i][2], bones[up][2]];
+    let wide = [Infinity, -Infinity];
+    let its = [Infinity, 0];                                           // the corner nearest the middle of the shin, for its colour
+    for (let k = 0; k < of.position.count; k += 1) {
+      if (of.bone(k) !== i) continue;
+      const y = of.position.getY(k);
+      if (y > knee[1] - 0.04 * hip[1]) wide = [Math.min(wide[0], of.position.getX(k)), Math.max(wide[1], of.position.getX(k))];
+      const off = Math.abs(y - knee[1] * 0.75);
+      if (off < its[0]) its = [off, k];
+    }
+    const r = ((wide[1] - wide[0]) / 2) * 1.04;
+    if (!(r > 0)) return null;
+    const N = 12;
+    const l = hip[1] - knee[1];
+    const rings = [...[-1.5, -1, -0.5].map((a) => [r * Math.sin(a), r * Math.cos(a), Math.sin(a)]), [0, r, 0], [l * 0.3, r * 1.12, 0], [l * 0.6, r * 1.28, 0], [l * 0.9, r * 1.36, 0]];
+    const [P, Q, at] = [[], [], []];
+    rings.forEach(([h, wide_, down], n) => {
+      for (let k = 0; k < N; k += 1) {
+        const [s, c] = [Math.sin((k * 2 * Math.PI) / N), Math.cos((k * 2 * Math.PI) / N)];
+        const flat = Math.sqrt(1 - down * down);
+        P.push(knee[0] + ((hip[0] - knee[0]) * h) / l + s * wide_, knee[1] + h, knee[2] + ((hip[2] - knee[2]) * h) / l + c * wide_);
+        Q.push(s * flat, down, c * flat);
+        const [a, b] = [n * N + k, n * N + ((k + 1) % N)];
+        if (n < rings.length - 1) at.push(a, b, b + N, a, b + N, a + N);
+      }
+    });
+    const { color, finish, ramp } = of;
+    return { finish, ramp, position: new THREE.BufferAttribute(new Float32Array(P), 3), normal: new THREE.BufferAttribute(new Float32Array(Q), 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1), color: { itemSize: 4, getX: () => color.getX(its[1]), getY: () => color.getY(its[1]), getZ: () => color.getZ(its[1]) }, bone: () => up };
+  }
+
   const paint = painter(ctx);
   const { steps: lean, from } = who.kind === 'dog' ? DOG : { steps: LEAN, from: LEAN.map((s) => s / FINE) };
   const level = (off) => from.filter((d) => off > d).length;
@@ -1168,12 +1225,13 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     });
     const joined = new Set();
     const loan = like && !twin ? lent(ctx, source, bones, joined) : null;
-    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, held, false, joined), ...(loan?.parts ?? [])]) {
+    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, held, false, joined), ...(loan?.parts ?? []), ...(actor.path && !robed && loan ? ['L', 'R'].flatMap((side) => thigh(loan.parts, side) ?? []) : [])]) {
       const [kind, rough, light = 0] = WEAR[finish];
       mass.add({ geometry: { attributes: { position, normal, color: { ...color, getZ: () => 128 / 255, getW: (i) => bone(i) / 255 } }, index } }, source.matrixWorld.clone().identity(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
       ramps.push({ at: { count: position.count, getZ: color.getZ }, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
     }
     const geometry = mass.build();
+    if (robed) tuck(geometry);
     await breathe();
     dyed(geometry, ramps);
     await breathe();
@@ -1431,7 +1489,6 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const round_ = way?.reduce((n, w) => n + w.l, 0);
   let gone = way ? (actor.from ?? 0) % round_ : 0;
   let pace = 0;
-  let stride = 0;
   let floor = null;                                                    // the ground under them, which they step up on to and do not jump
   // Whom material.js has no room to give a shadow to (index.js, nearest()): a soft spot under the feet, and in the open by day a long one from the sun.
   // Those of a district who stay where they are share one mesh of spots, and one draw call; it hangs on the first of them who walks.
@@ -1456,6 +1513,15 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       mesh.add(pads.spots.mesh);
     }
     pads = { spots: pads.spots, from: 5 * pads.used++, paws: ['fore-paw.L', 'fore-paw.R', 'hind-paw.L', 'hind-paw.R'].map((name) => bones.findIndex(([b]) => b === name)) };
+  }
+  // How far a foot's sole is under its ankle, and how far behind and before that it reaches (strider()).
+  function sole() {
+    const { position, vlPart } = geometry.attributes;
+    const i = bones.findIndex(([name]) => name === 'foot.L');
+    const [, y, z] = bones[i][2];
+    let [low, near, far] = [Infinity, Infinity, -Infinity];
+    for (let k = 0; k < position.count; k += 1) if (vlPart.getX(k) === i) [low, near, far] = [Math.min(low, position.getY(k)), Math.min(near, position.getZ(k)), Math.max(far, position.getZ(k))];
+    return far > near ? { low: y - low, heel: z - near, toe: (far - z) * 0.9 } : { low: y, heel: 0.05, toe: 0.13 };      // a stand-in may have none
   }
   function tread() {
     if (!pads) return;
@@ -1515,22 +1581,27 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const others = way && (WALKERS.get(ctx) ?? WALKERS.set(ctx, []).get(ctx));      // everybody who walks
   others?.push(mesh.position);
   let aside = 0;                                                       // metres to their right: two who meet each give way by it
+  const gait = way && strider(THREE, bones, rest, sole(), { ran, robed, lift });
+  // Short steps are quick ones: under a long skirt they go no faster than 124 steps a minute, or 230 at a run.
+  const top_ = way && Math.min(actor.pace, robed ? (ran ? 1.65 : 1.035 * gait.round) : 9);
+  // [x, z] so many metres round their path, and the way it goes there.
+  function along(s) {
+    let left = ((s % round_) + round_) % round_;
+    let i = 0;
+    while (left > way[i].l && i < way.length - 1) { left -= way[i].l; i += 1; }
+    const { p, q, l } = way[i];
+    return [p[0] + ((q[0] - p[0]) * left) / l, p[1] + ((q[1] - p[1]) * left) / l, Math.atan2(q[0] - p[0], q[1] - p[1])];
+  }
   function walk(t, dt, eye) {
-    const ran = actor.pace > 1.6;
-    const robed = actor.robe === true || actor.robe === mode;            // a long dress is rigid to the hips, and a full stride came through it
     const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
     const [ex, ez] = eye ? [eye.x - mesh.position.x, eye.z - mesh.position.z] : [99, 99];
     const near = Math.hypot(ex, ez);
     const before = ex * sin + ez * cos;
     const stop = near < 0.9 || (near < (ran ? 2.6 : 1.9) + (actor.behind ?? 0) && before > 0.45 * near);      // behind: how far they run behind another, who stops first
-    pace += ((stop ? 0 : actor.pace) - pace) * (1 - Math.exp(-dt / (stop ? 0.16 : 0.4)));
+    pace += ((stop ? 0 : top_) - pace) * (1 - Math.exp(-dt / (stop ? 0.16 : 0.4)));
     gone = (gone + pace * dt) % round_;
-    let left = gone;
-    let i = 0;
-    while (left > way[i].l && i < way.length - 1) { left -= way[i].l; i += 1; }
-    const { p: start, q: to, l } = way[i];
-    const [px, pz] = [start[0] + ((to[0] - start[0]) * left) / l, start[1] + ((to[1] - start[1]) * left) / l];
-    const turning = wrap(Math.atan2(to[0] - start[0], to[1] - start[1]) - yaw);
+    const [px, pz, to] = along(gone);
+    const turning = wrap(to - yaw);
     yaw += turning * (1 - Math.exp(-dt / 0.28));
     const met = others.some((o) => { const [dx, dz] = [o.x - mesh.position.x, o.z - mesh.position.z]; return o !== mesh.position && Math.hypot(dx, dz) < 2.4 && dx * sin + dz * cos > -0.3; });
     aside += ((met && !actor.behind ? 0.55 : 0) - aside) * (1 - Math.exp(-dt / 0.45));
@@ -1540,24 +1611,14 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     mesh.position.set(x_, floor, z_);
     mesh.rotation.y = yaw;
     mesh.updateMatrixWorld(true);
+    gait.step(dt, pace, (s) => { const [ax, az] = s ? along(gone + s) : [px, pz]; return [ax - aside * Math.cos(yaw), az + aside * Math.sin(yaw), yaw]; }, height);
     people(t, dt, eye);
-    const tall = headY / 1.55;
-    stride += (pace * dt * 3.1) / (tall * (ran && !robed ? 1.45 : 1));           // radians: two steps, 1.4 m and 2 m at a run, to a round
-    const much = Math.min(1, pace / actor.pace);
-    const swing = (ran ? (robed ? 0.23 : 0.72) : robed ? 0.17 : 0.42) * much;
-    raise(lift + (Math.abs(Math.cos(stride)) - 0.8) * (ran ? 0.055 : 0.022) * much * tall);
-    turn('pelvis', null, 0, 0.09 * much * Math.sin(stride), 0.02 * much * Math.cos(stride));
-    for (const [side, s] of [['L', 0], ['R', Math.PI]]) {
-      const a = Math.sin(stride + s);
-      const lifted = Math.max(0, Math.cos(stride + s));                // this leg is coming forward
-      const knee = (ran ? (robed ? 0.42 : 1.25) : robed ? 0.18 : 0.72) * lifted * much + (ran && !robed ? 0.25 : 0.06) * much;
-      turn('thigh.' + side, null, -swing * a - 0.35 * knee * lifted);
-      turn('shin.' + side, null, knee);
-      turn('foot.' + side, null, 0.45 * swing * a - 0.25 * knee);
-      if (actor.free?.includes(side)) {
-        turn('upperarm.' + side, null, (ran ? 0.55 : 0.38) * a * much);
-        turn('forearm.' + side, null, -(ran ? 0.7 : 0.12) * much + 0.12 * a * much);
-      }
+    gait.stand(x_, floor, z_, yaw);
+    const much = Math.min(1, pace / top_);
+    for (const side of actor.free ?? []) {
+      const a = gait.fore(side);
+      turn('upperarm.' + side, null, (ran ? 0.55 : 0.38) * a);
+      turn('forearm.' + side, null, -(ran ? 0.7 : 0.12) * much + 0.12 * a);
     }
     turn('hoop', null, gone / 0.385);
     turn('kite', null, 0.07 * Math.sin(t * 2.7), 0.20 * Math.sin(t * 1.3), 0.05 * Math.sin(t * 1.9));
@@ -1656,6 +1717,130 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     this.fill = null;
   }
   return { id: actor.id, actor, mesh, turns, nap, geometry, fill, take, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+}
+
+// How one who goes somewhere goes: a foot that is put down stays where it was put, in the town, till it is lifted, and the body is carried over it.
+// A leg is down for DOWN of a round of two steps (60 parts of a hundred at a walk, 36 at a run), and the round is as long as the leg's own reach asks for;
+// so the steps come as quickly as the ground does. Where a foot goes next is asked of the path. The hips ride as high as the leg that stands lets them,
+// and each knee bends by what is left between hip and foot.
+// rest: the joints by name (makeFigure()); foot: how far the sole is under the ankle, and how far behind and before it the foot reaches.
+const DOWN = { walk: 0.60, run: 0.36 };
+export function strider(THREE, bones, rest, foot, { ran = false, robed = false, lift = 0 } = {}) {
+  const at = (name) => bones.find(([b]) => b === name)[2];
+  const flex = robed ? 0.4 : 1;                                       // under a long skirt a foot is hardly raised: it came out through the cloth
+  const legs = ['L', 'R'].map((side, i) => {
+    const [hip, knee, ankle] = ['thigh.', 'shin.', 'foot.'].map((name) => at(name + side));
+    const [a, b] = [[knee, hip], [ankle, knee]].map(([p, q]) => [p[1] - q[1], p[2] - q[2]]);
+    return {
+      late: i / 2, wide: hip[0] * (ran ? 0.6 : 0.8), hip: hip.map((v, k) => v - at('pelvis')[k]), side: ankle[0] - hip[0],
+      long: [Math.hypot(...a), Math.hypot(...b)], lean: [a, b].map(([y, z]) => Math.atan2(z, -y)), out: (rest.get('foot.' + side).base[1]) * RAD,
+      thigh: rest.get('thigh.' + side).o, shin: rest.get('shin.' + side).o, foot: rest.get('foot.' + side).o,
+      x: 0, y: 0, z: 0, yaw: 0, tip: 0, air: 0, free: 0, up: false, from: { x: 0, y: 0, z: 0, yaw: 0, tip: 0, p: 0 },      // where its sole is, in the town; tip: the toe lower than the heel, radians
+    };
+  });
+  const fore = ran ? 0.40 : robed ? 0.42 : 0.46;                       // how much of a step's reach is before the hip; the rest is behind it
+  const long = legs[0].long[0] + legs[0].long[1];
+  const reach = 2 * long * Math.sin(ran ? (robed ? 0.36 : 0.45) : robed ? 0.30 : 0.42);      // what a foot covers under the hip while it is down
+  const round = reach / (ran ? DOWN.run : DOWN.walk);
+  const pelvis = rest.get('pelvis');
+  const [turned, back, q, euler, hip] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Euler(), new THREE.Vector3()];
+  let p = 0;
+  let much = 0;                                                       // the length of a step now, as a share of a whole one
+  let down = DOWN.walk;
+  let set = false;
+  const phase = (leg) => (p + leg.late) % 1;
+  const put = (leg, [x, z, yaw], on, ground) => { leg.x = x + Math.sin(yaw) * on + Math.cos(yaw) * leg.wide; leg.z = z + Math.cos(yaw) * on - Math.sin(yaw) * leg.wide; leg.yaw = yaw; leg.y = under(leg, ground); };
+  // A foot half over an edge is on the higher of the two.
+  const under = ({ x, z, yaw }, ground) => { const [s, c] = [Math.sin(yaw), Math.cos(yaw)]; return Math.max(ground(x - s * foot.heel * 0.8, z - c * foot.heel * 0.8), ground(x + s * foot.toe * 0.8, z + c * foot.toe * 0.8)); };
+  // dt on, at so many metres a second; path(s): [x, z, yaw] of the body s metres from where it is now; ground: its height at x, z.
+  function step(dt, speed, path, ground) {
+    const least = (0.75 * (ran ? 2.1 : 0.9)) / round;                 // who goes slowly takes short steps, not slow ones
+    const rate = Math.max(speed / round, least);
+    down = ran ? DOWN.walk + (DOWN.run - DOWN.walk) * smooth(clamp((speed - 0.5) / 0.8, 0, 1)) : DOWN.walk;
+    const step_ = (speed * down) / rate;
+    much = Math.min(1, step_ / reach);
+    const here = path(0);
+    if (!set || !dt || legs.some((leg) => Math.hypot(leg.x - here[0], leg.z - here[1]) > 1.6 * long)) {      // set down anywhere: in the middle of a step
+      for (const leg of legs) { const f = phase(leg); Object.assign(leg, { up: false, tip: 0, air: 0, free: 0 }); put(leg, here, step_ * (f < down ? fore - f / down : fore - 1 + (f - down) / (1 - down)), ground); }
+      set = true;
+      if (!dt) return;
+    }
+    const still = speed < 0.03 && legs.every((leg) => !leg.up && Math.abs((leg.x - here[0]) * Math.sin(here[2]) + (leg.z - here[1]) * Math.cos(here[2])) < 0.05);
+    if (!still) p = (p + rate * dt) % 1;
+    for (const leg of legs) {
+      const f = phase(leg);
+      const was = leg.f ?? f;
+      leg.f = f;
+      if (leg.up && f < was) { leg.up = false; put(leg, path(0), step_ * fore - speed * (f / rate), ground); }      // down, where it would have been had the frame ended then
+      if (!leg.up && f >= down) { leg.up = true; const { x, y, z, yaw, tip } = leg; Object.assign(leg.from, { x, y, z, yaw, tip, p: Math.min(f, Math.max(down, was)) }); }
+      if (!leg.up) {
+        const u = f / down;
+        leg.tip = much * flex * (u < 0.16 ? -0.26 * (1 - u / 0.16) : (ran ? 0.80 : 0.46) * Math.max(0, (u - 0.55) / 0.45) ** 2);      // on its heel, flat, and off over its toes
+        leg.air = leg.free = 0;
+        continue;
+      }
+      const { from } = leg;
+      const k = clamp((f - from.p) / (1 - from.p), 0, 1);
+      put(leg, path((speed * (1 - f)) / rate), step_ * fore, ground);
+      const e = smooth(k) + (ran ? 0.8 * k * (1 - k) ** 2 : 0);         // at a run it is on its way as it leaves
+      leg.free = ran ? long * 0.25 * k * (1 - k) : 0;
+      const rise = leg.y > from.y ? smooth(Math.min(1, k * 3)) : smooth(Math.max(0, (k - 0.4) / 0.6));      // up on to a step early, down from one late
+      leg.x = from.x + (leg.x - from.x) * e;
+      leg.z = from.z + (leg.z - from.z) * e;
+      leg.yaw = from.yaw + wrap(leg.yaw - from.yaw) * e;
+      leg.y = Math.max(from.y + (leg.y - from.y) * rise, under(leg, ground));      // and never through the edge
+      leg.tip = from.tip + (-0.26 * much * flex - from.tip) * smooth(Math.min(1, k / 0.8));
+      leg.air = long * (ran ? (robed ? 0.04 : 0.18) : robed ? 0.025 : 0.055) * Math.max(0.5, much) * smooth(Math.min(1, k / 0.35)) * smooth(Math.min(1, (1 - k) / 0.65));
+    }
+  }
+  // The bones for it, of a body that stands at x, y, z and is turned by yaw.
+  function stand(x, y, z, yaw) {
+    const f = phase(legs[0]) * 2 * Math.PI;
+    const tall = long / 0.85;
+    turned.setFromEuler(euler.set(0, -0.09 * much * Math.cos(f - 0.2), 0.025 * much * Math.sin(f), 'ZYX'));      // the hip goes with its leg, and is higher where that stands
+    pelvis.o.quaternion.copy(turned);
+    back.copy(turned).invert();
+    const over = (ran ? 0.006 : 0.016) * tall * much * Math.sin(f);    // over the foot that is down
+    let high = Infinity;
+    for (const leg of legs) {
+      const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+      const [dx, dz] = [leg.x - x, leg.z - z];
+      const [st, ct] = [Math.sin(leg.tip), Math.cos(leg.tip)];
+      // the ankle over a sole that is tipped on its toe or its heel
+      const [to, edge] = leg.tip > 0 ? [foot.toe, 1] : [foot.heel, -1];
+      const on = foot.low * st + edge * to * (1 - ct);
+      const a = leg.yaw - yaw;
+      hip.set(...leg.hip).applyQuaternion(turned);
+      leg.to = [dx * c - dz * s + on * Math.sin(a) - hip.x - over, leg.y - y + foot.low * ct + edge * to * st + leg.air, dx * s + dz * c + on * Math.cos(a) - hip.z, a];
+      const most = long * (0.999 - 0.007 * much);
+      const its = leg.to[1] + Math.sqrt(Math.max(0, most * most - (leg.to[0] - leg.side) ** 2 - leg.to[2] ** 2)) - hip.y + leg.free;      // free: a runner's foot in the air holds nobody down
+      const k = 0.03 * tall;
+      const h = Math.max(0, k - Math.abs(high - its)) / k;
+      high = Math.min(high, its) - (high < Infinity ? (h * h * k) / 4 : 0);
+      leg.under = hip.y;
+    }
+    if (ran) high = Math.min(high, pelvis.y + lift - long * much * (0.04 + 0.03 * Math.cos(2 * (f - Math.PI * down))));      // a run is low over the foot that is down, and high between two
+    pelvis.o.position.set(over, high, 0);
+    for (const leg of legs) {
+      const [dx, y_, dz, a] = leg.to;
+      const dy = Math.min(-0.05, y_ - high - leg.under);
+      const e = Math.hypot(dx, dy);
+      const roll = Math.atan2(dx, -dy) - Math.asin(clamp(leg.side / e, -1, 1));
+      const [la, lb] = leg.long;
+      const d = Math.min(Math.hypot(e, dz), 0.9998 * (la + lb));
+      const way = Math.atan2(dz, e);
+      const bend = Math.acos(clamp((la * la + d * d - lb * lb) / (2 * la * d), -1, 1));
+      const low = Math.acos(clamp((lb * lb + d * d - la * la) / (2 * lb * d), -1, 1));
+      const thigh = leg.lean[0] - way - bend;
+      const knee = leg.lean[1] - way + low - thigh;
+      leg.thigh.quaternion.copy(back).multiply(q.setFromEuler(euler.set(thigh, 0, roll, 'ZYX')));
+      leg.shin.quaternion.setFromEuler(euler.set(knee, 0, 0, 'ZYX'));
+      q.setFromEuler(euler.set(thigh + knee, 0, roll, 'ZYX')).invert();
+      leg.foot.quaternion.setFromEuler(euler.set(leg.tip, a + leg.out, 0, 'YXZ')).premultiply(q);
+      leg.knee = knee;
+    }
+  }
+  return { step, stand, legs, round, get much() { return much; }, fore: (side) => much * Math.cos(phase(legs[side === 'L' ? 0 : 1]) * 2 * Math.PI - 0.2) };      // fore: how far that leg is before the other, 1 to -1
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
