@@ -65,7 +65,10 @@
    "long": 0.765,
    "deep": 0.115,
    "slit": 0.085
-  }
+  },
+  "belt": false,
+  "stripes": false,
+  "wool": "#7f6c54"
  },
  "hands": {
   "L": {
