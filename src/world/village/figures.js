@@ -1355,9 +1355,10 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     down ??= { ...to };
     for (const name of ['sit', 'lie']) down[name] += (to[name] - down[name]) * (moving ? ease : 1 - Math.exp(-dt / 0.22));
     fast += ((moving ? clamp(0.25 + at.speed / 8, 0, 1) : 0) - fast) * ease;
-    step += Math.min(at.speed * kin.stride * (1 - 0.55 * fast), 21) * dt;     // no leg goes round faster than an eye can follow
     const small = who.kind === 'dog';
     const swing = moving ? (small ? 0.42 : 0.3) + 0.4 * clamp(at.speed / 6, 0, 1) : 0;
+    // One whose legs are measured (dog_move.py, pace) steps as quickly as its paws need to stay where they are, up to what such legs can do: four rounds a second. The rest: no faster than an eye can follow.
+    step += (kin.gait ? Math.min(at.speed * kin.stride * 0.794 * (0.468 / Math.sin(swing || 1)), 26) : Math.min(at.speed * kin.stride * (1 - 0.55 * fast), 21)) * dt;
     const bound = small ? smooth(clamp((fast - 0.55) / 0.35, 0, 1)) : 0;                   // from a trot into a gallop: both fore, then both hind
     mesh.position.set(at.x, height(at.x, at.z) + (moving ? Math.abs(Math.sin(step)) * (small ? 0.012 + 0.05 * bound : 0.03) * (1 + fast) : 0), at.z);
     mesh.rotation.y = at.yaw;

@@ -16,7 +16,8 @@ import { CAST } from './plan.js';
 import { actorAt, KEEPERS } from './ground.js';
 
 export const FOLLOW = { back: 1.7, side: 1.05, r: 0.27, rest: 2, stop: 2, start: 0.55, top: 34, lead: 62 };        // lead: a keeper further than this from the visitor is nowhere to lead them to: across the piazza is 60
-export const FRIEND = { r: 0.22, near: 0.72, far: 1.05, apart: 0.62, shy: 0.75, crumb: 0.2 };   // near, far: how close to it they settle; apart: from each other; shy: from the visitor
+export const CALLED = { apart: 0.5, stand: 0.35, clear: 0.6, trot: 1.1, near: 2.6 };      // they get up one after another, so far apart in seconds, and stand so long before a step; the first one so many metres clear of who lies against it; to somebody who stands they come at a trot, m/s, from so near
+export const FRIEND = { r: 0.22, near: 0.72, far: 1.05, apart: 0.62, shy: 0.75, crumb: 0.2, body: 0.38, aside: 0.7 };   // near, far: how close to it they settle; apart: from each other; shy: from the visitor; body: no nearer to another dog, or it steps aside, so many m/s
 const PORCH = [1.1, 17.4];                                            // where it waits while the visitor is in the room
 const turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
@@ -50,7 +51,7 @@ function walker(ground, at, r) {
         next = { x: route.points[0][0], z: route.points[0][1] };
       }
     } else route = null;
-    const want = Math.min(top, Math.max(0.8, pace + left * 2.6));
+    const want = Math.min(top, Math.max(0.7, pace + left * 2.6));
     at.speed += (want - at.speed) * (1 - Math.exp(-dt / 0.12));
     const dx = next.x - at.x;
     const dz = next.z - at.z;
@@ -70,6 +71,7 @@ function walker(ground, at, r) {
 // One of the two that go along. It runs in the first one's tracks, a little to one side where there is room, and
 // where that one stops it finds a place of its own by it: clear of the visitor, of the other friend and of what is solid.
 function makeFriend(ground, actor, i) {
+  const turn = i * 2 * CALLED.apart;                                  // the one with its chin on the first one's back is up before it, the one asleep against it after it
   const at = { x: actor.at[0], z: actor.at[1], yaw: Math.atan2(actor.faces[0] - actor.at[0], actor.faces[1] - actor.at[1]), speed: 0, look: null, rest: 'lie', sniff: 0 };
   const { go, face, halt } = walker(ground, at, FRIEND.r);
   let place = null;                                                   // where it settles
@@ -93,11 +95,23 @@ function makeFriend(ground, actor, i) {
     }
     return best ?? { x: at.x, z: at.z, cost: 0 };
   }
-  function update(dt, lead, trail, v, pace, taken) {
+  // Out of another's way: two that ran for the same spot went through each other.
+  function aside(dt, others) {
+    for (const o of others) {
+      const [dx, dz] = [at.x - o.x, at.z - o.z];
+      const d = Math.hypot(dx, dz);
+      if (d >= FRIEND.body || d < 1e-6) continue;
+      const by = Math.min(FRIEND.body - d, FRIEND.aside * dt) / d;
+      ground.step(at, dx * by, dz * by, FRIEND.r - 0.02);
+      at.speed = Math.max(at.speed, FRIEND.aside);
+    }
+  }
+  function update(dt, lead, trail, v, pace, taken, since, others, first) {
     const near = Math.hypot(v.x - at.x, v.z - at.z);
-    at.look = near < 6 && lead.mode !== 'home' ? v : null;              // a chin on somebody's back stays there
-    if (abed && lead.mode !== 'home') [abed, calm] = [false, 0];
-    if (lead.mode === 'home') halt();
+    if (abed && since >= turn) [abed, calm] = [false, 0];
+    at.look = near < 6 && !abed ? v : null;                             // a chin on somebody's back stays there
+    if (abed || since < turn + CALLED.stand) halt();
+    else if (first) halt();
     else if (lead.speed > 0.05) {                                       // in its tracks, beside them where that is open
       place = null;
       const crumb = trail[Math.min(trail.length - 1, Math.round((0.75 + 0.5 * i) / FRIEND.crumb))] ?? lead;
@@ -107,10 +121,12 @@ function makeFriend(ground, actor, i) {
     } else {
       const shoved = near < FRIEND.shy && v.speed > 0.05;
       if (!place || shoved || Math.hypot(place.x - lead.x, place.z - lead.z) > FRIEND.far + 0.5) place = settle(lead, v, taken);
-      if (go(place, 6, dt, 0, 0.15) && calm > 0.3) face(near < 6 ? v.x : lead.x, near < 6 ? v.z : lead.z, dt * 0.6);
+      const far = Math.hypot(place.x - at.x, place.z - at.z);
+      if (go(place, far < CALLED.near ? CALLED.trot : 6, dt, 0, 0.15) && calm > 0.3) face(near < 6 ? v.x : lead.x, near < 6 ? v.z : lead.z, dt * 0.6);
     }
+    if (!abed) aside(dt, others.filter((o) => o.rest !== 'lie'));
     calm = at.speed > 0.05 ? 0 : calm + dt;
-    if (lead.mode !== 'home') at.rest = calm > (i ? 6 : 4) ? (i || lead.mode !== 'sit' ? 'sit' : 'lie') : calm > 1.2 && !i ? 'sit' : null;
+    if (!abed) at.rest = calm > (i ? 6 : 4) ? (i || lead.mode !== 'sit' ? 'sit' : 'lie') : calm > 1.2 && !i ? 'sit' : null;
     // On its feet and nobody by: a nose to the paving now and then.
     nose += dt;
     const want = !at.rest && calm > 0.6 && Math.sin(nose * 0.55 + i) > 0.1 && near > 2 ? 1 : 0;
@@ -132,6 +148,8 @@ export function makeCompanion(ground) {
   let way = null;                                                     // the way they last went, a unit vector
   let was = null;
   let stand = null;                                                   // before the keeper it leads to
+  let since = -1;                                                     // how long ago the three were called from where they lay; less than nothing: not yet
+  let ahead = null;                                                   // the first steps, away from who lies against it
 
   // A stand FOLLOW.stop from a keeper, in the open, the nearest to where it sets out from.
   function standBy({ actor }) {
@@ -175,8 +193,13 @@ export function makeCompanion(ground) {
     still = gone > 0.004 || v.speed > 0.1 ? 0 : still + dt;
     const near = Math.hypot(v.x - at.x, v.z - at.z);
     at.look = near < 7 || at.mode === 'lead' ? v : null;
-    at.rest = at.mode === 'home' && ground.mode !== 'night' ? 'lie' : null;
-    if (at.mode === 'home' || at.mode === 'sit') {
+    if (at.mode !== 'home') since = since < 0 ? 0 : since + dt;
+    const abed = ground.mode !== 'night' && since < CALLED.apart;
+    at.rest = abed ? 'lie' : null;
+    if (ground.mode !== 'night' && since < CALLED.apart + CALLED.stand) halt();
+    else if (ahead && at.mode === 'follow' && v.out) {
+      if (go(ahead, Math.max(CALLED.trot, near * 1.6), dt, 0, 0.15) || since > 3) ahead = null;
+    } else if (at.mode === 'home' || at.mode === 'sit') {
       halt();
       if (near < 6 && near > 0.8 && at.mode === 'home' && !at.rest) face(v.x, v.z, dt * 0.35);
     } else if (!v.out) {
@@ -194,7 +217,7 @@ export function makeCompanion(ground) {
       } else {
         const goal = heel(v);
         const pace = still === 0 && dt > 0 ? Math.min(gone / dt, FOLLOW.top) : 0;   // as they went, not as they meant to: against a wall it is nothing
-        const top = Math.max(4.5, pace * 1.35, near * 1.6);
+        const top = still > 0 && near < CALLED.near + FOLLOW.back ? CALLED.trot : Math.max(4.5, pace * 1.35, near * 1.6);
         if (go(goal, Math.min(FOLLOW.top, top), dt, pace) && near > 0.5) face(v.x, v.z, dt);
       }
     }
@@ -206,15 +229,18 @@ export function makeCompanion(ground) {
       trail.length = Math.min(trail.length, 12);
     }
     const run = dt > 0 ? Math.min(gone / dt, FOLLOW.top) : 0;
-    friends.forEach((f, i) => f.update(dt, at, trail, v, run, friends[1 - i]?.taken() ?? []));
+    friends.forEach((f, i) => f.update(dt, at, trail, v, run, friends[1 - i]?.taken() ?? [], since, [at, ...friends.filter((o) => o !== f).map((o) => o.at)], !!ahead && since > CALLED.apart));
     return at.speed > 0;
   }
   return {
     at, met, update,
     press() {
+      if (at.mode === 'home' && ground.mode !== 'night') {
+        const [x, z] = [at.x + Math.sin(at.yaw) * CALLED.clear, at.z + Math.cos(at.yaw) * CALLED.clear];
+        ahead = ground.still(x, z) >= FOLLOW.r && ground.line(at.x, at.z, x, z, FOLLOW.r - 0.02) ? { x, z } : null;
+      }
       at.mode = at.mode === 'follow' || at.mode === 'lead' ? 'sit' : 'follow';
       still = 0;
-      at.rest = null;
       forget();
       return at.mode;
     },

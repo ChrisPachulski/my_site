@@ -91,6 +91,7 @@ test('the companion waits, follows when called, and never stands in anything sol
   frames(pet, 60, () => ({ x: 0, z: 34, speed: 0, out: true }));
   assert.deepEqual([pet.at.x, pet.at.z], start);
   assert.equal(pet.press(), 'follow');
+  frames(pet, 60, () => ({ x: 0, z: 34, speed: 0, out: true }));       // it gets up first
   let worst = Infinity;
   const walk = (i) => { worst = Math.min(worst, g.still(pet.at.x, pet.at.z)); return { x: -Math.min(12, i * 0.15), z: 34 + Math.min(12, i * 0.15), speed: i < 80 ? 9 : 0, out: true }; };
   frames(pet, 110, walk);
@@ -136,8 +137,9 @@ test('its two friends wait by it, run with it, settle clear of everything and of
   assert.deepEqual(friends.map((f) => [f.x, f.z]), homes);
   assert.deepEqual([pet.at, ...friends].map((d) => d.rest), ['lie', 'lie', 'lie']);      // the three lie together till one is called
   pet.press();
-  frames(pet, 1, () => ({ x: 0, z: 33, speed: 0, out: true }));
-  assert.deepEqual([pet.at, ...friends].map((d) => d.rest), [null, null, null]);
+  const up = [];                                                       // one after another: who has a chin on another's back first, who sleeps against it last
+  frames(pet, 75, (i) => { [friends[0], pet.at, friends[1]].forEach((d, k) => { if (d.rest !== 'lie') up[k] ??= i; }); return { x: 0, z: 33, speed: 0, out: true }; });
+  assert.ok(up[0] <= 2 && Math.abs(up[1] - up[0] - 30) <= 2 && Math.abs(up[2] - up[1] - 30) <= 2, 'up at frames ' + up);
   let worst = Infinity;
   // Out over the piazza at a run, round the fountain, in among the stalls and back through the porch.
   const legs = [[0, 34], [-12, 46], [-12, 62], [9, 66], [16, 50], [6, 40], [0, 26], [0, 18]];
