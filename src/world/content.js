@@ -36,10 +36,6 @@ export const LIMITS = {
   // at most `shots` (the layout tries every split into rows, 2^(n-1) of them, and below about 0.4 m a
   // picture stops reading); the title band numbers the exhibit in `projects` squares.
   hang: { shots: 9, projects: 10 },
-  // The career graph over the door (stations/resume.js): EXPERIENCE to scale in time, the line HEAD
-  // is on and up to `lanes` more beside it for the commits that overlap it; each commit's dates read
-  // "Mon YYYY to Mon YYYY", "YYYY to YYYY" or "... to present".
-  graph: { lanes: 2 },
   cardType: { em: 12, room: 352 },  // the card's type line: mono 12 px in 352 px of the 420 px card (stations/_cardface.js)
   cardMana: /^(\d+|[WUBR])$/,       // pips the card face draws: a number, U, R, W or B (stations/_cardface.js pip())
   // The duelling table (stations/table.js), per side over either way the scripted match can go.
@@ -75,90 +71,6 @@ export const LIMITS = {
 
 };
 const MONO = 0.6;  // JetBrains Mono's advance, em (every glyph; read from the @fontsource woff)
-
-// A commit's dates as decimal years: "Nov 2025 to present", "Sep 2019 to Mar 2021", "2017 to 2025".
-// A year alone starts at its start and ends at its end; "present" is now. Null when unreadable.
-const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-export function span(time, now = new Date()) {
-  const parts = String(time ?? '').split(/\s+to\s+/i);
-  if (parts.length !== 2) return null;
-  const one = (s, end) => {
-    const t = s.trim().toLowerCase();
-    if (t === 'present') return now.getFullYear() + now.getMonth() / 12 + 1 / 24;
-    let m = t.match(/^([a-z]{3})[a-z]*\.?\s+(\d{4})$/);
-    if (m && MONTHS.includes(m[1])) return +m[2] + MONTHS.indexOf(m[1]) / 12 + (end ? 1 / 12 : 0);
-    m = t.match(/^(\d{4})$/);
-    if (m) return +m[1] + (end ? 1 : 0);
-    return null;
-  };
-  const a = one(parts[0], false);
-  const b = one(parts[1], true);
-  return a === null || b === null || b <= a ? null : [a, b];
-}
-
-// The career graph's lanes: HEAD's line (lane 0) runs back from HEAD through the commit that ends
-// latest before each one starts; every other commit takes a lane beside it, below first (-1), then
-// above (+1), then further out, the first free one. Returns [{ hash, from, to, lane }] oldest first.
-export function graphLanes(experience, now = new Date()) {
-  const all = experience.map((e) => ({ e, s: span(e.time, now) })).filter((x) => x.s).map((x) => ({ hash: x.e.hash, from: x.s[0], to: x.s[1], lane: null }));
-  const head = all.find((x) => experience.find((e) => e.hash === x.hash)?.current) ?? all[0];
-  if (!head) return [];
-  const slack = 1.5 / 12;
-  for (let at = head; at; ) {
-    at.lane = 0;
-    const before = all.filter((x) => x.lane === null && x.to <= at.from + slack && x.to > at.from - 1);
-    at = before.sort((a, b) => b.to - a.to || (b.to - b.from) - (a.to - a.from))[0];
-  }
-  const order = [-1, 1, -2, 2, -3, 3];
-  for (const x of all.filter((y) => y.lane === null).sort((a, b) => a.from - b.from)) {
-    x.lane = order.find((l) => !all.some((y) => y.lane === l && y.from < x.to && x.from < y.to)) ?? 9;
-  }
-  return all.sort((a, b) => a.from - b.from);
-}
-
-// The stretches the career graph lights: where more than one role ran at once, as
-// [{ from, to, n }] (decimal years, n roles at once, n of 2 or more), in order, a new entry wherever n
-// changes. Counted over the roles before HEAD: a role on HEAD's line ends where the next on that line
-// starts (a handoff month is not an overlap), and the count stops where the last of them, the role
-// HEAD took over from, ends. A side line dated by year alone ("2017 to 2025") cannot say it ran
-// into HEAD's first months, so HEAD is never counted.
-export function overlaps(experience, now = new Date()) {
-  const lanes = graphLanes(experience, now);
-  const isHead = (l) => experience.find((e) => e.hash === l.hash)?.current;
-  const head = lanes.find(isHead);
-  const trunk = lanes.filter((l) => l.lane === 0 && l !== head).sort((a, b) => a.from - b.from);
-  const stop = trunk.length ? Math.max(...trunk.map((l) => l.to)) : (head?.from ?? Infinity);
-  const runs = lanes.filter((l) => l !== head).map((l) => {
-    const next = l.lane === 0 ? trunk.find((x) => x.from > l.from) : null;
-    return [l.from, Math.min(l.to, next ? next.from : Infinity, stop)];
-  }).filter(([a, b]) => b > a);
-  const cuts = [...new Set(runs.flat())].sort((a, b) => a - b);
-  const out = [];
-  for (let i = 0; i < cuts.length - 1; i += 1) {
-    const [a, b] = [cuts[i], cuts[i + 1]];
-    const n = runs.filter(([x, y]) => x <= (a + b) / 2 && (a + b) / 2 < y).length;
-    if (n < 2) continue;
-    const last = out[out.length - 1];
-    if (last && last.n === n && last.to === a) last.to = b;
-    else out.push({ from: a, to: b, n });
-  }
-  return out;
-}
-
-// A decimal year as "Mon YYYY"; end: true names the month a stretch's last moment falls in.
-export function monthOf(t, end = false) {
-  const x = end ? t - 1 / 24 : t + 1 / 24;
-  const y = Math.floor(x);
-  return MONTHS[Math.floor((x - y) * 12)].replace(/^./, (s) => s.toUpperCase()) + ' ' + y;
-}
-
-// How long a stretch ran, in words: "5 months", "2 years", "about 6 years".
-export function lengthOf(years) {
-  const months = Math.round(years * 12);
-  if (months < 12) return months + (months === 1 ? ' month' : ' months');
-  const whole = Math.round(months / 12);
-  return (months % 12 === 0 ? '' : 'about ') + whole + (whole === 1 ? ' year' : ' years');
-}
 
 const blank = (s) => typeof s !== 'string' || s.trim() === '';
 const dupes = (list) => [...new Set(list.filter((x, i) => list.indexOf(x) !== i))];
@@ -228,14 +140,8 @@ export function check(c) {
     if (shots.length > HG.shots) fail('project "' + p.title + '" lists ' + shots.length + ' shots; the exhibit wall hangs ' + HG.shots);
     if (shots.length === 0 && !p.cover) fail('project "' + p.title + '" has no shots and no cover; the exhibit wall would be bare');
   }
-  // The career graph: every commit's dates parse, and the overlaps fit its lanes.
-  const spans = c.resume.experience.map((e) => ({ hash: e.hash, span: span(e.time) }));
-  for (const s of spans) if (!s.span) fail('EXPERIENCE (src/content/site.js) ' + s.hash + ' has the dates ' + JSON.stringify(c.resume.experience.find((e) => e.hash === s.hash).time) + ', which the career graph cannot read ("Mon YYYY to Mon YYYY", "YYYY to YYYY", "... to present")');
-  if (spans.every((s) => s.span)) {
-    const lanes = graphLanes(c.resume.experience);
-    const side = lanes.filter((l) => l.lane !== 0).reduce((m, l) => Math.max(m, Math.abs(l.lane)), 0);
-    if (side > LIMITS.graph.lanes) fail('EXPERIENCE (src/content/site.js) overlaps itself ' + side + ' deep beside HEAD\'s line; the career graph has ' + LIMITS.graph.lanes + ' lanes beside it');
-  }
+  // The sign over the door gives the year each role began.
+  for (const e of c.resume.experience) if (!/\d{4}/.test(e.time ?? '')) fail('EXPERIENCE (src/content/site.js) ' + e.hash + ' has the dates ' + JSON.stringify(e.time) + '; the sign over the door needs a year in them');
 
 
   // The study, the bench and the MTGBAN case.
