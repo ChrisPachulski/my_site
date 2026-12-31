@@ -19,7 +19,7 @@ export const FOLLOW = { back: 1.7, side: 1.05, r: 0.27, rest: 2, by: 1, stop: 2,
 export const CALLED = { apart: 0.5, stand: 0.5, clear: 0.6, trot: 1.1, near: 2.6 };      // they get up one after another, so far apart in seconds, and stand so long before a step; the first one so many metres clear of who lies against it; to somebody who stands they come at a trot, m/s, from so near
 export const FRIEND = { r: 0.22, near: 0.72, far: 1.05, apart: 0.62, shy: 0.75, crumb: 0.2, body: 0.38, aside: 0.7 };   // near, far: how close to it they settle; apart: from each other; shy: from the visitor; body: no nearer to another dog, or it steps aside, so many m/s
 const PORCH = [1.1, 17.4];                                            // where it waits while the visitor is in the room
-const SQUARE = { near: 0.12, off: 1.3, by: 4, feet: 0.4 };             // before it sits it turns to who called: to within near, again when they stand off past off (radians), by so many a second, on feet that go as at so many m/s
+const SQUARE = { near: 0.12, off: 1.3, by: 4, feet: 0.4 };             // before it sits, and wherever it has come to them, it turns to who called: to within near, again when they stand off past off (radians), by so many a second, on feet that go as at so many m/s
 const turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 // Something that walks: at { x, z, yaw, speed } taken to a goal round what is between, r of it clear of everything.
@@ -220,7 +220,7 @@ export function makeCompanion(ground) {
       if (near < 6 && near > 0.8 && at.mode === 'home' && !at.rest) face(v.x, v.z, dt * 0.35);
     } else if (!v.out) {
       at.mode = 'follow';
-      if (go({ x: PORCH[0], z: PORCH[1] }, 9, dt)) face(0, 0, dt);
+      if (go({ x: PORCH[0], z: PORCH[1] }, 9, dt)) toward(0, 0, dt);
     } else {
       if (at.mode === 'lead' && still === 0) at.mode = 'follow';
       if (at.mode === 'follow' && still >= FOLLOW.rest && (there >= FOLLOW.by || still >= 2 * FOLLOW.rest)) {
@@ -229,14 +229,15 @@ export function makeCompanion(ground) {
         if (stand) at.mode = 'lead';
       }
       if (at.mode === 'lead') {
-        if (go(stand, 3.4, dt)) face(v.x, v.z, dt);
+        if (go(stand, 3.4, dt)) toward(v.x, v.z, dt);
       } else {
         const goal = heel(v);
         const pace = still === 0 && dt > 0 ? Math.min(gone / dt, FOLLOW.top) : 0;   // as they went, not as they meant to: against a wall it is nothing
         const top = still > 0 && near < CALLED.near + FOLLOW.back ? CALLED.trot : Math.max(4.5, pace * 1.35, near * 1.6);
         const by = go(goal, Math.min(FOLLOW.top, top), dt, pace);
         there = by ? there + dt : 0;
-        if (by && near > 0.5) face(v.x, v.z, dt);
+        if (by && near > 0.5) toward(v.x, v.z, dt);
+        else if (by) at.turn = 0;
       }
     }
     // It blocks the visitor's way only at rest, and never where they already stand.

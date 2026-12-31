@@ -360,16 +360,23 @@ card (see [The checks](#the-checks)).
   camera is placed). The document's room and the stills are as they were; by day both are off.
 - The pace is herdr-world's, figure for figure (owner, 2026-12-03, "Fix the found": the open
   question was scaled or literal): rest to `WALK` (9 m/s) in 0.15 s, then a build to `JOG` (18)
-  over 1.6 s while a move key stays held; Shift runs at `RUN` (30). Until then the three were
+  over 1.6 s while a move key stays held; Shift runs at `RUN` (30), reached at 200 m/s2 (0.15 s from
+  rest). A change of move keys underway is eased over 0.05 s (`SWAY`), before the view turns it, so the mouse never lags. Until then the three were
   scaled by eye height (1.6 / 2.3, so 6.26, 12.52 and 20.87) to pass the floor at herdr-world's
   rate on screen; its eye is higher, so here the same figures look faster. A release brakes with
   a 0.02 s time constant, so a run stops in 0.6 m. The lens opens by up to 8 degrees with speed
   over `WALK`, eased over 0.12 s, and closes at rest. A stride starts at the key's press, not the
   next frame, and is walked in sub-steps of about 8 cm, so a run's 50 cm a frame never steps over
   a wall, the card's disc, the parapet or a step's edge.
+- Outdoors a stair is taken at no more than `CLIMB` (3.5) m/s of height at any pace, up or down
+  (`climbing`), so the eye, which trails the feet by 0.09 s, stays over its steps. A slope under 0.3 holds nobody.
+- Pushing at something saves up no pace: whoever covers under 35% of a stride (`STUCK`) falls to
+  `WALK` and builds from there once clear, as they do off the top of the indoor stair, and the lens
+  opens by the way really covered. Sliding along a wall keeps the pace.
 - Space jumps (SPEC.md, "Phase 12"; the owner asked for it here and in herdr-world, and the
-  figures are the ones given to its walker): `JUMP` 7 m/s up against `GRAVITY` 20 m/s2, so 1.2 m
-  and 0.7 s, integrated exactly for any frame length (`fly`). One jump a press, and only while the
+  figures are the ones given to its walker): `JUMP` 7 m/s up against `GRAVITY` 20 m/s2, so 1.2 m,
+  and down by `FALL` 30, 0.64 s in all, integrated exactly for any frame length (`fly`). A Space in the last 0.1 s of the
+  fall (`EARLY`) jumps again on landing, and the eye dips 4 cm as it lands. One jump a press, and only while the
   mouse looks: with the cursor handed back, a panel open or a field focused, Space is the page's
   key. Walking carries on in the air; the jump is the eye over wherever the feet stand, and
   opens no new places. Under the stair the head stops short of the soffit.
@@ -784,7 +791,7 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `standins.js` | Plain things of the right size for a file that does not load, and for a district that is not in yet. |
 
 **The insides.** The smithy, the tavern, the assay room, the shrine and the counting house are walked into: `interiors/` has them, and `world-models/town/interiors/README.md` is how another is made.
-`interiors/index.js` is the one file of it that comes with the town, a gate that knows where the doors are. Within 14 m of one (the middle of the piazza is
+`interiors/index.js` is the one file of it that comes with the town, a gate that knows where the doors are. Whoever comes straight at one at a jog or a run finds it open: its leaves start 0.6 s before they are there and its room is fetched 1.6 s before, up to 24 m off (`STRAIGHT`). Else, within 14 m of one (the middle of the piazza is
 26.6 m off; at a walk of 9 m/s that is 1.6 s) it imports `inside.js` and fetches the room's one file for the register on screen; the leaves swing at 12 m, once the room is there, and shut
 behind a visitor 15 m off. Someone who stays further away pays for the gate and two door leaves. The light is baked into the file in three parts, one a source, which the site turns up
 and down; there is one material and no lamp. Inside, with no door or window in the view, the town is not drawn, and with one it is cut to what shows through it.
