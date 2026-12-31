@@ -1115,9 +1115,16 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **Shadows.** The shader has room for six in a district (`BODIES`): the six nearest the visitor, each in a slot of their own (`nearest()` in `index.js`). One who comes 1.2 m nearer than another takes the
   slot when that one's shadow has shrunk away, about half a second later, so none jumps. `shade` gives everybody a soft spot underfoot and, by day, a long one away from the sun,
   that dark (`shaded()`), which fades as the shader's comes (`cede()`). Whoever has no `shade` has a shadow only if they are among a district's first ten. Those of a district who stand share one draw call for it, which hangs on whoever of them walks: a district with nobody who walks shows none.
-- **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress, or the register in which it is one: shorter steps). They stop for a visitor who is before them and give way to each other. Nobody
+- **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress, or the register in which it is one: shorter steps, and no faster than such steps go). They give way to each other and stop for a visitor who is before them. Nobody
   can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already. They step up on to what is higher; what rolls goes round it, so the children's hoop
   passes between the street's crossing stones (`ROUND` in `districts/south.js`, `CROSSING` in `plan.js`).
+- **Their feet stay where they are put.** `strider()` puts a foot down at a place in the town and leaves it there till it is lifted; the hips ride on the leg that stands, knee and ankle are worked out from hip and foot, and the round of
+  steps is as long as the leg's reach asks for. So nobody's steps are set: a change of `pace` or of a leg changes how many they take. The shoulders turn against the hips and the neck gives it back, half as much for who holds something up.
+  `rover()` says where they are: the path with its corners rounded (`wayOf()`), and after 1.2 s in front of a visitor who stands still a way round them, on the side with room by `ground.js`; the children only wait.
+  `tests/unit/village-walkers.test.mjs` holds the feet, the steps a minute, the paths and the way round a visitor, without a browser.
+- **Skirts and legs.** The figures come without thighs. Under a robe the shin ends just over the hem (`tuck()`), or it came through; who walks in a short tunic is given thighs (`thigh()`), and the cloth gives way to them in
+  the vertex shader (`GIVE`, by the knees `walk()` writes in the figure's row of the book). A child's tunic is cut into smaller pieces for that (`finer()`). Judge a change from the front, at every part of a step.
+- **Who looks.** Heads turn to a visitor one after another, each from as far, as late and as much as is their own (`heeds()`). The two nearest go on looking, and so does whoever can be asked or stroked; the rest glance and go back to what they do.
 - **The cart's beast** (`world-models/town/districts/south_beasts.py`), a donkey by day and a beetle after hours, stands in the shafts, which hang in its harness: `SHAFT` there is the line the cart has them on (`polish/market.py`), so move both.
   The foot it has up is at `HELD`, and the carter's hands (`south_people.py`, `mending()`) are set by that. Ears and feelers are the bones `ear.L` and `ear.R`, which `people()` twitches; the kite of the child who runs behind is a bone at the fist, `kite`, swung in `walk()`.
 - **A hand on a beast.** Who has `touch` in the cast takes one: within 2.7 m the dot says Stroke, and F calls `touch()` in `figures.js`. It leans into the hand, turns head and ears to the visitor,
@@ -1130,6 +1137,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   Keepers move until sixty. The piazza's frame
   is held by this: whoever adds people measures it (`shoot-village.mjs --cost`).
 - **After hours** their cloth is a little paler and warmer than its dye, and along the edges turned from the eye they take the aurora and the lamps behind them (`dress()` in `figures.js`).
+  A dark coat has grey in it and its pale marks are paler, on a face more so the fewer pixels it has (`fgFar`), or a badger was headless at eight metres. `likeness()` has the same sum for who stands far off: change both.
 - **Room round them.** A group leaves a visitor a way round every pair, and nobody stands before a door, a stall or where a caption is read. `check-village.mjs` sets a spot aside as somebody's only if
   they are seen there and it is within their radius and the visitor's: a solid with nobody in it still fails.
 - **The pigeons**, by day: `flock()`, three birds to a mesh, one bird in the file in four coats. They walk, peck, and go up for the next of their `roosts` when a visitor comes within two metres.
