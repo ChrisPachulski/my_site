@@ -1,0 +1,84 @@
+{
+  "years": 63,
+  "sex": "male",
+  "muscle": 0.3,
+  "weight": 0.42,
+  "fair": 0.15,
+  "kin": {
+    "caucasian": 0.9,
+    "african": 0.1
+  },
+  "features": {
+    "head/head-round": 0.45,
+    "head/head-age-incr": 0.75,
+    "head/head-scale-horiz-incr": 0.25,
+    "head/head-scale-vert-decr": 0.15,
+    "forehead/forehead-scale-vert-incr": 0.2,
+    "nose/nose-width2-incr": 0.35,
+    "nose/nose-flaring-incr": 0.35,
+    "nose/nose-volume-incr": 0.4,
+    "nose/nose-point-width-incr": 0.35,
+    "nose/nose-hump-decr": 0.15,
+    "cheek/l-cheek-volume-decr": 0.45,
+    "cheek/r-cheek-volume-decr": 0.45,
+    "cheek/l-cheek-trans-down": 0.35,
+    "cheek/r-cheek-trans-down": 0.35,
+    "cheek/l-cheek-bones-incr": 0.25,
+    "cheek/r-cheek-bones-incr": 0.25,
+    "eyes/l-eye-bag-incr": 0.25,
+    "eyes/r-eye-bag-incr": 0.25,
+    "eyes/l-eye-eyefold-down": 0.12,
+    "eyes/r-eye-eyefold-down": 0.12,
+    "eyes/l-eye-corner2-down": 0.12,
+    "eyes/r-eye-corner2-down": 0.12,
+    "mouth/mouth-upperlip-volume-decr": 0.45,
+    "mouth/mouth-lowerlip-volume-decr": 0.3,
+    "mouth/mouth-scale-horiz-incr": 0.3,
+    "mouth/mouth-laugh-lines-in": 0.45,
+    "chin/chin-width-incr": 0.25,
+    "chin/chin-jaw-drop-incr": 0.25,
+    "ears/l-ear-scale-incr": 0.45,
+    "ears/r-ear-scale-incr": 0.45,
+    "ears/l-ear-lobe-incr": 0.5,
+    "ears/r-ear-lobe-incr": 0.5,
+    "ears/l-ear-wing-incr": 0.5,
+    "ears/r-ear-wing-incr": 0.5,
+    "neck/neck-double-incr": 0.4,
+    "neck/neck-trans-forward": 0.35,
+    "neck/neck-scale-horiz-decr": 0.2,
+    "cheek/l-cheek-inner-decr": 0.2,
+    "cheek/r-cheek-inner-decr": 0.2
+  },
+  "skin": [
+    [
+      "old_caucasian_male",
+      0.75
+    ],
+    [
+      "middleage_caucasian_male",
+      0.25
+    ]
+  ],
+  "eyes": "#54331c",
+  "sun": 0.45,
+  "hair": {
+    "style": "none",
+    "colour": "#cfc8bb",
+    "grey": 0.1,
+    "beard": "none",
+    "brows": 1.2,
+    "tilt": 0.002,
+    "arms": 0.6
+  },
+  "plain": {
+    "cloth": "#7d6c52",
+    "hem": 0.85,
+    "sleeve": 0.85
+  },
+  "face": {
+    "mouth-corner-puller": 0.26,
+    "eyebrows-{}-inner-up": -0.25,
+    "eyebrows-{}-extern-up": 0.18,
+    "eye-{}-slit": 0.06
+  }
+}
