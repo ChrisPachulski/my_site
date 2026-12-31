@@ -2,7 +2,9 @@
 // weighed some kilobytes on the wire. A step of vite.config.js, for 'vite build' alone; the sources and the dev server keep theirs.
 //
 // Only a template string that reads as GLSL is touched, and in it only what is a comment from its two strokes to the end of its line, or
-// from /* to */. One that runs on into a ${} or to the end of its string stays: what is put after it would be out of the comment.
+// from /* to */. One that runs on into a ${} or to the end of its string stays: what is put after it would be out of the comment. So does a
+// place kept for code that is put in later, a word in capitals alone: /* MADE */ (interiors/look.js).
+const PLACE = /^\/\* [A-Z]+ \*\/$/;
 const GLSL = /\b(?:float|int|bool|vec[234]|mat[34]|void|uniform|varying|attribute|sampler2D)\s+\w/;
 
 // parse: a parser of modules into ESTree, a node with its start and end (a plugin's own, this.parse).
@@ -43,7 +45,7 @@ function comments(starts, pieces) {
       const kind = text.slice(from, from + 2);
       const to = kind === '//' ? end(from) : text.indexOf('*/', from + 2);
       if (to < 0) { open = kind; return; }
-      if (kind === '/*') { found.push([starts[n] + from, starts[n] + to + 2, ' ']); i = to + 2; continue; }
+      if (kind === '/*') { if (!PLACE.test(text.slice(from, to + 2))) found.push([starts[n] + from, starts[n] + to + 2, ' ']); i = to + 2; continue; }
       const before = text.slice(0, from).trimEnd().length;             // and the space before it, with its line if it had one to itself
       const gap = text.slice(0, from).match(/\n[ \t]*$/);
       found.push([starts[n] + (gap ? gap.index : Math.max(before, text.slice(0, from).lastIndexOf('\n') + 1)), starts[n] + to, '']);
