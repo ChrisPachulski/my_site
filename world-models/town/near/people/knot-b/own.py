@@ -80,15 +80,15 @@ def purse(on, out):
     n = out(BAG)
     s = np.cross(Y, n)
     top = on(BAG, 0.0160, -0.034)
-    sides, rows = 40, np.array([(0.0135, 0.0165), (0.0120, 0.0120), (0.0092, 0.0050), (0.0080, 0.0000), (0.0100, -0.0045), (0.0165, -0.0110), (0.0240, -0.0210), (0.0296, -0.0340), (0.0322, -0.0480), (0.0312, -0.0610), (0.0250, -0.0720), (0.0140, -0.0785), (0.0010, -0.0800)])
+    sides, rows = 40, np.array([(0.0135, 0.0165), (0.0120, 0.0120), (0.0092, 0.0050), (0.0080, 0.0000), (0.0100, -0.0045), (0.0165, -0.0110), (0.0240, -0.0210), (0.0282, -0.0340), (0.0318, -0.0490), (0.0326, -0.0620), (0.0282, -0.0735), (0.0160, -0.0790), (0.0010, -0.0800)])
     fine = np.linspace(0, len(rows) - 1, 30)
     r, y = [np.interp(fine, np.arange(len(rows)), rows[:, c]) for c in (0, 1)]
     r = nd.gaussian_filter1d(r, 0.8, mode='nearest')
     th = np.linspace(0, TAU, sides + 1)
     pleat = np.cos(9 * th + 0.7 * np.sin(2 * th + 1)) + 0.4 * np.cos(5 * th + 2)
-    deep = 0.24 * smooth(y, -0.034, -0.006)
+    deep = 0.24 * smooth(y, -0.034, -0.006) + 0.055 * smooth(y, -0.070, -0.030)
     dents = nd.gaussian_filter(q.standard_normal((30, sides)), (3, 4), mode=('nearest', 'wrap'))
-    dents = np.c_[dents, dents[:, :1]] / dents.std() * 0.0011 * smooth(y, -0.006, -0.03)[:, None]
+    dents = np.c_[dents, dents[:, :1]] / dents.std() * 0.0021 * smooth(y, -0.006, -0.03)[:, None]
     R = r[:, None] * (1 + deep[:, None] * pleat) + dents
     lean = 0.0050 * smooth(-y, 0.0, 0.05)                     # what is in it lies to one side
     V = top + (np.cos(th) * R + lean[:, None])[..., None] * s + (np.sin(th) * R * 0.70)[..., None] * n + (y[:, None] + 0.0012 * np.sin(th * 2 + 1))[..., None] * Y
@@ -279,7 +279,7 @@ def used(col, high, x, y, k):
     grime = np.clip(smooth(b, 0.050, 0.012) * 0.55 + 0.30 * smooth(grain(a.shape, 11, seed=113), 0.5, 1.8), 0, 0.7)
     col[r] *= (1 - 0.55 * grime)[..., None]
     pale = smooth(b, 0.055, 0.085) * smooth(grain(a.shape, (3, 5), seed=114), 0.6, 1.8)      # what knocks on everything
-    col[r] = col[r] * (1 - 0.40 * pale[..., None]) + rgb('#a1805a') * 0.40 * pale[..., None]
+    col[r] = col[r] * (1 - 0.40 * pale[..., None]) + rgb('#7d5e40') * 0.40 * pale[..., None]
 
 
 def skin(R, N, W, names, J, here):
@@ -290,6 +290,7 @@ def skin(R, N, W, names, J, here):
     noise = lambda *q, seed: grain(here.shape, *q, seed=seed)[here]      # noqa: E731
     slow, mid, fine, dot = noise(30, seed=171), noise(7, seed=172), noise(2.2, seed=173), noise(1.0, seed=174)
     on = lambda *q: W[:, [names.index(b) for b in q]].sum(1)      # noqa: E731
+    tint *= [0.93, 1.03, 1.11]                                # less red than the photograph: in the shade it burned
     tint *= 1 + (0.045 * slow + 0.028 * mid)[:, None] * [0.8, 1.0, 1.05]
     # the head
     eye = J['eye.L']
@@ -305,7 +306,7 @@ def skin(R, N, W, names, J, here):
     laid += rgb('#7d463e')
     much += 0.42 * lip * (1 - 0.35 * crease)
     more -= 0.00010 * lip * crease
-    gloss = 0.15 * ball((0.014, 0.043, 0.02), (0.026, 0.017), 0.05) + 0.17 * ball((0.046, -0.017, 0.0), (0.015, 0.011)) + 0.10 * ball((0.0, -0.028, 0.04), (0.006, 0.020)) + 0.20 * lip + 0.07 * ball((0.0, -0.100, 0.02), (0.014, 0.012))
+    gloss = 0.05 * head + 0.15 * ball((0.014, 0.043, 0.02), (0.026, 0.017), 0.05) + 0.17 * ball((0.046, -0.017, 0.0), (0.015, 0.011)) + 0.10 * ball((0.0, -0.028, 0.04), (0.006, 0.020)) + 0.20 * lip + 0.07 * ball((0.0, -0.100, 0.02), (0.014, 0.012))
     pore = smooth(dot, 1.3, 2.4)
     open_ = np.clip(ball((0.0, -0.040, 0.04), (0.020, 0.018)) + 0.8 * ball((0.034, -0.040, 0.02), (0.018, 0.020)) + 0.35 * ball((0.0, 0.045, 0.02), (0.045, 0.018), 0.05), 0, 1)
     more -= 0.00007 * pore * open_
@@ -327,6 +328,34 @@ def skin(R, N, W, names, J, here):
         joint *= back * (0.85 + 0.15 * smooth(mid[i], -1, 1))
         tint[i] *= 1 - 0.34 * joint[:, None] * [0.88, 1.0, 1.05]
         dull[i] += 0.05 * joint - 0.06 * back * (1 - joint)
+        for f in range(1, 6):                                # the nails: rose under a clear plate, a paler moon and edge, the skin's fold round them
+            a, c = J[f'finger{f}-2.{s}'], J[f'finger{f}-3.{s}']
+            way = unit(c - a)
+            r = R[i] - c
+            u = r @ way
+            mine = (u > 0.002) & (np.linalg.norm(r - u[:, None] * way, axis=1) < 0.0125)
+            if mine.sum() < 50:
+                continue
+            tip = np.percentile(u[mine], 99.5)
+            up = unit(out - way * (out @ way)) if f > 1 else unit(np.mean(N[i][mine & (np.abs(u - tip + 0.007) < 0.003) & (N[i] @ unit(np.cross(way, np.cross(out, way)) + 0.9 * unit(K[3] - K[0]) * -1) > 0.8)], axis=0) if (mine & (N[i] @ unit(np.cross(way, np.cross(out, way)) - 0.9 * unit(K[3] - K[0])) > 0.8)).any() else out)
+            side = np.cross(way, up)
+            wide = (0.0058, 0.0050, 0.0052, 0.0049, 0.0040)[f - 1]
+            long = (0.0074, 0.0062, 0.0066, 0.0063, 0.0051)[f - 1]
+            m, w = (u - (tip - long * 1.08)) / long, (r @ side) / wide
+            box = (np.abs(np.clip(m, -1.5, 1.5)) ** 2.6 + np.abs(w) ** 3.2) ** (1 / 2.9)
+            face = smooth(N[i] @ up, -0.05, 0.25) * mine
+            nail = smooth(box, 1.03, 0.94) * face
+            fold = np.exp(-((box - 1.08) / 0.09) ** 2) * face
+            hue = rgb('#815a4e') * (1 + 0.04 * mid[i])[:, None]
+            moon = 0.40 * smooth(np.hypot((m + 1.0) / 0.62, w / 0.75), 1.0, 0.8)[:, None]
+            edge = 0.65 * smooth(m, 0.70, 0.84)[:, None]
+            hue = hue * (1 - moon) + rgb('#b08c7c') * moon
+            hue = hue * (1 - edge) + rgb('#b9a48e') * edge
+            laid[i] = laid[i] * (1 - nail)[:, None] + hue * nail[:, None]
+            much[i] = np.maximum(much[i] * (1 - nail), 0.86 * nail)
+            tint[i] *= 1 - 0.30 * fold[:, None]
+            more[i] += 0.00022 * nail - 0.00028 * fold
+            dull[i] -= 0.22 * nail
         # the elbow, and the light along the arm
         E, S = J['lowerarm01.' + s], J['upperarm01.' + s]
         point = E + unit(E - (S + wrist) / 2) * 0.030
@@ -390,7 +419,7 @@ def paint(s, col, high, x, y, k):
         line = np.exp(-((d - 0.17) / 0.022) ** 2)
         c = c * (1 - 0.40 * line - 0.30 * smooth(d, 0.10, 0.02))[..., None]
         col[r], high[r] = c, 0.00014 * grain(a.shape, 1.1, seed=seed + 9) - 0.0007 * line
-    for at, dye, seed in ((PURSE, '#69472b', 84), (THONG, '#3d2718', 85)):
+    for at, dye, seed in ((PURSE, '#51361f', 84), (THONG, '#3d2718', 85)):
         r, a, b = place(at, x, y, k, 0.008)
         ray = grain(a.shape, (16, 1.6), seed=seed + 2) * smooth(b, 0.075, 0.015)      # drawn together it creases from the neck down
         col[r] = rgb(dye) * (1 + 0.030 * grain(a.shape, 1.1, seed=seed) + 0.075 * grain(a.shape, 14, seed=seed + 5) - 0.09 * np.maximum(ray, 0))[..., None]
