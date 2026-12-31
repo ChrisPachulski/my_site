@@ -1704,11 +1704,11 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   }
   const shine = actor.verb && !source.userData.glows ? null : shining(ctx, geometry, mesh, source.userData.glows);            // a lantern, a light over a hand, a hoop of it
   const others = way && (WALKERS.get(ctx) ?? WALKERS.set(ctx, []).get(ctx));      // everybody who walks
-  others?.push(mesh.position);
   const gait = way && strider(THREE, bones, rest, sole(), { ran, robed, lift });
   // Short steps are quick ones: under a long skirt they go no faster than 124 steps a minute, or 230 at a run.
   const top_ = way && Math.min(actor.pace, robed ? (ran ? 1.65 : 1.035 * gait.round) : 9);
-  const go = way && rover(actor, way, top_, ran ? null : groundOf(mode), mesh.position, yaw);
+  const go = way && rover(actor, way, top_, groundOf(mode), mesh.position, yaw);
+  others?.push({ actor, at: mesh.position, go });
   function walk(t, dt, eye) {
     const near = eye ? Math.hypot(eye.x - mesh.position.x, eye.z - mesh.position.z) : 99;
     go.step(dt, eye, others);
@@ -1863,10 +1863,15 @@ const GROUNDS = new Map();                                            // a regis
 const groundOf = (mode) => { if (!GROUNDS.has(mode)) { const g = makeGround(); g.dress(mode); GROUNDS.set(mode, g); } return GROUNDS.get(mode); };
 
 // Where one who walks is: along way (wayOf()) at top metres a second, waiting for a visitor who is before them, giving way to others they meet. After PATIENCE seconds
-// they go round a visitor who stands still, at PAST metres, on the side that has room (ground; null: they only wait) and is the shorter way of the two, more slowly, and
-// back in behind them. at: where they are drawn, as others see them.
+// they go round a visitor who stands still, at PAST metres, on the side that has room (ground; who runs only waits) and is the shorter way of the two, more slowly, and
+// back in behind them. at: where they are drawn, as others see them. others: everybody who walks, { actor, at, go: their rover }.
+// Who runs behind another (actor.behind metres, on the same path) keeps CLOSE metres of path from them and APART as one sees it, for the path comes back beside itself;
+// and who is in front goes easier the further back the other is, and waits at eight metres: they came round the whole path and ran through who was held up.
 const PATIENCE = 1.2;
 const PAST = 0.9;
+const GIVEN = 0.55;                                                    // how far aside they give way
+const CLOSE = 1.2;
+const APART = 1;
 export function rover(actor, way, top, ground, at, yaw) {
   const ran = actor.pace > 1.6;
   const me = { x: at.x, z: at.z, yaw, pace: 0, speed: 0, gone: (actor.from ?? 0) % way.long, aside: 0, after };      // pace: along the path; speed: over the ground; aside: metres to the right of it
@@ -1892,6 +1897,29 @@ export function rover(actor, way, top, ground, at, yaw) {
     wait.past = [theirs + PAST, theirs - PAST].sort((a, b) => Math.abs(a) - Math.abs(b)).find(room) ?? null;
     if (wait.past !== null) steep = near < 1.4 ? 2 : 0.66;              // from close by first aside, then on
   }
+  // Whether by metres to the right of the path, from here on, is ground as high as the path's, with room, and leads on.
+  function level(by) {
+    let last = null;
+    for (let s = -0.3; s < 1.9; s += 0.3) {
+      const [x, z, a] = way.along(me.gone + s);
+      const [px, pz] = [x - by * Math.cos(a), z + by * Math.sin(a)];
+      if (ground && (ground.clear(px, pz) < 0.34 || Math.abs(ground.height(px, pz) - ground.height(x, z)) > 0.04)) return false;
+      if (last && (px - last[0]) * Math.sin(a) + (pz - last[1]) * Math.cos(a) < 0.05) return false;
+      last = [px, pz];
+    }
+    return true;
+  }
+  // How much of their pace the other of the two leaves them.
+  function paired(others) {
+    const other = others.find((o) => o.actor !== actor && o.actor.path === actor.path && !o.actor.behind !== !actor.behind)?.go;
+    if (!other) return 1;
+    const gap = (((actor.behind ? other.gone - me.gone : me.gone - other.gone) % way.long) + way.long) % way.long;
+    if (!actor.behind) return 1 - smooth(clamp((gap - 3.5) / 4.5, 0, 1));
+    const [x, z] = after(0.35);
+    const next = Math.hypot(x - other.x, z - other.z);
+    if (next < APART && next < Math.hypot(me.x - other.x, me.z - other.z)) return 0;
+    return clamp((gap - CLOSE) / (actor.behind - CLOSE), 0, 1);
+  }
   // How far aside they are s metres of path on.
   const give = (s) => { const d = aim - me.aside; return me.aside + Math.sign(d) * Math.min(Math.abs(d) * (1 - Math.exp(-s / 0.45)), steep * s); };
   function step(dt, eye, others) {
@@ -1900,22 +1928,27 @@ export function rover(actor, way, top, ground, at, yaw) {
     const near = Math.hypot(ex, ez);
     const before = ex * sin + ez * cos;
     const ahead = near < 0.9 || (near < (ran ? 2.6 : 1.9) + (actor.behind ?? 0) && before > 0.45 * near);      // behind: how far they run behind another, who stops first
-    if (eye && ground) round(eye, near, ahead, dt);
+    if (eye && ground && !ran) round(eye, near, ahead, dt);
     if (near < 0.25 || near > 4 || before < -0.7) wait.past = null;
     if (wait.past === null) steep = 0.66;
-    const stop = ahead && wait.past === null;
-    me.pace += ((stop ? 0 : wait.past === null ? top : top * 0.6 * Math.cos(lean)) - me.pace) * (1 - Math.exp(-dt / (stop ? 0.16 : 0.4)));
-    const met = others.some((o) => { const [dx, dz] = [o.x - me.x, o.z - me.z]; return o !== at && Math.hypot(dx, dz) < 2.4 && dx * sin + dz * cos > -0.3; });
-    aim = wait.past ?? (met && !actor.behind ? 0.55 : 0);
+    const much = paired(others);                                       // and slower into a bend, the sharper the more
+    const stop = (ahead && wait.past === null) || much < 0.05;
+    me.pace += ((stop ? 0 : wait.past === null ? top * much * (1 - 0.45 * Math.min(1, Math.abs(wrap(way.along(me.gone + 0.8)[2] - way.along(me.gone)[2])) / 2.6)) : top * 0.6 * Math.cos(lean)) - me.pace) * (1 - Math.exp(-dt / (stop ? 0.16 : 0.4)));
+    // Who comes by at arm's length and more is no reason to; and nobody goes up on a crossing stone for it, off a kerb, or round a corner on so short a way that it leads back.
+    const met = others.some((o) => { const [dx, dz] = [o.at.x - me.x, o.at.z - me.z]; return o.at !== at && Math.hypot(dx, dz) < 2.4 && dx * sin + dz * cos > -0.3 && Math.abs(dz * sin - dx * cos + me.aside) < 1.2 + me.aside; });
+    aim = wait.past ?? (met && !actor.behind && level(GIVEN) ? GIVEN : 0);
     const was = me.aside;
-    const on = me.pace * dt * share;
+    const pace = me.pace / Math.max(1, share);
+    const on = pace * dt * share;
     me.aside = give(on);
-    me.gone = (me.gone + me.pace * dt) % way.long;
+    me.gone = (me.gone + pace * dt) % way.long;
     const [x, z, to, covers] = way.along(me.gone);
-    share = covers;                                                    // less where the path turns back on itself
+    // less where the path turns back on itself; and who is aside on the outside of a bend has more ground to cover: at the path's own pace their feet were left behind, and jumped
+    const bend = Math.abs(me.aside) < 0.01 ? 0 : wrap(way.along(me.gone + 0.05)[2] - way.along(me.gone - 0.05)[2]) / 0.1;
+    share = Math.max(0.35 * covers, covers + me.aside * bend);
     lean = on ? Math.atan2(me.aside - was, on) : 0;
-    me.speed = (me.pace * share) / Math.cos(lean);
-    me.yaw = first ? to : me.yaw + wrap(to - lean - me.yaw) * (1 - Math.exp(-dt / 0.08));
+    me.speed = (pace * share) / Math.cos(lean);
+    me.yaw = first ? to : me.yaw + wrap(to - lean - me.yaw) * (1 - Math.exp(-dt / 0.065));
     first = false;
     me.x = x - me.aside * Math.cos(to);
     me.z = z + me.aside * Math.sin(to);
@@ -2025,7 +2058,8 @@ export function strider(THREE, bones, rest, foot, { ran = false, robed = false, 
       hip.set(...leg.hip).applyQuaternion(turned);
       leg.to = [dx * c - dz * s + on * Math.sin(a) - hip.x - over, leg.y - y + foot.low * ct + edge * to * st + leg.air, dx * s + dz * c + on * Math.cos(a) - hip.z, a];
       const most = long * (0.999 - 0.007 * much);
-      const its = leg.to[1] + Math.sqrt(Math.max(0, most * most - (leg.to[0] - leg.side) ** 2 - leg.to[2] ** 2)) - hip.y + leg.free;      // free: a runner's foot in the air holds nobody down
+      let its = leg.to[1] + Math.sqrt(Math.max(0, most * most - (leg.to[0] - leg.side) ** 2 - leg.to[2] ** 2)) - hip.y + leg.free;      // free: a runner's foot in the air holds nobody down
+      its = Math.max(its, leg.y - y + pelvis.y - 0.15 * tall);          // and who turns on the spot lets the foot behind go: held by it, a child at the end of the street sat down
       const k = 0.03 * tall;
       const h = Math.max(0, k - Math.abs(high - its)) / k;
       high = Math.min(high, its) - (high < Infinity ? (h * h * k) / 4 : 0);

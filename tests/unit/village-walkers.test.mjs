@@ -104,7 +104,7 @@ test('who walks: waits for a visitor who stands in the way, goes round them wher
     const way = wayOf(a.path);
     let [asked, went] = [0, 0];
     for (let on = 3; on < way.long - 3; on += 1.7) {
-      const me = rover(a, way, Math.min(a.pace, 1.65), a.pace > 1.6 ? null : ground, { x: 0, z: 0 }, 0);
+      const me = rover(a, way, Math.min(a.pace, 1.65), ground, { x: 0, z: 0 }, 0);
       me.step(0, null, []);
       const [x, z] = way.along(me.gone + on);
       const where = a.id + ', a visitor at ' + x.toFixed(1) + ', ' + z.toFixed(1) + ': ';
@@ -129,4 +129,78 @@ test('who walks: waits for a visitor who stands in the way, goes round them wher
     }
     assert.ok(a.pace > 1.6 ? !went : went >= asked * 0.7, a.id + ' went round ' + went + ' of ' + asked);
   }
+});
+
+test('who walks: the child behind keeps 0.8 m from the one in front, whoever stands or goes in their way, and their feet keep up with them', () => {
+  const ground = makeGround();
+  const pairs = WALKERS.filter(({ a }) => a.behind).map((c) => [WALKERS.find((w) => w.a !== c.a && w.a.path === c.a.path), c]);
+  assert.ok(pairs.length === 1);
+  let stood = 0;
+  for (const pair of pairs) for (const mode of ['day', 'night']) {
+    ground.dress(mode);
+    const way = wayOf(pair[0].a.path);
+    const top = mode === 'day' ? pair[0].a.pace : 1.65;                // makeFigure()
+    const run = (visitor, seconds, says) => {
+      const two = pair.map(({ a, file }) => { const at = { x: 0, z: 0 }; return { actor: a, at, go: rover(a, way, top, ground, at, 0), ...walker(a, file, mode), was: null }; });
+      for (const w of two) { w.go.step(0, null, []); Object.assign(w.at, { x: w.go.x, z: w.go.z }); }
+      const far = way.long / 2;
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        const eye = visitor(t);
+        for (const w of two) {
+          const { x, z } = w.at;
+          w.go.step(1 / 60, eye, two);
+          Object.assign(w.at, { x: w.go.x, z: w.go.z });
+          const who = says + w.actor.id + ' ' + mode + ' at ' + w.at.x.toFixed(2) + ', ' + w.at.z.toFixed(2) + ': ';
+          assert.ok(60 * Math.hypot(w.at.x - x, w.at.z - z) < top * 1.25, who + (60 * Math.hypot(w.at.x - x, w.at.z - z)).toFixed(1) + ' m/s');
+          w.gait.step(1 / 60, w.go.speed, w.go.after, () => 0);
+          const down = w.gait.legs.map((leg) => (leg.up ? null : [leg.x, leg.z]));
+          if (w.was) down.forEach((p, i) => { if (p && w.was[i]) assert.ok(Math.hypot(p[0] - w.was[i][0], p[1] - w.was[i][1]) < 0.01, who + 'a foot that is down jumps ' + Math.hypot(p[0] - w.was[i][0], p[1] - w.was[i][1]).toFixed(2) + ' m'); });
+          w.was = down;
+          assert.ok(ground.clear(w.at.x, w.at.z) >= 0.3, who + 'pushed into something');
+        }
+        const [a, b] = two;
+        const apart = Math.hypot(a.at.x - b.at.x, a.at.z - b.at.z);
+        assert.ok(apart > 0.8, says + mode + ': ' + apart.toFixed(2) + ' m apart at ' + b.at.x.toFixed(2) + ', ' + b.at.z.toFixed(2));
+        assert.ok((a.go.gone - b.go.gone + way.long) % way.long < far, says + mode + ': the one behind is in front');
+      }
+    };
+    run(() => null, 90, 'nobody there, ');
+    for (const beside of [0, 0.7, -0.7]) for (let s = 0; s < way.long; s += 2.3) {      // stands for half a minute, and is gone
+      const [x, z, to] = way.along(s);
+      run((t) => (t < 30 ? { x: x - beside * Math.cos(to), y: 1.6, z: z + beside * Math.sin(to) } : null), 50, 'a visitor at ' + x.toFixed(1) + ', ' + z.toFixed(1) + ', ');
+      stood += 1;
+    }
+  }
+  assert.ok(stood > 150, stood + ' visitors');
+});
+
+test('who walks: twice round each path nobody sits down in a bend, and no foot that is down is moved', () => {
+  let frames = 0;
+  for (const mode of ['day', 'night']) {
+    const ground = makeGround();
+    ground.dress(mode);
+    const all = WALKERS.map(({ a, file }) => {
+      const at = { x: 0, z: 0 };
+      const w = walker(a, file, mode);
+      const robed = a.robe === true || a.robe === mode;
+      const way = wayOf(a.path);
+      const top = Math.min(a.pace, robed ? (a.pace > 1.6 ? 1.65 : 1.035 * w.gait.round) : 9);      // makeFigure()
+      return { actor: a, at, ...w, way, top, go: rover(a, way, top, ground, at, 0), was: null };
+    });
+    const long = Math.max(...all.map((w) => (2 * w.way.long) / w.top));
+    for (let t = 0; t < long; t += 1 / 60) for (const w of all) {
+      w.go.step(t ? 1 / 60 : 0, null, all);
+      Object.assign(w.at, { x: w.go.x, z: w.go.z });
+      w.gait.step(t ? 1 / 60 : 0, w.go.speed, w.go.after, () => 0);
+      w.gait.stand(w.go.x, 0, w.go.z, w.go.yaw);
+      const who = w.actor.id + ' ' + mode + ' at ' + w.go.x.toFixed(2) + ', ' + w.go.z.toFixed(2) + ': ';
+      const hips = w.rest.get('pelvis');
+      assert.ok(hips.y - hips.o.position.y < 0.16, who + 'the hips are ' + (hips.y - hips.o.position.y).toFixed(2) + ' m low');
+      const down = w.gait.legs.map((leg) => (leg.up ? null : [leg.x, leg.z]));
+      if (w.was) down.forEach((p, i) => { if (p && w.was[i]) assert.ok(Math.hypot(p[0] - w.was[i][0], p[1] - w.was[i][1]) < 0.01, who + 'a foot that is down jumps'); });
+      w.was = down;
+      frames += 1;
+    }
+  }
+  assert.ok(frames > 50000, frames + ' frames');
 });
