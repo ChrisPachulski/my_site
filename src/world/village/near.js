@@ -443,7 +443,8 @@ const SKIN = `
   } else { nfRough = 0.08; }
   if (!gl_FrontFacing && vNfRest.y > nfLips) { c.rgb = vec3(0.05, 0.018, 0.012); lean *= 0.0; nfOpen = 0.1; nfRough = 0.9; }      // between his lips
   // where skin turns in a few millimetres, at the edge of a lid, it is looked up at the spot itself: a finger's breadth out from there the sun shone already, and the lid had a white edge
-  nfOff = 1.0 - smoothstep(200.0, 450.0, length(fwidth(vVlNormal)) / max(length(fwidth(vVlPos)), 1e-6));
+  // but not where it turns inward, as beside the nose at the corner of an eye: there the map's own squares showed, a dark line in steps
+  nfOff = dot(dFdx(vVlNormal), dFdx(vVlPos)) + dot(dFdy(vVlNormal), dFdy(vVlPos)) < 0.0 ? 1.0 : 1.0 - smoothstep(200.0, 450.0, length(fwidth(vVlNormal)) / max(length(fwidth(vVlPos)), 1e-6));
   nfFineN.xy = clamp(lean, -0.9, 0.9); diffuseColor.rgb = c.rgb;
 }`;
 const HAIR = `

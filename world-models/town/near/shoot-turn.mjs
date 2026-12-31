@@ -94,6 +94,7 @@ try {
   });
   const shots = [['front', 15, 3.0, 'whole', 32], ['side', 100, 3.0, 'whole', 32], ['back', 195, 3.0, 'whole', 32], ['face', 12, 0.62, 0.02, 30], ['cheek', 62, 0.62, 0.03, 30], ['nape', 160, 0.68, 0.05, 30]];      // name, degrees, metres, all of them or how far over their eyes, how wide
   if (process.env.SHOTS?.includes('feet')) shots.push(['feet', 40, 0.9, 'feet', 34], ['feet-in', -75, 0.9, 'feet', 34], ['feet-out', 100, 0.9, 'feet', 34]);      // only when asked for
+  if (process.env.SHOTS?.includes('eyes')) shots.push(['eyes', 12, 0.62, 0.02, 11], ['eyes-left', 40, 0.62, 0.02, 11], ['eyes-right', -20, 0.62, 0.02, 11]);
   if (process.env.SHOTS?.includes('jaw')) shots.push(['jaw', 50, 0.55, -0.24, 34], ['jaw-right', -50, 0.55, -0.24, 34]);      // and from below
   let settled = false;
   for (const mode of (process.env.MODES ?? 'full,grey').split(',')) {
