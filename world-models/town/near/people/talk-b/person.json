@@ -81,11 +81,12 @@
   "clothes": {
     "tunic": {
       "half": 0.43,
-      "sleeve": 0.475,
-      "deep": 0.25,
+      "sleeve": 0.485,
+      "deep": 0.26,
       "long": 1.05,
       "belt": 0.5,
-      "slit": 0.15
+      "slit": 0.135,
+      "neck": 0.076
     },
     "belt": false,
     "stripes": false,
