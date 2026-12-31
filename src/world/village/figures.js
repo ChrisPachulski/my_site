@@ -16,7 +16,8 @@ import { height, makeGround } from './ground.js';
 import { levelsOf } from './bundle.js';
 
 const TURN = 1.15;                                                    // how far a head turns to a visitor, radians
-const NOTICE = 6;                                                     // and from how near
+const NOTICE = [4.5, 6.5];                                             // and from how near: each has their own, and how long they take to (heeds())
+const LOOKERS = new WeakMap();                                        // a village's: who might look at the visitor, how near each is, and when the last of them began to
 const RAD = Math.PI / 180;
 const FEET = 16;                                                       // how far off the soft shade under a pigeon is still told
 // Everybody's body has fewer corners the smaller it is on the screen, by one rule: corners nearer to each other than a step, in metres, are one from where that step is FINE of
@@ -1342,7 +1343,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const mid = new THREE.Vector3();
 
   // The head toward the visitor (eye { x, y, z }), or back to what the figure does.
-  function regard(eye, facing, up, dt, reach) {
+  function regard(eye, facing, up, dt, reach, share = 1) {
     let ty = 0;
     let tp = 0;
     let on = 0;
@@ -1352,8 +1353,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       const d = Math.hypot(dx, dz);
       const to = wrap(Math.atan2(dx, dz) - facing);
       if (d < reach && Math.abs(to) < 2.3) {
-        ty = clamp(to, ...(actor.turn ?? [-TURN, TURN]));
-        tp = clamp(-Math.atan2(eye.y - (mesh.position.y + up), d), -0.6, 0.5);
+        ty = share * clamp(to, ...(actor.turn ?? [-TURN, TURN]));
+        tp = share * clamp(-Math.atan2(eye.y - (mesh.position.y + up), d), -0.6, 0.5);
         on = 1;
       }
     }
@@ -1367,11 +1368,35 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   // head, half as much: it would swing.
   const twist = { hips: 0, chest: 0 };
   const counter = ['L', 'R'].some((side) => (held['upperarm.' + side]?.[0] ?? 0) < -45) ? 0.095 : 0.19;
+  // Whether somebody looks at the visitor now. Each notices from a distance of their own and after a moment of their own, no two of them at once. The two nearest go on
+  // looking, and so does who can be asked or stroked; the others look for a second or three and go back to what they do, until the visitor comes again.
+  const own = (n) => { const x = Math.sin(phase * n + n) * 43758.5; return x - Math.floor(x); };      // 0 to 1, theirs alone
+  const asked = !!(actor.verb || actor.touch || actor.stirs || calm === 0);
+  const ways = { near: asked ? 6 : NOTICE[0] + (NOTICE[1] - NOTICE[0]) * own(3), late: 0.45 * own(5), share: asked ? 1 : 0.6 + 0.4 * own(7), long: 1.5 + 1.5 * own(11) };
+  const lookers = LOOKERS.get(ctx) ?? LOOKERS.set(ctx, { all: [], last: -1 }).get(ctx);
+  const mine = { d: 99, since: 0, from: -1 };                          // since: seconds since the visitor came near; from: how far into that they began to look
+  lookers.all.push(mine);
+  function heeds(t, dt, eye) {
+    const [dx, dz] = eye ? [eye.x - mesh.position.x, eye.z - mesh.position.z] : [99, 99];
+    const d = Math.hypot(dx, dz);
+    if (d > ways.near + (mine.since ? 0.4 : 0) || Math.abs(wrap(Math.atan2(dx, dz) - yaw)) > 2.3) { Object.assign(mine, { d: 99, since: 0, from: -1 }); return false; }
+    mine.d = d;
+    mine.since += dt;
+    if (mine.from < 0) {
+      if (mine.since < ways.late || Math.abs(t - lookers.last) < 0.07) return false;
+      mine.from = mine.since;
+      lookers.last = t;
+    }
+    let nearer = 0;
+    for (const o of lookers.all) if (o !== mine && o.d < d - (mine.held ? 0.3 : 0)) nearer += 1;
+    mine.held = asked || nearer < 2;
+    return mine.held || mine.since - mine.from < ways.long;
+  }
   function people(t, dt, eye) {
     const s = t + phase;
     const breath = Math.sin(s * 1.5);
     const sway = Math.sin(s * 0.43);
-    regard(eye, yaw, headY, dt, NOTICE);
+    regard(heeds(t, dt, eye) ? eye : null, yaw, headY, dt, 99, ways.share);
     const give = actor.touch || actor.stirs || calm === 0 ? giving(t, dt, eye) : 0;
     const swell = give * Math.sin(Math.PI * clamp((given.s - 0.5) / 1.9, 0, 1));             // a deep breath,
     const snort = give * Math.sin(Math.PI * clamp((given.s - 2.1) / 0.55, 0, 1));            // and out with it
@@ -1619,7 +1644,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   let turn_ = Math.floor(phase * 7) % 3;
   let owed = 0;
   function update(t, dt, eye, at = null) {
-    if (hidden_ && dt && !at && !way) return;                         // nobody sees them breathe
+    if (hidden_ && dt && !at && !way) { mine.d = 99; return; }         // nobody sees them breathe
     if (!actor.verb && !at && !way && dt && off_ > 8) {               // and from over there it is enough on every second frame or third, some of them on each
       owed += dt;
       turn_ = (turn_ + 1) % (off_ > 12 ? 3 : 2);
