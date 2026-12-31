@@ -46,7 +46,7 @@ def main(figure, body_, tunic_, out, mm):
     b, t = np.load(body_), np.load(tunic_)
     names, W, V = list(b['names']), b['W'], b['V']
     J = dict(zip(b['jnames'], b['J']))
-    size, broad, _, made = measures(json.load(open(figure))['person'], J)
+    size, broad, _, made = measures(json.load(open(figure))['person'], J, dict(zip(b['jnames'], b['straight'])) if 'straight' in b else None)
     WIDE, OVER, HANG, ROPE, PLEATS = (made[k] for k in ('wide', 'over', 'hang', 'rope', 'pleats'))      # noqa: N806
     h *= min(1.0, size)                                       # as in tunic.py
     print('MEASURES', round(size, 4), round(broad, 4), {k: v for k, v in made.items() if k != 'edge'})

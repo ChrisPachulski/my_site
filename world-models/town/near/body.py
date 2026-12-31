@@ -325,7 +325,8 @@ def main(data, figure, out, look=None):
     fig = json.load(open(figure))
     b = posed(data, fig)
     F, FT = np.array(b['F']), np.array(b['FT'])
-    np.savez_compressed(out, V=b['V'], rest=b['rest'], W=b['W'], F=F, FT=FT, uv=b['uv'], names=b['names'], jnames=list(b['bones']), J=np.array([(b['bones'][n] @ [*b['head'][n], 1])[:3] for n in b['bones']]), JM=np.array([b['bones'][n] for n in b['bones']]))
+    s = posed(data, fig, share=0)                             # and where their joints are when they stand straight: measures.py
+    np.savez_compressed(out, straight=np.array([(s['bones'][n] @ [*s['head'][n], 1])[:3] for n in b['bones']]), V=b['V'], rest=b['rest'], W=b['W'], F=F, FT=FT, uv=b['uv'], names=b['names'], jnames=list(b['bones']), J=np.array([(b['bones'][n] @ [*b['head'][n], 1])[:3] for n in b['bones']]), JM=np.array([b['bones'][n] for n in b['bones']]))
     print('BODY', b['V'][:13380].min(axis=0).round(3), b['V'][:13380].max(axis=0).round(3))
     if look:
         import show
