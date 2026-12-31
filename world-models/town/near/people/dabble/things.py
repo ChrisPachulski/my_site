@@ -59,7 +59,20 @@ def lathed(profile, sides, uv0, uvs):
     return Piece(V, T, uv.reshape(-1, 2), N.reshape(-1, 3))
 
 
-def ladle(hand, wrist, s):
+def hollow(J, side):
+    """The middle of what a closed hand goes round: of the circles through its fingers' three joints, between the forefinger and the little one."""
+    a = unit(J['finger2-2.' + side] - J['finger5-2.' + side])
+    out = []
+    for f in (2, 3, 4, 5):
+        p, q, r = [v - a * (v @ a) for v in (J['finger%d-%d.%s' % (f, k, side)] for k in (1, 2, 3))]
+        u, v = q - p, r - p
+        n = np.cross(u, v)
+        out.append(p + (np.cross(n, u) * (v @ v) + np.cross(v, n) * (u @ u)) / (2 * n @ n))
+    return np.mean(out, 0) + a * np.mean([J['finger%d-1.%s' % (f, side)] @ a for f in (2, 3, 4, 5)])
+
+
+def ladle(hand, wrist, s, fist):
+    """hand, wrist: the town's; fist: hollow() of his own hand, which the handle is moved sideways into, a centimetre or so."""
     P, at = curved(LINE, 46)
     P[:, 0] += 0.0016 * np.sin(at * 2.1)                      # cut from a branch: it is not quite straight
     handle = rod(P, np.interp(at, range(len(THICK)), THICK) * (1 + 0.03 * np.sin(at * 7.0)), WOOD_AT, (0.42, 0.05), 18)
@@ -73,6 +86,10 @@ def ladle(hand, wrist, s):
     lean = np.array([[1, 0, 0], [0, c, -d], [0, d, c]])
     out.V = ((out.V @ lean.T + GRIP) * s + wrist) @ hand[:3, :3].T + hand[:3, 3]
     out.N = unit(out.N @ lean.T @ hand[:3, :3].T)
+    line = ((P[:24] @ lean.T + GRIP) * s + wrist) @ hand[:3, :3].T + hand[:3, 3]
+    off = fist - line[np.linalg.norm(line - fist, axis=1).argmin()]
+    print('LADLE moved into his fist by, mm', np.round(off * 1000, 1))
+    out.V = out.V + off
     out.kind[:] = ROLL
     return out
 
@@ -105,7 +122,7 @@ def main(figure, body_, look):
     b = np.load(body_)
     J = dict(zip([str(n) for n in b['jnames']], b['J']))
     rest = {n: np.array(h, float) for n, _, h in fig['bones']}
-    held = ladle(body.town_bones(fig)['hand.R'], rest['hand.R'], 1.20 / 1.72)
+    held = ladle(body.town_bones(fig)['hand.R'], rest['hand.R'], 1.20 / 1.72, hollow(J, 'R'))
     way = unit(J['wrist.L'] - J['lowerarm02.L'])
     at = J['wrist.L'] - way * 0.014
     V = b['V'][:13380]
@@ -118,10 +135,18 @@ def main(figure, body_, look):
     o = np.argsort(ang)
     band = cord(at, way, np.interp(np.linspace(0, TAU, 25), ang[o], r[near][o], period=TAU))
     print('LADLE', len(held.T), 'CORD', len(band.T), 'triangles; lowest', held.V[:, 1].min().round(3), 'farthest', held.V[:, 2].max().round(3))
+    F, names = b['F'], [str(n) for n in b['names']]
+    arm = b['W'][:, [names.index(n + s) for n in ('forearm.', 'hand.') for s in 'LR']].sum(1) > 0.6      # his forearms and hands alone, on the rim they lean on
+    arm[13380:] = False
+    q = [J['finger%d-2.R' % i] for i in (2, 3, 4, 5)]
+    print('LEFT over the rim, mm', {k: round(float(J[k][1] - 0.82) * 1000) for k in ['wrist.L'] + ['finger%d-%d.L' % (f, j) for f in range(1, 6) for j in (1, 2, 3)]})
+    print('FIST from', np.round(q[0], 3), 'to', np.round(q[-1], 3), 'handle', np.round(held.V[:19].mean(0), 3), np.round(held.V[19 * 14:19 * 15].mean(0), 3), 'left hand, lowest', b['V'][arm & (b['V'][:, 0] > 0), 1].min().round(3))
     import show
-    c, w = held.V[-1], band.V.mean(0)
-    show.shots([dict(V=held.V, F=held.T, color=(0.33, 0.17, 0.08), rough=0.5), dict(V=band.V, F=band.T, color=(0.6, 0.55, 0.42))], look, [(70, 0.9, 0.80, 45, 0.0, 0.62), (15, 0.55, float(c[1]) + 0.05, 50, float(c[0]), float(c[2])), (150, 0.35, float(c[1]) + 0.10, 50, float(c[0]), float(c[2])), (20, 0.18, float(w[1]), 50, float(w[0]), float(w[2])), (120, 0.18, float(w[1]), 50, float(w[0]), float(w[2]))], (800, 800))
-
+    rim = np.array([(x_, y_, z_) for x_ in (-0.6, 0.6) for z_, y_ in ((0.14, 0.70), (0.14, 0.79), (0.17, 0.82), (0.65, 0.82), (0.68, 0.79), (0.68, 0.70))])
+    side = [(k, k + 1, k + 7, k + 6) for k in range(5)]
+    c, w, g = held.V[-1], J['wrist.L'], J['wrist.R']
+    show.shots([dict(V=held.V, F=held.T, color=(0.33, 0.17, 0.08), rough=0.5), dict(V=band.V, F=band.T, color=(0.6, 0.55, 0.42)), dict(V=b['V'], F=F[arm[F].all(1)], color=(0.45, 0.42, 0.40)), dict(V=rim, F=side, color=(0.5, 0.5, 0.48))], look,
+               [(-60, 0.45, float(g[1]), 50, float(g[0]), float(g[2]) + 0.05), (60, 0.45, float(g[1]), 50, float(g[0]), float(g[2]) + 0.05), (0, 0.45, float(g[1]) + 0.03, 50, float(g[0]), float(g[2])), (60, 0.42, float(w[1]), 50, float(w[0]), float(w[2])), (-30, 0.42, float(w[1]) + 0.02, 50, float(w[0]), float(w[2])), (-70, 1.1, 0.78, 50, 0.0, 0.5)], (800, 800))
 
 if __name__ == '__main__':
     main(*sys.argv[sys.argv.index('--') + 1:])
