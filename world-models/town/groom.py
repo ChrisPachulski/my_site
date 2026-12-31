@@ -20,6 +20,9 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dog_lids import opened                                                             # noqa: E402
+
 F32 = np.float32
 REGIONS = ('muzzle', 'cheek', 'crown', 'ear', 'neck', 'breast', 'back', 'belly', 'legs', 'feet', 'tail')
 BARE = ('nose', 'lips', 'nails', 'pads', 'inner')  # and the inner side of the ears; these only where they are marked, or a guess
@@ -37,7 +40,7 @@ DOGS = {
                    'ridge': '#95552f', 'dark': '#22150f', 'inner': '#a4694a'},  # as the sheet of her has them, light taken out
         'soot': 0.075,                                                          # of the hairs along the back, how many are dark: singly, never in a patch
         'eye': {'r': 10.2, 'turn': 40.0, 'lift': 5.0, 'iris': ('#0d0705', '#1b0e09', '#060303'), 'white': '#2c1d17'},
-        'rim': '#0e0806', 'nose': '#0d0c0d', 'collar': '#4b586b', 'lids': '#2a1a14', 'round': (1.85, 0.72, 0.28), 'smudge': 0.60,
+        'rim': '#0e0806', 'nose': '#0d0c0d', 'collar': '#4b586b', 'lids': '#2a1a14', 'round': (1.85, 0.72, 0.28), 'smudge': 0.60, 'clean': 3.0, 'lidded': 0.5,
     },
     'ruby': {
         'litres': 6.8,
@@ -53,7 +56,7 @@ DOGS = {
                    'ridge': '#331f17', 'dark': '#1c110c', 'inner': '#5a3c30'},
         'soot': 0.0,
         'eye': {'r': 12.0, 'turn': 40.0, 'lift': 5.0, 'iris': ('#22150b', '#46321c', '#0e0804'), 'white': '#3a2a22'},
-        'rim': '#2a1813', 'nose': '#482d25', 'collar': '#0f4640', 'lids': '#3a231b', 'round': (1.35, 0.92, 0.70), 'smudge': 0.0, 'coat': ('#362119', 0.60, 0.78, 0.75), 'tan': np.array([0.88, 0.84, 0.76]), 'shine': 1.46, 'strap': 6.0, 'pupil': 0.31,
+        'rim': '#2a1813', 'nose': '#482d25', 'collar': '#0f4640', 'lids': '#3a231b', 'round': (1.35, 0.92, 0.70), 'smudge': 0.0, 'coat': ('#362119', 0.60, 0.78, 0.75), 'tan': np.array([0.88, 0.84, 0.76]), 'shine': 1.46, 'strap': 6.0, 'pupil': 0.31, 'clean': 9.0,
     },
 }
 
@@ -695,24 +698,82 @@ def sheeted(low: dict) -> dict:
     det = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
     det = np.where(np.abs(det) < 1e-12, 1e-12, det)[:, None]
     tu, tv = (e * b[:, 1:] - f * a[:, 1:]) / det, (f * a[:, :1] - e * b[:, :1]) / det
-    return {'tri': G, 'w': np.clip(W, 0, 1), 'u': one(tu), 'v': one(tv), 'wide': float(np.median(np.linalg.norm(tu, axis=1)))}
+    wide = np.linalg.norm(tu, axis=1)
+    return {'tri': G, 'w': np.clip(W, 0, 1), 'u': one(tu), 'v': one(tv), 'wide': float(np.median(wide)), 'mm': np.clip(wide, np.median(wide) / 4, np.median(wide) * 3) / SHEET}
 
 
-def drawn(total: np.ndarray, dirs: np.ndarray, on: np.ndarray, steps: int) -> np.ndarray:
-    """Values of the sheet drawn out along the hair, both ways, never past a piece's edge."""
+def drawn(total: np.ndarray, dirs: np.ndarray, on: np.ndarray, steps: np.ndarray, over: dict) -> np.ndarray:
+    """Values of the sheet drawn out along the hair, both ways, as many steps as each texel asks; at a piece's edge the hair goes on where the next piece begins."""
     y0, x0 = np.nonzero(on)
-    out = total[on].copy()
+    out, many = total[on].copy(), np.ones(len(y0))
     for s in (-1, 1):
         x, y = x0 + 0.5, y0 + 0.5
-        for _ in range(steps):
+        for n in range(int(steps.max())):
             i, j = y.astype(int).clip(0, SHEET - 1), x.astype(int).clip(0, SHEET - 1)
             d = dirs[i, j]
             x, y = x + s * d[:, 0], y + s * d[:, 1]
-            i, j = y.astype(int).clip(0, SHEET - 1), x.astype(int).clip(0, SHEET - 1)
-            off = ~on[i, j]
-            i[off], j[off] = y0[off], x0[off]
-            out += total[i, j]
+            a, b = y.astype(int).clip(0, SHEET - 1), x.astype(int).clip(0, SHEET - 1)
+            off = ~on[a, b]
+            to = over[s][i[off], j[off]]
+            a[off], b[off] = to // SHEET, to % SHEET
+            y[off], x[off] = a[off] + 0.5, b[off] + 0.5
+            go = n < steps
+            out += total[a, b] * go
+            many += go
+    return out / many
+
+
+def crossed(P: np.ndarray, way: np.ndarray, dirs: np.ndarray, on: np.ndarray, mm: np.ndarray) -> dict:
+    """For each texel, the one a hair comes to that steps on from it (1) or back (-1) over a seam: numbered by rows, itself where there is no seam."""
+    y, x = np.nonzero(on)
+    tree = KDTree(len(P))
+    for i, p in enumerate(P):
+        tree.insert(p, i)
+    tree.balance()
+    out = {}
+    for s in (-1, 1):
+        to = np.arange(SHEET * SHEET).reshape(SHEET, SHEET)
+        near = np.zeros(len(P), dtype=bool)
+        for a, b in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            near |= ~on[(y + a).clip(0, SHEET - 1), (x + b).clip(0, SHEET - 1)]
+        for i in np.nonzero(near)[0]:
+            j = tree.find(P[i] + s * way[i] * mm[i] * 1.5)[1]
+            to[y[i], x[i]] = y[j] * SHEET + x[j]
+        out[s] = to
     return out
+
+
+def grown(I: np.ndarray, on: np.ndarray, many: int) -> tuple:
+    """A picture carried many texels past its pieces' edges, and where it then is."""
+    I, left = I.copy(), on.copy()
+    for _ in range(many):
+        for d, a in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+            to = np.roll(left, d, axis=a) & ~left
+            I[to] = np.roll(I, d, axis=a)[to]
+            left |= to
+    return I, left
+
+
+def lidded(C: np.ndarray, P: np.ndarray, eyed: list, dog: dict) -> tuple:
+    """The coat's colours with the eyes' own surroundings drawn in from the coat outside them; and how much each spot is the bare dark rim."""
+    C, bare = C.copy(), np.zeros(len(P))
+    for e in eyed:
+        r = np.concatenate([e['rim'] + (np.roll(e['rim'], -1, axis=0) - e['rim']) * f for f in np.arange(8) / 8])
+        q = np.nonzero(np.linalg.norm(P - e['c'], axis=1) < 34)[0]
+        far = np.linalg.norm(P[q][:, None] - r[None], axis=2).min(axis=1)
+        inside = (np.linalg.norm(P[q] - e['c'], axis=1) - e['r'] < 0.42) & ((P[q] - e['c']) @ e['look'] > 0)
+        out = q[(far > e['clean']) & (far < e['clean'] + 5) & ~inside][::3]
+        if 'coat' in dog:                                                               # a tan spot on the brow is no measure for the dark round the eye
+            light = C[out] @ [0.3, 0.6, 0.1]
+            out = out[light < 1.5 * np.median(light)]
+        fix = q[(far < e['clean'] + 2)]
+        w = np.exp(-(np.linalg.norm(P[fix][:, None] - P[out][None], axis=2) / 5.0) ** 2) + 1e-12
+        mean = (w @ C[out]) / w.sum(axis=1, keepdims=True)
+        C[fix] += (mean - C[fix]) * (dog.get('lidded', 1.0) * ease(e['clean'] + 2, e['clean'] - 2, far[far < e['clean'] + 2]))[:, None]
+        soft = ease(3.2, 0.6, far) * 0.45
+        C[q] += (linear(dog['lids']) - C[q]) * soft[:, None]
+        bare[q] = np.maximum(bare[q], np.where(inside, 1.0, ease(0.95, 0.35, far)))
+    return C, bare
 
 
 def landed(V: np.ndarray, s: dict, tree: BVHTree) -> tuple:
@@ -736,7 +797,7 @@ def landed(V: np.ndarray, s: dict, tree: BVHTree) -> tuple:
     return A, t, [round(float(np.median(off)), 2), round(float(off.max()), 2)]
 
 
-def baked(low: dict, s: dict, K: dict, dog: dict, tree: BVHTree, rng: np.random.Generator) -> tuple:
+def baked(low: dict, s: dict, K: dict, dog: dict, tree: BVHTree, rng: np.random.Generator, eyed: list) -> tuple:
     """colour (no light in it), normal (red, green; in its blue, 1 less how wet) and comb (way on the sheet; length, 1 for FULL): fur.js's three, rows from the top."""
     m = sheeted(low)
     on = m['tri'] >= 0
@@ -761,46 +822,47 @@ def baked(low: dict, s: dict, K: dict, dog: dict, tree: BVHTree, rng: np.random.
     bary = np.clip(np.stack([1 - b - c, b, c], axis=1), 0, 1)
     Q, Nd, k = held(s, K, t, bary / bary.sum(axis=1, keepdims=True))
     C, soot = painted(dog, Q, Nd, k, False)
+    if eyed:
+        C, k['rim'] = lidded(C, (low['eyed'][low['T'][g]] * w[..., None]).sum(axis=1), eyed, dog)
+    else:
+        k['rim'] = ease(1.3, 0.5, k['lid'])
     way = one(k['way'] - N * dot(k['way'], N)[:, None])
     flat = one(np.stack([dot(way, m['u'][g]), dot(way, m['v'][g])], axis=1))
     dirs = np.zeros((SHEET, SHEET, 2))
     dirs[on] = flat
-    mm = m['wide'] / SHEET
+    mm = m['mm'][g]
+    over = crossed(P, way, dirs, on, mm)
     grain = np.zeros((SHEET, SHEET))
-    grain[on] = (rng.random((SHEET, SHEET)) * 0.6 + np.kron(rng.random((SHEET // 2, SHEET // 2)), np.ones((2, 2))) * 0.4)[on]
-    lock = drawn(grain, dirs, on, max(3, int(6 / mm)))
+    grain[on] = noise(P, 0.9, 51) * 0.6 + noise(P, 1.7, 52) * 0.4
+    lock = drawn(grain, dirs, on, np.clip(6 / mm, 3, 24), over)
     lock = np.clip((lock - lock.mean()) / lock.std(), -2.5, 2.5)
     seeds = np.zeros((SHEET, SHEET))
     seeds[on] = rng.random(on.sum()) < soot * 0.30 * mm * mm                             # single dark hairs, each a line one texel wide
-    dark = np.clip(drawn(seeds, dirs, on, max(2, int(3.5 / mm))), 0, 1)
+    steps = np.clip(3.5 / mm, 2, 14)
+    dark = np.clip(drawn(seeds, dirs, on, steps, over) * (2 * np.ceil(steps) + 1), 0, 1)
     furry = ease(0.8, 3.5, k['long']) * (1 - k['bare'])
     C = C * (1 + 0.055 * lock * furry)[:, None]
-    C = C + (linear(dog['colour']['dark']) - C) * (0.62 * dark * furry)[:, None]
-    for name, mask in (('nose', k['nose']), ('rim', np.maximum.reduce([k['lips'], k['nails'], ease(1.3, 0.5, k['lid'])]))):
+    C = C + (linear(dog['colour']['dark']) - C) * (dog.get('single', 0.35) * dark * furry)[:, None]
+    for name, mask in (('nose', k['nose']), ('rim', np.maximum.reduce([k['lips'], k['nails'], k['rim']]))):
         C = C + (linear(dog[name]) - C) * np.clip(mask, 0, 1)[:, None]
     high = np.zeros((SHEET, SHEET))
     high[on] = lock * furry
-    gy, gx = np.gradient(high)
-    gx, gy = gx[on] * 0.13, gy[on] * 0.13
+    gy, gx = np.gradient(grown(high, on, 3)[0])
+    gx, gy = gx[on] * 0.115 / mm, gy[on] * 0.115 / mm
     bend = np.stack([dot(Nd, m['u'][g]), dot(Nd, m['v'][g]), np.maximum(dot(Nd, N), 0.2)], axis=1)
     normal = one(bend + np.stack([-gx, -gy, 0 * gx], axis=1))
-    wet = np.maximum(ease(1.3, 0.5, k['lid']), 0.7 * np.maximum(k['nose'], k['lips']))
-    long = k['long'] * (1 - k['bare'])
+    wet = np.maximum(k['rim'], 0.7 * np.maximum(k['nose'], k['lips']))
+    long = k['long'] * (1 - np.maximum(k['bare'], k['rim']))
     maps = {'colour': written(C), 'normal': np.column_stack([normal[:, :2] * 0.5 + 0.5, 1 - wet]), 'comb': np.column_stack([flat * 0.5 + 0.5, np.clip(long / FULL, 0, 1)])}
     rest = {'colour': written(C).mean(axis=0), 'normal': [0.5, 0.5, 1.0], 'comb': [0.5, 0.5, 0.0]}
     out = {}
     for name, v in maps.items():
         I = np.zeros((SHEET, SHEET, 3))
         I[on] = v
-        left = on.copy()
-        for _ in range(12):                                                             # past a piece's edge what is nearest it, or its seams show
-            for d, a in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
-                to = np.roll(left, d, axis=a) & ~left
-                I[to] = np.roll(I, d, axis=a)[to]
-                left |= to
+        I, left = grown(I, on, 12)                                                      # past a piece's edge what is nearest it, or its seams show
         I[~left] = rest[name]
         out[name] = I[::-1]
-    told = {'of the sheet %': round(float(on.mean() * 100), 1), 'mm a texel': round(mm, 2), 'sheet m wide': round(m['wide'] / 1000, 3), 'farthest from the fine skin mm': round(far, 2),
+    told = {'of the sheet %': round(float(on.mean() * 100), 1), 'mm a texel': np.percentile(mm, [5, 50, 95]).round(2).tolist(), 'sheet m wide': round(m['wide'] / 1000, 3), 'farthest from the fine skin mm': round(far, 2),
             'mean colour': '#%02x%02x%02x' % tuple(int(v * 255) for v in written(C).mean(axis=0)), 'hair mm, least middle most': [round(float(v), 1) for v in np.percentile(long[k['bare'] < 0.1], [1, 50, 99])], 'dark hair %': round(float(dark[k['r_back'] > 0.5].mean() * 100), 1)}
     return out, told
 
@@ -1106,7 +1168,7 @@ def pictured(path: str, view_: str, s: dict, M: dict, K: dict, dog: dict, eyes: 
 ###############  one dog through all of it  ###############
 def asked() -> argparse.Namespace:
     p = argparse.ArgumentParser()
-    for name, kind, default in (('mesh', str, None), ('marks', str, ''), ('paint', str, ''), ('out', str, None), ('low', str, ''), ('dog', str, 'poppy'), ('litres', float, 0.0), ('do', str, 'maps,guides,eyes'), ('object', str, ''), ('balls', str, ''),
+    for name, kind, default in (('mesh', str, None), ('marks', str, ''), ('paint', str, ''), ('out', str, None), ('low', str, ''), ('eyed', str, ''), ('dog', str, 'poppy'), ('litres', float, 0.0), ('do', str, 'maps,guides,eyes'), ('object', str, ''), ('balls', str, ''),
                                 ('subdivide', int, 0), ('share', float, 1.0), ('view', str, 'head'), ('size', int, 1200), ('samples', int, 512)):
         p.add_argument('--' + name, type=kind, default=default, required=default is None)
     return p.parse_args(sys.argv[sys.argv.index('--') + 1:])
@@ -1182,7 +1244,19 @@ def main(args: argparse.Namespace) -> None:
             low['N'] = normals(low['V'], low['T'])
         if low['uv'] is None:
             raise SystemExit('maps need a mesh with a UV layer: give one with --low')
-        maps, told['maps'] = baked(low, s, K, dog, tree, rng)
+        eyed = []
+        if args.eyed:                                                                   # the same skin with its lids as dog_lids.py seated them: its corners by the places they had
+            was, (now, exn) = opened(args.low)[0], opened(args.eyed)
+            turned = lambda P: np.stack([P[:, 0], -P[:, 2], P[:, 1]], axis=1).astype(float)  # noqa: E731
+            put = lambda P: turned(P) @ s['R'].T @ A.T + t                                   # noqa: E731
+            old = KDTree(len(was['skin'][0]['POSITION']))
+            for i, p in enumerate(turned(was['skin'][0]['POSITION'])):
+                old.insert(p, i)
+            old.balance()
+            low['eyed'] = put(now['skin'][0]['POSITION'][[old.find(p)[1] for p in raw['V']]])
+            for e, r in zip(exn['eyes'], exn['rims']):
+                eyed.append({'c': put(np.array([e['at']]))[0], 'r': e['r'] * k, 'look': one(turned(np.array([e['look']]))[0] @ s['R'].T), 'rim': put(np.array(r)), 'clean': dog.get('clean', 6.0)})
+        maps, told['maps'] = baked(low, s, K, dog, tree, rng, eyed)
         for name, I in maps.items():
             saved(os.path.join(args.out, '%s-%s.png' % (args.dog, name)), I)
     if 'picture' in do:
