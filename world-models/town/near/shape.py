@@ -573,18 +573,37 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         pieces[n] = p
 
     # his skin where it shows
-    see = share('head', 'neck') > 0.02
-    see |= (V[:, 1] > 1.43 * size) & (np.abs(V[:, 0]) < 0.115 * broad)
-    see |= (V[:, 1] > 1.20 * size) & (np.abs(V[:, 0]) < 0.17 * broad) & (V[:, 2] > 0.0)      # his breast, down into the sagging neck
-    see |= share('forearm.R', 'hand.R', 'forearm.L', 'hand.L') > 0.05
-    see |= (V[:, 1] > 1.10 * size) & (V[:, 1] < 1.40 * size) & (V[:, 0] < -0.07 * broad)               # his side, through the open sleeve
     arm = (share('upperarm.R', 'forearm.R', 'hand.R') > 0.3) & (np.linalg.norm(V - J['upperarm01.R'], axis=1) > 0.13 * size)      # as he talks it comes further out of its sleeve
-    see |= arm | ((share('upperarm.L') > 0.3) & (np.linalg.norm(V - J['upperarm01.L'], axis=1) > 0.08 * size))
-    see |= V[:, 1] < 0.50 * size
-    if 'targets' not in who:                                  # and up to a hand over their own hem, where that is higher than the old man's
-        low = X[rest[:, 1] < -long + 0.6 * h]
+    if 'targets' in who:
+        see = share('head', 'neck') > 0.02
+        see |= (V[:, 1] > 1.43 * size) & (np.abs(V[:, 0]) < 0.115 * broad)
+        see |= (V[:, 1] > 1.20 * size) & (np.abs(V[:, 0]) < 0.17 * broad) & (V[:, 2] > 0.0)      # his breast, down into the sagging neck
+        see |= share('forearm.R', 'hand.R', 'forearm.L', 'hand.L') > 0.05
+        see |= (V[:, 1] > 1.10 * size) & (V[:, 1] < 1.40 * size) & (V[:, 0] < -0.07 * broad)               # his side, through the open sleeve
+        see |= arm | ((share('upperarm.L') > 0.3) & (np.linalg.norm(V - J['upperarm01.L'], axis=1) > 0.08 * size))
+        see |= V[:, 1] < 0.50 * size
+        see &= ~((V[:, 1] > 1.38 * size) & (V[:, 0] < -0.115 * broad) & (V[:, 0] > -0.30 * broad) & (share('forearm.R', 'hand.R') < 0.02))      # on top of the shoulder that moves the tunic lies on him whatever he does
+    else:                                                    # of others what no cloth lies over, as plain.py asks, whatever they wear
+        from skin import landmarks                           # skin.py reads this file, so not before
+        cover = wear.tree((X, t['quads']), *([] if m is None else [(M, m['quads'])]), *[(p.V, p.T) for p in theirs.values() if p.kind[0] in (TABBY, TWILL)])
+        see = np.zeros(len(V), bool)
+        far = lambda i, long_: cover.ray_cast(Vector(V[i] - NB[i] * 0.020), Vector(NB[i]), long_ * size)[0] is None      # noqa: E731      from a little inside: cloth drawn tight lies in the skin as often as on it
+        see[:13380] = [far(i, 0.10) for i in range(13380)]
+        see |= share('hand.L', 'hand.R') > 0.5               # a palm on a hip has cloth before it
+        see |= (share('head') > 0.5) & (b['rest'][:, 2] > landmarks(b['rest'])['ear'][2] - 0.01) | (share('neck') > 0.4)      # the face and the neck turn in what is over them
+        trunk = np.flatnonzero((share('chest', 'spine') > 0.5) & skin & (V[:, 1] < J['neck01'][1] - 0.08 * size))
+        bare = np.mean([far(i, 0.6) for i in trunk])
+        print('BARE', round(float(bare), 3), 'of the breast and the back has no cloth before it, near or far')
+        if who.get('years', 30) < 18 and bare > 0.12:
+            raise SystemExit('Error: a child\'s tunic has fallen off, or fell on another body: nothing is written')
+        deep_ = (share('chest', 'spine', 'pelvis', 'thigh.L', 'thigh.R') < 0.2) | (V[:, 1] > J['neck01'][1] - (0.10 if who.get('years', 30) < 18 else 0.18) * size)
+        see &= deep_
+        if fig.get('act'):
+            see |= arm
+        low = X[rest[:, 1] < -long + 0.6 * h]                # and the legs up to a hand over the hem
         see |= (share('thigh.L', 'thigh.R', 'shin.L', 'shin.R') > 0.5) & (V[:, 1] < low[cKDTree(low[:, [0, 2]]).query(V[:, [0, 2]])[1], 1] + 0.10 * size)
-    see &= ~((V[:, 1] > 1.38 * size) & (V[:, 0] < -0.115 * broad) & (V[:, 0] > -0.30 * broad) & (share('forearm.R', 'hand.R') < 0.02))      # on top of the shoulder that moves the tunic lies on him whatever he does
+        see[:13380] |= [bool(sb[i] > 0.03 and deep_[i]) and far(i, 0.026) for i in range(13380)]  # what light reaches past the cloth a visitor sees too, down an open neck; not where the cloth lies on the skin
+        see[F[(see & skin)[F].any(1)]] = True                                                     # one square in under every edge: on a shoulder that is 2 cm, and three came through the tunic
     see &= skin
     # what is well under the tunic is drawn in a little, or it comes through as he breathes and talks
     under, i = cKDTree(X).query(V)
