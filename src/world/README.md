@@ -237,7 +237,7 @@ A station is a module in `src/world/stations/` that exports:
 - `subject` (optional): what the `doc` camera fits to the room side of the screen (Phase 8).
   It is a box `{ min, max }`, or an array of boxes, given in the same frame as `build`'s group:
   - the station's local frame for a bay;
-  - the world frame for the card and the resume station's career graph.
+  - the world frame for the card and the resume station's sign.
 
   Several boxes fit the union of their corners. They are for props apart from each other, or along
   a curve, where one box would be mostly the empty space between them.
@@ -312,7 +312,7 @@ The canvas stays `pointer-events: none` in document mode: the page's own control
 | skills | `row` (index or null) | the skills proof grid | lights that cubby of the proof cabinet, brings its objects forward and steps the other five back |
 | engine | `step` (index or null) | the MTGBAN pipeline nodes | the beam tips toward the pointed step, from nearly level at step 0 to its rest tilt at the last, and settles (`stations/engine.js`) |
 | projects | `category`, `hover`, `open` (project id or null) | the project tabs and case cards | hangs a case study's pictures on the exhibit wall: the open one, else the one the pointer rests on, else the first of the category; the lights go down on the old pictures and up on the new |
-| resume | `view` ('experience' or 'education'), `commit` (hash or null) | the resume tabs and commit cards | lights that commit's bar on the career graph (HEAD when none) and its plaque on the gallery; the Education view moves the camera to the education bay, whose plaques light by the same `commit` |
+| resume | `view` ('experience' or 'education'), `commit` (hash or null) | the resume tabs and commit cards | lights that commit's row on the sign over the door (HEAD when none) and its plaque on the gallery; the Education view moves the camera to the education bay, whose plaques light by the same `commit` |
 | writing | `hover` (post slug or null), `topic` (topic id or null) | the post tiles, archive rows and topic filter | sets the pointed post on the broadside once the pointer settles (a 380 ms wipe from the top); at rest the newest post, or the newest in the chosen topic |
 | contact | `focus`, `sent`, `name`, `email`, `msg` (only their lengths are read) | the contact form | focus brings the card a little toward the visitor; typing warms the ring and the card's glow as the message grows; sending turns the card once, back and round to its face. What is typed is never drawn. |
 | table | `{ phase, turn, life, hand, board, stack, last, open }` | GhostMatch, through `table-state.js` | shows the match: the same cards, life totals and turn as the DOM game; a match left before its end sends the table back to its staged position |
@@ -543,7 +543,7 @@ The furniture is modelled in Blender by scripts: `world-models/<prop>.py` over t
 | `pedestal` | contact | the fluted marble drum and the bronze clamp under the card |
 | `edu-plaque`, `resume-plaque` | education, resume | a plaque's mount, one a degree; a commit's mount, one a landing (its corbels are the order's) |
 | `frame` | projects | the picture lamp over each frame (`hood`, `cap`, `arm`) |
-| `stele`, `graph` | resume | the altar before the stair; the frame round the career graph |
+| `stele`, `graph` | resume | the altar before the stair; the frame round the sign over the door |
 
 - Rebuild every prop: `node scripts/build-world-models.mjs`. It checks each GLB and the budgets and exits 1 on a
   `FAILED:` line. Name props to rebuild only those; `--preview DIR` renders views. Blender comes from `BLENDER`, else the
@@ -607,7 +607,6 @@ What `LIMITS` holds, each with the file the room fixes it in:
 | `landings` | at most 7 entries in `EXPERIENCE`, one per gallery landing (`shell.js`); a commit's text has no length limit: its plaque wraps the role, narrows a wide line and scales the whole commit down until it fits the band the mount leaves open (`stations/resume.js`) |
 | `educationPlaques` | 1 to 5 entries in `EDUCATION`, on the education bay's wall |
 | `hang` | at most 9 shots a project, and at least a shot or a cover, for the exhibit wall; at most 10 projects (`projects.js`) |
-| `graph` | Employment and education only. The timeline starts at the earlier of the first degree or first job. Independent ventures have a separate station. Validate every `EXPERIENCE` date readable as "Mon YYYY to Mon YYYY", "YYYY to YYYY" or "... to present"; no more than 2 commits beside HEAD's line at once, each in a column of its own (`resume.js`). The stretches the graph lights as "2 at once" and "3 at once" come from the dates (`content.js` `overlaps()`): counted over the roles before HEAD, a handoff month on HEAD's line not counted, ending where the role HEAD took over from ends |
 | `cardType`, `cardMana` | the card's type line within 352 px; mana symbols the face has pips for: a number, U, R, W or B (`_cardface.js`) |
 | `table` | every card the scripted match can put down is in `cards.js`; per side at most 6 lands, 5 permanents, a hand of 10; a stack of 8 (`table.js`) |
 | `about` | "one" to "four" dachshunds in the About copy; fact keys of 10 characters or fewer; fact rows that fit the grimoire's right page at its smallest type, `FIT_MIN` (exact: the face is mono); headline about 70 and first paragraph about 600 characters (estimates) (`about.js`) |

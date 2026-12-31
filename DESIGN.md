@@ -406,8 +406,8 @@ rules as the page.
     TCGplayer against EUR 30 on MKM), the primer's definition cut into the dais;
   - the exhibit: one case study's own screenshots hung, framed and lit on the back wall, with no
     words;
-  - the career graph over the door: every job a bar to scale in time, the jobs that ran at the
-    same time side by side, and the stretches with two or three at once lit and labelled;
+  - the sign over the door: every job a row of the same height, the newest at the top, each with
+    the year it began; the degrees along the foot. A list, never a scale of time;
   - the broadside: one post set as a printed front page under a picture lamp; the page's pointer
     chooses which;
   - the signature card: the owner's card, large and lit over a violet ring; the contact form
@@ -418,7 +418,7 @@ rules as the page.
   (chartreuse by day, Cryo Blue after hours) runs the rail between the commit nodes. The SSW stair leads up to it. Fewer than seven
   commits leave the lowest landings bare.
 - **Fixed capacities.** The room's places are counted: seven landings, one to five education
-  plaques, six cubbies, nine pictures to an exhibit, two lanes beside HEAD on the career graph.
+  plaques, six cubbies, nine pictures to an exhibit.
   Content that would not fit fails `npm run build`; it never reaches a visitor
   (`src/world/README.md`, The checks).
 - **The order.** The architecture is after the Pantheon, drawn as crisp stepped planes: coffered
