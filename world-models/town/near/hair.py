@@ -340,6 +340,7 @@ def curled(P, D, m, how, q, put):
     line, bulk, curl = how.get('line', 0.0), how.get('bulk', 1.0), how.get('curl', 0.017)
     ear, eye, crown = m['ear'], m['eye'], m['crown']
     d = scalp(*P.T, m, line)
+    d = d * ~((np.abs(P[:, 0]) > ear[0] - 0.017) & (((P[:, 1] - ear[1]) / 0.043) ** 2 + ((P[:, 2] - ear[2]) / 0.032) ** 2 < 1))      # none that would lie on the ear
     skull = cKDTree(P)
     many = int(np.clip(265 * (0.017 / curl) ** 1.4, 150, 340))
     front = d * (1 - scalp(P[:, 0], P[:, 1] - 0.011, P[:, 2], m, line))      # along its line, before and behind, they stand closer
