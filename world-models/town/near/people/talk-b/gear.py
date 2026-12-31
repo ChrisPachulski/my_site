@@ -17,7 +17,7 @@ from scipy import ndimage as nd                              # noqa: E402
 from scipy.spatial import cKDTree                            # noqa: E402
 
 import wear                                                  # noqa: E402
-from shape import BRONZE, HIDE, ROLL, evened, lent           # noqa: E402
+from shape import BRONZE, HIDE, ROLL, evened, held, lent     # noqa: E402
 from wear import Piece, TAU, joined, rod, smooth, swept, unit      # noqa: E402
 
 # the hide lies where the old man's mantle does on the sheet, larger than it is, for one comes to it with one's nose; all else beside it. (x, y) where a thing begins, metres of sheet
@@ -246,9 +246,16 @@ def band(skin, J, s, k):
     return p
 
 
-def staff(size):
+def staff(size, J):
     """A cut branch as the town has it (forecourt.py, leaning): thicker above, a little bowed, with the knots of its twigs."""
-    foot, top = np.array([-0.10, 0.004, 0.40]) * size, np.array([-0.06, 1.30, 0.27]) * size
+    foot, top = np.array([-0.10, 0.004, 0.40]) * size, np.array([-0.06, 1.30, 0.27]) * size      # where the town has it
+    low, high = held(J, 'R'), held(J, 'L')
+    off = lambda c: np.linalg.norm(np.cross(c - foot, unit(top - foot)))      # noqa: E731
+    lean = lambda a: math.degrees(math.acos(min(1.0, abs(float(a @ unit(top - foot))))))      # noqa: E731
+    print('STAFF right hand', low[0].round(3), 'off it', off(low[0]).round(4), 'turned', round(lean(low[1]), 1), 'room', np.round(low[2], 4), '| left hand', high[0].round(3), 'off it', off(high[0]).round(4), 'turned', round(lean(high[1]), 1), 'room', np.round(high[2], 4))
+    if abs(low[0][1] - high[0][1]) > 0.06:                    # through the middle of both fists, from the ground to the height the town gives it
+        a = (high[0] - low[0]) / (high[0][1] - low[0][1])
+        foot, top = low[0] + a * (foot[1] - low[0][1]), low[0] + a * (top[1] - low[0][1])
     way = unit(top - foot)
     x = unit(np.cross(way, [0, 0, 1.0]))
     y = np.cross(way, x)
@@ -290,7 +297,7 @@ def pieces(b, J, share, X, Q, a, size):
     for k, s in enumerate('LR'):
         out['band' + s] = band(arms, J, s, k)
         out['band' + s].W = np.tile(row('forearm.' + s), (len(out['band' + s].V), 1))
-    out['staff'] = staff(size)
+    out['staff'] = staff(size, J)
     out['staff'].W = np.tile(row('hand.R'), (len(out['staff'].V), 1))
     legs = [names.index(n + s) for n in ('thigh.', 'shin.', 'foot.') for s in 'LR']
     WA = lent(a['X'], None, V, W, skin & (share('pelvis', 'spine', 'chest', 'thigh.L', 'thigh.R') > 0.95), 10)

@@ -85,6 +85,17 @@
       "deep": 0.25,
       "long": 1.04,
       "belt": 0.5
+    },
+    "belt": false,
+    "stripes": false,
+    "wool": "#a2967c"
+  },
+  "hands": {
+    "L": {
+      "grip": 0.031
+    },
+    "R": {
+      "grip": 0.03
     }
   }
 }
