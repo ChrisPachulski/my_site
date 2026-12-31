@@ -272,7 +272,7 @@ def combed(P, D, m, how, q, put):
             a = ph[j] + 3.4 * t * 2.5 + 0.12 * np.sin(5 * th + j)
             e = ring * np.cos(a)[:, None] + np.outer(np.sin(a), out_)
             path[j], ups[j] = core + e * (fat * (0.93 + 0.12 * q.random()))[:, None], e
-            lies[j] = np.select([np.sin(a) > 0.35, np.sin(a) > -0.15], [3, 2], 1)      # dark where one turn goes down beside the next
+            lies[j] = np.select([t > 0.84, np.sin(a) > 0.35, np.sin(a) > -0.15], [1, 3, 2], 1)      # dark where one turn goes down beside the next, and at its end in the middle
         many['knot'] = told(path, ups, np.full(k, 88), q.uniform(0.0070, 0.0105, k), lies, 9, lap=0.4, coil=True)
         turn = np.arange(14) / 14 * np.pi
         way = np.outer(np.cos(turn), u) + np.outer(np.sin(turn), v)      # and dark hair under its middle, or the head shows through
