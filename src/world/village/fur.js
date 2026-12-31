@@ -263,7 +263,9 @@ async function furred({ THREE, rig }, { f, drawn }, name, hair, fuSun) {
   // In one step: its own joints, its own skin, and nothing of the old one.
   f.adopt(stands[0].userData, lies[0]?.userData.poses);
   for (const coat of [up, bed]) if (coat) f.mesh.add(coat.skin, coat.cards);
-  drawn.visible = false;
+  // It stays in the scene with nothing to draw. Hidden (visible = false) the whole frame took 0.9 ms longer beside the rotunda, at two pixels to one, on the deathstar's Radeon; why is not known.
+  const was = drawn.onBeforeRender;
+  drawn.onBeforeRender = (...a) => { was(...a); drawn._multiDrawCount = 0; };
   return { f, up, bed };
 }
 
