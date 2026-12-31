@@ -476,10 +476,10 @@ const ENDS = `
   #include <colorspace_fragment>
 }`;
 
-function clad({ THREE }, uniforms, own, sort, first) {
+function clad({ THREE }, uniforms, own, sort, first, dots) {
   const m = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}) }, vertexShader: CORNERS,
-    fragmentShader: first ? DOTS : sort === 'hair' ? HAIR : SHARED + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
+    fragmentShader: first ? (dots ? DOTS : 'void main() {}') : sort === 'hair' ? HAIR : SHARED + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
   });
   m.name = 'village-near-' + sort + (first ? '-first' : '');
   if (first) m.colorWrite = false;      // how far off he is and no more
@@ -876,7 +876,9 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     }
     // All of him but his hair is drawn first for its depth alone, so that no fold behind another is worked out only to be covered.
     for (const sort of ['cloth', 'skin']) {
-      const mesh = new THREE.Mesh(geometry[sort], clad(ctx, light, parts[sort], sort, true));
+      const [whole, dotted] = [false, true].map((dots) => clad(ctx, light, parts[sort], sort, true, dots));
+      const mesh = new THREE.Mesh(geometry[sort], whole);
+      Object.assign(mesh.userData, { whole, dotted });                // a shader that can leave dots out costs 0.08 ms more, so it is there only while they come or go
       mesh.name = 'near-first-' + sort;
       mesh.renderOrder = -11.5;
       group.add(mesh);
@@ -936,7 +938,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     };
     const free = () => {
       f.mesh.remove(group);
-      for (const mesh of group.children) { mesh.geometry.dispose(); for (const one of [mesh.material].flat()) one.dispose(); }
+      for (const mesh of group.children) { mesh.geometry.dispose(); for (const one of [mesh.material, ...Object.values(mesh.userData)].flat()) one.dispose?.(); }
       for (const one of [cloth, clothN, skin, depth, ...(what.doc.relief ? [] : [skinN])]) one.dispose();
     };
     state = { group, follow, shade, thinned, free };
@@ -957,6 +959,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       if (fade.busy) wake();
       f.worn = shown.value === 1;                                     // only then the throng leaves the plain figure out: until then it stands behind
       state.group.visible = shown.value > 0;
+      for (const mesh of state.group.children) if (mesh.userData.dotted) mesh.material = shown.value < 1 ? mesh.userData.dotted : mesh.userData.whole;
       if (!shown.value) return;
       state.follow();
       state.thinned(far);
