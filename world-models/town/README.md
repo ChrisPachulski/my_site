@@ -62,6 +62,7 @@ to keep such faces there costs 0.1 to 0.4 ms a frame. `build-village-models.mjs 
 | `detail.py` | What use and time have put on the forecourt: shop goods, climbers, strings of lamps, the porch's carving, the lion's mask on each face of the basin (`lion()`), weeds, and the twigs and grass under the trees. |
 | `interiors/` | The rooms that are walked into, each a `.room` file of its own with its light baked in, by `node scripts/build-interior.mjs <id>`. `hollow.py` there opens the building up as the town is built. Its `README.md` is the recipe, `BUILDINGS.md` the list of what else could have one. |
 | `detail_maps.py` | `src/world/village/detail.webp`: six small tiling maps from CC0 scans. |
+| `near/` | The old man by the fountain as he is within nine metres (`src/world/village/near.js`): his body from MakeHuman's (`SOURCES.md`), his tunic and mantle let fall over it. Each script's first lines say what it is given, and FIGURE.json is `near/talk-a.json`, his bones, pose and gesture as the town has them; in order `body.py`, `tunic.py` (mesh 9 mm), `mantle.py` (8.5), `shape.py`, `paint.py`, `pack.py`, then `cwebp` at 70, 72 (cloth, its normals), 82 and 74 (skin, its normals). `NEAR_LIBS` is a folder with numba and scipy for Blender's own Python. |
 | `polish/` | The forecourt's own makers. See below. |
 | `polish/east/` | The odeon's side's makers, called by `districts/east*.py`. `src/world/README.md` ("The east") says which file makes what. |
 

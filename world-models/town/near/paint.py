@@ -1,0 +1,320 @@
+# The two sheets he is painted on, and his hair.
+#   blender --background --factory-startup --python paint.py -- MAKEHUMAN SKIN.png BODY.npz SHAPE.npz OUT
+# Writes OUT/cloth.png, cloth-n.png (where it leans: red and green; how open it lies: blue), skin.png, skin-n.png (the same, blue: how it shines), and OUT/dressed.npz for pack.py.
+# SKIN.png: MakeHuman's old_lightskinned_male_diffuse.png (CC0), on its own body's sheet.
+import math
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.environ['NEAR_LIBS'])
+import bpy                                                   # noqa: E402
+import numpy as np                                           # noqa: E402
+from scipy import ndimage as nd                              # noqa: E402
+
+import wear                                                  # noqa: E402
+from shape import SHEET, SIDE, TUNIC_AT                      # noqa: E402
+from wear import smooth, unit                                # noqa: E402
+
+PX = 2048                                                    # the cloths' sheet across, and his skin's
+SKIN_PX = 1024
+Q = np.random.default_rng(21)
+
+
+def saved(A, path):
+    h, w = A.shape[:2]
+    im = bpy.data.images.new('x', w, h, alpha=False)
+    im.colorspace_settings.name = 'Non-Color'
+    P = np.ones((h, w, 4), np.float32)
+    P[..., :3] = np.clip(A[::-1], 0, 1)
+    im.pixels.foreach_set(P.ravel())
+    im.filepath_raw, im.file_format = path, 'PNG'
+    im.save()
+
+
+def opened(path):
+    im = bpy.data.images.load(path)
+    im.colorspace_settings.name = 'Non-Color'
+    P = np.empty(im.size[0] * im.size[1] * im.channels, np.float32)
+    im.pixels.foreach_get(P)
+    return P.reshape(im.size[1], im.size[0], im.channels)[::-1, :, :3].astype(float)
+
+
+def rgb(s):
+    return np.array([int(s[i:i + 2], 16) / 255 for i in (1, 3, 5)])
+
+
+def grain(shape, *sizes, seed=0):
+    """Soft noise about nought, of these sizes in texels (one, or down and across)."""
+    q = np.random.default_rng(seed)
+    out = np.zeros(shape)
+    for s in sizes:
+        n = nd.gaussian_filter(q.standard_normal(shape), s, mode='wrap')
+        out += n / n.std()
+    return out / len(sizes) ** 0.5
+
+
+def laid(uv, T, w, h, corner):
+    """Every texel's triangle and its weights there, a little past the edges."""
+    G, B = np.full((h, w), -1), np.zeros((h, w, 3))
+    for i, t in enumerate(uv[T] * [w, h]):
+        lo, hi = np.floor(t.min(0) - 2).astype(int), np.ceil(t.max(0) + 2).astype(int)
+        lo, hi = lo.clip(0, [w - 1, h - 1]), hi.clip(0, [w - 1, h - 1])
+        X, Y = np.meshgrid(np.arange(lo[0], hi[0] + 1) + 0.5, np.arange(lo[1], hi[1] + 1) + 0.5)
+        a, b = t[1] - t[0], t[2] - t[0]
+        det = a[0] * b[1] - a[1] * b[0]
+        if abs(det) < 1e-9:
+            continue
+        u, v = ((X - t[0, 0]) * b[1] - (Y - t[0, 1]) * b[0]) / det, ((Y - t[0, 1]) * a[0] - (X - t[0, 0]) * a[1]) / det
+        k = np.stack([1 - u - v, u, v], -1)
+        m = k.min(-1)
+        ok = m > -corner / max(1.0, math.sqrt(abs(det)))
+        yy, xx = Y.astype(int)[ok], X.astype(int)[ok]
+        new = (G[yy, xx] < 0) | (m[ok] >= 0)
+        G[yy[new], xx[new]], B[yy[new], xx[new]] = i, k[ok][new]
+    return G, B
+
+
+def frames(V, N, uv, T, g):
+    """Along and down the sheet as the site's shader finds them from the picture's own places (three's getTangentFrame), at texels of triangles g."""
+    e1, e2 = V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]
+    d1, d2 = uv[T[:, 1]] - uv[T[:, 0]], uv[T[:, 2]] - uv[T[:, 0]]
+    a, b = np.cross(e2[g], N), np.cross(N, e1[g])
+    t, s = a * d1[g][:, :1] + b * d2[g][:, :1], a * d1[g][:, 1:] + b * d2[g][:, 1:]
+    k = np.sqrt(np.maximum((t * t).sum(1), (s * s).sum(1)))[:, None] + 1e-20
+    return t / k, s / k
+
+
+def spread(M, on, times):
+    on = on.copy()
+    for _ in range(times):
+        for s, a in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+            to = np.roll(on, s, a) & ~on
+            M[to] = np.roll(M, s, a)[to]
+            on |= to
+    return M
+
+
+def braid(shape, along, across, wide, cream, dark, gold):
+    """A band woven on tablets: running lozenges between two cords. along, across: metres."""
+    x = np.clip(across / wide, 0, 1)
+    p = along / (wide * 0.62)
+    q = np.abs(p - np.floor(p) - 0.5) * 2
+    d = np.abs(x - 0.5) * 2
+    c = np.where((d < 0.66)[..., None], dark, cream)
+    ring = d / 0.60 + q
+    c = np.where((ring < 1.0)[..., None], gold, c)
+    c = np.where((ring < 0.62)[..., None], dark, c)
+    c = np.where((ring < 0.30)[..., None], cream, c)
+    twill = (np.floor(along / 0.0016) + np.floor(across / 0.0016)) % 2
+    c = c * (0.93 + 0.10 * twill[..., None])
+    cord = np.maximum(np.exp(-((d - 0.70) / 0.05) ** 2), np.exp(-((d - 0.97) / 0.06) ** 2))
+    return c * (1 - 0.35 * cord[..., None]), 0.0007 * (d < 0.68) + 0.0005 * (0.5 + 0.5 * np.cos(2 * math.pi * p)) * (ring < 1)
+
+
+def cloths(s):
+    w, h = PX, round(PX * SHEET[1] / SHEET[0])
+    k = PX / SHEET[0]                                         # texels a metre
+    Y, X = np.mgrid[0:h, 0:w]
+    x, y = (X + 0.5) / k, (Y + 0.5) / k
+    col, high, sky, on = np.zeros((h, w, 3)), np.zeros((h, w)), np.ones((h, w)), np.zeros((h, w), bool)
+    lean = np.zeros((h, w, 3))
+    wide = np.zeros((h, w, 3))                                # which way the pattern's x goes, and its y
+    down = np.zeros((h, w, 3))
+    cloud, fine = grain((h, w), 90, 40, seed=1), grain((h, w), 11, 5, seed=2)
+    pick, end_ = grain((h, w), (1.6, 60), seed=3), grain((h, w), (60, 1.6), seed=4)      # a pick or an end of thicker or paler yarn
+
+    def fields(P, N, S, u, v):
+        """The fallen cloth's place, facing and openness at rows u and columns v of its corners."""
+        at = [np.stack([nd.map_coordinates(A[..., c], [u, v], order=1, mode='nearest') for c in range(3)], -1) for A in (P, N)]
+        return (*at, nd.map_coordinates(S, [u, v], order=1, mode='nearest'))
+
+    # -- the mantle: rust, dyed in the piece, a band along both its long edges, the short ones turned over and sewn
+    P, N, S = s['M'][s['idm']], s['NM'][s['idm']], s['sm'][s['idm']]
+    hm = float(s['hm'])
+    nu, nv = np.array(P.shape[:2]) - 1
+    mx, my = nu * hm, nv * hm
+    r = (slice(0, math.ceil((my + 0.02) * k)), slice(0, math.ceil((mx + 0.02) * k)))
+    a, b = x[r] - 0.01, y[r] - 0.01                          # along it, across it
+    p, n, o = fields(P, N, S, a / hm, b / hm)
+    du, dv = np.gradient(P, hm, axis=0), np.gradient(P, hm, axis=1)
+    wide[r], down[r] = [np.stack([nd.map_coordinates(A[..., c], [a / hm, b / hm], order=1, mode='nearest') for c in range(3)], -1) for A in (du, dv)]
+    lean[r], sky[r], on[r] = unit(n), o, True
+    base = np.broadcast_to(rgb('#57372a'), p.shape).copy()
+    base *= (1 + 0.075 * cloud[r] + 0.035 * fine[r])[..., None]
+    base = base * (1 - 0.10 * smooth(cloud[r], 0.2, 1.6)[..., None] * [0.4, 1.0, 1.3])
+    base *= (1 + 0.020 * pick[r] + 0.018 * end_[r])[..., None]
+    sun = smooth(unit(n)[..., 1], 0.10, 0.85) * smooth(p[..., 1], 0.95, 1.40)      # where the sun has lain on it for years
+    crest = smooth(o, 0.62, 0.98)
+    fade = np.clip(0.75 * sun + 0.22 * crest * (0.6 + 0.4 * smooth(fine[r], -1, 1)), 0, 1)[..., None]
+    base = base * (1 - fade) + (base * 0.60 + rgb('#94705a') * 0.42) * fade
+    edge = np.minimum(b, my - b)
+    band, up = braid(p.shape, a, edge - 0.006, 0.040, rgb('#d9c7a0'), rgb('#41201f'), rgb('#bd8a3c'))
+    inside = (edge > 0.006) & (edge < 0.046)
+    base = np.where(inside[..., None], band * (0.94 + 0.05 * cloud[r])[..., None] * (1 - 0.18 * fade) + 0.10 * fade * rgb('#cbb08a'), base)
+    high[r] += np.where(inside, up + 0.0006, 0)
+    e = np.minimum(a, mx - a)
+    high[r] += 0.0013 * smooth(e, 0.020, 0.0165) + 0.0008 * np.exp(-((edge - 0.003) / 0.0025) ** 2)
+    st = np.abs((b / 0.0072) % 1 - 0.5) * 2
+    sew = np.exp(-((e - 0.0150) / 0.0013) ** 2) * smooth(st, 0.35, 0.6)
+    base = base * (1 - 0.75 * sew[..., None]) + rgb('#cfae7c') * 0.75 * sew[..., None]
+    high[r] -= 0.0010 * np.exp(-((e - 0.0150) / 0.0022) ** 2) * (1 - 0.6 * smooth(st, 0.35, 0.6))
+    dust = smooth(p[..., 1], 0.62, 0.30) * (0.30 + 0.70 * smooth(fine[r] + 0.8 * cloud[r], -1.0, 1.4)) * (0.55 + 0.45 * crest)
+    base = base * (1 - 0.62 * dust[..., None]) + rgb('#a8947a') * 0.62 * dust[..., None]
+    col[r] = base
+
+    # -- the tunic: the wool's own cream, a narrow band at the hem, the sleeves and the neck
+    ids, H = s['ids'], float(s['h'])
+    XX, NX, SX = s['X'], s['NX'], s['sx']
+    half, nx = 0.40, int(s['nx'])
+    for side in (0, 1):
+        I = ids[side]                                        # noqa: E741
+        ok = I >= 0
+        far = nd.distance_transform_edt(~ok, return_distances=False, return_indices=True)
+        J = I[far[0], far[1]]                                 # noqa: N806    past its edge, the edge's own
+        P, N, S = XX[J], NX[J], SX[J]
+        c, t = TUNIC_AT[side]
+        r = (slice(int((t - 0.008) * k), min(h, math.ceil((t + (len(I) - 1) * H + 0.012) * k))), slice(max(0, int((c - 0.512) * k)), math.ceil((c + 0.512) * k)))
+        g = 1 if side == 0 else -1
+        a, b = (x[r] - c) * g, y[r] - t
+        i, j = b / H, a / H + nx
+        p, n, o = fields(P, N, S, i, j)
+        dy, dx = np.gradient(P, H, axis=0), np.gradient(P, H, axis=1) * g
+        wide[r], down[r] = [np.stack([nd.map_coordinates(A[..., q], [i, j], order=1, mode='nearest') for q in range(3)], -1) for A in (dx, dy)]
+        lean[r], sky[r], on[r] = unit(n), o, True
+        long = (len(I) - 1) * H
+        base = np.broadcast_to(rgb('#bdb39c'), p.shape).copy()
+        base *= (1 + 0.045 * cloud[r] + 0.030 * fine[r] + 0.022 * pick[r] + 0.020 * end_[r])[..., None]
+        base *= 1 - 0.10 * smooth(cloud[r], 0.3, 1.7)[..., None] * [0.5, 0.9, 1.5]
+        sun = smooth(unit(n)[..., 1], 0.15, 0.9)[..., None]
+        base = base * (1 - 0.35 * sun) + rgb('#e0d6bf') * 0.35 * sun
+        end = np.where(b < 0.275, 0.430 - np.abs(a), 9)
+        low = long - b
+        dark, pale, gold = rgb('#5e2a26'), rgb('#d8c49a'), rgb('#a8762f')
+        for d, l_, wd in ((low - 0.016, a, 0.026), (end - 0.012, b, 0.022)):
+            bd, up = braid(p.shape, l_, d, wd, pale, dark, gold)
+            on_ = (d > 0) & (d < wd)
+            base = np.where(on_[..., None], bd * (0.93 + 0.05 * cloud[r])[..., None], base)
+            high[r] += np.where(on_, up + 0.0004, 0)
+        # two stripes from the shoulders down, before and behind, woven in: a citizen's, and narrow
+        stripe = smooth(np.abs(np.abs(a) - 0.118), 0.0125, 0.0112) * (low > 0.05)
+        base = base * (1 - stripe[..., None]) + (dark * (1 + 0.10 * fine[r] + 0.08 * pick[r])[..., None] * 1.05) * stripe[..., None]
+        neck = np.hypot(np.maximum(np.abs(a) - 0.150, 0), b)
+        bind = smooth(neck, 0.0125, 0.0112)
+        base = base * (1 - bind[..., None]) + dark * 0.95 * bind[..., None]
+        high[r] += 0.0012 * bind
+        for d in (low, end):
+            high[r] += 0.0012 * smooth(d, 0.0145, 0.012)
+            st = np.abs(((a if d is low else b) / 0.0068) % 1 - 0.5) * 2
+            line = np.exp(-((d - 0.0115) / 0.0020) ** 2)
+            high[r] -= 0.0008 * line * (1 - 0.6 * smooth(st, 0.35, 0.6))
+            base *= 1 - 0.22 * (line * smooth(st, 0.65, 0.4))[..., None]
+        seam = np.where(b > 0.27, half - np.abs(a), 9)
+        high[r] += 0.0010 * smooth(seam, 0.011, 0.008) * (1 + 0.5 * np.sin(b * 2 * math.pi / 0.021 + 2 * fine[r]))
+        base *= 1 - 0.20 * (np.exp(-((seam - 0.0095) / 0.0016) ** 2))[..., None]
+        dust = smooth(p[..., 1], 0.60, 0.27) * (0.25 + 0.75 * smooth(fine[r] + 0.9 * cloud[r], -1.0, 1.4))
+        base = base * (1 - 0.66 * dust[..., None]) + rgb('#8f7a5c') * 0.66 * dust[..., None]
+        sweat = np.exp(-((b - 0.05) / 0.05) ** 2) * smooth(np.abs(a), 0.17, 0.12)
+        base *= 1 - 0.10 * sweat[..., None] * [0.6, 1.0, 1.6]
+        col[r] = base
+    # the memory of old creases, and the small unevenness of wool that has been fulled
+    m = grain((h, w), (6, 16), seed=6) * 0.5 + grain((h, w), (16, 6), seed=7) * 0.5
+    crease = np.exp(-(m / 0.35) ** 2) * smooth(cloud, -0.2, 1.2)
+    high += np.where(on, 0.0008 * crease + 0.00016 * grain((h, w), 4, seed=8), 0)
+
+    # -- leather, papyrus, wood, bronze
+    def patch(x0, y0, x1, y1):
+        r_ = (slice(int(y0 * k), math.ceil(y1 * k)), slice(int(x0 * k), min(w, math.ceil(x1 * k))))
+        return r_, x[r_] - x0, y[r_] - y0
+    hide = rgb('#5a3018')
+    r, a, b = patch(SIDE, 1.15, 2.88, 1.89)
+    pore = grain(a.shape, 1.1, seed=9)
+    worn = grain(a.shape, (3, 14), seed=10)
+    col[r] = hide * (1 + 0.10 * pore + 0.14 * worn + 0.16 * cloud[r])[..., None]
+    high[r] = 0.00025 * pore
+    for y0, y1 in [(1.170, 1.230), (1.245, 1.295), (1.250, 1.278)] + [(1.41 + 0.035 * i, 1.44 + 0.035 * i) for i in range(5)] + [(1.58, 1.608)]:
+        r, a, b = patch(SIDE, y0, 2.88, y1)
+        t = b / (y1 - y0)
+        d = np.minimum(t, 1 - t)
+        rub = smooth(d, 0.16, 0.04) * (0.45 + 0.55 * smooth(worn[:t.shape[0], :t.shape[1]], -0.6, 1.0)) + 0.35 * smooth(grain(t.shape, (2, 22), seed=int(y0 * 1000)), 0.7, 1.8)
+        c = hide * (1 + 0.10 * grain(t.shape, 1.0, seed=int(y1 * 1000)) + 0.12 * cloud[r])[..., None]
+        c = c * (1 - 0.6 * rub[..., None]) + rgb('#a9764a') * 0.6 * rub[..., None]
+        if y0 < 1.3:                                          # the belt's two rows of thread
+            for q in (0.17, 0.83):
+                st = np.abs((a / 0.0075) % 1 - 0.5) * 2
+                sew = np.exp(-((t - q) / 0.030) ** 2)
+                c = c * (1 - 0.75 * (sew * smooth(st, 0.32, 0.5))[..., None]) + rgb('#c9ad7e') * 0.75 * (sew * smooth(st, 0.32, 0.5))[..., None]
+                high[r] -= 0.0007 * sew
+        col[r] = c
+    r, a, b = patch(SIDE, 1.61, 2.88, 1.665)                  # the soles' edges: three thicknesses
+    col[r] = rgb('#6b4426') * (0.80 + 0.35 * np.abs(np.sin(b * math.pi / 0.0125)) + 0.10 * grain(a.shape, (1, 6), seed=12))[..., None]
+    r, a, b = patch(SIDE, 1.67, 2.45, 1.89)                   # what a foot has polished
+    foot = np.exp(-(((a - 0.17) / 0.10) ** 2 + ((b - 0.08) / 0.05) ** 2))
+    col[r] = rgb('#7a5030') * (1 - 0.35 * foot + 0.08 * grain(a.shape, 2, seed=13))[..., None]
+    r, a, b = patch(SIDE + 0.40, 1.78, 2.88, 1.875)
+    col[r] = rgb('#8f6a34') * (1 + 0.16 * grain(a.shape, 2, seed=14) + 0.05 * grain(a.shape, 0.8, seed=15))[..., None]
+    r, a, b = patch(SIDE, 1.885, 2.88, 2.46)
+    fibre = grain(a.shape, (0.8, 26), seed=16) * 0.6 + grain(a.shape, (30, 0.8), seed=17) * 0.6
+    col[r] = rgb('#c9ab74') * (1 + 0.075 * fibre + 0.05 * cloud[r])[..., None] * (1 - 0.18 * smooth(np.abs(a - 0.17), 0.12, 0.16) * (a < 0.36))[..., None]
+    high[r] = 0.0002 * fibre
+    r, a, b = patch(SIDE + 0.37, 1.90, SIDE + 0.48, 2.02)     # its turns, seen from the end
+    q = np.hypot(a - 0.05, b - 0.06)
+    col[r] = rgb('#b8975f') * (0.62 + 0.45 * (0.5 + 0.5 * np.sin(q * 2 * math.pi / 0.0052 + np.arctan2(b - 0.06, a - 0.05))))[..., None]
+    r, a, b = patch(SIDE + 0.54, 1.89, SIDE + 0.67, 2.015)
+    col[r] = rgb('#5b2f18') * (1 + 0.18 * grain(a.shape, (12, 1), seed=18))[..., None]
+    r, a, b = patch(SIDE + 0.54, 2.02, SIDE + 0.67, 2.07)
+    col[r] = rgb('#9a2f22') * (1 + 0.06 * grain(a.shape, 1.2, seed=19))[..., None]
+    for i in range(9):                                        # a title nobody can read from here
+        q = np.hypot((a - 0.045 - 0.0065 * i) / 0.0018, (b - 0.025 - 0.003 * math.sin(i * 2.3)) / 0.0062)
+        col[r] = np.where((np.abs(q - 0.8) < 0.22)[..., None], rgb('#24140f'), col[r])
+    return col, high, sky, on, lean, wide, down, k
+
+
+def relief(s, pieces, high, sky, on, lean, wide, down, k):
+    """The picture of which way the cloth leans off the light shape, half the colours' size."""
+    h, w = high.shape
+    gy, gx = np.gradient(high, 1 / k)
+    n = np.where(on[..., None], unit(lean - unit(wide) * np.clip(gx, -0.8, 0.8)[..., None] - unit(down) * np.clip(gy, -0.8, 0.8)[..., None]), 0)
+    small = lambda A: A[:h // 2 * 2, :w // 2 * 2].reshape(h // 2, 2, w // 2, 2, *A.shape[2:]).mean((1, 3))      # noqa: E731
+    n, o, sx, sy, flat = small(n), small(sky), small(gx), small(gy), small(on.astype(float)) > 0.5
+    out = np.dstack([0.5 - 0.5 * sx.clip(-0.8, 0.8), 0.5 - 0.5 * sy.clip(-0.8, 0.8), o])      # what is no cloth leans by its own relief alone
+    for name in ('tunic', 'mantle'):
+        V, T, uv, N = (s[name + '.' + q] for q in ('V', 'T', 'uv', 'N'))
+        own = s[name + '.kind'] == s[name + '.kind'][0]
+        G, B = laid(uv / SHEET, T, w // 2, h // 2, 1.5)
+        at = (G >= 0) & flat
+        g, b = G[at], B[at]
+        N_ = unit((N[T[g]] * b[..., None]).sum(1))
+        t, d = frames(V, N_, uv, T, g)
+        real = unit(n[at])
+        M = np.stack([t, d, N_], -1)
+        det = np.linalg.det(M)
+        ok = np.abs(det) > 0.02
+        c = np.zeros((len(g), 3))
+        c[:, 2] = 1
+        c[ok] = np.linalg.solve(M[ok], real[ok][..., None])[..., 0]
+        c = np.where(c[:, 2:] < 0.15, [0, 0, 1.0], c)
+        c = unit(c)
+        c[:, :2] = np.clip(c[:, :2], -0.85, 0.85)
+        out[at, 0], out[at, 1] = 0.5 + 0.5 * c[:, 0], 0.5 + 0.5 * c[:, 1]
+        filled = at
+        z = out[..., :2].copy()
+        z[~filled & flat] = 0.5
+        out[..., :2] = np.where((filled | ~flat)[..., None], out[..., :2], z)
+    return out
+
+
+def main(data, skin, body_, shape_, out):
+    os.makedirs(out, exist_ok=True)
+    s = dict(np.load(shape_))
+    col, high, sky, on, lean, wide, down, k = cloths(s)
+    n = relief(s, None, high, sky, on, lean, wide, down, k)
+    saved(col, out + '/cloth.png')
+    saved(n, out + '/cloth-n.png')
+    import skin as skin_
+    skin_.main(data, skin, dict(np.load(body_)), s, out)
+
+
+if __name__ == '__main__':
+    main(*sys.argv[sys.argv.index('--') + 1:])

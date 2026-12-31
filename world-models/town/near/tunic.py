@@ -1,0 +1,198 @@
+# His tunic: two lengths of wool sewn at the shoulders and the sides, let down over him with his arms out, belted, and left to hang as he takes up his pose.
+#   blender --background --factory-startup --python tunic.py -- MAKEHUMAN FIGURE.json OUT.npz MESH_MM [LOOK.png]
+import json
+import math
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.environ['NEAR_LIBS'])                     # numba and scipy, for Blender's own Python
+import numpy as np                                           # noqa: E402
+
+import body                                                  # noqa: E402
+import cloth                                                 # noqa: E402
+
+HALF, SLEEVE, DEEP, LONG, SLIT = 0.400, 0.430, 0.27, 1.30, 0.150  # half its width; to the sleeves' ends; how deep they are; how long it is; half the slit for the head
+BELT, AT = 0.505, 1.085                                           # the thread the belt lies on, down from the shoulder, and how high that is on him
+HEAD_AT = 1.50
+
+
+def smooth(x, a=0.0, b=1.0):
+    t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def cut(h):
+    """The tunic's corners as it lies flat, front over back: (rest, ids[side][row, column] or -1, columns, rows)."""
+    nx, body_, ny, deep, slit = round(SLEEVE / h), round(HALF / h), round(LONG / h), round(DEEP / h), round(SLIT / h)
+    ids = np.full((2, ny + 1, 2 * nx + 1), -1, int)
+    rest = []
+    for side in (0, 1):
+        for j in range(ny + 1):
+            wide = nx if j <= deep else body_
+            for i in range(-wide, wide + 1):
+                seam = (j == 0 and abs(i) >= slit) or (j == deep and abs(i) >= body_) or (j >= deep and abs(i) == body_)
+                if side and seam:
+                    ids[1, j, i + nx] = ids[0, j, i + nx]
+                    continue
+                ids[side, j, i + nx] = len(rest)
+                rest.append((i * h, -j * h, 0.0 if seam else (0.5 if side == 0 else -0.5)))
+    return np.array(rest), ids, nx, ny
+
+
+def sewn(ids):
+    """Its threads: neighbours, squares' diagonals, three in a row along each, and the squares themselves with which side each is of."""
+    links, runs, across, quads, of = set(), [], set(), [], []
+    for side in (0, 1):
+        I = ids[side]                                        # noqa: E741
+        a, b = I[:, :-1], I[:, 1:]
+        ok = (a >= 0) & (b >= 0)
+        links |= set(map(tuple, np.sort(np.stack([a[ok], b[ok]], 1), 1).tolist()))
+        a, b = I[:-1], I[1:]
+        ok = (a >= 0) & (b >= 0)
+        links |= set(map(tuple, np.sort(np.stack([a[ok], b[ok]], 1), 1).tolist()))
+        a, b, c = I[:, :-2], I[:, 1:-1], I[:, 2:]
+        ok = (a >= 0) & (b >= 0) & (c >= 0)
+        runs.append(np.stack([a[ok], b[ok], c[ok]], 1))
+        a, b, c = I[:-2], I[1:-1], I[2:]
+        ok = (a >= 0) & (b >= 0) & (c >= 0)
+        runs.append(np.stack([a[ok], b[ok], c[ok]], 1))
+        q = np.stack([I[:-1, :-1], I[1:, :-1], I[1:, 1:], I[:-1, 1:]], -1)
+        ok = (q >= 0).all(-1)
+        q = q[ok]
+        across |= set(map(tuple, np.sort(q[:, [0, 2]], 1).tolist())) | set(map(tuple, np.sort(q[:, [1, 3]], 1).tolist()))
+        quads.append(q if side == 0 else q[:, ::-1])
+        of.append(np.full(len(q), side))
+    # over the shoulder and round the sides
+    F, K = ids
+    top = [(F[1, i], F[0, i], K[1, i]) for i in range(F.shape[1]) if F[0, i] >= 0 and F[0, i] == K[0, i]]
+    ends = [(F[j, i + s], F[j, i], K[j, i + s]) for j in range(F.shape[0]) for i, s in [(np.flatnonzero(F[j] >= 0)[0], 1), (np.flatnonzero(F[j] >= 0)[-1], -1)] if F[j, i] == K[j, i] and j > 0]
+    runs.append(np.array(top + ends))
+    return np.array(sorted(links)), np.concatenate(runs), np.array(sorted(across)), np.concatenate(quads), np.concatenate(of)
+
+
+def round_(V, trunk, y, tall=0.035, m=180):
+    """How far his skin is from his middle at height y, m ways round from the front to his left; and the middle."""
+    near = np.abs(V[:, 1] - y) < tall
+    near &= trunk
+    P = V[near][:, [0, 2]]
+    mid = (P.max(0) + P.min(0)) / 2
+    a, r = np.arctan2(P[:, 0] - mid[0], P[:, 1] - mid[1]), np.linalg.norm(P - mid, axis=1)
+    g = np.linspace(-math.pi, math.pi, m, endpoint=False)
+    o = np.argsort(a)
+    far = np.interp(g, a[o], r[o], period=2 * math.pi)
+    k = np.exp(-0.5 * (np.arange(-12, 13) / 4.0) ** 2)
+    return g, np.convolve(np.concatenate([far[-12:], far, far[:12]]), k / k.sum(), 'valid'), mid
+
+
+def pierced(B, F, on, X, quads):
+    """How many of the cloth's squares his arms go through: none, if each comes out at the end of its sleeve."""
+    from mathutils.bvhtree import BVHTree
+    arm = F[on[F].all(1)]
+    a, b = BVHTree.FromPolygons(B.tolist(), arm.tolist()), BVHTree.FromPolygons(X.tolist(), quads.tolist())
+    return len({j for _, j in a.overlap(b)})
+
+
+def main(data, figure, out, mm, look=None):      # mm 0: only say the way his arms go
+    h = float(mm) / 1000
+    fig = json.load(open(figure))
+    keys = 13
+    # he bends his arms while they are out from his sides, and lets them down after: the other way round a hand took the cloth with it
+    poses = [body.posed(data, fig, clear=100 * (1 - float(smooth(t, 0.35, 1))), share=float(smooth(t, 0, 0.6))) for t in np.linspace(0, 1, keys)]
+    F = cloth.tris(np.array(poses[-1]['F']))
+    names = poses[0]['names']
+    trunk = poses[0]['W'][:, [names.index(b) for b in ('pelvis', 'spine', 'chest')]].sum(axis=1) > 0.95      # no hand of his that is near
+    trunk[13380:] = False
+    at = [p['V'] for p in poses]
+    spot = lambda p, b: (p['bones'][b] @ [*p['head'][b], 1])[:3].round(2).tolist()      # noqa: E731
+    for i, p in enumerate(poses):
+        print('PATH', i, *[spot(p, b) for b in ('upperarm01.R', 'lowerarm01.R', 'wrist.R', 'lowerarm01.L', 'wrist.L')])
+    begin, long, cinch = 26, 70, 24
+    if mm == '0':
+        return
+
+    def collider(f):
+        k = np.clip((f - begin) / long, 0, 1) * (keys - 1)
+        i = min(int(k), keys - 2)
+        return at[i] + (at[i + 1] - at[i]) * (k - i), F
+    rest, ids, nx, ny = cut(h)
+    links, runs, across, quads, of = sewn(ids)
+    low = at[0]
+    top = max(low[(np.abs(low[:, 0]) > 0.16) & (np.abs(low[:, 0]) < 0.24), 1].max(), 1.47) + 0.012
+    X = rest.copy()
+    X[:, 1] += top
+    thin = smooth(np.minimum(np.where(np.abs(rest[:, 0]) > HALF, DEEP + rest[:, 1], HALF - np.abs(rest[:, 0])), 9), 0, 0.10)
+    over = smooth(-rest[:, 1], 0, 0.10)
+    X[:, 2] = np.sign(rest[:, 2]) * (0.155 * np.minimum(thin, 1) * np.where(np.abs(rest[:, 0]) < SLIT, np.maximum(over, 0.55), over)) + 0.012
+    # its sleeves begin round his arms, wherever those are: a sleeve laid beside one hung beside it ever after
+    ARM = {n: poses[0]['W'][:, [names.index(b + n) for b in ('upperarm.', 'forearm.', 'hand.')]].sum(axis=1) > 0.5 for n in 'RL'}
+    for n, g in (('R', -1), ('L', 1)):
+        ARM[n][13380:] = False
+        A = low[ARM[n] & (low[:, 0] * g > 0.19) & (poses[0]['W'][:, names.index('upperarm.' + n)] > 0.5)]
+        xs = np.arange(0.20, SLEEVE + 0.03, 0.015)
+        near = [A[np.abs(A[:, 0] * g - x) < 0.02] for x in xs]
+        mid, tall, half = np.array([[(a[:, 2].max() + a[:, 2].min()) / 2, a[:, 1].max(), (a[:, 2].max() - a[:, 2].min()) / 2] for a in near if len(a)]).T
+        xs = xs[[len(a) > 0 for a in near]]
+        ax = X[:, 0] * g
+        k = smooth(ax, 0.14, 0.22)
+        X[:, 1] += k * (np.interp(ax, xs, tall) + 0.016 - top)
+        full = smooth(-rest[:, 1], 0, 0.035) * np.where(ax > HALF, smooth(DEEP + rest[:, 1], 0, 0.05), 1)
+        X[:, 2] = X[:, 2] * (1 - k) + k * (np.interp(ax, xs, mid) + np.sign(rest[:, 2]) * (np.interp(ax, xs, half) + 0.014) * full)
+        print('SLEEVE', n, 'arm at', xs[[0, -1]].round(2), 'middle', mid[[0, -1]].round(3), 'top', tall[[0, -1]].round(3), 'elbow', (poses[0]['bones']['lowerarm01.' + n] @ [*poses[0]['head']['lowerarm01.' + n], 1])[:3].round(3), 'pierced', pierced(low, F, ARM[n], X, quads))
+    print('TUNIC', len(X), 'corners', len(quads), 'squares')
+    s = cloth.Sheet(X, rest, links, runs, across, h, weight=0.24, bend=2.6e-5, skew=9e-3)
+    # the belt: three threads round him drawn in to his waist, their slack in small pleats, no two alike
+    rows = [round(BELT / h) + k for k in range(-round(0.012 / h), round(0.012 / h) + 1)]
+    ring = [np.concatenate([ids[0, j, nx - round(HALF / h):nx + round(HALF / h) + 1], ids[1, j, nx - round(HALF / h) + 1:nx + round(HALF / h)][::-1]]) for j in rows]
+    m = len(ring[0])
+    u = np.arange(m) / m
+    q = np.random.default_rng(11)
+    drift = sum(q.uniform(0.4, 1) * np.sin(2 * math.pi * (k * u + q.random())) / k for k in (2, 3, 5, 7)) * 0.010
+    phase = 27 * (u + sum(q.uniform(0.5, 1) * np.sin(2 * math.pi * (k * u + q.random())) / k for k in (3, 4, 9)) * 0.016)
+    fold = 0.5 - 0.5 * np.cos(2 * math.pi * phase)
+    deep = 0.0045 + 0.0095 * (0.5 + 0.5 * np.sin(2 * math.pi * (5 * u + 0.3))) * q.uniform(0.7, 1.2, m)
+    turn = 2 * math.pi * (u + drift) - 2 * math.pi * HALF / (4 * HALF)      # from his right side over the front to his left and round
+    pin = np.concatenate(ring)
+    start = {}
+
+    def belt(f):
+        t = f - begin - long
+        if f % 12 == 0 and f <= begin + long + cinch and f not in start:
+            start[f] = [pierced(collider(f)[0], F, ARM[n], s.X, quads) for n in 'RL']
+            print('ARMS', f, *start[f], flush=True)
+        if t < 0:
+            return pin, np.zeros((len(pin), 3)), np.zeros(len(pin))
+        if 'X' not in start:
+            start['X'] = s.X[pin].copy()
+        V, _ = collider(f)
+        g, r, mid = round_(V, trunk, AT)
+        goal = []
+        for j in rows:
+            a = (turn + math.pi) % (2 * math.pi) - math.pi
+            rr = np.interp(a, np.append(g, math.pi), np.append(r, r[0])) + 0.006 + deep * fold
+            goal.append(np.stack([mid[0] + np.sin(a) * rr, AT - (j - rows[len(rows) // 2]) * h * 0.95 - 0.012 * np.cos(a), mid[1] + np.cos(a) * rr], 1))
+        k = float(smooth(t / cinch))
+        return pin, start['X'] * (1 - k) + np.concatenate(goal) * k, np.full(len(pin), 0.35 if k < 1 else 1.0)
+    # the parts of it that lie on his shoulders hold on, or it slides to one side as he lifts an arm
+    s.run(begin + long + cinch + 60, collider, belt, lift=0.0045, mu=0.55, say=15, steps=30)
+    after = begin + long + cinch + 60
+    s.run(60, lambda f: collider(f + after), lambda f: belt(f + after), lift=0.0045, mu=0.55, say=15, steps=30, damp=0.996)
+    # and as it hangs at the other end of what he does with his right hand as he talks: near.js goes between the two
+    X = s.X.copy()
+    told = body.posed(data, fig, act=1.0)['V']
+    rise = lambda f: at[-1] + (told - at[-1]) * float(smooth(f / 45))      # noqa: E731
+    pinned = belt(9999)
+    s.run(110, lambda f: (rise(f), F), lambda f: pinned, lift=0.0045, mu=0.45, say=15, steps=30, damp=0.998)
+    done, s.X = s.X, X
+    for n in 'RL':
+        print('PIERCED', n, pierced(at[-1], F, ARM[n], X, quads), 'and as he talks', pierced(told, F, ARM[n], done, quads))
+    np.savez_compressed(out, act=done, X=s.X, rest=rest, quads=quads, of=of, ids=ids, nx=nx, h=h, pin=pin)
+    if look:
+        import show
+        B = poses[-1]
+        show.shots([dict(V=B['V'], F=B['F'], color=(0.62, 0.42, 0.32)), dict(V=s.X, F=quads, color=(0.72, 0.66, 0.54), rough=0.95)], look)
+
+
+if __name__ == '__main__':
+    main(*sys.argv[sys.argv.index('--') + 1:])

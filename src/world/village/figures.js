@@ -1023,7 +1023,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const seen = [];
     all.forEach((f, i) => {
-      if (!f.mesh.visible) return;
+      if (!f.mesh.visible || f.worn) return;                           // worn: they stand there in a body of their own (near.js)
       const { center, radius } = f.geometry.boundingSphere;
       if (!outside(eye.elements, mid.copy(center).applyMatrix4(f.mesh.matrixWorld), radius)) seen.push([mid.distanceToSquared(camera.position), i]);
     });

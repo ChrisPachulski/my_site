@@ -1,0 +1,392 @@
+# All of him as light shapes with their places on two sheets, kept in one file for paint.py and pack.py.
+#   blender --background --factory-startup --python shape.py -- FIGURE.json BODY.npz TUNIC.npz MANTLE.npz OUT.npz [LOOK.png]
+# The cloths' sheet is SHEET metres: the mantle as it lies flat, under it the tunic's front and back, and beside them the leather, the papyrus and the bronze.
+import json
+import math
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.environ['NEAR_LIBS'])
+import numpy as np                                           # noqa: E402
+from mathutils import Vector                                 # noqa: E402
+from scipy.spatial import cKDTree                            # noqa: E402
+
+import body                                                  # noqa: E402
+import wear                                                  # noqa: E402
+from wear import Piece, TAU, joined, rod, smooth, swept, tris, unit      # noqa: E402
+
+SHEET = (2.88, 2.46)
+TUNIC_AT = ((0.51, 1.145), (1.53, 1.145))                    # the middle of the front's shoulder on the sheet, and the back's
+SIDE = 2.07                                                  # where the small things' column begins
+SKIN, TABBY, TWILL, HIDE, BRONZE, ROLL, EYE = range(7)
+MANY = {'mantle': int(os.environ.get('MANTLE_TRIS', 11500)), 'tunic': int(os.environ.get('TUNIC_TRIS', 5600))}
+
+
+def lent(P, N, body, W, allowed, spread=6):
+    """The bones' weights at P from the skin nearest it."""
+    mine = np.flatnonzero(allowed)
+    far, i = cKDTree(body[mine]).query(P, k=spread)
+    w = 1 / (far + 0.012) ** 2
+    return (W[mine[i]] * (w / w.sum(1, keepdims=True))[..., None]).sum(1)
+
+
+def given(fig, W, X, act):
+    """How far each corner has to be moved before its bones for it to come out at act when he is at the other end of what he does."""
+    held, then = body.town_bones(fig), body.town_bones(fig, 1.0)
+    D = np.stack([then[b[0]] @ np.linalg.inv(held[b[0]]) for b in fig['bones']])
+    B = np.einsum('ij,jkl->ikl', W, D)
+    return np.linalg.solve(B[:, :3, :3], (act - B[:, :3, 3])[..., None])[..., 0] - X
+
+
+def evened(W, E, times):
+    n = np.bincount(E.ravel(), minlength=len(W))[:, None]
+    for _ in range(times):
+        s = np.zeros_like(W)
+        np.add.at(s, E[:, 0], W[E[:, 1]])
+        np.add.at(s, E[:, 1], W[E[:, 0]])
+        W = 0.5 * W + 0.5 * s / n
+    return W
+
+
+def sandal(bvh, foot, yaw, W):
+    """One sandal under and round a foot: foot, its corners; yaw, which way it points."""
+    way, side = np.array([math.sin(yaw), 0, math.cos(yaw)]), np.array([math.cos(yaw), 0, -math.sin(yaw)])
+    low = foot[foot[:, 1] < 0.040]
+    a, b = low @ way, low @ side
+    a0, long = a.min(), np.ptp(a)
+    mid = lambda t: np.interp(t, st, (lo + hi) / 2)          # noqa: E731
+    st = np.linspace(0.02, 0.98, 25)
+    lo = np.array([b[np.abs((a - a0) / long - t) < 0.06].min() for t in st])
+    hi = np.array([b[np.abs((a - a0) / long - t) < 0.06].max() for t in st])
+    k = np.ones(3) / 3
+    lo, hi = [np.convolve(np.pad(v, 1, 'edge'), k, 'valid') for v in (lo, hi)]
+    ang = np.linspace(0, TAU, 37)[:-1]
+    t = 0.5 - 0.5 * np.cos(ang)
+    end = 0.007 / long
+    ring = []
+    for th, t_ in zip(ang, t):
+        half = (np.interp(t_, st, hi) - np.interp(t_, st, lo)) / 2 + 0.005
+        round_ = min(1.0, math.sqrt(max(0.0, 1 - max(0, abs(t_ - 0.5) - 0.32) ** 2 / 0.18 ** 2)))
+        ring.append((a0 + long * (t_ * (1 + 2 * end) - end), mid(t_) + (1 if math.sin(th) > 0 else -1) * half * round_))
+    ring = np.array(ring)
+    m = len(ring)
+    c = ring.mean(0)
+    rows = [(0.985, 0.0005, -0.4), (1.0, 0.0030, 0.1), (1.0, 0.0085, 0.2), (0.985, 0.0115, 0.8)]
+    V, N, uv = [], [], []
+    out = unit(ring - c)
+    s = np.arange(m) / m
+    for j, (g, y, up) in enumerate(rows):
+        q = c + (ring - c) * g
+        V.append(way * q[:, :1] + side * q[:, 1:] + [0, y, 0])
+        N.append(unit(way * out[:, :1] + side * out[:, 1:] + [0, up, 0]))
+        uv.append(np.stack([SIDE + 0.02 + 0.5 * s, np.full(m, 1.62 + 0.012 * j)], 1))
+    I = np.arange(4 * m).reshape(4, m)                        # noqa: E741
+    A, B, C, D = I[:-1].ravel(), np.roll(I[:-1], -1, 1).ravel(), np.roll(I[1:], -1, 1).ravel(), I[1:].ravel()
+    T = np.concatenate([np.stack([A, B, C], 1), np.stack([A, C, D], 1)])
+    p = Piece(np.concatenate(V), T, np.concatenate(uv), np.concatenate(N))
+    f = np.cross(p.V[T[:, 1]] - p.V[T[:, 0]], p.V[T[:, 2]] - p.V[T[:, 0]])
+    over = (f * p.N[T].sum(1)).sum(1) < 0
+    p.T[over] = p.T[over][:, ::-1]
+    top = V[3]
+    bed = Piece(np.concatenate([[top.mean(0)], top]), [(0, 1 + i, 1 + (i + 1) % m) for i in range(m)], np.concatenate([[[SIDE + 0.17, 1.75]], [SIDE + 0.17, 1.75] + (ring - c) * [1.0, 0.8]]), np.tile([0, 1.0, 0], (m + 1, 1)))
+    if np.cross(bed.V[2] - bed.V[1], bed.V[0] - bed.V[1])[1] < 0:
+        bed.T = bed.T[:, ::-1]
+    parts = [p, bed]
+    rng = np.random.default_rng(int(abs(yaw) * 1000) + (yaw > 0))
+
+    def spot(t_, off, y):
+        return way * (a0 + long * t_) + side * (mid(min(t_, 0.98)) + off) + np.array([0, y, 0])
+
+    def hoop(c_, n, up, degs, wide, lift=0.0012, thick=0.0026, closed=False):
+        """A strap round the foot in the plane through c_ whose normal is n, from one of degs to the other, up being nought."""
+        n = unit(n)
+        up = unit(up - n * (up @ n))
+        right = np.cross(up, n)
+        P, O = [], []
+        for d in degs:
+            r = up * math.cos(d) + right * math.sin(d)
+            hit = bvh.ray_cast(Vector(c_ + r * 0.16), Vector(-r), 0.16)
+            q = np.array(hit[0]) if hit[0] is not None else c_ + r * 0.03
+            P.append(q)
+            O.append(r)
+        P, O = np.array(P), np.array(O)
+        for _ in range(2):                                    # it is drawn tight: it does not go down into every hollow
+            m_ = (np.roll(P, 1, 0) + np.roll(P, -1, 0)) / 2
+            if not closed:
+                m_[0], m_[-1] = P[0], P[-1]
+            P = P + O * np.maximum(((m_ - P) * O).sum(1, keepdims=True), 0)
+        P = P + O * lift
+        if not closed:                                        # its ends go down between the foot and the sole
+            P[0, 1] = P[-1, 1] = 0.009
+        parts.append(swept(P, O, wide, thick, (SIDE + 0.02 + 0.3 * rng.random(), 1.41 + 0.035 * rng.integers(0, 5)), (0.35, 0.030), closed))
+    Y = np.array([0, 1.0, 0])
+    wide_ = np.radians(np.linspace(-108, 108, 16))
+    hoop(spot(0.73, 0, 0.018), way * 1.0 + side * 0.16 * np.sign(yaw), Y, wide_, 0.013)
+    hoop(spot(0.60, 0, 0.022), way * 1.0 - side * 0.30 * np.sign(yaw) + Y * 0.10, Y, wide_, 0.0105)
+    hoop(spot(0.46, 0, 0.026), way * 0.92 + side * 0.10 + Y * 0.30, Y, wide_, 0.0115)
+    hoop(spot(0.27, 0, 0.040), way * 0.75 - Y * 0.62, Y + way, np.radians(np.linspace(-122, 122, 17)), 0.0105)
+    ank = foot[(foot[:, 1] > 0.10) & (foot[:, 1] < 0.115)].mean(0)
+    shin = foot[(foot[:, 1] > 0.140) & (foot[:, 1] < 0.160)].mean(0)
+    whole = np.linspace(0, TAU, 21)[:-1]
+    hoop(ank + [0, -0.004, 0], Y + way * 0.20, way, whole, 0.0115, closed=True)
+    hoop(shin, Y - way * 0.10 + side * 0.06, way, whole, 0.0095, closed=True)
+    # the tongue: from between the first two toes up the back of the foot to the strap round the ankle
+    P, O = [], []
+    inner = -np.sign(yaw)                                     # his great toe's side
+    for t_ in np.linspace(0.835, 0.335, 13):
+        o = Vector(spot(t_, inner * 0.016 * float(smooth(t_, 0.35, 0.80)), 0.30))
+        h = bvh.ray_cast(o, Vector((0, -1, 0)), 0.4)
+        if h[0] is None or h[0][1] > ank[1] + 0.004:          # the shin begins
+            break
+        P.append(np.array(h[0]) + np.array(h[1]) * 0.0022)
+        O.append(np.array(h[1]) if h[1][1] > 0 else Y)
+    P[0][1] = 0.012
+    O = unit(np.array(O) + 0.6 * Y)
+    parts.append(swept(P, O, np.interp(np.linspace(0, 1, len(P)), [0, 0.15, 0.5, 1], [0.006, 0.009, 0.012, 0.016]), 0.0026, (SIDE + 0.1, 1.58), (0.3, 0.028)))
+    # what is over of the lace, tied at the front of the ankle: a flat knot and two ends
+    h = bvh.ray_cast(Vector(ank + way * 0.15 + Y * 0.004), Vector(-way), 0.2)
+    k0 = np.array(h[0]) + way * 0.004
+    for sg, drop in ((-1, 0.052), (1, 0.043)):
+        q = [k0 + side * sg * x + Y * y + way * z for x, y, z in ((0, 0, 0.003), (0.010, 0.006, 0.006), (0.019, 0.000, 0.006), (0.024, -0.45 * drop, 0.007), (0.026, -drop, 0.010))]
+        parts.append(swept(q, np.tile(way + 0.2 * side * sg, (5, 1)), [0.005, 0.007, 0.0075, 0.0070, 0.0045], 0.0022, (SIDE + 0.3, 1.41), (0.12, 0.028)))
+    parts.append(swept([k0 - side * 0.0075, k0, k0 + side * 0.0075], np.tile(way, (3, 1)), 0.011, 0.0075, (SIDE + 0.4, 1.45), (0.03, 0.028)))
+    out_ = joined(parts)
+    out_.W = np.tile(W, (len(out_.V), 1))
+    out_.kind[:] = HIDE
+    return out_
+
+
+def belt(X, mid, at):
+    """His belt on the tunic, its buckle a little to his right, the end let through it and hanging."""
+    def ring(deg, y, tall=0.017):
+        a = np.degrees(np.arctan2(X[:, 0] - mid[0], X[:, 2] - mid[1]))
+        r = np.hypot(X[:, 0] - mid[0], X[:, 2] - mid[1])
+        near = np.abs(X[:, 1] - y) < tall
+        d = np.abs((a[None, near] - deg[:, None] + 180) % 360 - 180)
+        return np.array([np.percentile(r[near][k < 7], 80) if (k < 7).any() else 0 for k in d])
+    deg = np.linspace(-180, 180, 73)[:-1]
+    y = at - 0.012 * np.cos(np.radians(deg))
+    r = ring(deg, at)
+    r = np.where(r <= 0, np.median(r), r)
+    k = np.exp(-0.5 * (np.arange(-6, 7) / 2.6) ** 2)
+    r = np.convolve(np.pad(np.maximum(r, np.convolve(np.pad(r, 6, 'wrap'), k / k.sum(), 'valid')), 6, 'wrap'), k / k.sum(), 'valid') + 0.0015
+    on = lambda d, off=0.0, dy=0.0: np.array([mid[0] + math.sin(math.radians(d)) * (np.interp(d, deg, r) + off), at - 0.012 * math.cos(math.radians(d)) + dy, mid[1] + math.cos(math.radians(d)) * (np.interp(d, deg, r) + off)])      # noqa: E731
+    P = np.stack([mid[0] + np.sin(np.radians(deg)) * r, y, mid[1] + np.cos(np.radians(deg)) * r], 1)
+    O = np.stack([np.sin(np.radians(deg)), 0 * deg, np.cos(np.radians(deg))], 1)
+    leather = [swept(P, O, 0.034, 0.0042, (SIDE + 0.01, 1.170), (0.76, 0.060), True, bow=0.12)]
+    B = -14.0
+    out, right = np.array([math.sin(math.radians(B)), 0, math.cos(math.radians(B))]), np.array([math.cos(math.radians(B)), 0, -math.sin(math.radians(B))])
+    c = on(B, 0.0070)
+    Y = np.array([0, 1.0, 0])
+    # the end past the buckle: under a loop, over the belt, and down
+    d = np.array([B + 1.5, B - 4, B - 9, B - 14])
+    q = [on(x, o, 0.0) for x, o in zip(d, (0.0062, 0.0085, 0.0082, 0.0100))]
+    e = on(B - 17.5, 0.0115)
+    q += [e + [0, -0.012, 0]] + [on(B - 18.5 - 0.7 * i, 0.0155 + 0.0012 * i, -0.030 - 0.034 * i) for i in range(5)]
+    q = np.array(q)
+    q[-1] = q[-2] + (q[-1] - q[-2]) * 0.8
+    w = np.array([0.029] * 4 + [0.029] * 5 + [0.016])
+    leather.append(swept(q, np.tile(out, (len(q), 1)), w, 0.0036, (SIDE + 0.02, 1.245), (0.30, 0.050)))
+    lp = [on(B - 6.2, 0.0035, 0.0205), on(B - 6.2, 0.0130, 0.0195), on(B - 6.2, 0.0142, 0.0), on(B - 6.2, 0.0130, -0.0195), on(B - 6.2, 0.0035, -0.0205)]
+    leather.append(swept(lp, [Y, out + Y, out, out - Y, -Y], 0.0085, 0.0026, (SIDE + 0.4, 1.250), (0.08, 0.028)))
+    a = np.linspace(-0.56 * math.pi, 0.56 * math.pi, 15)
+    bow = np.array([c + right * (0.021 * math.cos(t) - 0.002) + Y * 0.0245 * np.sign(math.sin(t)) * abs(math.sin(t)) ** 0.8 for t in a])
+    bar_ = np.array([bow[-1], c + right * -0.0085 + Y * 0.012, c + right * -0.0085, c + right * -0.0085 - Y * 0.012, bow[0]])
+    knob = [np.array([c + right * -0.0085 + out * 0.001, c + right * 0.002 + out * 0.0068, c + right * 0.0145 + out * 0.0058, c + right * 0.0215 + out * 0.0042])]
+    uv = (SIDE + 0.42, 1.80)
+    metal = [rod(bow, 0.0034 + 0.0008 * np.cos(a), uv, (0.12, 0.05), 9), rod(bar_, 0.0024, uv, (0.12, 0.05), 7), rod(knob[0], [0.0028, 0.0024, 0.0021, 0.0014], uv, (0.10, 0.04), 7)]
+    leather, metal = joined(leather), joined(metal)
+    leather.kind[:], metal.kind[:] = HIDE, BRONZE
+    return joined([leather, metal])
+
+
+def roll(J):
+    """The book roll in his left fist: papyrus round a rod with two knobs, its last turn standing off a little, and the strip that says what it is."""
+    a = unit(J['finger2-2.L'] - J['finger5-2.L'])
+    # the hollow of the fist: the round through a finger's three joints, less the finger
+    middle, wide = [], []
+    for f in ('finger2', 'finger3', 'finger4', 'finger5'):
+        p, q, s = [J['%s-%d.L' % (f, i)] - a * (J['%s-%d.L' % (f, i)] @ a) for i in (1, 2, 3)]
+        u, v = q - p, s - p
+        n = np.cross(u, v)
+        o = p + (np.cross(n, u) * (v @ v) + np.cross(v, n) * (u @ u)) / (2 * n @ n)
+        middle.append(o)
+        wide.append(np.linalg.norm(o - p))
+    o = np.mean(middle, axis=0)
+    c = o + a * (sum(J['finger%d-1.L' % i] @ a for i in (2, 3, 4, 5)) / 4)
+    r, half = float(np.clip(np.mean(wide) - 0.0095, 0.010, 0.016)), 0.135
+    print('ROLL', np.round(wide, 4).tolist(), r)
+    c = c + a * 0.035
+    x = unit(np.cross(a, [0.2, 0.1, 1.0]))
+    y = np.cross(a, x)
+    V, N, uv, T = [], [], [], []
+    n = 40
+    turn = np.linspace(0, TAU * 1.13, n)
+    rr = r + 0.0011 * turn / TAU + 0.0016 * smooth(turn, TAU * 1.03, TAU * 1.13)
+    for z in (-1, -0.5, 0, 0.5, 1):
+        q = c + a * half * z
+        o = np.outer(np.cos(turn), x) + np.outer(np.sin(turn), y)
+        V.append(q + o * rr[:, None])
+        N.append(o)
+        uv.append(np.stack([SIDE + 0.02 + 0.30 * (z * 0.5 + 0.5) * np.ones(n), 1.90 + 0.12 * turn / turn[-1]], 1))
+    I = np.arange(5 * n).reshape(5, n)                        # noqa: E741
+    A, B, C, D = I[:-1, :-1].ravel(), I[:-1, 1:].ravel(), I[1:, 1:].ravel(), I[1:, :-1].ravel()
+    T = np.concatenate([np.stack([A, B, C], 1), np.stack([A, C, D], 1)])
+    p = Piece(np.concatenate(V), T, np.concatenate(uv), np.concatenate(N))
+    if (np.cross(p.V[T[:, 1]] - p.V[T[:, 0]], p.V[T[:, 2]] - p.V[T[:, 0]]) * p.N[T].sum(1)).sum() < 0:
+        p.T = p.T[:, ::-1]
+    parts = [p]
+    for z in (-1, 1):                                         # its ends: the turns, seen edge on
+        q = c + a * (half - 0.0015) * z
+        o = np.outer(np.cos(turn[:-4]), x) + np.outer(np.sin(turn[:-4]), y)
+        rows = [q + o * rr[:-4, None] * g - a * z * (0.004 * (1 - g)) for g in (1.0, 0.24)]
+        m = len(o)
+        T = np.concatenate([np.stack([np.arange(m - 1), np.arange(1, m), np.arange(1, m) + m], 1), np.stack([np.arange(m - 1), np.arange(1, m) + m, np.arange(m - 1) + m], 1)])
+        e = Piece(np.concatenate(rows), T, np.concatenate([np.stack([SIDE + 0.42 + 0.05 * g * np.cos(turn[:-4]), 1.96 + 0.05 * g * np.sin(turn[:-4])], 1) for g in (1.0, 0.24)]), np.tile(a * z, (2 * m, 1)))
+        if (np.cross(e.V[T[:, 1]] - e.V[T[:, 0]], e.V[T[:, 2]] - e.V[T[:, 0]]) @ (a * z)).sum() < 0:
+            e.T = e.T[:, ::-1]
+        parts.append(e)
+        s = half + np.array([-0.004, 0.012, 0.0165, 0.020, 0.027, 0.034, 0.037])
+        parts.append(rod(c + np.outer(s * z, a), [0.0040, 0.0040, 0.0062, 0.0092, 0.0098, 0.0066, 0.0015], (SIDE + 0.55, 1.90), (0.10, 0.10), 12))
+    tag = [c - a * (half + 0.001) + x * (r + 0.0005) * k for k in (0.75,)]
+    q = [tag[0] + a * 0.012, tag[0] - a * 0.004, tag[0] - a * 0.018 - np.array([0, 0.006, 0]), tag[0] - a * 0.026 - np.array([0, 0.022, 0]), tag[0] - a * 0.028 - np.array([0, 0.042, 0])]
+    parts.append(swept(q, np.tile(x, (5, 1)), 0.013, 0.0007, (SIDE + 0.55, 2.03), (0.10, 0.03)))
+    out = joined(parts)
+    out.kind[:] = ROLL
+    return out
+
+
+def main(figure, body_, tunic_, mantle_, out, look=None):
+    b, t, m = [np.load(f) for f in (body_, tunic_, mantle_)]
+    names, W, V, F = list(b['names']), b['W'].astype(float), b['V'], b['F']
+    J = dict(zip(b['jnames'], b['J']))
+    share = lambda *who: W[:, [names.index(w) for w in who]].sum(1)      # noqa: E731
+    skin = np.arange(len(V)) < 13380
+    X = wear.eased(t['X'], wear.edges(t['quads']))
+    M = wear.eased(m['X'], wear.edges(m['quads']))
+    # the two were let fall one after the other: where the tunic still stands out through the mantle it is pressed in under it
+    N_ = wear.normals(M, tris(m['quads']))
+    middle = np.array([0, 0, float(X[:, 2].mean())])
+    N_ *= np.where((N_ * ((M - middle) * [1, 0, 1])).sum(1) < 0, -1, 1)[:, None]
+    in_ = np.zeros_like(X)
+    for _ in range(4):
+        far, i = cKDTree(M).query(X + in_)
+        out_ = ((X + in_ - M[i]) * N_[i]).sum(1)
+        go = np.where((far < 0.016) & (X[:, 1] < 1.0), np.maximum(out_ + 0.007, 0), 0)
+        in_ = wear.eased(in_ - N_[i] * go[:, None], wear.edges(t['quads']))
+    X = X + in_
+    print('PRESSED', int((np.linalg.norm(in_, axis=1) > 0.001).sum()), 'at most', np.linalg.norm(in_, axis=1).max().round(4))
+    NB, NX, NM = wear.normals(V, tris(F)), wear.normals(X, tris(t['quads'])), wear.normals(M, tris(m['quads']))
+    all_ = wear.tree((V, F), (X, t['quads']), (M, m['quads']))
+    print('sky ...', flush=True)
+    sm, sx, sb = wear.sky(all_, M, NM), wear.sky(all_, X, NX), np.ones(len(V))
+    im, ix = wear.sky(all_, M, -NM, 32), wear.sky(all_, X, -NX, 32)
+    sb[skin] = wear.sky(all_, V[skin], NB[skin])
+
+    # the bones they go with: the nearest skin's, evened along the cloth
+    arms = share('forearm.R', 'hand.R', 'hand.L', 'head')
+    left, right = skin & (V[:, 0] > -0.02), skin & (V[:, 0] < 0.02)
+    WX = lent(X, NX, V, W, skin & (arms < 0.05), 8)
+    WX = evened(WX, wear.edges(t['quads']), 24)
+    WM = lent(M, NM, V, W, skin & (arms + share('upperarm.R') < 0.05), 8)
+    WM = evened(WM, wear.edges(m['quads']), 90)
+    for w in (WX, WM):                                        # a hem hangs from the hips, whatever a leg does
+        legs = [names.index(n + s) for n in ('thigh', 'shin', 'foot') for s in ('.L', '.R')]
+        w[:, names.index('pelvis')] += w[:, legs].sum(1)
+        w[:, legs] = 0
+
+    # what nobody can see of the cloths is left out before they are thinned
+    def cloth(P, Q, uvq, so, si, inner, w, many, kind, on):
+        seen = (np.maximum(so, si * inner)[Q] > 0.012).any(1) | (kind == TWILL)
+        near = np.zeros(len(P), bool)
+        near[Q[seen].ravel()] = True
+        for _ in range(2):
+            near[Q[near[Q].any(1)].ravel()] = True
+        keep = near[Q].all(1)
+        print(kind, 'squares', len(Q), 'kept', int(keep.sum()))
+        p, T, uv, N = wear.thin(P, Q[keep], uvq[keep], many)
+        k = cKDTree(P)
+        far, i = k.query(p, k=4)
+        a = 1 / (far + 1e-4)
+        a /= a.sum(1, keepdims=True)
+        q = Piece(p, T, uv, N, (w[i] * a[..., None]).sum(1), kind, (so[i] * a).sum(1))
+        return wear.rimmed(q, on, kind)
+
+    h, hm = float(t['h']), float(m['h'])
+    of, rest = t['of'], t['rest']
+    at = np.array(TUNIC_AT)
+    flat = np.stack([at[of][:, None, 0] + rest[t['quads']][..., 0] * np.where(of == 0, 1, -1)[:, None], at[of][:, None, 1] - rest[t['quads']][..., 1]], -1)
+    wide, deep, half, long = np.abs(rest[:, 0]).max(), None, 0.40, -rest[:, 1].min()
+
+    def hem(uv):
+        s = (uv[:, 0] > (TUNIC_AT[0][0] + TUNIC_AT[1][0]) / 2).astype(int)
+        x, y = np.abs(uv[:, 0] - at[s, 0]), uv[:, 1] - at[s, 1]
+        return (y > long - 0.004) | (x > wide - 0.004) | ((y < 0.003) & (x < 0.152))
+    size = m['rest'][:, :2].max(0)
+    small = lambda uv: (uv[:, 0] < 0.004 + 0.01) | (uv[:, 0] > size[0] + 0.01 - 0.004) | (uv[:, 1] < 0.014) | (uv[:, 1] > size[1] + 0.006)      # noqa: E731
+    um = m['rest'][m['quads']][..., :2] + 0.01
+    pieces = {'tunic': cloth(X, t['quads'], flat, sx, ix, 0.8 * ((X[:, 1] < 0.45) | (np.abs(rest[:, 0]) > 0.34)), WX, MANY['tunic'], TABBY, hem), 'mantle': cloth(M, m['quads'], um, sm, im, 0.8, WM, MANY['mantle'], TWILL, small)}
+
+    # leather, bronze, papyrus
+    bvh = wear.tree((V[:13380], F))
+    side_ = [share('foot.L', 'shin.L') > 0.5, share('foot.R', 'shin.R') > 0.5]
+    row = lambda n: np.eye(len(names))[names.index(n)]        # noqa: E731
+    for s, on, yaw in (('L', side_[0], math.radians(12)), ('R', side_[1], math.radians(-12))):
+        foot = V[skin & on & (V[:, 1] < 0.25)]
+        ten = foot[foot[:, 1] < 0.04]
+        c = ten[:, [0, 2]] - ten[:, [0, 2]].mean(0)
+        way = np.linalg.svd(c, full_matrices=False)[2][0]
+        yaw = math.atan2(way[0], way[1]) if way[1] > 0 else math.atan2(-way[0], -way[1])
+        print('FOOT', s, round(math.degrees(yaw), 1))
+        pieces['sandal' + s] = sandal(bvh, foot, yaw, row('foot.' + s))
+    mid = np.array([0.0, float(X[np.abs(X[:, 1] - 1.085) < 0.02][:, 2].mean())])
+    pieces['belt'] = belt(X, mid, 1.085)
+    pieces['belt'].W = lent(pieces['belt'].V, None, V, W, skin & (share('pelvis', 'spine', 'chest') > 0.95), 12)
+    pieces['roll'] = roll(J)
+    pieces['roll'].W = np.tile(row('hand.L'), (len(pieces['roll'].V), 1))
+    for n in ('sandalL', 'sandalR', 'belt', 'roll'):
+        p = pieces[n]
+        p.open = wear.sky(all_, p.V, p.N, 40, 0.4, 0.006)
+        if n == 'belt':
+            keep = (p.open[p.T] > 0.02).any(1)
+            print('belt', len(p.T), int(keep.sum()))
+            p.T = p.T[keep]
+
+    # his skin where it shows
+    see = share('head', 'neck') > 0.02
+    see |= (V[:, 1] > 1.43) & (np.abs(V[:, 0]) < 0.21)
+    see |= share('forearm.R', 'hand.R', 'forearm.L', 'hand.L') > 0.05
+    arm = (share('upperarm.R', 'forearm.R', 'hand.R') > 0.3) & (np.linalg.norm(V - J['upperarm01.R'], axis=1) > 0.13)      # as he talks it comes further out of its sleeve
+    see |= arm | ((share('upperarm.L') > 0.3) & (np.linalg.norm(V - J['upperarm01.L'], axis=1) > 0.08))
+    see |= V[:, 1] < 0.50
+    see &= skin
+    # what is well under the tunic is drawn in a little, or it comes through as he breathes and talks
+    under, i = cKDTree(X).query(V)
+    a, b_ = np.abs(t['rest'][i][:, 0]), -t['rest'][i][:, 1]
+    edge = np.minimum(np.hypot(np.maximum(a - 0.150, 0), b_), np.where(b_ < 0.28, np.abs(t['rest'][:, 0]).max() - a, 9))
+    sink = 0.016 * smooth(edge, 0.010, 0.050) * (under < 0.06) * (V[:, 1] > 1.0) * smooth(share('head', 'neck', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R'), 0.5, 0.1)
+    keep = see[F].all(1) & ((sb[F] > 0.015).any(1) | arm[F].all(1))
+    print('SKIN squares', int(keep.sum()), 'head', int((keep & (share('head')[F] > 0.5).all(1)).sum()))
+    if look:
+        import show
+        things = [dict(V=V, F=F[keep], color=(0.62, 0.42, 0.32))]
+        colours = {'tunic': (0.72, 0.66, 0.54), 'mantle': (0.30, 0.10, 0.055), 'belt': (0.12, 0.05, 0.02), 'roll': (0.7, 0.55, 0.3)}
+        for n, p in pieces.items():
+            things.append(dict(V=p.V, F=p.T, color=colours.get(n, (0.16, 0.07, 0.03)), rough=0.8))
+        show.shots(things, look, [(20, 2.6, 0.95, 45), (-65, 2.6, 0.95, 45), (110, 2.6, 0.95, 45), (200, 2.6, 0.95, 45), (-10, 0.75, 1.08, 50), (10, 0.8, 0.10, 50), (100, 0.8, 0.10, 50), (30, 0.7, 1.12, 50, 0.16, 0.15)])
+    G = given(json.load(open(figure)), WX, X, wear.eased(t['act'], wear.edges(t['quads'])) + in_)
+    G *= smooth(np.linalg.norm(G, axis=1), 0.0008, 0.003)[:, None]
+    far, i = cKDTree(X).query(pieces['tunic'].V, k=3)
+    a = 1 / (far + 1e-4)
+    give = (G[i] * (a / a.sum(1, keepdims=True))[..., None]).sum(1)
+    print('GIVES at most', np.linalg.norm(give, axis=1).max().round(3))
+    for n, p in pieces.items():
+        print(n, len(p.V), 'corners', len(p.T), 'triangles')
+    rows = {f'{n}.{k}': getattr(p, k) for n, p in pieces.items() for k in ('V', 'T', 'uv', 'N', 'W', 'kind', 'open')}
+    np.savez_compressed(out, sink=sink, give=give, names=names, skin=F[keep], skinT=b['FT'][keep], sb=sb, NB=NB, X=X, NX=NX, M=M, NM=NM, sx=sx, sm=sm, ids=t['ids'], idm=m['ids'], h=h, hm=hm, nx=t['nx'], **rows)
+
+
+if __name__ == '__main__':
+    main(*sys.argv[sys.argv.index('--') + 1:])

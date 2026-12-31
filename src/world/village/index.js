@@ -695,6 +695,18 @@ async function build(ctx, world) {
     return slots;
   }
 
+  // Who is met in a body of their own, close by (near.js; a trial): its code is asked for with the first of them a visitor comes to.
+  const NEAR = { 'talk-a': 'talk-a' };
+  const met = { list: null, asked: false };
+  function near(v) {
+    if (!v) return;
+    if (!met.asked && home.figures.some((f) => NEAR[f.id] && Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) < 16)) {
+      met.asked = true;
+      import('./near.js').then(({ makeNear }) => { met.list = home.figures.filter((f) => NEAR[f.id]).map((f) => makeNear(ctx, f, home.uniforms, NEAR[f.id])); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
+    }
+    for (const one of met.list ?? []) one.update(v);
+  }
+
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
     uniforms.vlLift.value = less.matches ? 0 : mode === 'day' ? 1 : 0.5;      // after hours the air is nearly still
@@ -702,6 +714,7 @@ async function build(ctx, world) {
     flyers.update(dt, v);
     indoors.update(t, dt, v);
     for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);
+    if (day) near(v);
     for (const f of roamers) {
       const s = stageAt(f.mesh.position.x, f.mesh.position.z);
       for (const k of ROAMS) f.lit[k].value = s.uniforms[k].value;
