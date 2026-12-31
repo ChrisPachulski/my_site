@@ -88,6 +88,17 @@ def taut(way, on, off, many=110, times=700):
             if d < off:
                 P[i] = P[i] + np.array(n) * (off - d)
             O[i] = n
+    for _ in range(3):                                        # leather gives: over the hollow of his back it comes in most of the way
+        for i in range(1, many - 1):
+            c, n, _, far = on.find_nearest(Vector(P[i]))
+            d = (P[i] - np.array(c)) @ np.array(n)
+            P[i] = P[i] - np.array(n) * max(0.0, d - off) * 0.55
+        for _ in range(6):
+            P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
+    for i in range(1, many - 1):
+        c, n, _, far = on.find_nearest(Vector(P[i]))
+        P[i] = P[i] + np.array(n) * max(0.0, off - (P[i] - np.array(c)) @ np.array(n))
+        O[i] = n
     O[0], O[-1] = O[1], O[-2]
     for _ in range(12):
         O[1:-1] = unit(O[:-2] + 2 * O[1:-1] + O[2:])
@@ -166,14 +177,18 @@ def purse(on, clear):
     out = unit((on(d, 0.05) - on(d, 0.0)) * [1, 0, 1])
     side = np.cross(Y, out)
     hang = on(d, 0.030, -0.036)
-    th = np.linspace(0, TAU, 33)
+    m = 57
+    th = np.linspace(0, TAU, m)
     rows = [(0.018, 0.017, 1.0), (0.010, 0.0125, 0.9), (0.002, 0.0085, 0.3), (-0.006, 0.0140, 0.9), (-0.020, 0.0270, 1.0), (-0.040, 0.0355, 0.55), (-0.062, 0.0375, 0.20), (-0.080, 0.0300, 0.06), (-0.090, 0.0160, 0.0), (-0.093, 0.0010, 0.0)]
+    q = np.array(rows)
+    k = np.linspace(0, len(rows) - 1, 25)
+    rows = np.stack([nd.gaussian_filter1d(np.interp(k, range(len(q)), q[:, c]), 0.9, mode='nearest') for c in range(3)], 1)      # round, not turned on a wheel
     V, uv = [], []
     for j, (y, r, fold) in enumerate(rows):
-        rr = r * (1 + 0.16 * fold * np.sin(9 * th + 0.4 * math.sin(j)) + 0.05 * np.sin(2 * th + 1))
+        rr = r * (1 + 0.15 * fold * np.sin(8 * th + 0.4 * math.sin(j * 0.4)) + 0.05 * np.sin(2 * th + 1))
         V.append(hang + Y * y + side * (np.cos(th) * rr)[:, None] + out * (np.sin(th) * rr * 0.72)[:, None] + side * 0.004 * smooth(-y, 0, 0.09))
-        uv.append(np.stack([PURSE[0] + 0.36 * th / TAU, np.full(33, PURSE[1] + 0.30 * j / (len(rows) - 1))], 1))
-    I = np.arange(len(rows) * 33).reshape(len(rows), 33)      # noqa: E741
+        uv.append(np.stack([PURSE[0] + 0.36 * th / TAU, np.full(m, PURSE[1] + 0.30 * j / (len(rows) - 1))], 1))
+    I = np.arange(len(rows) * m).reshape(len(rows), m)      # noqa: E741
     a, b, c, e = I[:-1, :-1].ravel(), I[1:, :-1].ravel(), I[1:, 1:].ravel(), I[:-1, 1:].ravel()
     V, T = np.concatenate(V), np.concatenate([np.stack([a, b, c], 1), np.stack([a, c, e], 1)])
     f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])

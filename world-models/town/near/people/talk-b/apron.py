@@ -167,6 +167,22 @@ def fallen(flat: np.ndarray, ids: np.ndarray, tie: int, G: np.ndarray, him: dict
     return wear.eased(sheet.X, wear.edges(quads), 4), quads
 
 
+def set_in(X: np.ndarray, flat: np.ndarray, quads: np.ndarray, tie: int) -> np.ndarray:
+    """The bends years have set in the hide, always away from him: two or three long ones down the skirt, its sides and lower corners curling outward."""
+    u, v = flat[..., 0], flat[..., 1] - flat[tie, flat.shape[1] // 2, 1]
+    s = u / np.abs(u).max(axis=1, keepdims=True)
+    low = np.clip(v / 0.30, 0, 1) ** 1.3
+    long_ = 0.5 + 0.5 * np.sin(u * 19 + 0.8 + 1.7 * v + 0.5 * np.sin(v * 9))
+    small = 0.5 + 0.5 * np.sin(u * 43 + 2.1 - 3.0 * v)
+    curl = np.clip((np.abs(s) - 0.80) / 0.20, 0, 1) ** 2
+    hem = np.clip((v - 0.36) / 0.09, 0, 1) ** 2
+    out = low * (0.0230 * long_**1.4 + 0.0040 * small) + curl * low * (0.017 + 0.012 * np.sin(v * 13 + s)) + hem * (0.006 + 0.009 * np.sin(u * 11 + 2))
+    out = out + 0.0085 * np.exp(-(((v - 0.040 - 0.10 * u**2) / 0.011) ** 2)) * np.clip(1 - np.abs(s) ** 3, 0, 1) + 0.0075 * np.exp(-(((v + 0.050 + 0.12 * u) / 0.012) ** 2)) * np.clip(1.1 - np.abs(s), 0, 1)
+    n = wear.normals(X, wear.tris(quads))
+    n = n * np.sign(n[:, 2].mean())
+    return X + n * np.maximum(out, 0).reshape(-1, 1)
+
+
 ###############
 # Run
 ###############
@@ -174,6 +190,7 @@ def fallen(flat: np.ndarray, ids: np.ndarray, tie: int, G: np.ndarray, him: dict
 FLAT, IDS, TIE = flat_hide()
 HIM = worn(FIGURE, BODY, TUNIC)
 LAID = laid(FLAT, HIM, TIE) + rumpled(FLAT, TIE)
-FELL, QUADS = fallen(FLAT, IDS, TIE, LAID, HIM)
+HUNG, QUADS = fallen(FLAT, IDS, TIE, LAID, HIM)
+FELL = set_in(HUNG, FLAT, QUADS, TIE)
 np.savez_compressed(OUT, X=FELL, laid=LAID.reshape(-1, 3), flat=FLAT.reshape(-1, 2), quads=QUADS, ids=IDS, tie=TIE, bib=BIB, at=HIM['tie'])
 print('APRON', len(QUADS), 'squares, tied at', round(float(HIM['tie']), 3), 'from', FELL[:, 1].min().round(3), 'to', FELL[:, 1].max().round(3), 'wide', np.ptp(FELL[:, 0]).round(3), 'moved at most', np.linalg.norm(FELL - LAID.reshape(-1, 3), axis=1).max().round(3))

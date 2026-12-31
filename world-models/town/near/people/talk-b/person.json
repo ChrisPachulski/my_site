@@ -25,25 +25,39 @@
     "hands/r-hand-scale-incr": 0.25,
     "hands/l-hand-fingers-diameter-incr": 0.5,
     "hands/r-hand-fingers-diameter-incr": 0.5,
-    "eyes/l-eye-eyefold-down": 0.35,
-    "eyes/r-eye-eyefold-down": 0.35,
-    "eyes/l-eye-bag-incr": 0.25,
-    "eyes/r-eye-bag-incr": 0.25
+    "eyes/l-eye-eyefold-down": 0.15,
+    "eyes/r-eye-eyefold-down": 0.1,
+    "eyes/l-eye-bag-incr": 0.2,
+    "eyes/r-eye-bag-incr": 0.2,
+    "head/head-age-incr": 0.55,
+    "head/head-fat-incr": 0.25,
+    "neck/neck-double-incr": 0.3,
+    "mouth/mouth-laugh-lines-in": 0.45,
+    "eyebrows/eyebrows-trans-down": 0.35,
+    "cheek/l-cheek-volume-incr": 0.15,
+    "cheek/r-cheek-volume-incr": 0.15,
+    "cheek/l-cheek-trans-down": 0.3,
+    "cheek/r-cheek-trans-down": 0.3,
+    "mouth/mouth-angles-up": 0.15
   },
   "face": {
-    "mouth-corner-puller": 0.14,
-    "eyebrows-{}-inner-up": -0.35,
-    "eyebrows-{}-down": 0.18,
-    "eye-{}-slit": 0.22
+    "mouth-corner-puller": 0.18,
+    "eyebrows-{}-inner-up": -0.55,
+    "eyebrows-{}-down": 0.4,
+    "eye-{}-slit": 0.24
   },
   "skin": [
     [
       "middleage_caucasian_male",
-      0.72
+      0.4
+    ],
+    [
+      "old_caucasian_male",
+      0.38
     ],
     [
       "middleage_african_male",
-      0.28
+      0.22
     ]
   ],
   "eyes": "#4d3018",
@@ -51,10 +65,11 @@
   "hair": {
     "style": "curly",
     "colour": "#33201a",
-    "grey": 0.06,
+    "grey": 0.09,
     "beard": "stubble",
     "arms": 0.9,
-    "brows": 1.35
+    "brows": 1.35,
+    "tilt": 0.001
   },
   "plain": {
     "cloth": "#b9ab8d",
