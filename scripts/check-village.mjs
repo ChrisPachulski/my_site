@@ -476,17 +476,17 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
         let still = 0;
         for (let i = 0; i < 2400; i += 1) {
           await page.waitForTimeout(20);
-          const n = await page.evaluate(() => { const q = window.__walk.state(); return { x: q.x, z: q.z, eye: q.eyeY, clear: window.__village.ground.still(q.x, q.z) }; });
+          const n = await page.evaluate(() => { const q = window.__walk.state(); return { x: q.x, z: q.z, eye: q.eyeY, frame: window.__world.stats().frames, clear: window.__village.ground.still(q.x, q.z) }; });
           seen.low = Math.min(seen.low, n.eye);
           seen.high = Math.max(seen.high, n.eye);
           seen.clear = Math.min(seen.clear, n.clear);
           const gone = Math.hypot(n.x - was.x, n.z - was.z);
           seen.metres += gone;
-          still = gone < 1e-3 ? still + 1 : 0;
+          still = gone < 1e-3 ? still + (n.frame - (was.frame ?? n.frame)) : 0;      // in frames: a loaded machine may draw none for a second
           was = n;
           if (i % 40 === 0) seen.trail.push([n.x, n.z, n.eye].map((v) => +v.toFixed(1)));
           const ahead = (x - n.x) * (x - s.x) + (z - n.z) * (z - s.z);
-          if (still > 40 || ahead <= 0 || Math.hypot(x - n.x, z - n.z) < (fast ? 9 : near)) break;
+          if (still >= 8 || ahead <= 0 || Math.hypot(x - n.x, z - n.z) < (fast ? 9 : near)) break;
         }
         if (fast) await page.keyboard.up('ShiftLeft');
         await page.keyboard.up('KeyW');
