@@ -151,6 +151,12 @@ async function run(browser, mode) {
     ['a figure (the smith)', await into(smith[0] - 4.2, smith[1], ...smith), (s) => Math.hypot(s.x - smith[0], s.z - smith[1]) > 0.34],
   ];
   for (const [name, s, held] of runs) check(name + ' stops the visitor', held(s) && s.clear > 0.3, 'at ' + f2(s.x) + ', ' + f2(s.z) + ', never nearer than ' + f2(s.clear) + ' m over ' + s.steps + ' steps');
+  // Pushing at a wall saves up no pace and opens no lens; along one a jog stays a jog.
+  const push = (yaw, x, z, frames) => page.evaluate(([y, px, pz, n]) => { const r = window.__walk.debug().run({ from: { x: px, z: pz, level: 'town', stair: false, pitch: 0 }, yaw: y, held: ['KeyW'], dt: 1 / 60, frames: n }); return { speed: r.speeds.at(-1), lens: r.lens.at(-1) }; }, [yaw, x, z, frames]);
+  const head = await push(-Math.PI / 2, 20, 53, 240);
+  check('four seconds against a wall leave a walk\'s pace and a closed lens', Math.abs(head.speed - 9) < 0.2 && head.lens < 0.1, f2(head.speed) + ' m/s, ' + f2(head.lens) + ' degrees wider');
+  const slant = await push(-Math.PI / 4, 24, 66, 110);
+  check('along a wall at 45 degrees a jog is kept', slant.speed > 17.5, f2(slant.speed) + ' m/s');
   const over = await page.evaluate(() => { const d = window.__walk.debug(); d.run({ from: { x: 5, z: 40, level: 'town', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 }); return window.__walk.state().eyeY; });
   await page.waitForTimeout(300);
   await page.keyboard.press('Space');

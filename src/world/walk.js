@@ -68,7 +68,9 @@ const RUN = 30;                                     // while Shift is held
 const WALK_UP = 0.15;                               // seconds from rest to walking pace
 const JOG_UP = 1.6;                                 // seconds from walking pace to a jog
 const BRAKE = 0.02;                                 // time constant for a released move key: a run stops in 0.6 m
-const WIDEN = 8;                                    // degrees the lens opens at RUN, from nothing at WALK
+const STUCK = 0.35;                                 // who covers less than this share of a stride is up against something: a jog or a run
+const STUCK_EASE = 0.08;                            // is not kept up there but falls to WALK, with this time constant
+const WIDEN = 8;                                    // degrees the lens opens at RUN, from nothing at WALK: by the way really covered
 const WIDEN_EASE = 0.12;                            // its time constant
 // Outdoors a stair, up or down, is taken at no more than CLIMB m/s of height, whatever the pace: at a run the wall's stair
 // was over in half a second, and the eye, which trails the feet by LIFT_EASE, went through its steps. What counts is the steepest of the ground just
@@ -552,7 +554,7 @@ export function createWalk(engine) {
   const landingHash = (i) => exp[exp.length - 1 - i]?.hash ?? null;   // landing 0 (SW) holds the oldest commit
   let plan = null;                                                    // { floor, path, nodes } once built
   const st = { x: 0, z: 10, level: 'floor', stair: false, yaw: 0, pitch: 0, eye: EYE, fov: FOV };  // stair: on the stair's lane
-  const mo = { speed: 0, dx: 0, dz: 0, widen: 0, hold: 1 };           // walking: m/s, the way (unit), the lens opened (degrees), the share of the pace a climb leaves (climbing())
+  const mo = { speed: 0, dx: 0, dz: 0, widen: 0, hold: 1, stuck: false };           // walking: m/s, the way (unit), the lens opened (degrees), the share of the pace a climb leaves (climbing()), whether the last stride met something (STUCK)
   const keys = new Set();
   let on = false;
   let exitBack = false;
@@ -1221,7 +1223,8 @@ export function createWalk(engine) {
   // A frame's walk, herdr-world's curve (walker.js update()): a move key brings the visitor from
   // rest to WALK in WALK_UP, then builds to JOG over JOG_UP while it stays held; Shift runs at RUN;
   // a release brakes (BRAKE), the last of the stride taken as it dies away. The lens opens with
-  // speed over WALK. Returns true while anything moved.
+  // the speed made good over WALK. Against something, and on the indoor stair, the pace is WALK's, so
+  // nobody leaves either at a jog they never ran. Returns true while anything moved.
   function walkFor(dt) {
     const fwd = (held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0);
     const side = (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0);
@@ -1234,21 +1237,20 @@ export function createWalk(engine) {
       const l = Math.hypot(tx, tz);
       mo.dx = tx / l;
       mo.dz = tz / l;
-      if (held('ShiftLeft', 'ShiftRight')) mo.speed = RUN;
+      if (mo.speed > WALK && (mo.stuck || st.stair)) mo.speed = WALK + (mo.speed - WALK) * Math.exp(-dt / STUCK_EASE);
+      else if (held('ShiftLeft', 'ShiftRight')) mo.speed = st.stair ? WALK : RUN;
       else if (mo.speed < WALK) mo.speed = Math.min(WALK, mo.speed + (WALK * dt) / WALK_UP);
       else if (mo.speed > JOG) mo.speed = Math.max(JOG, mo.speed - (RUN * dt) / WALK_UP);
-      else mo.speed = Math.min(JOG, mo.speed + ((JOG - WALK) * dt) / JOG_UP);
+      else if (!st.stair) mo.speed = Math.min(JOG, mo.speed + ((JOG - WALK) * dt) / JOG_UP);
       go = mo.speed * dt;
     } else if (mo.speed > 0) {
       const next = mo.speed * Math.exp(-dt / BRAKE);
       go = (mo.speed - next) * BRAKE;
       mo.speed = next < 0.01 ? 0 : next;
     }
-    const was = mo.widen;
-    const target = (WIDEN * Math.max(0, mo.speed - WALK)) / (RUN - WALK);
-    const next = target + (mo.widen - target) * Math.exp(-dt / WIDEN_EASE);
-    mo.widen = Math.abs(next - target) < 0.01 ? target : next;
     if (lift) lift = Math.abs(lift) < 0.003 ? 0 : lift * Math.exp(-dt / LIFT_EASE);
+    let made = 0;                                                     // the speed this stride made good
+    mo.stuck = false;
     if (go > 0) {
       go *= climbing(dt);
       const stood = st.level === 'town' ? feet() : null;
@@ -1256,7 +1258,14 @@ export function createWalk(engine) {
       const rose = stood !== null && st.level === 'town' ? feet() - stood : 0;
       if (Math.abs(rose) > 0.5 * Math.hypot(mx, mz)) lift = clamp(lift - rose, -LIFT_MAX, LIFT_MAX);        // up a kerb, a stair or a row of seats the eye is carried, not jerked
       if (mx || mz) pinned = false;
+      const gone = Math.hypot(mx, mz);
+      mo.stuck = gone < STUCK * go;
+      made = Math.min(mo.speed, gone / dt);
     }
+    const was = mo.widen;
+    const target = (WIDEN * Math.max(0, made - WALK)) / (RUN - WALK);
+    const next = target + (mo.widen - target) * Math.exp(-dt / WIDEN_EASE);
+    mo.widen = Math.abs(next - target) < 0.01 ? target : next;
     return go > 0 || mo.widen !== was || lift !== 0;
   }
   // A frame of a jump: up at JUMP, down at GRAVITY, exact for any frame length, over whatever the

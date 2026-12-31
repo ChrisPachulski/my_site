@@ -367,6 +367,11 @@ card (see [The checks](#the-checks)).
   over `WALK`, eased over 0.12 s, and closes at rest. A stride starts at the key's press, not the
   next frame, and is walked in sub-steps of about 8 cm, so a run's 50 cm a frame never steps over
   a wall, the card's disc, the parapet or a step's edge.
+- Outdoors a stair is taken at no more than `CLIMB` (3.5) m/s of height at any pace, up or down
+  (`climbing`), so the eye, which trails the feet by 0.09 s, stays over its steps. A slope under 0.3 holds nobody.
+- Pushing at something saves up no pace: whoever covers under 35% of a stride (`STUCK`) falls to
+  `WALK` and builds from there once clear, as they do off the top of the indoor stair, and the lens
+  opens by the way really covered. Sliding along a wall keeps the pace.
 - Space jumps (SPEC.md, "Phase 12"; the owner asked for it here and in herdr-world, and the
   figures are the ones given to its walker): `JUMP` 7 m/s up against `GRAVITY` 20 m/s2, so 1.2 m
   and 0.7 s, integrated exactly for any frame length (`fly`). One jump a press, and only while the
