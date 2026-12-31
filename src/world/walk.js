@@ -1686,6 +1686,11 @@ export function createWalk(engine) {
     else act(t.station, t.tag);
   }
   function onKeyDown(e) {
+    // A Mac sends no release for a letter let go while Command is down: the walk would go on by itself. Whoever still holds one goes on with its next repeat.
+    if (on && e.key === 'Meta') {
+      for (const k of [...keys]) if (!SHIFT.has(k)) keys.delete(k);
+      respin(e.timeStamp);
+    }
     if (!on || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || editable(e.target)) return;
     if (panel() || $(OPEN_MODAL)) return;
     if (SHIFT.has(e.code)) keys.add(e.code);

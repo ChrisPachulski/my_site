@@ -165,6 +165,16 @@ async function run(browser, mode) {
     return { first: speeds[0], run: speeds.findIndex((s) => s >= 30) + 1, back: v.findIndex((s) => s < 0) - 18, jolt: Math.max(...v.slice(1).map((s, i) => Math.abs(s - v[i]))), end: v.at(-1) };
   });
   check('Shift and a change of keys have a little weight', weight.first < 5 && weight.run > 0 && weight.run <= 10 && weight.back > 0 && weight.back <= 6 && weight.jolt < 13 && weight.end < -17, 'a run after ' + weight.run + ' frames, backwards after ' + weight.back + ', ' + f2(weight.jolt) + ' m/s in one frame at most');
+  const command = await page.evaluate(async () => {
+    const send = (type, code, key, metaKey = false) => window.dispatchEvent(new KeyboardEvent(type, { code, key, metaKey }));
+    window.__walk.debug().run({ from: { x: 0, z: 40, level: 'town', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 });
+    send('keydown', 'KeyW', 'w');
+    const walks = window.__walk.state().moving;
+    send('keydown', 'MetaLeft', 'Meta', true);                         // and the release of W never comes
+    await new Promise((r) => setTimeout(r, 400));
+    return { walks, still: !window.__walk.state().moving };
+  });
+  check('Command pressed over a held W stops the walk, for a Mac never says that the W was let go', command.walks && command.still);
   const slant = await push(-Math.PI / 4, 24, 66, 110);
   check('along a wall at 45 degrees a jog is kept', slant.speed > 17.5, f2(slant.speed) + ' m/s');
   const over = await page.evaluate(() => { const d = window.__walk.debug(); d.run({ from: { x: 5, z: 40, level: 'town', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 }); return window.__walk.state().eyeY; });
