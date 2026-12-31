@@ -14,7 +14,7 @@ from paint import grain, laid, rgb                           # noqa: E402
 from shape import TUNIC_AT                                   # noqa: E402
 from wear import smooth, unit                                # noqa: E402
 
-TAN, BROWN, BLACK, PALE, ASH, THREAD = (rgb(c) for c in ('#8b603c', '#4d3524', '#1b1411', '#b18d63', '#857868', '#b7a27c'))
+TAN, BROWN, BLACK, PALE, ASH, THREAD = (rgb(c) for c in ('#7d5f45', '#43342a', '#1b1512', '#a58b6b', '#7f766b', '#ae9d7e'))
 BIB = 0.345                                                  # metres of apron above the belt, as apron.py cuts it
 
 
@@ -109,7 +109,7 @@ def apron(s, col, high, k):
         cut = smooth(np.abs(v - bow * u * u), 0.0011, 0.0003) * smooth(np.abs(u), long, long * 0.3) * smooth(rough, -1.4, 0.2)
         c, up = over(c, 0.45 * cut, PALE), up - 0.00025 * cut
     spots = []
-    for x0, y0, wide, many in ((-0.03, 0.13, 0.034, 9), (0.075, 0.235, 0.040, 11), (-0.10, 0.30, 0.030, 6), (0.03, 0.47, 0.055, 12), (0.16, 0.60, 0.050, 9), (-0.13, 0.67, 0.060, 8), (0.0, 0.42, 0.20, 26)):
+    for x0, y0, wide, many in ((-0.03, 0.13, 0.034, 9), (0.075, 0.235, 0.040, 11), (-0.10, 0.30, 0.030, 6), (0.03, 0.47, 0.055, 9), (0.16, 0.60, 0.050, 9), (-0.13, 0.67, 0.060, 8), (0.0, 0.42, 0.20, 12)):
         for _ in range(many):
             spots.append((x0 + q.normal(0, wide), y0 + q.normal(0, wide), 0.0011 + 0.0058 * q.random() ** 3.2, 1 + 0.8 * q.random() ** 2, q.uniform(0, math.pi)))
     c, up = burnt(c, up, a, b, spots, rough)

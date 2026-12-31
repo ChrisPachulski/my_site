@@ -33,7 +33,7 @@ BIB, SKIRT = 0.345, 0.455                     # metres of hide above and below t
 OUTLINE = [(0.0, 0.122), (0.03, 0.128), (0.12, 0.146), (0.19, 0.170), (0.245, 0.220), (0.295, 0.275), (0.345, 0.298), (0.45, 0.322), (0.63, 0.352), (0.80, 0.372)]  # down from the bib's edge: half its width, metres
 OFF = 0.0055                                 # metres from the wool to the middle of the hide
 BEND, WEIGHT = 1.1e-3, 1.7                   # newton metres; kg a square metre
-FALLS = ((6.0, 25, 0.996), (2.0, 35, 0.998), (1.0, 60, 0.9990), (1.0, 25, 0.990))  # stiffness, frames, how much of its speed it keeps
+FALLS = ((12.0, 25, 0.996), (6.0, 35, 0.998), (4.0, 60, 0.9990), (4.0, 25, 0.990))  # stiffness, frames, how much of its speed it keeps
 
 ###############
 # The hide as it is cut
@@ -157,7 +157,7 @@ def fallen(flat: np.ndarray, ids: np.ndarray, tie: int, G: np.ndarray, him: dict
     corner = np.concatenate([ids[:3, 5:11].ravel(), ids[:3, -11:-5].ravel()])
     pin = np.concatenate([waist, corner])
     drawn = G.reshape(-1, 3)[waist] - [0, 0, 0.003]
-    up = G.reshape(-1, 3)[corner] - [0, 0.024, 0.002]  # let down a finger's breadth, so that the bib bows and creases over the belly
+    up = G.reshape(-1, 3)[corner] - [0, 0.009, 0.002]  # let down half a finger's breadth, so that the bib bows a little over the belly
     firm = np.concatenate([np.full(len(waist), 0.5), np.full(len(corner), 0.35)])
     held = lambda f: (pin, np.concatenate([drawn, up]), firm)  # noqa: E731
     soft = sheet.aB.copy()

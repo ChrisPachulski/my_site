@@ -286,7 +286,10 @@ def pieces(b, J, share, X, Q, a, size):
     tie = float(a['at'])
     row = lambda n: np.eye(len(names))[names.index(n)]        # noqa: E731
     trunk = skin & (share('pelvis', 'spine', 'chest') > 0.9)
-    cloth = wear.tree((X, Q), (V[:13380], b['F'][(share('chest', 'spine', 'pelvis', 'neck')[b['F']] > 0.5).all(1)]))
+    # a taut strap goes over the small folds and not into each
+    even = wear.eased(X, wear.edges(Q), 60, 0.5)
+    even += wear.normals(X, wear.tris(Q)) * 0.0020
+    cloth = wear.tree((even, Q), (V[:13380], b['F'][(share('chest', 'spine', 'pelvis', 'neck')[b['F']] > 0.5).all(1)]))
     back = lambda x, y: X[(np.abs(X[:, 0] - x) < 0.03) & (np.abs(X[:, 1] - y) < 0.03)][:, 2].min()      # noqa: E731
     out = {'apron': hide(a), 'pocket': pocket(a), 'straps': straps(a, J, X, cloth, tie, back)}
     side = X[np.abs(X[:, 0]) < 0.235 * size]                  # no sleeve
