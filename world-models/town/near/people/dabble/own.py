@@ -190,8 +190,7 @@ def pieces(b, J, share, X, Q, folder, size):
 
 
 def skin(P, N, W, names, J, on):
-    """What playing outside leaves on him (skin.py asks as it asks limbs()): elbows, knees and shins grey with dust and dull, a graze on the left elbow and one on the left shin, scuffed knuckles.
-    And what his clothes cover is one even tone: no picture of him is unclothed, the sheet least of all."""
+    """What playing outside leaves on him (skin.py asks as it asks limbs()): elbows, knees and shins grey with dust and dull, a graze on the left elbow and one on the left shin, scuffed knuckles."""
     n = len(P)
     up, tint, laid, much, dull = np.zeros(n), np.ones((n, 3)), np.tile(rgb('#b3a180'), (n, 1)), np.zeros(n), np.zeros(n)
     noise = lambda size, i: grain(on.shape, size, seed=160 + i)[on]      # noqa: E731
@@ -222,7 +221,7 @@ def skin(P, N, W, names, J, on):
         t = ((P - K) @ (A - K)) / ((A - K) @ (A - K))
         leg = np.clip(share('shin.' + g, 'thigh.' + g), 0, 1) * smooth(t, -0.35, -0.15)
         fore = smooth(N[:, 2], -0.2, 0.7)
-        dust = leg * (0.20 + 0.34 * smooth(t, 0.2, 1.0) + 0.14 * fore) * (0.35 + 0.65 * smooth(cloud + 0.8 * streak, -1.0, 1.0))
+        dust = leg * (0.26 + 0.46 * smooth(t, 0.2, 1.0) + 0.14 * fore) * (0.35 + 0.65 * smooth(cloud + 0.8 * streak, -1.0, 1.0))
         knee = leg * np.exp(-((t - 0.0) / 0.13) ** 4) * smooth(N[:, 2], 0.1, 0.7)
         tint *= 1 - knee[:, None] * [0.10, 0.24, 0.27]
         much = np.maximum(much, np.maximum(dust, knee * (0.30 + 0.30 * line)))
@@ -236,7 +235,7 @@ def skin(P, N, W, names, J, on):
     K, A = J['lowerleg01.L'], J['foot.L']
     down, out = unit(A - K), unit(np.array([1.0, 0, 0.15]))
     for c, way, look, long, wide, arm in ((E + off * 0.026 * size + along * 0.030 * size, along, off, 0.021, 0.0105, share('upperarm.L', 'forearm.L')),
-                                          (K + down * 0.58 * np.linalg.norm(A - K) + out * 0.036 * size, down, out, 0.028, 0.0105, share('shin.L'))):
+                                          (K + down * 0.46 * np.linalg.norm(A - K) + out * 0.036 * size, down, out, 0.020, 0.0085, share('shin.L'))):
         o = P - c
         u, v = o @ way, o @ unit(np.cross(way, look))
         d = 1 - np.hypot(u / (long * size), v / (wide * size)) + 0.16 * cloud + 0.10 * fine
@@ -247,9 +246,6 @@ def skin(P, N, W, names, J, on):
         laid = laid * (1 - crust[:, None]) + rgb('#3d2217') * crust[:, None]
         much = np.maximum(much * (1 - 0.7 * sore), 0.72 * crust)
         up, dull = up + 0.00030 * crust * (0.7 + 0.3 * tiny), np.maximum(dull * (1 - sore), 0.20 * crust)
-    neck = J['neck01'][1]
-    under = np.maximum(share('chest', 'spine', 'pelvis') * smooth(P[:, 1], neck - 0.045 * size, neck - 0.075 * size), np.clip(share('thigh.L', 'thigh.R') + share('pelvis'), 0, 1) * smooth(P[:, 1], J['lowerleg01.L'][1] + 0.05 * size, J['lowerleg01.L'][1] + 0.09 * size)) > 0.02
-    laid[under], much[under], up[under], dull[under] = rgb('#8a6248'), 1.0, 0.0, 0.0
     return up, tint, laid, much.clip(0, 1), dull
 
 
