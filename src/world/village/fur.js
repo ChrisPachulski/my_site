@@ -2,16 +2,17 @@
 // A trial: the dogs by the steps in real-time fur, by day (branch tardis/fur-trial). Not for landing.
 //
 // A dog is four files, fetched after the town stands, never in the first entry:
-//   public/world/fur/<name>.glb           nodes 'skin' (triangles: the hide, the strap, the eyes and their lids) and 'cards' (points: a ribbon's root each), as it stands
+//   public/world/fur/<name>.glb           nodes 'skin' (triangles: the hide, the strap, the eyes and their lids) and 'cards' (a ribbon's root each), as it stands
 //     POSITION in steps of scene extras.grain metres; NORMAL, its fourth byte how much light reaches the spot; TEXCOORD_0; JOINTS_0 and WEIGHTS_0 (four bones, by the rig's
 //     own order); _COMB (four signed bytes: the way the hair lies along the skin; its length, 1 for scene extras.full metres; -1: this is an eyeball, and TEXCOORD_0 is
-//     where on it, round the way it looks); _SIT and _LIE, how far a corner is moved before its bones when the dog sits and lies; _SITN and _LIEN, NORMAL as it is then
+//     where on it, round the way it looks); _SIT, how far a corner is moved before its bones when the dog sits; _SITN, NORMAL as it is then
 //     _SIT's fourth number is how much closer than on the body the sheet's texels lie there, in thousandths: twice as close on the head
+//     a root (rooted()): _ROOT, its triangle, how much of that's second and third corner is in it, how long the ribbon is (65535: full); _LEAN, how far off the hair's way it stands
 //     scene extras  iris: its colour and its edge's; sheet: metres the sheet is wide, on the body; full; grain; joints and poses, which its figure takes on (figures.js, adopt())
 //   <name>-colour.webp    sRGB, no light in it
 //   <name>-normal.webp    tangent space, +Y up; in place of its blue, which follows from the rest, 1 less how wet the skin is (lid rims)
 //   <name>-comb.webp      red, green: the way the hair lies on the sheet, +Y up, 0.5 is none; blue: its length, 1 for full
-// and four more as <name>-lying, the body it lies in: its _SIT is how far its ribs go with a breath, and it has six bones of its own (BEDDED). The one takes the other's place when the
+// and four more as <name>-lying, the body it lies in: its _SIT is how far its ribs go with a breath, it has no _SITN, and it has six bones of its own (BEDDED). The one takes the other's place when the
 // dog is all but down (figures.js, nap.flat).
 // world-models/town/dog_body.py makes the skin, dog_move.py its bones and shapes, dog_lie.py the lying one, dog_pack.py these files.
 // The bones of the one that stands are the figure's (f.turns). What the town's own file has for the dog is not drawn once this is there.
@@ -43,9 +44,9 @@ vec3 fuLit(vec3 c, vec3 n, vec3 t, vec3 eye, float h, float ao, float sunny, flo
 const BONES = `
 uniform mat4 vlParts[32]; uniform float fuGrain; attribute vec4 skinIndex; attribute vec4 skinWeight; attribute vec4 _comb; attribute vec4 way4;
 uniform highp sampler2DShadow vlShadow; uniform mat4 vlShadowM;
-attribute vec4 _sit; attribute vec4 _sitn; attribute vec4 _lie; attribute vec4 _lien; uniform vec3 fuRest;      // how far it sits, how far it lies, its breath
-vec3 fuAt() { return (position + _sit.xyz * fuRest.x + _lie.xyz * fuRest.y) * fuGrain; }
-vec4 fuWay4() { return way4 * (1.0 - fuRest.x - fuRest.y) + _sitn * fuRest.x + _lien * fuRest.y; }
+attribute vec4 _sit; attribute vec4 _sitn; uniform vec3 fuRest;      // how far it sits, how far it lies, its breath
+vec3 fuAt() { return (position + _sit.xyz * fuRest.x) * fuGrain; }
+vec4 fuWay4() { return way4 * (1.0 - fuRest.x) + _sitn * fuRest.x; }
 vec3 fuCombed() { vec3 a = way4.xyz, b = normalize(fuWay4().xyz); return _comb.xyz - (a + b) * (dot(_comb.xyz, b) / max(1.0 + dot(a, b), 0.05)); }      // the hair turns with the skin under it
 vec4 fuPut(mat4 s) {
   vec4 p = s * vec4(fuAt(), 1.0);
@@ -231,7 +232,7 @@ function bedded(THREE, { joints, head: h }) {
     put(1, 0, [y, nap.yaw], [left, nap.pitch], [ahead, nap.roll]);
     put(2, 1, [ahead, nap.ears]);
     put(3, 1, [ahead, -nap.ears]);
-    put(4, 0, [y, 0.35 * nap.wag]);
+    put(4, 0, [y, 0.18 * nap.wag]);                                       // lying, further than this folds it where it bends
     put(5, 1, [left, nap.lids]);
     all.forEach((m, i) => m.toArray(parts, i * 16));
     rest.set(nap.breath, 0, 0);
@@ -258,6 +259,29 @@ async function furred({ THREE, rig }, { f, drawn }, name, hair, fuSun) {
   return { f, up, bed };
 }
 
+// What each ribbon stands on, out of its triangle's corners: { name: numbers }. It goes with the first corner's bones, and so with that one's shape too.
+function rooted({ index, attributes }, { _root: root, _lean: lean }) {
+  const out = {};
+  for (const [k, a] of Object.entries(attributes)) {
+    if (k === 'layer') continue;
+    const size = k === 'uv' ? 2 : 4;
+    const to = (out[k] = new Float32Array(root.count * size));
+    const mixed = ['position', 'way4', 'uv', '_comb'].includes(k);
+    for (let i = 0; i < root.count; i += 1) {
+      const [t, b, c] = [root.getX(i) * 3, root.getY(i) / 65535, root.getZ(i) / 65535];
+      const [p, q, r] = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
+      for (let n = 0; n < size; n += 1) to[i * size + n] = mixed && !(k === 'way4' && n === 3) ? a.getComponent(p, n) * (1 - b - c) + a.getComponent(q, n) * b + a.getComponent(r, n) * c : a.getComponent(p, n);
+      if (k === '_comb') {
+        const l = Math.hypot(to[i * 4], to[i * 4 + 1], to[i * 4 + 2]) || 1;
+        for (let n = 0; n < 3; n += 1) to[i * 4 + n] = to[i * 4 + n] / l + lean.getComponent(i, n);
+        to[i * 4 + 3] = root.getW(i) / 65535;
+      }
+      if (k === '_sit') to[i * 4 + 3] = 1000;
+    }
+  }
+  return out;
+}
+
 // One body in its coat: { skin, cards, uniforms }.
 function clad(THREE, f, [model, colour, normal, comb], hair, fuSun, parts) {
   const { sheet, full, grain, iris = ['#24120b', '#0d0705'] } = model.userData;
@@ -272,16 +296,17 @@ function clad(THREE, f, [model, colour, normal, comb], hair, fuSun, parts) {
   const { index, attributes } = model.getObjectByName('skin').geometry;
   const hide = new THREE.BufferGeometry();
   for (const [k, a] of Object.entries(attributes)) hide.setAttribute(named(k), a);
+  if (!attributes._sitn) hide.setAttribute('_sitn', attributes.normal);
   hide.setIndex(index);
   hide.setAttribute('layer', new THREE.InstancedBufferAttribute(Float32Array.from({ length: MOST }, (_, k) => k), 1));
   Object.assign(hide, { isInstancedBufferGeometry: true, instanceCount: 1 });
   const skin = part('skin', hide, SKIN_V, SKIN_F, THREE.FrontSide, true);
   const strip = new THREE.BufferGeometry();
-  const roots = model.getObjectByName('cards').geometry.attributes;
+  const roots = rooted(hide, model.getObjectByName('cards').geometry.attributes);
   strip.setAttribute('uv1', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 0.5, 1, 0.5, 0, 1, 1, 1]), 2));
   strip.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5]);
-  for (const [k, { array, itemSize, normalized }] of Object.entries(roots)) strip.setAttribute(named(k), new THREE.InstancedBufferAttribute(array, itemSize, normalized));
-  Object.assign(strip, { isInstancedBufferGeometry: true, instanceCount: roots.position.count });
+  for (const [k, array] of Object.entries(roots)) strip.setAttribute(k, new THREE.InstancedBufferAttribute(array, k === 'uv' ? 2 : 4));
+  Object.assign(strip, { isInstancedBufferGeometry: true, instanceCount: roots.position.length / 4 });
   const cards = part('cards', strip, CARD_V, CARD_F, THREE.DoubleSide, false);
   const mid = new THREE.Vector3();
   skin.onBeforeRender = (renderer, _, camera) => {

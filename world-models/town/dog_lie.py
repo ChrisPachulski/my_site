@@ -24,7 +24,7 @@ BONES = ['laid', 'head', 'ear.L', 'ear.R', 'tail', 'lids']
 # bears: what is on the ground, each a spot (across, ahead) and how far round it; paws: where toes are, the same way; turn, shift: from there to where the standing one's middle is;
 # skin: what is taken off whole, and the skin drawn over the place; cushion: what it was made lying on (across, ahead, its top, its radius); jaw: what the cushion hid of it is the standing one's: how large that is taken, its nose's place, look and up; eye: of one awake, in the head's frame from the nose;
 # neck: how it is raised for a chin on somebody's back (bent());
-# mend: a fold smoothed when all is laid out, a spot and how far round it
+# mend: a fold smoothed when all is laid out, a spot and how far round it; spikes: single corners that stand out; heels: rounded, across, ahead and how far; point: how far along the tail it begins to taper, and half as thick as it is there
 # toes: how dear they are when it is thinned; slit: the tail and the legs are cut open along their undersides; tail: from where to where its end moves; breath: the middle of the ribs; lids: how far they are shut, in the shape itself for one asleep; looks: its head turns to who comes
 DOGS = {
     'poppy': {
@@ -35,7 +35,7 @@ DOGS = {
         'turn': 90, 'shift': (0.040, -0.040), 'tail': ((0.120, 0.022, 0.058), (0.055, 0.016, 0.078)), 'breath': (-0.045, 0.075, -0.060), 'round': 0.052,
     },
     'ruby': {
-        'scale': 0.340, 'nose': (0.0052, 0.1893, 0.3120), 'look': (0.05, -0.04, 1.0), 'up': (0.0, 1.0, 0.04), 'under_wide': 0.0180, 'tris': 5000, 'eye': (0.0290, 0.0345, -0.0650), 'lids': 0, 'looks': True,
+        'scale': 0.340, 'nose': (0.0052, 0.1893, 0.3120), 'look': (0.05, -0.04, 1.0), 'up': (0.0, 1.0, 0.04), 'under_wide': 0.0180, 'tris': 5000, 'eye': (0.0290, 0.0345, -0.0650), 'lids': 0, 'looks': True, 'point': (0.034, 0.0105), 'heels': [(-0.046, -0.126, 0.024), (0.055, -0.117, 0.024)],
         'paws': ((-0.047, 0.247, 0.034), (0.037, 0.240, 0.034), (-0.081, -0.037, 0.030), (0.078, -0.031, 0.030)),
         'skin': [((-0.0044, 0.0668, 0.2070), 0.008)],
         'sooth': [((s * x, y, z), 0.014) for s in (1, -1) for x, y, z in ((0.0476, 0.1359, 0.1193), (0.0370, 0.1460, 0.1035), (0.0264, 0.1553, 0.0880))],
@@ -44,7 +44,7 @@ DOGS = {
         'toes': 0.60, 'slit': True, 'turn': 0, 'shift': (0.0, -0.045), 'tail': ((-0.004, 0.028, -0.2106), (-0.081, 0.007, -0.310)), 'breath': (0.0, 0.090, 0.020),
     },
     'moose': {
-        'scale': 0.405, 'nose': (0.0010, 0.1100, 0.3430), 'look': (0.0, 0.06, 1.0), 'up': (0.0, 1.0, -0.06), 'under_wide': 0.0130, 'tris': 5000, 'eye': (0.0240, 0.0310, -0.0780), 'lids': 50, 'mend': [((-0.0310, 0.1385, 0.2650), 0.013)],
+        'scale': 0.405, 'nose': (0.0010, 0.1100, 0.3430), 'look': (0.0, 0.06, 1.0), 'up': (0.0, 1.0, -0.06), 'under_wide': 0.0130, 'tris': 5000, 'eye': (0.0240, 0.0310, -0.0780), 'lids': 50, 'mend': [((-0.0310, 0.1385, 0.2650), 0.013), ((0.0060, 0.1140, 0.2240), 0.011)], 'spikes': [(0.0041, 0.1310, 0.3094)],
         'cushion': (0.000, 0.2780, 0.092, 0.128), 'jaw': (1.05, (0.0013, 0.1050, 0.3430), (-0.031, 0.091, 0.995), (0.002, 0.996, -0.091)),
         'paws': ((-0.117, 0.228, 0.036), (0.117, 0.226, 0.036), (-0.0965, -0.114, 0.034), (0.0988, -0.107, 0.034)),
         'skin': [((0.0050, 0.0870, 0.3290), 0.014), ((0.0376, 0.0488, -0.2284), 0.009), ((-0.0358, 0.0488, -0.2282), 0.009)], 'sooth': [],
@@ -236,6 +236,26 @@ def rimmed(W, balls, eyed, stands, shut):
             mine['at'] = mine['at'] - mine['look'] * ex['back']
     print('RIMS', 'shut to %.2f' % ex['open'] if shut else 'open')
     return W
+
+
+def pointed(W, a, b, start, thick, end=0.0042):
+    """The tail from start metres past a on, drawn out along its own middle to a round point: thick and end are half as thick as it is at the one and at the other."""
+    u, L = unit(b - a), float(np.linalg.norm(b - a))
+    t = (W - a) @ u
+    on = (np.linalg.norm(W - a - np.clip(t, 0, 1.3 * L)[:, None] * u, axis=1) < 0.030) & (t > 0.015)
+    c = [np.polyfit(t[on], W[on, k], 3) for k in range(3)]
+    mid = np.stack([np.polyval(p, t[on]) for p in c], axis=1)
+    out = W[on] - mid
+    out -= (out @ u)[:, None] * u
+    s, last = t[on], t[on].max()
+    want = thick + (end - thick) * np.clip((s - start) / (last - 0.004 - start), 0, 1)
+    want = want * np.sqrt(np.clip(1 - (np.maximum(s - (last - end), 0) / end) ** 2, 0.12, 1))
+    k = ease(start - 0.010, start + 0.014, s)[:, None]
+    mid[:, 1] = np.maximum(mid[:, 1], want * 0.9)                   # on the ground, not in it
+    P = W.copy()
+    P[on] = W[on] * (1 - k) + (mid + unit(out) * want[:, None]) * k
+    print('TAIL %d corners, half as thick as %.1f mm, then %.1f at its end' % (on.sum(), thick * 1000, end * 1000))
+    return P
 
 
 def main(name, source, out, eyed=None):
@@ -452,6 +472,18 @@ def main(name, source, out, eyed=None):
         for _ in range(30):
             W = W + (mean_of(W, E, len(W)) - W) * 0.5 * lump
         N, F, area = normals(W, U)
+    for p in own.get('spikes', []):
+        i = np.linalg.norm(W - np.array(p), axis=1).argmin()
+        near = np.concatenate([E[E[:, 0] == i, 1], E[E[:, 1] == i, 0]])
+        print('SPIKE %.1f mm' % (np.linalg.norm(W[i] - W[near].mean(axis=0)) * 1000), W[i].round(4))
+        W[i] = W[near].mean(axis=0)
+    for x_, z_, wide in own.get('heels', []):
+        k = (ease(wide, wide * 0.6, np.linalg.norm(W[:, [0, 2]] - [x_, z_], axis=1)) * (W[:, 1] < 0.040))[:, None]
+        for _ in range(5):
+            W = W + (mean_of(W, E, len(W)) - W) * 0.45 * k
+    if 'point' in own:
+        W = pointed(W, *(np.array(v) for v in own['tail']), *own['point'])
+    N, F, area = normals(W, U)
     # where each corner was before the neck was raised: there the source has its colour
     was_ = W.copy()
     if 'neck' in own:
@@ -510,7 +542,7 @@ def main(name, source, out, eyed=None):
         J[side] = W[root[W[root, 1] > np.percentile(W[root, 1], 60)]].mean(axis=0)
     a, b = (np.array(v) for v in own['tail'])
     t = ((W - a) @ (b - a)) / ((b - a) @ (b - a))
-    K['tail'] = ease(0.0, 0.8, t) * (np.linalg.norm(W - a - np.clip(t, 0, 1.3)[:, None] * (b - a), axis=1) < 0.020)
+    K['tail'] = ease(0.0, 0.8, t) * (np.linalg.norm(W - a - np.clip(t, 0, 1.3)[:, None] * (b - a), axis=1) < np.where(t > 0.12, 0.055, 0.020))      # it bends off its line toward the end
     J['tail'] = a
     if own.get('looks'):
         K['head'] = ease(0.0, 0.050, up_) * (1 - K['ear.L'] - K['ear.R'])
@@ -522,6 +554,23 @@ def main(name, source, out, eyed=None):
     r = P - c - ((P - c) @ n)[:, None] * n
     size = np.linalg.norm(r, axis=1)
     P = P - r * (1 - np.minimum(1, own.get('round', round_ * 1.15) / size))[:, None]
+
+    # it lies on the skin all round, and no skin comes through it
+    plain = ~(flap[0] | flap[1])
+    hide = tree(W, U[plain[U].all(axis=1)])
+    lifted = 0
+    for i, p in enumerate(P):
+        spot, out_, _, _ = hide.find_nearest(Vector(p))
+        high = (p - np.array(spot)) @ np.array(out_)
+        if high < 0.0016:
+            P[i], lifted = np.array(spot) + np.array(out_) * 0.0016, lifted + 1
+    leather, tucked = tree(P, Q), 0
+    for i in np.nonzero(plain & (np.abs(far(W)[0]) < stands['strap_wide'] / 2 + 0.001) & (far(W)[1] < 0.090))[0]:
+        spot, _, _, away = leather.find_nearest(Vector(W[i]))
+        high = (W[i] - np.array(spot)) @ N[i]
+        if away < 0.006 and high > -0.0012:
+            W[i], tucked = W[i] - N[i] * min(high + 0.0012, 0.0030), tucked + 1
+    print('STRAP lifted at', lifted, 'corners, the skin let in at', tucked)
 
     # to where the standing one's middle is
     t = math.radians(own['turn'])
