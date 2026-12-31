@@ -1098,7 +1098,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const who = actor[mode];
   if (who.kind === 'nobody') return nobody(THREE, actor);
   if (who.kind === 'birds') return flock(ctx, actor, uniforms, source);
-  const { bones, pose: held, lift = 0, act = {}, poses = null, calm = 1 } = source.userData;      // calm: how much of its head it gives a visitor
+  const { pose: held, lift = 0, act = {}, poses = null, calm = 1 } = source.userData;      // calm: how much of its head it gives a visitor
+  const bones = [...source.userData.bones];
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
   const paint = painter(ctx);
@@ -1204,7 +1205,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   // A dachshund lies in a body of its own (dachshunds.py): of the two what is not wanted goes to a point, and takes no more drawing than its corners.
   const laid = bones.findIndex(([name]) => name === 'laid');
   const upright = laid < 0 || !poses ? [] : bones.flatMap(([name], i) => (/^(neck|head|head~50|ear\.[LR]|lids|laid)$/.test(name) ? [] : [i]));
-  const nap = { flat: false, breath: 0 };
+  // sit, lie: how far into each, for a skin with a shape of its own there; pitch, yaw, roll: how its head is turned from there; ears, wag, lids: what those do (fur.js)
+  // flat: it is in the body it lies in; fade: how much of that is seen, for the quarter of a second in which the one gives way to the other
+  const nap = { flat: false, fade: null, breath: 0, sit: 0, lie: 0, pitch: 0, yaw: 0, roll: 0, ears: 0, wag: 0, lids: 0 };
   function settle() {
     for (const { o, of, share } of halves) o.quaternion.identity().slerp(of.quaternion, share);
     root.updateMatrixWorld(true);
@@ -1212,7 +1215,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     if (laid >= 0) {
       turns[laid * 16 + 5] = 1 + 0.014 * nap.breath;
       turns[laid * 16 + 13] = poses ? poses.down.lie : lift;
-      for (const i of nap.flat ? upright : poses ? [laid] : []) turns.fill(0, i * 16, i * 16 + 15);
+      for (const i of nap.flat && nap.fade === 1 ? upright : poses ? [laid] : []) turns.fill(0, i * 16, i * 16 + 15);
     }
     for (const { name, i, of, to, share, held: h } of slings) if (joined.has(name)) for (let c = 0; c < 16; c += 4) for (let r = 0; r < 3; r += 1) {      // written out: it is done for forty people a frame
       const a = turns[of + c + r]; const b = turns[i + r] * h[c] + turns[i + 4 + r] * h[c + 1] + turns[i + 8 + r] * h[c + 2] + (c === 12 ? turns[i + 12 + r] : 0);
@@ -1260,7 +1263,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   let top = 0;
   let foot = Infinity;                                                 // one on a bale or a rail has its own some way up
   { const { position, vlPart } = geometry.attributes; for (let i = 0; i < position.count; i += 1) { const { y } = v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)); top = Math.max(top, y); foot = Math.min(foot, y); } }
-  const headY = v.setFromMatrixPosition(rest.get('head')?.o.matrixWorld ?? root.matrixWorld).y;
+  let headY = v.setFromMatrixPosition(rest.get('head')?.o.matrixWorld ?? root.matrixWorld).y;
   const beastly = who.kind in BEAST;
   const box = { h: top, r: beastly ? 0.24 : actor.pose === 'sit' ? 0.31 : 0.27 };
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, top * 0.5, 0), top * 0.5 + 0.9);
@@ -1337,7 +1340,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
 
   // The companion, as companion.js has it: { x, z, yaw, speed, gait, mode, look }, its friends each with a rest of their own.
   const kin = { ...BEAST[who.kind], ...poses };
-  const bends = [...new Set(['stand', 'run', 'sit', 'lie'].flatMap((name) => Object.keys(kin[name] ?? {})))];
+  const bent = () => [...new Set(['stand', 'run', 'sit', 'lie'].flatMap((name) => Object.keys(kin[name] ?? {})))];
+  let bends = bent();
   let down = null;                                                   // how far into each rest it is
   let fast = 0;
   let step = 0;
@@ -1346,22 +1350,28 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const at = actor.friend === undefined ? whole : whole.friends[actor.friend];
     const s = t + phase;
     const ease = 1 - Math.exp(-dt / 0.14);
-    const moving = at.speed > 0.05;
+    const pace = at.speed || at.turn || 0;                             // turning where it stands it steps too
+    const moving = pace > 0.05;
     const rest = moving ? null : at.rest ?? (at.mode === 'sit' || (at.mode === 'home' && kin.waits === 'sit') ? 'sit' : null);
     const to = { sit: rest === 'sit' ? 1 : 0, lie: rest === 'lie' && kin.lie ? 1 : 0 };
     down ??= { ...to };
     for (const name of ['sit', 'lie']) down[name] += (to[name] - down[name]) * (moving ? ease : 1 - Math.exp(-dt / 0.22));
-    fast += ((moving ? clamp(0.25 + at.speed / 8, 0, 1) : 0) - fast) * ease;
-    step += Math.min(at.speed * kin.stride * (1 - 0.55 * fast), 21) * dt;     // no leg goes round faster than an eye can follow
+    if (nap.fade && kin.whole && !to.lie) down.lie = Math.max(down.lie, kin.swap - 0.01);      // on its way up it keeps low till the body it lay in is gone, or it had two heads
+    fast += ((moving ? clamp(0.25 + pace / 8, 0, 1) : 0) - fast) * ease;
     const small = who.kind === 'dog';
-    const swing = moving ? (small ? 0.42 : 0.3) + 0.4 * clamp(at.speed / 6, 0, 1) : 0;
+    const swing = moving ? (small ? 0.42 : 0.3) + 0.4 * clamp(pace / 6, 0, 1) : 0;
+    // One whose legs are measured (dog_move.py, pace) steps as quickly as its paws need to stay where they are, up to what such legs can do: four rounds a second. The rest: no faster than an eye can follow.
+    step += (kin.gait ? Math.min(pace * kin.stride * 0.794 * (0.468 / Math.sin(swing || 1)), 26) : Math.min(pace * kin.stride * (1 - 0.55 * fast), 21)) * dt;
     const bound = small ? smooth(clamp((fast - 0.55) / 0.35, 0, 1)) : 0;                   // from a trot into a gallop: both fore, then both hind
     mesh.position.set(at.x, height(at.x, at.z) + (moving ? Math.abs(Math.sin(step)) * (small ? 0.012 + 0.05 * bound : 0.03) * (1 + fast) : 0), at.z);
     mesh.rotation.y = at.yaw;
     regard(at.look ? eye : null, at.yaw, headY, dt, 9);
-    nap.flat = down.lie > (kin.swap ?? 0.9);
+    nap.flat = (!kin.whole || !!kin.lies) && down.lie > (kin.swap ?? 0.9);
+    const full = nap.flat ? 1 : 0;
+    nap.fade = kin.whole && nap.fade !== null ? nap.fade + clamp(full - nap.fade, -dt / 0.25, dt / 0.25) : full;
     const low = nap.flat ? 1 : down.lie;                               // in the body that lies nothing has moved yet, or its neck stood open under a head on its way up
-    raise((kin.down?.sit ?? 0) * down.sit * (nap.flat ? 0 : 1) + (kin.down?.lie ?? 0) * low);
+    [nap.sit, nap.lie] = [down.sit * (1 - low), low];
+    raise((kin.down?.sit ?? 0) * (kin.whole ? nap.sit : down.sit * (nap.flat ? 0 : 1)) + (kin.down?.lie ?? 0) * low + (kin.gait?.rise ?? 0) * Math.min(1, fast / 0.3));
     const now = {};
     for (const name of bends) now[name] = between(between(between(kin.stand[name], kin.run[name], fast), kin.sit[name], down.sit), kin.lie?.[name], low);
     const p = (name) => now[name] ?? [0, 0, 0];
@@ -1375,9 +1385,14 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     turn('chest', p('chest'), 0.008 * breath - 0.22 * bound * Math.sin(step + 0.5), small ? 0.05 * fast * Math.sin(step) * (1 - bound) : 0);
     for (const [end, side, way] of [['fore', 'L', 1], ['hind', 'R', 1], ['fore', 'R', -1], ['hind', 'L', -1]]) {
       const beat = step * 1 + (way < 0 ? Math.PI * (1 - bound) : 0) + (end === 'hind' ? bound * 2.4 : 0) + (side === 'R' ? 0.35 * bound : 0);
+      const lifted = Math.max(0, Math.cos(beat));                      // this leg is coming forward
+      if (kin.gait) {                                                 // by how its own joints fold for that (world-models/town/dog_move.py)
+        ['.', '-low.', '-paw.'].forEach((joint, k) => turn(end + joint + side, p(end + joint + side), (k ? 0 : swing * Math.sin(beat)) + Math.min(swing, kin.gait.most) * kin.gait[end][k] * lifted));
+        continue;
+      }
       turn(end + '.' + side, p(end + '.' + side), swing * Math.sin(beat));
-      turn(end + '-low.' + side, p(end + '-low.' + side), swing * 0.9 * Math.max(0, Math.cos(beat)) * (end === 'fore' ? 1 : -0.6));
-      turn(end + '-paw.' + side, p(end + '-paw.' + side), swing * 0.5 * Math.max(0, Math.cos(beat)));
+      turn(end + '-low.' + side, p(end + '-low.' + side), swing * 0.9 * lifted * (end === 'fore' ? 1 : -0.6));
+      turn(end + '-paw.' + side, p(end + '-paw.' + side), swing * 0.5 * lifted);
     }
     const wag = at.look ? 1 : at.rest === 'lie' ? 0.12 : 0.35;
     kin.tail.forEach((name, i) => turn(name, p(name), 0, wag * ((small ? 0.62 : 0.36) / kin.tail.length ** 0.4) * Math.sin(s * (at.look && small ? 11 : 2.2) - i * 0.6), 0));
@@ -1392,6 +1407,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     ears.swing += ears.speed * Math.min(dt, 0.04);
     turn('ear.L', p('ear.L'), -look.pitch * 0.4, 0, clamp(ears.swing, -0.3, 1.1) * 0.8);
     turn('ear.R', p('ear.R'), -look.pitch * 0.4, 0, -clamp(ears.swing, -0.3, 1.1) * 0.8);
+    if (kin.lies) Object.assign(nap, { pitch: awake * look.pitch * 0.9, yaw: awake * look.yaw * 0.9, roll: awake * (0.05 * Math.sin(s * 0.5) + tilt), ears: clamp(ears.swing, -0.1, 0.3) * 0.8 + 0.12 * smooth(clamp(Math.sin(s * 0.9) * Math.sin(s * 0.23) * 6 - 4.6, 0, 1)), wag: wag * Math.sin(s * (at.look ? 11 : 2.2)), lids: ((p('lids')[0] + (96 - p('lids')[0]) * wink) * Math.PI) / 180 });
     const beat = fast * 0.42 * Math.sin(step * 1.2) + 0.035 * Math.sin(s * 1.4);
     turn('wing.L', p('wing.L'), 0, 0, beat);
     turn('wing.R', p('wing.R'), 0, 0, -beat);
@@ -1439,8 +1455,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const { sit = 0 } = down ?? {};
     const { x: sx, y: sy, z: sz } = uniforms.vlSunDir.value;           // how far from under it the sun lays the shade of what is so high, in its own axes
     const thrown = (high) => [(-(sx * cos - sz * sin) / sy) * high, (-(sx * sin + sz * cos) / sy) * high];
-    if (nap.flat) {
-      const [a, b, wide, long] = poses.bed;
+    if (nap.flat || (kin.whole && nap.lie > 0.8)) {
+      const [a, b, wide, long] = kin.bed;
       const [ta, tb] = thrown(0.10);
       put(0, a, b, wide * 0.92, long, 0.95);
       put(1, a + ta, b + tb, wide * 1.1, long * 0.96, 0.66);
@@ -1600,6 +1616,23 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
     });
   }
+  // The joints and the poses of a body that is drawn by somebody else (fur.js): own { joints, poses }, in the order of these bones; lying { bed, lids }: it lies in another, which
+  // takes over when the first is all but down.
+  function adopt(own, lying) {
+    own.joints.forEach(([parent, ...head], i) => {
+      const from = parent < 0 ? [0, 0, 0] : own.joints[parent].slice(1);
+      const { o, back } = joints[i];
+      o.position.set(...head.map((n, k) => n - from[k]));
+      back.makeTranslation(...head.map((n) => -n));
+      rest.get(bones[i][0]).y = o.position.y;
+      bones[i] = [bones[i][0], parent, head];
+    });
+    Object.assign(kin, own.poses, { whole: true }, lying && { lies: true, swap: 0.93, bed: lying.bed, lie: { ...own.poses.lie, lids: [lying.lids, 0, 0] } });
+    bends = bent();
+    headY = bones.find(([name]) => name === 'head')[2][1];
+    box.h = top = kin.top;
+    span.y = top;
+  }
   // Their own body, for one who was made rough: { geometry, levels }; and it put on, in the pose they are in. Null for who has it already.
   const fill = first_.rough ? () => embody(source, false) : null;
   function take(own) {
@@ -1611,7 +1644,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     settle();                                                          // it has joints the coarse one had not
     this.fill = null;
   }
-  return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, turns, nap, geometry, fill, take, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;

@@ -1143,7 +1143,7 @@ TOWN = {'day': DAY, 'night': NIGHT}
 
 # Where the companion waits by the steps, which way it looks (degrees), and by Office hours its two friends with it.
 PETS = {
-    'day': {'dachshund-1': (-0.95, 34.5, 160), 'dachshund-2': (-1.309, 34.316, 70), 'dachshund-3': (-0.943, 34.949, 220)},      # by day the three lie together: Moose with the chin on Ruby's back, Poppy asleep behind
+    'day': {'dachshund-1': (-0.95, 34.5, 160), 'dachshund-2': (-1.273, 34.414, 70), 'dachshund-3': (-0.827, 34.587, 325)},        # by day the three lie together: Moose with the chin on Ruby's back, Poppy asleep along her other flank
     'night': {'wyrmling-wait': (-0.95, 34.5, 160)},
 }
 
