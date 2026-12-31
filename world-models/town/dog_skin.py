@@ -1,6 +1,6 @@
 """A made sculpt of a dog, cleaned for the groom: its shape kept, its two sides of the face made one, the collar off, real sockets and nostrils cut, and what is nose, lip or nail marked.
 blender -b --factory-startup --python dog_skin.py -- --mesh DOG.glb --marks MARKS.json --out SKIN.npz [--litres 5.0]
-SKIN.npz is read by groom.py --mesh; it is in the sculpt's own frame, so a low skin made of the same sculpt lies on it. MARKS as in groom.py, and there: collar (the strap's colour, as #rrggbb), smooth ([middle, radius mm] of what the tool got wrong), soft (the same, of edges too hard), mouth (from the middle of the lip to its left corner), eye.L where the ball should show.
+SKIN.npz is read by groom.py --mesh; it is in the sculpt's own frame, so a low skin made of the same sculpt lies on it. MARKS as in groom.py, and there: collar (the strap's colour, as #rrggbb), smooth ([middle, radius mm] of what the tool got wrong), soft (the same, of edges too hard), claws (false: the painting's dark feet are coat), nosed (keep the sculpt's nose; how many mm its leather reaches past the pattern's), mouth (from the middle of the lip to its left corner), eye.L where the ball should show.
 """
 ###############  what is asked  ###############
 import argparse
@@ -20,9 +20,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import groom as g                                                                       # noqa: E402
 
 F32 = np.float32
-KNOWN = ('collar', 'smooth', 'soft', 'mouth')
+KNOWN = ('collar', 'smooth', 'soft', 'mouth', 'nosed', 'claws')
 HEAD_STEP, BODY_STEP = 0.45, 1.0                                                                             # mm of grid
 NOSE = 1.0                                                                                                   # how much larger than the pattern's
+SIZE = {'nose': NOSE}
 BAND = 7.0                                                                                                   # mm from the skin that distances are known
 EYE = {'r': 10.2, 'wide': 8.2, 'up': 5.8, 'down': 5.6, 'slant': 9.0, 'lid': 0.7, 'turn': 32.0, 'lift': 6.0}  # the ball, half the opening, degrees its outer corner is higher, the lid's thickness, the way it faces
 
@@ -226,10 +227,10 @@ def eyed(D: np.ndarray, lo: np.ndarray, step: float, e: dict) -> None:
     D[cut] = d.reshape(D[cut].shape)
 
 
-def nosed(D: np.ndarray, lo: np.ndarray, step: float, M: dict, plane: tuple) -> np.ndarray:
-    """A nose with wings, a column and nostrils, round the pad the sculpt has; in place. Gives how far each grid spot is outside it."""
-    ahead = g.one((M['nose'] - M['occiput']) * [1, 1, 0]) * NOSE
-    side, up = np.cross([0, 0, 1.0], ahead), np.array([0, 0, 1.0]) * NOSE
+def nosed(D: np.ndarray, lo: np.ndarray, step: float, M: dict, plane: tuple, own: bool = False) -> np.ndarray:
+    """A nose with wings, a column and nostrils, round the pad the sculpt has; in place. Where the sculpt's own nose is kept, only its nostrils are deepened. Gives how far each grid spot is outside it."""
+    ahead = g.one((M['nose'] - M['occiput']) * [1, 1, 0]) * SIZE['nose']
+    side, up = np.cross([0, 0, 1.0], ahead), np.array([0, 0, 1.0]) * SIZE['nose']
     tip = M['nose'] - (g.dot(M['nose'], plane[0]) - plane[1]) * plane[0]
     A = np.stack([ahead, side, up])
     cut, P = boxed(D, lo, step, tip - ahead * 8, 30)
@@ -240,20 +241,23 @@ def nosed(D: np.ndarray, lo: np.ndarray, step: float, M: dict, plane: tuple) -> 
         n = smin(n, egg(P, at(-9.2, 6.2 * s, -1.4), (8.4, 5.0, 6.6), A), 3.0)
     n = smin(n, egg(P, at(-9.0, 0, -5.4), (8.0, 6.6, 6.0), lean(12)), 3.0)
     n = -smin(-n, -((P - at(-1.6, 0, 0)) @ g.one(ahead - up * 0.16)), 3.0)               # its front is flat, and leans back below
-    d = smin(D[cut].ravel(), n, 1.6)
+    d = D[cut].ravel() if own else smin(D[cut].ravel(), n, 1.6)
+    if own:
+        at = lambda x, y, z: tip + ahead * (x + 2.0) + side * y * 1.12 + up * (z - 2.6)       # noqa: E731
     for s in (1, -1):
         d = -smin(-d, bar(P, [at(1.5, 4.6 * s, -1.6), at(-3.0, 5.0 * s, -1.6), at(-9.0, 4.7 * s, -1.0), at(-14, 4.0 * s, -0.6)], [1.9, 2.0, 1.8, 1.2]), 0.9)
         d = -smin(-d, bar(P, [at(-1.4, 4.4 * s, -1.9), at(-4.4, 7.8 * s, -2.6), at(-8.0, 9.3 * s, -3.6)], [2.1, 1.6, 0.8]), 0.7)
         d = -smin(-d, bar(P, [at(-0.5, 6.0 * s, -2.8), at(-3.5, 9.4 * s, -4.4), at(-9.0, 12.4 * s, -5.2)], [1.1, 0.9, 0.6]), 0.6)
-    d = -smin(-d, bar(P, [at(1.0, 0, 0.0), at(-0.6, 0, -6.0), at(-3.0, 0, -13.0)], [0.35, 0.5, 0.6]), 0.9)
+    if not own:
+        d = -smin(-d, bar(P, [at(1.0, 0, 0.0), at(-0.6, 0, -6.0), at(-3.0, 0, -13.0)], [0.35, 0.5, 0.6]), 0.9)
     D[cut] = d.reshape(D[cut].shape)
     return tip
 
 
 def nose_far(P: np.ndarray, M: dict, tip: np.ndarray) -> np.ndarray:
     """How far each spot is outside the nose's leather."""
-    ahead = g.one((M['nose'] - M['occiput']) * [1, 1, 0]) * NOSE
-    side, up = np.cross([0, 0, 1.0], ahead), np.array([0, 0, 1.0]) * NOSE
+    ahead = g.one((M['nose'] - M['occiput']) * [1, 1, 0]) * SIZE['nose']
+    side, up = np.cross([0, 0, 1.0], ahead), np.array([0, 0, 1.0]) * SIZE['nose']
     A = np.stack([ahead, side, up])
     at = lambda x, y, z: tip + ahead * x + side * y + up * z                              # noqa: E731
     a, c, s = (math.radians(v) for v in (-8, 12, 0))
@@ -281,6 +285,9 @@ def main(args: argparse.Namespace) -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     raw = g.read(args.mesh)
     marks = widthwise(json.load(open(args.marks)), raw['V'])
+    grown = (args.litres / 5.0) ** (1 / 3)                                               # what is told in mm here is told for five litres
+    EYE.update({k: EYE[k] * grown for k in ('r', 'wide', 'up', 'down')})
+    SIZE['nose'] = NOSE * grown
     s, M, told = g.framed(raw, {k: v for k, v in marks.items() if k not in KNOWN}, args.litres)
     into = lambda p: (np.array(p, dtype=float) @ s['R'].T - s['base']) * s['size']        # noqa: E731
     I = textured(args.mesh)
@@ -300,6 +307,8 @@ def main(args: argparse.Namespace) -> None:
     x, y = g.across(way)
     turn = np.arctan2((V[near] - mid) @ y, (V[near] - mid) @ x)
     ring = np.array([np.median(V[near][np.abs(np.angle(np.exp(1j * (turn - a)))) < 0.30], axis=0) for a in np.arange(40) * 2 * math.pi / 40])
+    there = ~np.isnan(ring[:, 0])                                                         # a narrow strap leaves gaps
+    ring = np.stack([np.interp(np.arange(40), np.arange(40)[there], ring[there, i], period=40) for i in range(3)], axis=1)
     strap = near | (g.along(V, np.concatenate([ring, ring[:1]]))[0] < 7.5)
     free = g.smoothed(T, strap.astype(float)[:, None], 2, 0.7)[:, 0] > 0.10
     for p, r in marks['smooth']:
@@ -346,7 +355,10 @@ def main(args: argparse.Namespace) -> None:
     eyed(D, lo, HEAD_STEP, e)
     f = {'c': e['c'] @ R.T + t, **{k: e[k] @ R.T for k in ('look', 'x', 'y')}}
     eyed(D, lo, HEAD_STEP, f)
-    tip = nosed(D, lo, HEAD_STEP, M, (n, h))
+    if marks.get('nosed'):                                                               # the sculpt's own nose is good: mm its leather reaches past the pattern's
+        tip = nosed(D, lo, HEAD_STEP, M, (n, h), True)
+    else:
+        tip = nosed(D, lo, HEAD_STEP, M, (n, h))
     Vh, Qh = kept(*(lambda a, b: (a, b, (a - mid) @ way > -0.8))(*skinned(D, lo, HEAD_STEP)))
     V2, Q2 = np.concatenate([Vb, Vh]), np.concatenate([Qb, Qh + len(Vb)])
     T2 = np.concatenate([Q2[:, [0, 1, 2]], Q2[:, [0, 2, 3]]])
@@ -360,7 +372,7 @@ def main(args: argparse.Namespace) -> None:
         _, _, j, _ = old.find_nearest(Vector(p))
         guide[i] = C[T[j]].mean(axis=0)
     guide = g.smoothed(T2, guide, 14, 0.6)
-    leather = g.ease(1.0, 0.25, nose_far(V2, M, tip))
+    leather = g.ease(1.0, 0.25, nose_far(V2, M, tip) - float(marks.get('nosed') or 0))
     line = into(marks['mouth'])
     fold = np.maximum(*(g.dot(g.smoothed(T2, V2, k, 0.6) - V2, g.normals(V2, T2)) * f for k, f in ((24, 1.0), (90, 0.45))))      # how far each corner lies in a fold of a mm or two, or of a few
     off = np.minimum(g.along(V2, line)[0], g.along(V2, line @ R.T + t)[0])
@@ -377,7 +389,11 @@ def main(args: argparse.Namespace) -> None:
     foot = (V2[:, 2] < 0.06 * np.linalg.norm(M['withers'] - M['tailroot']))
     down = g.ease(-0.35, -0.6, g.normals(V2, T2)[:, 2])                                  # the soles, which are dark too
     nail = foot * g.ease(0.30, 0.20, guide.max(axis=1)) * (1 - down)
-    pads = foot * g.ease(0.40, 0.25, guide.max(axis=1)) * down
+    if marks.get('claws') is False:                                                      # on a dark dog what is dark is no nail
+        nail, guide_ = 0 * nail, 0 * guide
+    else:
+        guide_ = guide
+    pads = foot * g.ease(0.40, 0.25, guide_.max(axis=1)) * down
     gone = np.array([old.find_nearest(Vector(p))[3] for p in V2[(V2[:, 0] > ears) & (leather < 0.01)][::40]])
     print('KEPT the head within mm of the sculpt, middle, 95 of 100:', np.percentile(gone, [50, 95]).round(2).tolist(), flush=True)
     size = lambda A: (A / s['size'] + s['base']) @ s['R']                                 # noqa: E731

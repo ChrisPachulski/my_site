@@ -1,6 +1,6 @@
 """The colours of a dog's approved pictures, laid on its cleaned skin: each picture's camera found from marked spots, the skin's own painting drawn to the picture by flow, the broad light divided out.
 blender -b --factory-startup --python dog_sheet.py -- --mesh SKIN.npz --sheets SHEETS.json --pictures DIR --out PAINT.npz [--look DIR]
-SHEETS: wide (the width the spots were read at), spots (more places on the skin, in the sculpt's frame), views: picture, box, turn and lift (degrees, a first guess: 0 is from ahead, 90 from the dog's left), marks {name: [x, y]}. PAINT.npz: paint (as light), sure (0 to 1), a corner of SKIN.
+SHEETS: litres, wide (the width the spots were read at), strap (its colour), strap_wide (mm to either side that are not believed), spots (more places on the skin, in the sculpt's frame), blot ([middle, radius mm] of what no picture is believed about), views: picture, box, turn and lift (degrees, a first guess: 0 is from ahead, 90 from the dog's left), marks {name: [x, y]}. PAINT.npz: paint (as light), sure (0 to 1), a corner of SKIN.
 """
 ###############  what is asked  ###############
 import argparse
@@ -140,7 +140,7 @@ def unlit(C: np.ndarray, N: np.ndarray, w: np.ndarray, share: float) -> np.ndarr
     """Colours without what of their brightness goes with the way the skin faces."""
     x, y, z = N.T
     A = np.stack([np.ones(len(N)), x, y, z, x * y, y * z, x * z, x * x - y * y, 3 * z * z - 1], axis=1)
-    lum = np.log(np.maximum(C @ LUMA, 0.02))
+    lum = np.log(np.maximum(C @ LUMA, 0.004))
     keep = w.copy()
     for _ in range(4):
         k = np.linalg.solve((A * keep[:, None]).T @ A + np.diag([0] + [0.02 * keep.sum()] * 8), (A * keep[:, None]).T @ lum)
@@ -163,6 +163,9 @@ def main(args: argparse.Namespace) -> None:
     strap = (raw['ring'] @ s['R'].T - s['base']) * s['size']
     way = np.linalg.svd(strap - strap.mean(axis=0), full_matrices=False)[2][2]
     way = way * np.sign(way @ (M['nose'] - M['withers']))
+    by_strap = g.along(V, np.concatenate([strap, strap[:1]]))[0]
+    band = g.linear(asked_['strap'])
+    band = band / band.sum()
     total, sure = np.zeros((len(V), 3)), np.zeros(len(V))
     done, cams = None, {}
     for n, v in enumerate(asked_['views']):
@@ -182,7 +185,8 @@ def main(args: argparse.Namespace) -> None:
         mine[on] = guide[front[on]]
         small = halved(I)[:shape[0], :shape[1]]
         lo, hi = small.min(axis=-1), small.max(axis=-1)
-        theirs = blurred(((hi - lo > 0.10) | (hi < 0.42)).astype(float), 1.0)            # the ground is a light grey
+        ground = float(np.median(hi[:max(4, len(hi) // 40)]))
+        theirs = blurred(((hi - lo > 0.10) | (hi < 0.60 * ground)).astype(float), 1.0)            # the ground is a light grey
         def features(C: np.ndarray, m: np.ndarray) -> np.ndarray:
             L = C @ LUMA
             flat = blurred(L * m, 14) / np.maximum(blurred(m, 14), 0.05)
@@ -206,13 +210,16 @@ def main(args: argparse.Namespace) -> None:
         to = g.one(turned(*cam[:3])[2] * AWAY + mid - V)
         face = g.dot(N, to)
         hue = C / np.maximum(C.sum(axis=1, keepdims=True), 1e-3)
-        w = (near > ahead - 2.5) * g.ease(0.12, 0.75, face) * g.ease(0.90, 0.995, inside) * (hue[:, 2] < 0.30 + 0.5 * (C.max(axis=1) < 0.10)) * v.get('worth', 1.0)      # not the strap, which is blue
+        w = (near > ahead - 2.5) * g.ease(0.12, 0.75, face) * g.ease(0.90, 0.995, inside) * v.get('worth', 1.0)
+        strapped = (np.linalg.norm(hue - band, axis=1) < 0.13) & (C.max(axis=1) > 0.03) & (by_strap < 34)      # not the strap, which is blue
         w = w * picked(bent, px / half, py / half)
+        for p, r in asked_.get('blot', []):
+            w = w * g.ease(0.7 * r, r, np.linalg.norm(V - (np.array(p) @ s['R'].T - s['base']) * s['size'], axis=1))
         if 'part' in v:
             line = (V - strap.mean(axis=0)) @ way
             w = w * (g.ease(-2, 6, line) if v['part'] == 'head' else g.ease(2, -6, line))
-        w = w * (g.smoothed(s['T'], ((hue[:, 2] > 0.27) & (C.max(axis=1) > 0.10)).astype(float)[:, None], 10, 0.6)[:, 0] < 0.03)  # nor what the strap's edge has tinged
-        w = w * np.clip(g.smoothed(s['T'], (w > 0.02).astype(float)[:, None], 14, 0.6)[:, 0] * 2 - 0.95, 0, 1)                    # fading out before its own edge
+        w = w * (g.smoothed(s['T'], strapped.astype(float)[:, None], 10, 0.6)[:, 0] < 0.03) * (by_strap > asked_.get('strap_wide', 5))  # nor what the strap's edge has tinged
+        w = w * np.clip(g.smoothed(s['T'], (w > 0.02).astype(float)[:, None], 14, 0.6)[:, 0] * 2 - 0.95, 0, 1)                          # fading out before its own edge
         w = w * (px > 2) * (py > 2) * (px < I.shape[1] - 3) * (py < I.shape[0] - 3)
         C = unlit(C, broad, w, v.get('light', 0.5))
         gain = np.ones(3)
@@ -254,7 +261,7 @@ def main(args: argparse.Namespace) -> None:
         A, B = g.smoothed(s['T'], A, 40, 0.6), g.smoothed(s['T'], B, 40, 0.6)
     fill = A / np.maximum(B, 1e-5)
     C = np.where(B > 1e-4, C * know[:, None] + fill * (1 - know[:, None]), C)
-    np.savez(args.out, paint=np.clip(C, 0.002, 1).astype(np.float32), sure=(know + (1 - know) * g.ease(0.0005, 0.01, B[:, 0]) * 0.8).astype(np.float32), cams=json.dumps(cams))
+    np.savez(args.out, paint=np.clip(C, 0.001, 1).astype(np.float32), sure=(know + (1 - know) * g.ease(0.0005, 0.01, B[:, 0]) * 0.8).astype(np.float32), cams=json.dumps(cams))
     if args.look:
         for name, turn, lift, at, k in (('front', 0, 5, M['nose'], 4.0), ('quarter', 38, 8, M['eye.L'], 4.0), ('other', -38, 8, M['eye.R'], 4.0), ('side', 90, 5, (M['withers'] + M['tailroot'] + M['nose']) / 3, 1.7), ('above', 90, 80, (M['withers'] + M['tailroot'] + M['nose']) / 3, 1.7)):
             x, y, near = seen(np.array([math.radians(turn), math.radians(lift), 0, math.log(k), 450, 400]), V, at)
