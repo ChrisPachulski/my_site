@@ -21,7 +21,7 @@ def measures(person, J):
     arm = sum((a - b) ** 2 for a, b in zip(J['lowerarm01.L'], J['upperarm01.L'])) ** 0.5
     sleeve = min(0.515 * size, ACROSS * broad + arm + 0.033 * size)
     # half its width; how deep the sleeves are; how long it is; half the slit for the head
-    tunic = dict(half=min(0.490 * size, sleeve - 0.025), sleeve=sleeve, deep=0.28 * size, long=1.40 * size, slit=0.170 * size)
+    tunic = dict(half=min(0.490 * size, sleeve - 0.025), sleeve=sleeve, deep=0.28 * size, long=1.40 * size, slit=0.170 * min(size, broad))      # on narrow shoulders a longer slit reaches the arm, which comes up through it
     # the thread the belt lies on, down from the shoulder, and how high that is on them
     tunic |= dict(belt=0.600 * size, at=on(1.085))
     # the pit of the throat, higher than the old man's, whose tunic has sagged, and the nape; where the slit's ends come to lie, from their middle
