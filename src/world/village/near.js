@@ -463,10 +463,18 @@ const LIT = `
 `;
 const CLOTH_LIT = `
   // undyed wool in shade is grey: its folds light one another with their own colour, not the sky's; and dyed wool in shade is browner, not redder
-  if (nfDeep < 1.5) ind = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * mix(vec3(1.10, 1.0, 0.80), vec3(1.05, 1.0, 0.86), nfOpen) * mix(vec3(1.30, 0.94, 0.72), vec3(1.0), smoothstep(0.08, 0.26, diffuseColor.g)), ind, 0.18) * (1.0 + 0.25 * (1.0 - nfOpen));
-  else if (nfDeep < 2.5) ind = mix(vec3(dot(ind, vec3(0.45, 0.45, 0.10))) * vec3(1.25, 0.92, 0.80), ind, 0.62) * 1.12;
+  bool twill = nfDeep > 1.5; float other = 0.0;
+  if (nfDeep < 2.5) {
+    // other: how far its hue is from those the numbers here were found for, undyed wool and the brown of its stripes, or a madder red mantle. Any other dye keeps its own hue in shade
+    vec3 much = twill ? vec3(0.45, 0.45, 0.10) : vec3(0.30, 0.55, 0.15); vec3 hue = paint / max(dot(paint, much), 0.001);
+    vec3 off = hue - (twill ? vec3(1.61, 0.53, 0.34) : vec3(1.16, 1.0, 0.68)); float brown = twill ? 0.0 : clamp(dot(off, vec3(1.038, -0.449, -0.351)), 0.0, 1.0);
+    other = smoothstep(0.10, 0.17, length(off - brown * vec3(0.74, -0.32, -0.25)) - 0.15 * brown);
+    vec3 grey = twill ? vec3(1.25, 0.92, 0.80) : mix(vec3(1.10, 1.0, 0.80), vec3(1.05, 1.0, 0.86), nfOpen) * mix(vec3(1.30, 0.94, 0.72), vec3(1.0), smoothstep(0.08, 0.26, diffuseColor.g));
+    grey = mix(grey, twill ? mix(vec3(1.0), hue, 0.4) : hue * vec3(0.94, 1.0, 1.20), other);
+    ind = mix(dot(ind, much) * grey, ind, twill ? 0.62 : 0.18) * (twill ? 1.12 : 1.0 + 0.25 * (1.0 - nfOpen));
+  }
   // wool has a down that catches what light there is along its edges
-  if (nfDeep < 2.5) sum += (light * nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0)) + vlSky * 0.45 * nfOpen * (nfDeep > 1.5 ? vec3(1.1, 0.85, 0.62) : vec3(1.0))) * (diffuseColor.rgb * 0.7 + 0.05) * (edge * edge * edge * (nfDeep > 1.5 ? 1.7 : 1.0));`;
+  if (nfDeep < 2.5) sum += (light * nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0)) + vlSky * 0.45 * nfOpen * (twill ? mix(vec3(1.1, 0.85, 0.62), vec3(0.95), other) : vec3(1.0))) * (diffuseColor.rgb * 0.7 + 0.05) * (edge * edge * edge * (nfDeep > 1.5 ? 1.7 : 1.0));`;
 const SKIN_LIT = `
   // blood under it: light that went in where the sun is comes out a little way round the corner, red
   if (nfDeep < 0.5) sum += light * nfSun * diffuseColor.rgb * 0.3183 * (clamp((ndl + 0.35) / 1.35, 0.0, 1.0) - clamp(ndl, 0.0, 1.0)) * vec3(0.55, 0.17, 0.10);`;
