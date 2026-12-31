@@ -1,6 +1,7 @@
 # A dog made by dog_body.py and dog_move.py, packed for src/world/village/fur.js.
-#   blender --background --factory-startup --python dog_pack.py -- NAME MOVED.glb SOURCE.glb OUT [MAPS]
+#   blender --background --factory-startup --python dog_pack.py -- NAME MOVED.glb SOURCE.glb OUT [MAPS [EYED.glb]]
 # or, for one that lies (dog_lie.py): NAME NAME-lying-moved.glb LYING-SOURCE.glb OUT [MAPS], and its files are <name>-lying
+# EYED: the standing skin again, corner for corner, with the rims of its eyes and its nose modelled. MAPS may be ''.
 # Writes OUT/<name>.glb and OUT/{colour,normal,comb}.ppm, 1024 square. MAPS: a folder with <name>-colour.png, -normal.png, -comb.png in the skin's own sheet; what is not there is made
 # here, plainly: the source's own colours, a comb by bone, locks along it.
 import json
@@ -20,8 +21,12 @@ from dog_body import DOGS, HEAD, SIZE, ease, load, pieces, stood, tree, unit    
 from dog_move import rigid                                  # noqa: E402
 
 N_ = 1024
-GRAIN = 0.00004                                             # metres a step of a corner's place
-FULL = 0.020                                                # metres of hair at a full blue in the comb map
+GRAIN = 0.00004                                                                                            # metres a step of a corner's place
+FULL = 0.020                                                                                               # metres of hair at a full blue in the comb map
+IRIS = {'poppy': ('#24120b', '#0d0705'), 'ruby': ('#24120b', '#0d0705'), 'moose': ('#4a2a12', '#1c0f07')}  # its colour, and its edge's
+# The middle colour of the back and flanks, in light and not in sRGB: whatever the maps, standing and lying are one dog.
+TONE = {'poppy': (0.2163, 0.0880, 0.0472), 'moose': (0.0345, 0.0145, 0.0095)}
+GAZE = math.radians(10)                                     # how much further ahead they look than their sockets do
 STRAPS = {'poppy': '#323a4a', 'ruby': '#4c1615', 'moose': '#17454c'}
 # The way the hair lies and how long it is, in metres, by bone, in the frame it stands in (left side; the right is its mirror).
 COMB = {
@@ -60,9 +65,16 @@ def spread(M, left, times):
     return left
 
 
-def main(name, moved, source, out, maps=None):
+def main(name, moved, source, out, maps=None, eyed=None):
     parts, ex = opened(moved)
     a, T = parts['skin']
+    if eyed:
+        e_, eT = opened(eyed)[0]['skin']
+        assert (eT == T).all() and np.abs(e_['TEXCOORD_0'] - a['TEXCOORD_0']).max() < 1e-6, eyed + ' is made for another skin'
+        turn = e_['NORMAL'] - a['NORMAL']
+        a['POSITION'], a['NORMAL'] = e_['POSITION'].copy(), e_['NORMAL'].copy()
+        for k in ('_SITN', '_LIEN'):                        # the head goes as one piece in both
+            a[k] = unit(a[k] + turn)
     lies = '_WAY' in a                                      # a body made lying: it has one shape, and its hair's way with it
     shapes = ('_SIT',) if lies else ('_SIT', '_LIE')
     also = [k + n for k in shapes for n in ('', 'N')]
@@ -112,6 +124,12 @@ def main(name, moved, source, out, maps=None):
         bare = np.maximum(bare, ease(0.0035, 0.0015, V[:, 1]) * ease(-0.5, -0.8, NV[:, 1]))
         long *= 1 - bare
         long *= 1 - 0.55 * part('head') * ease(0.022, 0.011, at_eye)
+
+    # the tail goes to a point, in its hair too
+    hind = V - np.array(rig.bones['tail'][1])
+    tip = V[np.where(part('tail', 'tail2') > 0.5, np.linalg.norm(hind, axis=1), 0).argmax()]
+    point = 0.25 + 0.75 * ease(0.0, 0.040, np.linalg.norm(V - tip, axis=1))
+    long = long * point
 
     # every texel's spot on the skin; the first row is the top one, as the file's own v goes
     G, B3 = np.full((N_, N_), -1), np.zeros((N_, N_, 3))
@@ -193,7 +211,7 @@ def main(name, moved, source, out, maps=None):
         to = hole & (m > 0.5)
         colour[to] = sums[to] / m[to][:, None]
         hole &= ~to
-    rim = (ease(0.0135, 0.0100, at(at_eye)) * (1 if lies else at(part('head'))))[:, None]
+    rim = (ease(0.0104, 0.0090, at(at_eye)) * (1 if lies else at(part('head'))))[:, None]
     colour[on] = colour[on] * (1 - rim) + np.array([0.10, 0.065, 0.05]) * rim      # the lids' edge is dark on all three, whatever was painted there
     furry = ease(0.0006, 0.0030, at(long))[:, None]
     colour[on] = colour[on] * (1 + 0.045 * np.clip(lock, -2, 2)[:, None] * furry)
@@ -225,13 +243,30 @@ def main(name, moved, source, out, maps=None):
             im.colorspace_settings.name = 'Non-Color'
             M = np.array(im.pixels[:], dtype=np.float32).reshape(im.size[1], im.size[0], im.channels)[::-1, :, :3].astype(float)
             assert M.shape[0] == N_, path + ' is not 1024'
+            if k_ == 'comb':
+                M[on, 2] *= at(point)
             M[py:py + z, px_:px_ + z] = made[k_][py:py + z, px_:px_ + z]
             made[k_] = M
             print('MAP', path)
+        if k_ == 'colour':
+            M = made[k_].copy()
+            coat = on.copy()
+            coat[on] = (at(NV)[:, 1] > 0.15) & (at(long) > 0.0075)
+            is_ = np.median(lin(M[coat]), axis=0)
+            print('TONE', is_.round(4).tolist(), int(coat.sum()), 'texels')
+            if name in TONE:
+                M = back(lin(M) * np.array(TONE[name]) / is_)
+                if name == 'poppy' and not lies:            # her tail is one red all along, whatever light was painted on it
+                    w_ = np.zeros((N_, N_)); w_[on] = at(part('tail', 'tail2'))
+                    L_ = lin(M) @ [0.3, 0.6, 0.1]
+                    tone_ = np.array(TONE[name]) * 0.92
+                    M = back(lin(M) * (1 - 0.9 * w_[..., None]) + 0.9 * w_[..., None] * tone_ * np.clip(L_ / np.median(L_[w_ > 0.5]), 0.75, 1.2)[..., None])
+                M[py:py + z, px_:px_ + z] = made[k_][py:py + z, px_:px_ + z]
+            made[k_] = M
         with open(os.path.join(out, k_ + '.ppm'), 'wb') as f:
             f.write(b'P6 %d %d 255\n' % (N_, N_) + (np.clip(made[k_], 0, 1) * 255 + 0.5).astype(np.uint8).tobytes())
 
-    # all that is one mesh on the site: skin, strap, eyeballs, lids
+    # all that is one mesh on the site: skin, strap, eyeballs
     all_ = [{'p': V, 'n': NV, 'uv': uv, 'j': J, 'w': a['WEIGHTS_0'], 'way': way, 'long': long, 't': T, 'dense': dense, **{k: a[k] for k in also}}]
     s, st = parts['collar']
     m = len(s['POSITION'])
@@ -241,24 +276,24 @@ def main(name, moved, source, out, maps=None):
     skull = np.zeros(n, dtype=bool) if lies else (part('head') > 0.985) & ((W * (np.array(order)[J] == 'head')).sum(axis=1) > 0.985)
 
     def ridden(p, nn, bone, **more):
-        """What rides on the head, with the little that the head is out of its bone's place in a shape."""
+        """What rides on a bone of the head, with the little that the head is out of its bone's place in a shape."""
         m, o = len(p), {}
         for k in shapes:
             if lies:
                 o[k], o[k + 'N'] = p * 0, nn
                 continue
             R, t = rigid(V[skull], V[skull] + a[k][skull])
-            shut = math.radians(ex['poses'][k[1:].lower()].get('lids', (0, 0, 0))[0]) if bone == 'lids' else 0.0
-            c_, s_, pin = math.cos(shut), math.sin(shut), np.array(rig.bones['lids'][1])
-            S = np.array([[1, 0, 0], [0, c_, -s_], [0, s_, c_]])      # its own turn comes after what it is moved by here: so that is told as it is before the turn
-            on_ = (p - pin) @ S.T + pin
-            o[k], o[k + 'N'] = (on_ @ R.T + t - pin) @ S + pin - p, nn @ S.T @ R.T @ S
+            o[k], o[k + 'N'] = p @ R.T + t - p, nn @ R.T
         j = np.zeros((m, 4), dtype=int); j[:, 0] = order.index(bone)
         return {'p': p, 'n': nn, 'j': j, 'w': np.tile([255, 0, 0, 0], (m, 1)), 'way': np.tile([0, -1.0, 0.2], (m, 1)), 'dense': np.full(m, HEAD), **o, **more}
+    ahead, crown = (H[:, 2], H[:, 1]) if lies else (np.array([0, 0, 1.0]), np.array([0, 1.0, 0]))
     for e in ex['eyes']:
         mid, r, look = np.array(e['at']), e['r'], np.array(e['look'])
+        by = -math.copysign(GAZE, np.cross(ahead, look) @ crown)
+        look = look * math.cos(by) + np.cross(crown, look) * math.sin(by) + crown * (crown @ look) * (1 - math.cos(by))
+        print('GAZE', look.round(4))
         right = unit(np.cross([0, 1, 0], look)); up_ = np.cross(look, right)
-        rings, m = np.radians([0, 18, 34, 48, 62, 78]), 14
+        rings, m = np.radians([0, 18, 34, 50, 68, 88]), 14
         p, nn, u = [], [], []
         for a_ in rings:
             for b_ in np.arange(m) * 2 * math.pi / m:
@@ -267,20 +302,6 @@ def main(name, moved, source, out, maps=None):
                 p.append(mid + v * r * (1 + 0.035 * max(0.0, 1 - (a_ / 0.62) ** 2))); nn.append(v); u.append((x * 0.5 + 0.5, 0.5 - y * 0.5))
         t = [v for i in range(len(rings) - 1) for j in range(m) for v in ((i * m + j, (i + 1) * m + j, (i + 1) * m + (j + 1) % m), (i * m + j, (i + 1) * m + (j + 1) % m, i * m + (j + 1) % m))]
         all_.append(ridden(np.array(p), np.array(nn), 'head', uv=np.array(u), long=np.full(len(p), -FULL), t=np.array(t)))
-        if 'lids' in parts:
-            continue
-        # a lid until the modelled ones come: a shell about the ball that hides under the brow and comes down over it
-        brow = np.linalg.norm(V - (mid + look * r * 0.8 + np.array([np.sign(mid[0]) * 0.014, 0.008, -0.010])), axis=1).argmin()      # beside it: over it are the tan spots
-        aa, bb = np.radians(np.linspace(32, 148, 13)), np.radians(np.linspace(62, 172, 9))
-        p = np.array([[math.cos(x), math.sin(x) * math.sin(y), math.sin(x) * math.cos(y)] for y in bb for x in aa])
-        i = lambda y, x: y * 13 + x      # noqa: E731
-        t = np.array([v for y in range(8) for x in range(12) for v in ((i(y, x), i(y, x + 1), i(y + 1, x + 1)), (i(y, x), i(y + 1, x + 1), i(y + 1, x)))])
-        if (np.cross(p[t[0, 1]] - p[t[0, 0]], p[t[0, 2]] - p[t[0, 0]]) @ p[t[0, 0]]) < 0:
-            t = t[:, ::-1]
-        all_.append(ridden(mid + p * (r + 0.0009), p, 'lids', uv=np.clip(uv[brow] + p[:, :2] * 0.0008, 0, 1), long=np.full(len(p), 0.0014), t=t))
-    if 'lids' in parts:
-        l, lt = parts['lids']
-        all_.append(ridden(l['POSITION'], l['NORMAL'], 'lids', uv=l['TEXCOORD_0'], long=np.full(len(l['POSITION']), 0.0014), t=lt))
     base = np.cumsum([0] + [len(x['p']) for x in all_])
     one = {k: np.concatenate([x[k] for x in all_]) for k in all_[0] if k != 't'}
     F = np.concatenate([x['t'] + b for x, b in zip(all_, base)])
@@ -359,6 +380,8 @@ def main(name, moved, source, out, maps=None):
         return {'attributes': attr, **({'mode': 0} if index is None else {'indices': put(index.astype(np.uint16).ravel(), 'SCALAR', 5123, 34963)})}
     meshes = [{'name': 'skin', 'primitives': [prim(one, ao, F)]}, {'name': 'cards', 'primitives': [prim(cards, ca)]}]
     extras = {'grain': GRAIN, 'bones': order, 'joints': [[up, *head] for _, up, head in ex['bones']], 'poses': ps, 'sheet': ex['sheet'], 'full': FULL, 'skin': [0, F.size, 0], 'cards': [0, many, 0]}
+    if ex['eyes']:
+        extras['iris'] = IRIS[name]
     if lies:
         extras['head'] = ex['head']                         # to its left, up and ahead, as its rows' columns
     doc = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0, 1], 'extras': extras}], 'nodes': [{'mesh': 0, 'name': 'skin'}, {'mesh': 1, 'name': 'cards'}], 'meshes': meshes, 'accessors': access, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}]}

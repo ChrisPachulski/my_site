@@ -1,11 +1,13 @@
 # A dog that lies, from a body made lying: a skin of its own, which takes the place of the standing one (dog_body.py) while the dog lies.
-#   blender --background --factory-startup --python dog_lie.py -- NAME SOURCE.glb OUT
+#   blender --background --factory-startup --python dog_lie.py -- NAME SOURCE.glb OUT [EYED.glb]
+# EYED: the standing skin with its eyes' rims modelled, open and shut (_SHUT): an awake one's sockets are as those. It needs OUT/<name>-skin.npz too, dog_body.py's.
 # Writes OUT/<name>-lying-skin.glb and .npz: at true size, all that bears it on the ground, cut for a sheet of its own along where it lies, and with the few bones that still move:
 #   laid      all of it; the breath in its ribs is an offset (_SIT, as far as it goes)
 #   head, ear.L, ear.R, tail, lids
 import json
 import math
 import os
+import struct
 import sys
 
 sys.dont_write_bytecode = True
@@ -22,6 +24,7 @@ BONES = ['laid', 'head', 'ear.L', 'ear.R', 'tail', 'lids']
 # bears: what is on the ground, each a spot (across, ahead) and how far round it; paws: where toes are, the same way; turn, shift: from there to where the standing one's middle is;
 # skin: what is taken off whole, and the skin drawn over the place; cushion: what it was made lying on (across, ahead, its top, its radius); jaw: what the cushion hid of it is the standing one's: how large that is taken, its nose's place, look and up; eye: of one awake, in the head's frame from the nose;
 # neck: how it is raised for a chin on somebody's back (bent());
+# mend: a fold smoothed when all is laid out, a spot and how far round it
 # toes: how dear they are when it is thinned; slit: the tail and the legs are cut open along their undersides; tail: from where to where its end moves; breath: the middle of the ribs; lids: how far they are shut, in the shape itself for one asleep; looks: its head turns to who comes
 DOGS = {
     'poppy': {
@@ -41,7 +44,7 @@ DOGS = {
         'toes': 0.60, 'slit': True, 'turn': 0, 'shift': (0.0, -0.045), 'tail': ((-0.004, 0.028, -0.2106), (-0.081, 0.007, -0.310)), 'breath': (0.0, 0.090, 0.020),
     },
     'moose': {
-        'scale': 0.405, 'nose': (0.0010, 0.1100, 0.3430), 'look': (0.0, 0.06, 1.0), 'up': (0.0, 1.0, -0.06), 'under_wide': 0.0130, 'tris': 5000, 'eye': (0.0240, 0.0310, -0.0780), 'lids': 50,
+        'scale': 0.405, 'nose': (0.0010, 0.1100, 0.3430), 'look': (0.0, 0.06, 1.0), 'up': (0.0, 1.0, -0.06), 'under_wide': 0.0130, 'tris': 5000, 'eye': (0.0240, 0.0310, -0.0780), 'lids': 50, 'mend': [((-0.0310, 0.1385, 0.2650), 0.013)],
         'cushion': (0.000, 0.2780, 0.092, 0.128), 'jaw': (1.05, (0.0013, 0.1050, 0.3430), (-0.031, 0.091, 0.995), (0.002, 0.996, -0.091)),
         'paws': ((-0.117, 0.228, 0.036), (0.117, 0.226, 0.036), (-0.0965, -0.114, 0.034), (0.0988, -0.107, 0.034)),
         'skin': [((0.0050, 0.0870, 0.3290), 0.014), ((0.0376, 0.0488, -0.2284), 0.009), ((-0.0358, 0.0488, -0.2282), 0.009)], 'sooth': [],
@@ -209,7 +212,33 @@ def bent(V, E, ring, up, spec):
     return along(V, False, w, k), along, w
 
 
-def main(name, source, out):
+def rimmed(W, balls, eyed, stands, shut):
+    """The sockets of one that is awake (the last corners of W, as made.socketed() put them there) as the standing one has them about its own eyeballs, shut or open."""
+    b = open(eyed, 'rb').read()
+    n = struct.unpack('<I', b[12:16])[0]
+    ex = json.loads(b[20:20 + n])['scenes'][0]['extras']
+    from dog_pack import opened                                     # it takes DOGS from here's neighbour, and nothing back
+    a = opened(eyed)[0]['skin'][0]
+    d = np.load(stands)
+    count = 54 * len(balls)
+    P = np.zeros((len(d['V']), 3))
+    P[d['corner']] = a['POSITION'] + (a['_SHUT'] if shut else 0)
+
+    def frame(look):
+        x = unit(np.cross([0, 1, 0], look))
+        return np.stack([x, np.cross(look, x), look], axis=1)
+    W = W.copy()
+    for i, (mine, his) in enumerate(zip(balls, ex['eyes'])):
+        Q, at = P[len(P) - count + 54 * i:][:54], len(W) - count + 54 * i
+        A, B = frame(np.array(his['look'])), frame(mine['look'])
+        W[at:at + 54] = mine['at'] + (Q - his['at']) @ A @ B.T * (mine['r'] / his['r'])
+        if shut:
+            mine['at'] = mine['at'] - mine['look'] * ex['back']
+    print('RIMS', 'shut to %.2f' % ex['open'] if shut else 'open')
+    return W
+
+
+def main(name, source, out, eyed=None):
     own, stands = DOGS[name], STANDS[name]
     V, T, uv, px = load(source)
     V = V * own['scale']
@@ -414,6 +443,15 @@ def main(name, source, out):
     off = np.array([cap.find_nearest(Vector(p))[3] for p in W]) * 1000
     print('OFF the cleaned source mm: half %.2f, 95%% %.2f, most %.2f' % tuple(np.percentile(off, [50, 95, 100])))
     print('SKIN %d corners, %d triangles, %.2f litres, lowest %.1f mm' % (len(W), len(U), volume(W, U) * 1000, W[:, 1].min() * 1000))
+    if eyed and balls:                                             # after the sheet is laid: that stays as it is
+        W = rimmed(W, balls, eyed, os.path.join(out, name + '-skin.npz'), own['lids'] > 0)
+        N, F, area = normals(W, U)
+    E = edges(U)
+    for p, wide in own.get('mend', []):                            # where the new jaw folds over the old cheek
+        lump = soft(np.linalg.norm(W - np.array(p), axis=1) < wide, E, 1)[:, None]
+        for _ in range(30):
+            W = W + (mean_of(W, E, len(W)) - W) * 0.5 * lump
+        N, F, area = normals(W, U)
     # where each corner was before the neck was raised: there the source has its colour
     was_ = W.copy()
     if 'neck' in own:
