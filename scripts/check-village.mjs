@@ -155,6 +155,16 @@ async function run(browser, mode) {
   const push = (yaw, x, z, frames) => page.evaluate(([y, px, pz, n]) => { const r = window.__walk.debug().run({ from: { x: px, z: pz, level: 'town', stair: false, pitch: 0 }, yaw: y, held: ['KeyW'], dt: 1 / 60, frames: n }); return { speed: r.speeds.at(-1), lens: r.lens.at(-1) }; }, [yaw, x, z, frames]);
   const head = await push(-Math.PI / 2, 20, 53, 240);
   check('four seconds against a wall leave a walk\'s pace and a closed lens', Math.abs(head.speed - 9) < 0.2 && head.lens < 0.1, f2(head.speed) + ' m/s, ' + f2(head.lens) + ' degrees wider');
+  // Shift from rest is a run within a sixth of a second, and W to S turns about within a tenth, without a jolt.
+  const weight = await page.evaluate(() => {
+    const d = window.__walk.debug();
+    const from = (z) => ({ x: 0, z, level: 'town', stair: false, pitch: 0 });
+    const { speeds } = d.run({ from: from(84), yaw: Math.PI, held: ['KeyW', 'ShiftLeft'], dt: 1 / 60, frames: 20 });
+    const { ends } = d.run({ from: from(95), yaw: Math.PI, held: (k) => [k < 20 ? 'KeyW' : 'KeyS'], speed: 18, dt: 1 / 60, frames: 40 });
+    const v = ends.slice(1).map(([, z], i) => (z - ends[i][1]) * 60);
+    return { first: speeds[0], run: speeds.findIndex((s) => s >= 30) + 1, back: v.findIndex((s) => s < 0) - 18, jolt: Math.max(...v.slice(1).map((s, i) => Math.abs(s - v[i]))), end: v.at(-1) };
+  });
+  check('Shift and a change of keys have a little weight', weight.first < 5 && weight.run > 0 && weight.run <= 10 && weight.back > 0 && weight.back <= 6 && weight.jolt < 13 && weight.end < -17, 'a run after ' + weight.run + ' frames, backwards after ' + weight.back + ', ' + f2(weight.jolt) + ' m/s in one frame at most');
   const slant = await push(-Math.PI / 4, 24, 66, 110);
   check('along a wall at 45 degrees a jog is kept', slant.speed > 17.5, f2(slant.speed) + ' m/s');
   const over = await page.evaluate(() => { const d = window.__walk.debug(); d.run({ from: { x: 5, z: 40, level: 'town', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 }); return window.__walk.state().eyeY; });

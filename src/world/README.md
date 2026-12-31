@@ -360,7 +360,8 @@ card (see [The checks](#the-checks)).
   camera is placed). The document's room and the stills are as they were; by day both are off.
 - The pace is herdr-world's, figure for figure (owner, 2026-12-03, "Fix the found": the open
   question was scaled or literal): rest to `WALK` (9 m/s) in 0.15 s, then a build to `JOG` (18)
-  over 1.6 s while a move key stays held; Shift runs at `RUN` (30). Until then the three were
+  over 1.6 s while a move key stays held; Shift runs at `RUN` (30), reached at 200 m/s2 (0.15 s from
+  rest). A change of move keys underway is eased over 0.05 s (`SWAY`), before the view turns it, so the mouse never lags. Until then the three were
   scaled by eye height (1.6 / 2.3, so 6.26, 12.52 and 20.87) to pass the floor at herdr-world's
   rate on screen; its eye is higher, so here the same figures look faster. A release brakes with
   a 0.02 s time constant, so a run stops in 0.6 m. The lens opens by up to 8 degrees with speed
