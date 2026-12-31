@@ -353,6 +353,7 @@ void main() {
 }`;
 const SHARED = `
 varying vec2 vNf; varying vec2 vNfSort; varying vec3 vNfRest; varying vec3 vVlPos; varying vec3 vVlNormal; varying vec2 vNfTown;
+float nfGrit(vec2 p) { vec2 i = floor(p); vec2 f = p - i; f *= f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(i.x, i.x + 1.0, i.x, i.x + 1.0) * 127.1 + vec4(i.yy, i.yy + 1.0) * 311.7) * 4375.85); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 uniform sampler2D nfColour; uniform sampler2D nfLean; uniform sampler2D nfFine; uniform sampler2D nfTwill; uniform sampler2D nfStreaks; uniform sampler2D nfNap; uniform vec2 nfSheet;
 float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; float nfOff = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0);
 ${LIGHT}
@@ -409,7 +410,12 @@ const CLOTH = `
     nfRough = 0.94;
   } else if (kind < 3.5) { float g = dot(c.rgb, vec3(0.33)); nfRough = clamp(0.70 - 1.0 * g, 0.40, 0.75); lean += (texture2D(nfFine, m / 0.021 + 0.37).xy * 2.0 - 1.0) * 0.10 * near; }
   else if (kind < 4.5) nfRough = 0.34;
-  else nfRough = kind < 6.5 ? 0.82 : clamp(1.0 - l.b, 0.08, 0.95);      // 7: fired clay and whatever else is dry here and wet there, its gloss in the blue of the second picture
+  else if (kind < 6.5) nfRough = 0.82;
+  else {      // 7: fired clay, dry here and wet there, its gloss in the blue of the second picture; what is finer than the pictures, its sand and pinholes, is made here
+    nfRough = clamp(1.0 - l.b, 0.08, 0.95); vec2 q = m / 0.0009; float a = nfGrit(q); float b = nfGrit(q * 2.3 + 17.0); float dry = near * mix(0.35, 1.0, smoothstep(0.45, 0.75, nfRough));
+    c.rgb *= 1.0 + dry * (0.26 * (a - 0.5) + 0.22 * (b - 0.5) - 0.42 * smoothstep(0.86, 0.95, nfGrit(q * 0.55 + 41.0)));
+    lean += (vec2(a, b) - 0.5) * 0.30 * dry;
+  }
   if (!gl_FrontFacing) { nfOpen = 0.42; lean = -lean; c.rgb *= 0.86; }
   nfFineN.xy = clamp(lean, -0.9, 0.9); diffuseColor.rgb = c.rgb; nfDeep = kind;
 }`;
