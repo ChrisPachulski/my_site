@@ -70,6 +70,15 @@ const JOG_UP = 1.6;                                 // seconds from walking pace
 const BRAKE = 0.02;                                 // time constant for a released move key: a run stops in 0.6 m
 const WIDEN = 8;                                    // degrees the lens opens at RUN, from nothing at WALK
 const WIDEN_EASE = 0.12;                            // its time constant
+// Outdoors a stair, up or down, is taken at no more than CLIMB m/s of height, whatever the pace: at a run the wall's stair
+// was over in half a second, and the eye, which trails the feet by LIFT_EASE, went through its steps. What counts is the steepest of the ground just
+// before the visitor, FORE seconds before them and just behind; under STEEP (a kerb, a ramp) nobody is held.
+const CLIMB = 3.5;
+const STEEP = 0.3;
+const FORE = 0.1;
+const HOLD_EASE = [0.05, 0.15];                     // time constants: into the slower pace, and out of it
+const LIFT_EASE = 0.09;                             // the time constant of the eye's coming level with the feet
+const LIFT_MAX = 0.5;                               // and the furthest it is ever off, on a climb
 const LOOK = 0.0022;                                // radians turned per pixel the mouse moves, captured or dragged
 const PITCH_MAX = 1.2;
 const TURN = Math.PI;                               // Q and E: radians a second at first
@@ -543,7 +552,7 @@ export function createWalk(engine) {
   const landingHash = (i) => exp[exp.length - 1 - i]?.hash ?? null;   // landing 0 (SW) holds the oldest commit
   let plan = null;                                                    // { floor, path, nodes } once built
   const st = { x: 0, z: 10, level: 'floor', stair: false, yaw: 0, pitch: 0, eye: EYE, fov: FOV };  // stair: on the stair's lane
-  const mo = { speed: 0, dx: 0, dz: 0, widen: 0 };                    // walking: m/s, the way (unit), the lens opened (degrees)
+  const mo = { speed: 0, dx: 0, dz: 0, widen: 0, hold: 1 };           // walking: m/s, the way (unit), the lens opened (degrees), the share of the pace a climb leaves (climbing())
   const keys = new Set();
   let on = false;
   let exitBack = false;
@@ -1193,6 +1202,22 @@ export function createWalk(engine) {
     spin.at = now;
     engine.wake();
   }
+  // The share of the stride a climb outdoors leaves the visitor (CLIMB), eased. Ground nobody can stand on is no climb: the walk on a wall one runs along the foot of.
+  function climbing(dt) {
+    if (st.level !== 'town') return (mo.hold = 1);
+    const { height, still } = town.ground;
+    const h = height(st.x, st.z);
+    let steep = 0;
+    for (const l of [0.6, Math.max(1.2, mo.speed * FORE), -0.6]) {
+      const x = st.x + mo.dx * l;
+      const z = st.z + mo.dz * l;
+      const slope = Math.abs((height(x, z) - h) / l);
+      if (slope > steep && (slope <= STEEP || still(x, z) > 0)) steep = slope;
+    }
+    const share = steep > STEEP ? Math.min(1, CLIMB / (steep * Math.max(mo.speed, 1))) : 1;
+    mo.hold = share + (mo.hold - share) * Math.exp(-dt / HOLD_EASE[share < mo.hold ? 0 : 1]);
+    return mo.hold;
+  }
   // A frame's walk, herdr-world's curve (walker.js update()): a move key brings the visitor from
   // rest to WALK in WALK_UP, then builds to JOG over JOG_UP while it stays held; Shift runs at RUN;
   // a release brakes (BRAKE), the last of the stride taken as it dies away. The lens opens with
@@ -1223,12 +1248,13 @@ export function createWalk(engine) {
     const target = (WIDEN * Math.max(0, mo.speed - WALK)) / (RUN - WALK);
     const next = target + (mo.widen - target) * Math.exp(-dt / WIDEN_EASE);
     mo.widen = Math.abs(next - target) < 0.01 ? target : next;
-    if (lift) lift = Math.abs(lift) < 0.003 ? 0 : lift * Math.exp(-dt / 0.09);
+    if (lift) lift = Math.abs(lift) < 0.003 ? 0 : lift * Math.exp(-dt / LIFT_EASE);
     if (go > 0) {
+      go *= climbing(dt);
       const stood = st.level === 'town' ? feet() : null;
       const [mx, mz] = stride(mo.dx * go, mo.dz * go);
       const rose = stood !== null && st.level === 'town' ? feet() - stood : 0;
-      if (Math.abs(rose) > 0.5 * Math.hypot(mx, mz)) lift -= rose;        // up a kerb, a stair or a row of seats the eye is carried, not jerked
+      if (Math.abs(rose) > 0.5 * Math.hypot(mx, mz)) lift = clamp(lift - rose, -LIFT_MAX, LIFT_MAX);        // up a kerb, a stair or a row of seats the eye is carried, not jerked
       if (mx || mz) pinned = false;
     }
     return go > 0 || mo.widen !== was || lift !== 0;
@@ -1933,23 +1959,35 @@ export function createWalk(engine) {
       room: (level, x, z) => room(gridOf(level), x, z),
       span: laneAt,
       // The collision probe: from `from` (x, z, level, stair) facing `yaw`, `frames` frames of `dt` s
-      // with the keys `held`; the feet after every sub-step, the speed and the feet after each frame.
+      // with the keys `held` (or what `held` says are, frame by frame), come up at `speed`; the feet after every sub-step,
+      // and after each frame the speed, the feet, the eye's height and how far the lens is open.
       // The walker is left at rest where it ends.
-      run({ from, yaw, held: codes, dt, frames }) {
+      run({ from, yaw, held: codes, dt, frames, speed = 0 }) {
         if (from) Object.assign(st, from);
         if (from) lift = 0;
         if (yaw !== undefined) st.yaw = yaw;
         glide = null;
         keys.clear();
-        for (const c of codes) keys.add(c);
-        mo.speed = 0;
+        const press = (list) => { for (const c of list) keys.add(c); };
+        if (Array.isArray(codes)) press(codes);
+        mo.speed = speed;
+        mo.hold = 1;
         probe = [[st.x, st.z, st.level, st.stair]];
         const speeds = [];
         const ends = [];
+        const eyes = [];
+        const lens = [];
         for (let k = 0; k < frames; k += 1) {
+          if (!Array.isArray(codes)) {
+            keys.clear();
+            press(codes(k));
+          }
           walkFor(dt);
+          aim();
           speeds.push(mo.speed);
           ends.push([st.x, st.z]);
+          eyes.push(view.pos.y);
+          lens.push(mo.widen);
         }
         const steps = probe;
         probe = null;
@@ -1957,7 +1995,7 @@ export function createWalk(engine) {
         mo.speed = 0;
         mo.widen = 0;
         commit();
-        return { steps, speeds, ends };
+        return { steps, speeds, ends, eyes, lens };
       },
     },
     dispose() {

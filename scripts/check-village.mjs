@@ -477,6 +477,24 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
       check(id + ': ' + name + ' stops the visitor', held(s) && s.clear > 0.3, 'at ' + f2(s.x) + ', ' + f2(s.z) + ', never nearer than ' + f2(s.clear) + ' m over ' + s.steps + ' steps');
     }
   }
+  // Up and down the three stairs outdoors at each pace, the eye is carried over the steps: neither through them nor left hanging over them.
+  if (!DISTRICT) for (const [name, low, high, far] of [["the wall's stair", [-26, 150.35], [-12.2, 150.35], 12], ["the shrine's steps", [18.5, 79], [18.5, 86.5], 6.5], ["the odeon's rows", [46.5, 14], [52, 14], 5]]) {
+    const over = await page.evaluate(([a, b, l]) => {
+      const { ground } = window.__village;
+      return [9, 18, 30].map((speed) => {
+        const seen = { low: Infinity, high: -Infinity, went: Infinity };
+        for (const [from, to] of [[a, b], [b, a]]) {
+          const { ends, eyes } = window.__walk.debug().run({ from: { x: from[0], z: from[1], level: 'town', stair: false, pitch: 0 }, yaw: Math.atan2(from[0] - to[0], from[1] - to[1]), held: speed === 30 ? ['KeyW', 'ShiftLeft'] : ['KeyW'], speed, dt: 1 / 60, frames: 300 });
+          const gone = ends.map(([x, z]) => Math.hypot(x - from[0], z - from[1]));
+          const past = gone.findIndex((d) => d >= l);
+          ends.slice(0, past < 0 ? undefined : past + 1).forEach(([x, z], i) => { const up = eyes[i] - ground.height(x, z); seen.low = Math.min(seen.low, up); seen.high = Math.max(seen.high, up); });
+          seen.went = Math.min(seen.went, Math.max(...gone));
+        }
+        return seen;
+      });
+    }, [low, high, far]);
+    check('over ' + name + ' the eye keeps 1.0 to 2.2 m from the step at 9, 18 and 30 m/s', over.every((s) => s.low >= 1 && s.high <= 2.2 && s.went >= far), over.map((s) => f2(s.low) + ' to ' + f2(s.high) + (s.went < far ? ' STOPPED after ' + f2(s.went) + ' m' : '')).join(', '));
+  }
   // The HUD says where: each district by its own name, at the end of its last walk.
   const said = [];
   for (const d of DISTRICTS) {
