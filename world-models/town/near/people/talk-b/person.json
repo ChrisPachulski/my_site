@@ -66,10 +66,12 @@
     "style": "curly",
     "colour": "#33201a",
     "grey": 0.09,
-    "beard": "stubble",
-    "arms": 0.9,
+    "beard": "full",
+    "arms": 0.3,
     "brows": 1.35,
-    "tilt": 0.001
+    "tilt": 0.001,
+    "line": -0.004,
+    "curl": 0.0185
   },
   "plain": {
     "cloth": "#b9ab8d",
