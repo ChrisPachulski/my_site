@@ -229,6 +229,10 @@ def skin(P, N, W, names, J, on):
         for at_, side, wide in (((0.36, 0.75, 0.018), (0.80, 0.35, 0.013)) if g == 'L' else ((0.45, -0.75, 0.017),)):
             b = leg * np.exp(-((((t - at_) * np.linalg.norm(A - K)) / (wide * 1.25)) ** 2 + ((N[:, 0] - side) / 0.42) ** 2)) * smooth(N[:, 2], 0.0, 0.4) * (0.75 + 0.25 * smooth(cloud, -1, 1))
             tint *= 1 - 0.55 * b[:, None] * [0.32, 0.30, 0.16]
+    # the photographs' lids are red as from crying: his are not
+    for g in 'LR':
+        eye = np.exp(-(((P[:, 0] - J['eye.' + g][0]) / 0.030) ** 2 + ((P[:, 1] - J['eye.' + g][1]) / 0.022) ** 2) ** 2) * share('head') * smooth(P[:, 2], J['eye.' + g][2] - 0.02, J['eye.' + g][2])
+        tint *= 1 + 0.75 * eye[:, None] * [-0.02, 0.17, 0.17]
     # two grazes a few days old: a brown crust in short lines the way he slid, pink new skin round it
     E, S, H = J['lowerarm01.L'], J['upperarm01.L'], J['wrist.L']
     off, along = unit(E - (S + H) / 2), unit(H - E)
@@ -321,7 +325,7 @@ def paint(s, col, high, x, y, k):
             base = base * (1 - 0.30 * hole - 0.22 * np.exp(-((d - 0.0010) / 0.0016) ** 2))[..., None]
             up = up + 0.0006 * stitch - 0.0005 * hole + 0.0004 * pull
         # wet: the right sleeve's end, and in front the breast he lies on the stone with, and splashes; darker and flatter, with a rim where it dries
-        sleeve = (-a - (cut['sleeve'] - 0.060) + 0.010 * cloud + 0.005 * fine) / 0.030
+        sleeve = (-a - (cut['sleeve'] - 0.052) + 0.016 * cloud + 0.007 * fine) / 0.052
         much = smooth(sleeve, 0.0, 0.7) * (b < cut['deep'] + 0.004)
         rim = np.exp(-((sleeve + 0.10) / 0.16) ** 2) * (b < cut['deep'])
         if front:
@@ -332,6 +336,6 @@ def paint(s, col, high, x, y, k):
                 sx, sy, big = q.normal(-0.06, 0.09), q.uniform(0.08, 0.62), q.uniform(0.0025, 0.0095)
                 drop = 1 - np.hypot(a - sx, (b - sy) * 0.85) / big + 0.22 * fine + 0.12 * cloud
                 much = np.maximum(much, q.uniform(0.18, 0.5) * smooth(drop, -0.1, 0.7))
-        base = base * (1 - 0.46 * much)[..., None] * (1 - 0.10 * rim * (1 - much))[..., None]
+        base = base * (1 - 0.36 * much)[..., None] * (1 - 0.10 * rim * (1 - much))[..., None]
         col[r], high[r] = base, up * (1 - 0.35 * much)
     return col, high, blue
