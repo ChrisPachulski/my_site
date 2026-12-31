@@ -6,17 +6,18 @@ SHOULDER, HIP, NECK, ACROSS = 1.4615, 0.973, 1.5683, 0.1947  # where the old man
 EDGE = [(64, 1.40), (72, 1.46), (84, 1.525), (100, 1.545), (118, 1.50), (140, 1.41), (165, 1.33), (190, 1.26), (225, 1.15), (270, 1.075), (320, 1.050), (360, 1.055), (380, 1.075)]
 
 
-def measures(person, J):
-    """(size, broad, tunic, mantle). J: where their joints are, metres, y up."""
+def measures(person, J, straight=None):
+    """(size, broad, tunic, mantle). J: where their joints are, metres, y up; straight: where they are when they stand straight, for whoever bends: how large they are, and their neck, go by that."""
+    here, J = J, straight or J
     said = person.get('clothes', {})
-    shoulder = (J['upperarm01.L'][1] + J['upperarm01.R'][1]) / 2
-    hip = (J['upperleg01.L'][1] + J['upperleg01.R'][1]) / 2
+    shoulder, shoulder_ = [(j['upperarm01.L'][1] + j['upperarm01.R'][1]) / 2 for j in (J, here)]
+    hip_ = (here['upperleg01.L'][1] + here['upperleg01.R'][1]) / 2
     size = said.get('size', shoulder / SHOULDER)
     broad = said.get('broad', abs(J['upperarm01.L'][0] - J['upperarm01.R'][0]) / 2 / ACROSS)
 
     def on(y):
         """A height on the old man, on them."""
-        return hip + (y - HIP) * (shoulder - hip) / (SHOULDER - HIP)
+        return hip_ + (y - HIP) * (shoulder_ - hip_) / (SHOULDER - HIP)
     # to the sleeves' ends: 3 cm past the elbow as they hold their arms out; if it is more, the forearm begins through the cloth and stays there
     arm = sum((a - b) ** 2 for a, b in zip(J['lowerarm01.L'], J['upperarm01.L'])) ** 0.5
     sleeve = min(0.515 * size, ACROSS * broad + arm + 0.033 * size)
