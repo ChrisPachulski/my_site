@@ -757,7 +757,8 @@ replaces the first one's, and there is none under reduced motion. No section's c
 the crossing by its light: the flock is in the sun's shadow map (any tween by day redraws it), and its shadows run over the sun's disc on the floor; the
 dragon dims the pool, the shaft and the stone's fill, and its shadow goes over the seal. A visitor in walk mode can look up.
 
-**Checks**: `node scripts/check-door.mjs --url <server>` (requests, one flight a switch, no frames after it, the hand-over; against a build, only the
+**Checks**: `node scripts/check-switch.mjs --url <server>` (a switch by who is outdoors: at once, again while the first is on its way, and to a town that cannot be built; the town's chunk held back, as on a slow line). A register comes up
+outdoors with its town or not at all: the old picture is held till then. If it cannot be built the visitor is back in the room (`homeAgain()` in `walk.js`). `node scripts/check-door.mjs --url <server>` (requests, one flight a switch, no frames after it, the hand-over; against a build, only the
 requests), `tests/e2e/door.spec.js`, `tests/unit/door.test.mjs`; `node scripts/shoot-village.mjs <dir> --door` takes the frames to judge by eye.
 
 ## The village
