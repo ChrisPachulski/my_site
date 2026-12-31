@@ -10,6 +10,13 @@ try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => localStorage.setItem('display-mode', 'office-hours'));
+  // TRY='[["from", "to"], ...]' puts other words into near.js on its way to the page, to see what they would save; SIZE=0.75 draws into a smaller picture; AT=0.6 only from there
+  if (process.env.TRY) await page.route('**/src/world/village/near.js*', async (route) => {
+    const res = await route.fetch();
+    let body = await res.text();
+    for (const [a, b] of JSON.parse(process.env.TRY)) { if (!body.includes(a)) throw new Error('not in near.js: ' + a); body = body.replaceAll(a, () => b); }
+    await route.fulfill({ response: res, body });
+  });
   await page.goto(process.env.DEV, { waitUntil: 'domcontentloaded' });
   for (let go = 0; ; go += 1) {
     try { await page.waitForSelector('html[data-world="live"]', { timeout: 60000 }); break; } catch (e) { if (go > 3) throw e; await page.reload({ waitUntil: 'domcontentloaded' }); }
@@ -31,14 +38,14 @@ try {
   });
   await page.waitForFunction(() => window.__cast, null, { timeout: 60000 });
   await page.waitForTimeout(2000);
-  const said = await page.evaluate(async () => {
+  const said = await page.evaluate(async ([size, at]) => {
     const { renderer, camera, scene } = window.__world.inspect();
     const f = window.__him;
     const cast = window.__cast;
     const group = cast.children[0].parent;
     const RT = cast.target.constructor;
     const gl = renderer.getContext();
-    const big = new RT(2880, 2000);
+    const big = new RT(Math.round(2880 * size), Math.round(2000 * size));
     const px = new Uint8Array(4);
     const timed = (draw, target, n) => {
       const auto = renderer.autoClear;
@@ -67,7 +74,7 @@ try {
     const cam = camera.clone();
     cam.clearViewOffset();
     cam.fov = 50; cam.aspect = 1.44; cam.updateProjectionMatrix();
-    for (const d of [0.6, 0.9, 2.2]) {
+    for (const d of at) {
       const a = 195 * Math.PI / 180;
       cam.position.set(f.x + Math.sin(a) * d, f.y + 1.6, f.z + Math.cos(a) * d);
       cam.lookAt(f.x, f.y + (d < 1 ? 1.3 : 1), f.z);
@@ -85,7 +92,7 @@ try {
       out[d] = row;
     }
     return out;
-  });
+  }, [Number(process.env.SIZE ?? 1), process.env.AT ? [Number(process.env.AT)] : [0.6, 0.9, 2.2]]);
   console.log(JSON.stringify(said, null, 1));
   if (errors.length) console.log('ERRORS', errors);
 } finally { await browser.close(); }
