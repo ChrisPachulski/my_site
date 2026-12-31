@@ -1,7 +1,7 @@
 """Eyes seated in a low skin by its own corners: the socket's three rings of corners moved to a level almond with a thin rim on the ball, and one more shape in which the upper rim has come down to the lower.
-blender -b --factory-startup --python dog_lids.py -- --skin SKIN.glb --out EYED.glb [--open 0.0]
+blender -b --factory-startup --python dog_lids.py -- --skin SKIN.glb --out EYED.glb [--open 0.0] [--marks dog_marks/DOG-standing.json]
 SKIN.glb: node "skin", open sockets, scene extras eyes: at, r, look. EYED.glb: the same corners in the same order and UVs, with POSITION and NORMAL as they are to be, _SHUT and _SHUTN (an offset in metres, and the normals with it), and in its extras moved (which corners), rims (the edge of each eye, metres), back (metres the balls go in when shut).
---open: how much of the eye is left open in that shape.
+--open: how much of the eye is left open in that shape. --marks: pad (x, y and half its width, mm), thin (what is left of its width), corners (hollows at the mouth's ends to fill).
 """
 ###############  what is asked  ###############
 import argparse
@@ -148,11 +148,28 @@ def seated(e: dict, W: np.ndarray, near: list, open_: set, gape: float) -> tuple
     return free, wide, order
 
 
+def mended(W: np.ndarray, near: list, marks: dict) -> np.ndarray:
+    """The corners with the nose pad drawn in about its own middle, none of its length lost, and the hollows at the ends of the mouth filled."""
+    W = W.copy()
+    if marks.get('thin'):
+        x, y, half = marks['pad']
+        far = np.hypot(W[:, 0] - x, W[:, 1] - y) / half
+        w = ease(2.0, 1.1, far) * ease(marks['nose'][2] - 40, marks['nose'][2] - 18, W[:, 2])
+        W[:, :2] = np.array([x, y]) + (W[:, :2] - [x, y]) * (1 - (1 - marks['thin']) * w)[:, None]
+    for c in marks.get('corners', []):
+        w = 0.7 * ease(12.0, 4.0, np.linalg.norm(W - c, axis=1))
+        some = np.nonzero(w > 0)[0]
+        for _ in range(10):
+            W[some] += (np.array([W[list(near[i])].mean(axis=0) for i in some]) - W[some]) * w[some, None]
+    return W
+
+
 def main(args: argparse.Namespace) -> None:
     parts, ex = opened(args.skin)
     a, T = parts['skin']
     V = a['POSITION'].astype(float) * 1000
     W, inv, F, near, open_ = welded(V, T)
+    was, W = W, mended(W, near, json.load(open(args.marks)) if args.marks else {})
     A, B, rims, told = W.copy(), W.copy(), [], {}
     for e in map(frame, ex['eyes']):
         free, wide, order = seated(e, W, near, open_, args.open)
@@ -163,7 +180,7 @@ def main(args: argparse.Namespace) -> None:
         rims.append(order)
         ball = lambda P: np.linalg.norm(P - e['c'], axis=1) - e['r']                     # noqa: B023, E731
         told['left' if e['side'] > 0 else 'right'] = {'rim corners': len(order), 'corners moved': len(free), 'farthest, mm': round(max(float(np.linalg.norm(p - W[j])) for j, p in free.items()), 1), 'rim over the ball, mm': np.percentile(ball(A[order]), [0, 100]).round(2).tolist()}
-    moved = np.linalg.norm(A - W, axis=1) > 1e-6
+    moved = np.linalg.norm(A - was, axis=1) > 1e-6
     shut = np.linalg.norm(B - A, axis=1) > 1e-6
     NA, NB = normals(A, F), normals(B, F)
     N = np.where((moved | np.isin(np.arange(len(W)), F[(moved[F]).any(axis=1)]))[inv][:, None], NA[inv], a['NORMAL'])
@@ -183,6 +200,7 @@ def asked() -> argparse.Namespace:
     for k in ('skin', 'out'):
         p.add_argument('--' + k, required=True)
     p.add_argument('--open', type=float, default=0.0)
+    p.add_argument('--marks', default='')
     return p.parse_args(sys.argv[sys.argv.index('--') + 1:])
 
 

@@ -252,12 +252,44 @@ def main(args: argparse.Namespace) -> None:
         fine = np.clip((old @ [0.3, 0.6, 0.1]) / np.maximum(broad(P, old, args.fine) @ [0.3, 0.6, 0.1], 1e-4), 0.55, 1.6)
         fine = 1 + (fine - 1) * g.ease(6.0, 14.0, by)
         C = C * fine[:, None] ** 0.8
-        C = C + (old - C) * g.ease(0.12, 0.5, wet)[:, None]
-        I = np.zeros((SHEET, SHEET, 3))
-        I[on] = g.written(np.clip(C, 0.001, 1))
-        I, left = g.grown(I, on, 12)
-        I[~left] = REST['colour']
-        g.saved(args.out + '-colour.png', I[::-1])
+        wet_too = wet
+        for c in marks.get('corners', []):                                              # the lips end where the mouth's hollow was
+            d = np.linalg.norm(P - c, axis=1)
+            ring = np.nonzero((d > 8) & (d < 14) & (wet < 0.1))[0]
+            ring = ring[lum(C[ring]) > 0.6 * np.median(lum(C[ring]))][::3]
+            fix = np.nonzero(d < 10)[0]
+            k = np.exp(-(np.linalg.norm(P[fix][:, None] - P[ring][None], axis=2) / 5.0) ** 2) + 1e-12
+            C[fix] += ((k @ C[ring]) / k.sum(axis=1, keepdims=True) - C[fix]) * g.ease(9.5, 6.0, d[fix])[:, None]
+            wet_too = wet_too * g.ease(5.5, 9.0, d)
+        C = C + (old - C) * g.ease(0.12, 0.5, wet_too)[:, None]
+        if 'coat' in dog:                                                               # below the head the dark of the coat has one colour, whatever the strap's fill left there
+            dark = g.ease(0.075, 0.035, lum(C)) * g.ease(120, 160, tip)
+            C += (base * (lum(C) / lum(base))[:, None] - C) * (0.8 * dark)[:, None]
+        x, y, half = marks['pad']
+        u, v = (P[:, 0] - x) / half, (P[:, 1] - y) / half
+        pad = g.ease(0.25, 0.6, wet) * g.ease(1.25, 1.05, np.hypot(u, v)) * g.ease(-0.15, 0.25, N[:, 2] + 0.4 * np.abs(N[:, 0])) * (tip < 2.2 * half)
+        size = marks['nostrils']
+        hole = np.zeros(len(P))
+        if size:                                                                        # a comma each: a round hole, and from it a slit out and down to the side
+            a = np.abs(u)
+            round_ = np.hypot((a - 0.43) / 0.17, (v + 0.20) / 0.15) / size
+            t_ = np.clip((a - 0.43) / 0.50, 0, 1)
+            slit = np.abs(v + 0.24 + 0.16 * t_ - 0.10 * t_ ** 3) / (size * (0.105 - 0.065 * t_)) + 9 * ((a < 0.40) | (a > 0.94))
+            hole = pad * np.maximum(g.ease(1.15, 0.80, round_), 0.9 * g.ease(1.3, 0.7, slit))
+        cut = pad * g.ease(0.055, 0.015, np.abs(u)) * g.ease(0.15, -0.10, v)
+        C = C * (1 - 0.30 * pad * g.ease(0.2, 0.9, g.noise(P, 1.1, 71)))[:, None]
+        C = C + (np.array([0.0035, 0.0022, 0.0020]) - C) * np.maximum(0.93 * hole, 0.65 * cut)[:, None]
+        high = np.zeros((SHEET, SHEET))                                                 # mm: the leather's grain, the middle groove, the holes
+        high[on] = pad * (0.10 * g.noise(P, 1.1, 71) + 0.05 * g.noise(P, 2.3, 72)) - 0.45 * cut - 0.6 * hole
+        gy, gx = np.gradient(g.grown(high, on, 3)[0])
+        was = had['normal'][on][:, :2] * 2 - 1
+        bend = np.clip(was - np.stack([gx[on] / mm, gy[on] / mm], axis=1), -0.9, 0.9)
+        for name, v_ in (('colour', g.written(np.clip(C, 0.001, 1))), ('normal', np.column_stack([bend * 0.5 + 0.5, 1 - np.maximum(wet_too, 0) * (1 - 0.6 * hole)]))):
+            I = np.zeros((SHEET, SHEET, 3))
+            I[on] = v_
+            I, left = g.grown(I, on, 12)
+            I[~left] = REST[name]
+            g.saved(args.out + '-' + name + '.png', I[::-1])
         print('STANDING ' + json.dumps({'skin off the sculpt, mm: middle, 99 of 100, most': off, 'colour taken times': gain.round(2).tolist()}), flush=True)
         return
     dye = lambda C, to, w: C + (to - C) * np.clip(w, 0, 1)[:, None]                      # noqa: E731
