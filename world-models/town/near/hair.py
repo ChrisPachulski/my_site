@@ -6,7 +6,7 @@
 #   part   where the parting is, in metres to their left of the middle, or null for none           bulk   how far it stands off the skull, 1 as most
 #   A lock of short or tied hair is followed over a surface that stands off the skull, and sent as several guides one after another; each has a level, how deep in the hair it lies (1 to 3), and the last
 #   of a lock says so, for it ends in a point.
-#   brows  how thick they are, 1 as most           tilt   how much higher their outer ends are than most, in metres
+#   brows  how thick they are, 1 as most           tilt   how much higher their outer ends are than most, in metres; or two numbers, [-0.005, 0]: how much higher all of it sits, and the outer ends besides
 #   beard  none, stubble, full (short, with its moustache); the old man's is his own, in skin.py; beard_long: how long a full one is at the chin, in metres, 0.022 if it is not said          line   how much higher the brow is than most, in metres
 import numpy as np
 from scipy.spatial import cKDTree
@@ -26,7 +26,7 @@ HEADS = {
     'short': dict(flat=1, hairs=11, steps=3, wide=1.25, long=[0.85, 1.12], fat=0.075, wave=0.020, tone=[0.22, 0.85], odd=0, stray=0.30),
     'tied': dict(flat=1, hairs=6, steps=3, wide=1.20, long=[1.0, 1.12], fat=0.088, wave=0.010, tone=[0.20, 0.90], odd=0, stray=0.14),
     'bald': dict(flat=1, hairs=10, steps=3, wide=1.65, long=[0.60, 1.35], fat=0.070, wave=0.055, tone=[0.50, 1.0], odd=0, stray=0.65),
-    'curly': dict(flat=1, hairs=6, steps=5, wide=1.05, long=[0.97, 1.08], fat=0.080, wave=0.012, tone=[0.25, 1.0], odd=0, stray=0.10),
+    'curly': dict(flat=2, hairs=5, steps=4, wide=1.15, long=[0.97, 1.08], fat=0.085, wave=0.012, tone=[0.15, 0.85], odd=0, stray=0.10),
 }
 HEADS['covered'] = HEADS['tied']
 UNDER = dict(flat=1, hairs=0, steps=1, wide=1.0, long=[1, 1], fat=0.08, wave=0.0, tone=[0.2, 0.5], odd=0)      # what is dark between curls
@@ -65,8 +65,9 @@ def scalp(x, y, z, m, line=0.0):
 def browed(x, y, z, m, thickly=1.0, tilt=0.0):
     """The brows, 0 to 1: on the edge of the bone, wherever this face has it (skin.py, ridge), a little above it in their outer half."""
     eye, ax = m['eye'], np.abs(x)
+    all_, tilt = tilt if isinstance(tilt, (list, tuple)) else (0.0, tilt)      # two numbers: how much higher all of it sits, and its outer end besides
     t = np.clip((ax - 0.012) / 0.036, 0, 1)
-    arch = eye[1] + np.interp(ax, *m['brow']) + 0.0012 + t * (0.0075 - 0.0068 * t ** 2 + tilt)      # lowest at its inner end, highest two thirds out
+    arch = eye[1] + np.interp(ax, *m['brow']) + 0.0012 + all_ + t * (0.0075 - 0.0068 * t ** 2 + tilt)      # lowest at its inner end, highest two thirds out
     return np.exp(-((y - arch) / (0.0022 + 0.0010 * thickly) / (1.1 - 0.45 * t)) ** 2) * smooth(ax, 0.009, 0.014) * smooth(ax, 0.050, 0.045) * (z > eye[2] - 0.02)
 
 
@@ -373,7 +374,7 @@ def curled(P, D, m, how, q, put):
     small = 0.62 + 0.38 * smooth(p[:, 1], ear[1] - 0.030, ear[1] + 0.035)[:, None]      # smaller toward the ears and the nape
     big = curl / 2 * r(0.72, 1.22) * small
     deep = q.random(k) < 0.30                                 # these lie under the others
-    high = np.where(deep[:, None], r(0.0015, 0.0045), r(0.0045, 0.0125)) * bulk * small
+    high = np.where(deep[:, None], r(0.0015, 0.0040), r(0.0030, 0.0095)) * bulk * small
     steps = 41
     t = np.linspace(0, 1, steps)
     turn = 2 * np.pi * how.get('long', 1.0) * r(0.84, 1.20)
@@ -391,20 +392,21 @@ def curled(P, D, m, how, q, put):
     over = ((flat_ - s) * ns).sum(1, keepdims=True)
     path = (flat_ + ns * np.maximum(0.0012 + 0.002 * np.tile(t, k)[:, None] - over, 0)).reshape(k, steps, 3)
     ns = ns.reshape(k, steps, 3)
-    band = how.get('lock', 0.0076) * q.uniform(0.92, 1.15, k)
+    band = how.get('lock', 0.0076) * np.where(deep, 0.95, 1.22) * q.uniform(0.92, 1.15, k)      # broader in those one sees against the sky
     parts = 3
     for g in range(parts):
         i0, i2 = round(g * (steps - 1) / parts) - (2 if g else 0), min(steps - 1, round((g + 1.22) * (steps - 1) / parts))
         i1 = (i0 + i2) // 2
         A, B, C = path[:, i0], path[:, i1], path[:, i2]
         out_ = unit(ns[:, i1] + 0.75 * unit(B - middle))      # its light goes round with it
-        level = np.where(deep, 1, 1 if g == 0 else 3)
+        level = np.where(deep, 1, 1 if g == 0 else np.where(q.random(k) < 0.5, 3, 2))
         level = np.where(~deep & (g > 0) & (((B - middle) * n).sum(1) < -0.0005), 2, level)
         put(A, 2 * B - (A + C) / 2, C, out_, unit(np.cross(out_, C - A) + 1e-6), band, 2 + 8 * level + 32)      # each runs out to points over the beginning of the next
-    c = even(P, np.where((d > 0.9) & (scalp(P[:, 0], P[:, 1] - 0.007, P[:, 2], m, line) > 0.9), 1.0, 0), 260, q)      # dark hair under it all, or the head shows between the curls
+    c = even(P, np.where((d > 0.9) & (scalp(P[:, 0], P[:, 1] - 0.007, P[:, 2], m, line) > 0.9), 1.0, 0), 230, q)      # dark hair under it all, or the head shows between the curls; in small pieces at no one height, or it is a cap
     p, n = P[c], D[c]
     w = flat(q.standard_normal((len(c), 3)), n)
-    put(p - w * 0.021 + n * 0.0006, p + n * 0.0044, p + w * 0.021 + n * 0.0010, n, unit(np.cross(n, w)), 0.0254, 7 + 8 + 32)
+    long, high = q.uniform(0.011, 0.018, len(c))[:, None], q.uniform(0.0025, 0.0085, len(c))[:, None]
+    put(p - w * long + n * 0.0006, p + n * high, p + w * long + n * 0.0010, n, unit(np.cross(n, w)), 0.0190, 7 + 8 + 32)
     # fine short hairs before its line, and bent ones that have got away
     c = even(P, np.exp(-((d - 0.30) / 0.25) ** 2) * (d > 0.02) * (P[:, 2] > ear[2] - 0.03), 50, q)
     p, n = P[c], D[c]
