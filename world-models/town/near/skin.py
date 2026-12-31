@@ -372,7 +372,7 @@ def main(data, image, b, s, out, who=None):
     col = img[on].copy()
     cloud, fine, tiny = [grain((n, n), *q, seed=i)[on] for i, q in enumerate(((60, 30), (9, 4), (1.2,)), 31)]
     if not his:                                               # what a photograph has of somebody's cheeks is not theirs
-        near_lip = np.hypot(np.abs(x) / 0.030, (y - mouth[1]) / 0.0125) * smooth(z, mouth[2] - 0.045, mouth[2] - 0.030) + 9 * (z < mouth[2] - 0.045)
+        near_lip = np.hypot(np.abs(x) / 0.030, (y - mouth[1]) / 0.0125) + 9 * smooth(z, mouth[2] - 0.030, mouth[2] - 0.045)
         cheek = np.exp(-(((np.abs(x) - 0.047) / 0.026) ** 2 + ((y - nose[1] + 0.012) / 0.034) ** 2) ** 2) * smooth(z, ear[2] + 0.005, ear[2] + 0.03) * smooth(eye[1] - y, 0.012, 0.022)
         around = smooth(eye[1] - y, 0.016, 0.028) * smooth(y, chin[1] - 0.045, chin[1] - 0.015) * smooth(z, ear[2] - 0.01, ear[2] + 0.02) * (1 - np.exp(-((x / 0.017) ** 2 + ((y - nose[1]) / 0.014) ** 2) ** 2))
         even_ = np.maximum(cheek * (0.35 + 0.62 * min(1.0, 2 * aged)), around * max(1 - grown_, 0.95 * min(1.0, 2 * aged))) * smooth(near_lip, 1.0, 1.5) * smooth(ish, 0.3, 0.7)
