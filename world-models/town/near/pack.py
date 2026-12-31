@@ -202,7 +202,7 @@ def main(figure, shape_, sheets, out):
     mesh('skin', *[d['skin.' + q] for q in ('V', 'N', 'uv', 'W', 'kind', 'open', 'T')])
     sort = np.argsort(d['hair.sort'], kind='stable')
     h = {k[5:]: d[k][sort] for k in d.files if k.startswith('hair.')}
-    doc['hair'] = dict(locks=len(sort), who=names.index('head'), ends=row(np.round((np.concatenate([h['root'], h['mid'], h['tip']], 1) - np.tile(start, 3)) / step), 2), side=row(square(unit(h['side'])), 1), up=row(square(unit(h['up'])), 1), sort=row(np.stack([np.round(h['wide'] * 10000), h['sort']], 1), 1))
+    doc['hair'] = dict(locks=len(sort), who=row(h['who'][:, None], 1), ends=row(np.round((np.concatenate([h['root'], h['mid'], h['tip']], 1) - np.tile(start, 3)) / step), 2), side=row(square(unit(h['side'])), 1), up=row(square(unit(h['up'])), 1), sort=row(np.stack([np.round(h['wide'] * 10000), h['sort']], 1), 1))
     head = json.dumps(doc, separators=(',', ':')).encode()
     head += b' ' * (-len(head) % 4)
     raw = len(head).to_bytes(4, 'little') + head + b''.join(blobs)

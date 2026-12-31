@@ -1,7 +1,7 @@
 # Makes the old man from his body and his two fallen cloths, all but the four pictures' squeezing. Run from the repository's top, with ROOM_WORK a folder that holds
 #   in/      fig.json, body.npz (body.py), tF.npz (tunic.py), mG.npz (mantle.py), skin.png and data/ (MakeHuman's, see SOURCES.md)
 #   py311/   numba and scipy for the Python inside Blender
-# SKIPSHAPE=1 leaves the shape as it was made last. The pictures come out in out/sheets; then, for each: avifenc -s 2 -q 42 cloth, -q 42 -y 444 cloth-n, -q 52 skin, -q 46 -y 444 skin-n.
+# SKIPSHAPE=1 leaves the shape as it was made last. The pictures come out in out/sheets; then, for each: avifenc -s 2 -q 42 cloth, -q 42 -y 444 cloth-n, -q 48 skin, -q 42 -y 444 skin-n.
 cd world-models/town/near; I=$ROOM_WORK/in; O=$ROOM_WORK/out; export NEAR_LIBS=$ROOM_WORK/py311 NUMBA_CACHE_DIR=$ROOM_WORK/nbc PATH=$HOME/opt/node/bin:/usr/local/bin:$PATH
 mkdir -p $O/sheets $NUMBA_CACHE_DIR
 N=../../../public/world/near; S=$O/sheets

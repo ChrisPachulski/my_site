@@ -11,10 +11,11 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 import wear
+from limbs import BROWN, limbs
 from paint import SKIN_PX, frames, grain, laid, opened, rgb, saved, spread      # noqa: F401
 from wear import smooth, unit
 
-EYE_AT = (0.955, 0.955, 0.040)                               # the eye's round on the sheet, and half its size
+EYE_AT = (0.950, 0.950, 0.045)                               # the eye's round on the sheet, and half its size
 
 
 def connected(FT, n):
@@ -47,6 +48,17 @@ def main(data, image, b, s, out):
     F, FT = F[keep], FT[keep]
     R, V, N, W, uv = b['rest'], b['V'], s['NB'], b['W'].astype(float), b['uv'].copy()
     V = V - N * s['sink'][:, None]
+    # a wrist or an elbow bent this far folds through itself: there the skin is eased until it lies flat again
+    bent = np.zeros(len(V))
+    for name_, at_ in zip(b['jnames'], b['J']):
+        if str(name_).startswith(('wrist', 'lowerarm01')):
+            r_ = (0.046, 0.022) if str(name_).startswith('wrist') else (0.060, 0.036)
+            bent = np.maximum(bent, smooth(np.linalg.norm(V - at_, axis=1), *r_))
+    link = wear.edges(F)
+    for _ in range(3):
+        with np.errstate(invalid='ignore'):
+            soft_ = wear.eased(V, link, 8)
+        V = np.where(np.isfinite(soft_), V + (np.nan_to_num(soft_) - V) * bent[:, None], V)      # a corner of no side has no neighbours to go by
     uv[:, 1] = 1 - uv[:, 1]
     names = list(b['names'])
     m = landmarks(R)
@@ -80,9 +92,12 @@ def main(data, image, b, s, out):
     col = col * (1 - bare[:, None]) + fill * bare[:, None]
     # out of doors all his life: browner and redder, the crown, the nose, the ears and the cheeks most, less under the brow and the chin
     col = col * [0.75, 0.75, 0.74]
+    col = col * 0.80 + 0.20 * (col @ [0.35, 0.5, 0.15])[:, None]      # paler blood than a young man's
     ball = lambda c, r: np.exp(-(((np.abs(x) - c[0]) / r[0]) ** 2 + ((y - c[1]) / r[1]) ** 2 + ((z - c[2]) / r[2]) ** 2))      # noqa: E731
     red = 0.75 * ball((0, nose[1], nose[2]), (0.018, 0.018, 0.022)) + 0.55 * ball((0.040, nose[1] + 0.005, nose[2] - 0.035), (0.020, 0.020, 0.03)) + 0.5 * lobe + 0.20 * smooth(y, eye[1] + 0.05, crown[1])
     hands = at(W[:, [names.index(q) for q in ('hand.L', 'hand.R')]].sum(1))
+    nape = smooth(z, ear[2] + 0.01, ear[2] - 0.03) * smooth(y, ear[1] - 0.03, ear[1] - 0.06) * smooth(ish + at(W[:, names.index('neck')]), 0.2, 0.6)
+    col *= 1 - nape[:, None] * [0.10, 0.24, 0.30] * (1 + 0.25 * np.clip(cloud, -1, 1))[:, None]      # burnt for sixty summers
     feet = at(W[:, [names.index(q) for q in ('foot.L', 'foot.R')]].sum(1))
     red = np.clip(red + 0.22 * hands, 0, 1) * (0.75 + 0.25 * smooth(fine, -1, 1))
     col *= 1 - red[:, None] * np.array([0.02, 0.13, 0.13])
@@ -102,27 +117,34 @@ def main(data, image, b, s, out):
     crease = np.zeros(len(x))
     for i, (h, deep) in enumerate(((0.0290, 0.55), (0.0385, 0.95), (0.0480, 1.0), (0.0575, 0.70), (0.0655, 0.35))):
         d = y - (eye[1] + h - 1.6 * x ** 2 * (1 + 0.4 * i) + wob * (1 if i % 2 else -0.7))
-        crease = np.maximum(crease, deep * np.exp(-(d / 0.00115) ** 2) * smooth(np.abs(x), 0.050 - 0.004 * i, 0.026) * (0.55 + 0.45 * smooth(np.sin(x * 130 + i * 2.1), -0.9, 0.2)))
+        crease = np.maximum(crease, deep * (0.65 * np.exp(-(d / 0.0011) ** 2) + 0.35 * np.exp(-(d / 0.0030) ** 2)) * smooth(np.abs(x), 0.050 - 0.004 * i, 0.020) * (0.55 + 0.45 * smooth(np.sin(x * 130 + i * 2.1), -0.9, 0.2)))
     for sg in (-1, 1):
-        crease = np.maximum(crease, 0.9 * np.exp(-((x - sg * (0.0065 + 0.10 * (y - eye[1] - 0.018))) / 0.0011) ** 2) * smooth(y, eye[1] + 0.008, eye[1] + 0.016) * smooth(y, eye[1] + 0.038, eye[1] + 0.026))
+        crease = np.maximum(crease, (0.55 if sg < 0 else 0.75) * np.exp(-((x - sg * (0.0060 + 0.16 * (y - eye[1] - 0.018)) - 0.0010 * np.sin(y * 260 + sg)) / 0.0017) ** 2) * smooth(y, eye[1] + 0.008, eye[1] + 0.016) * smooth(y, eye[1] + 0.038, eye[1] + 0.026))
     crease *= before
+    behind = smooth(z, ear[2] - 0.005, ear[2] - 0.035)
+    for i, h in enumerate((0.056, 0.074, 0.097)):              # across the nape, and slanting ones between
+        d = y - (ear[1] - h + 1.2 * x ** 2 + 0.0018 * np.sin(x * 70 + i) + 0.0010 * cloud)
+        crease = np.maximum(crease, (0.7 * np.exp(-(d / 0.0014) ** 2) + 0.4 * np.exp(-(d / 0.0045) ** 2)) * behind * (0.5 + 0.5 * smooth(cloud, -0.8, 0.8)))
     q = np.stack([np.abs(x) - eye[0] - 0.017, y - eye[1] + 0.002], 1)
     far, a = np.hypot(*q.T), np.arctan2(q[:, 1], np.maximum(q[:, 0], 1e-5))
     crow = np.maximum(0, np.cos(a * 8.0 + 0.5 + 26 * far + 0.5 * np.sin(far * 420))) ** 7 * smooth(far, 0.004, 0.009) * smooth(far, 0.022, 0.009) * (q[:, 0] > 0) * smooth(z, ear[2] + 0.02, ear[2] + 0.05)
     crease = np.maximum(crease, 0.75 * crow)
     neck = smooth(y, chin[1] - 0.004, chin[1] - 0.020) * smooth(y, chin[1] - 0.17, chin[1] - 0.12)
     for i, h in enumerate((0.036, 0.061, 0.090)):
-        d = y - (chin[1] - h + 0.30 * (z - eye[2]) + 0.003 * np.sin(x * 60 + i * 2))
-        crease = np.maximum(crease, 0.8 * np.exp(-(d / 0.0014) ** 2) * neck * smooth(z, ear[2] - 0.03, ear[2] + 0.01))
-    high -= 0.00085 * crease
+        d = y - (chin[1] - h + 0.30 * (z - eye[2]) + 0.0016 * np.sin(x * 60 + i * 2) + 0.0010 * cloud)
+        crease = np.maximum(crease, (0.45 * np.exp(-(d / 0.0013) ** 2) + 0.35 * np.exp(-(d / 0.0040) ** 2)) * (0.45 + 0.55 * smooth(cloud, -0.8, 0.8)) * neck * smooth(z, ear[2] - 0.03, ear[2] + 0.01))
+    high -= 0.00070 * crease
+    lined = [np.exp(-(grain((n, n), s_, seed=43 + i_)[on] / 0.16) ** 2) for i_, s_ in enumerate(((1.4, 7.0), (7.0, 1.4), (2.2, 2.2)))]      # fine lines everywhere, as thin old skin has
+    high -= 0.00010 * np.max(lined, axis=0) * smooth(ish, 0.3, 0.8)
+    col *= 1 - 0.055 * (np.max(lined, axis=0) * smooth(ish, 0.3, 0.8))[:, None]
     high += 0.00012 * grain((n, n), (2.5, 6), (6, 2.5), seed=42)[on]
-    col *= (1 - 0.26 * crease)[:, None] ** [0.8, 1.0, 1.05]
+    col *= (1 - 0.17 * crease)[:, None] ** [0.8, 1.0, 1.05]
     # lashes and the lids' edge; and the shade of hair not yet grown out on the lip, the cheeks and round the back
     lid = np.exp(-(((np.abs(x) - eye[0]) / 0.0165) ** 2 + ((y - eye[1]) / 0.0075) ** 2) ** 2) * smooth(z, eye[2] - 0.004, eye[2] + 0.004)
     col *= 1 - 0.16 * lid[:, None] * [0.7, 1.0, 1.0]
     grey = np.maximum(beard(x, y, z, m), 0.85 * fringe(x, y, z, m))
     dots = smooth(tiny + 0.4 * fine, -0.4, 1.0)
-    col = col * (1 - (0.55 * grey * (0.5 + 0.5 * dots))[:, None]) + rgb('#a39a8c') * (0.55 * grey * (0.5 + 0.5 * dots))[:, None]
+    col = col * (1 - (0.62 * grey * (0.5 + 0.5 * dots))[:, None]) + rgb('#85796b') * (0.62 * grey * (0.5 + 0.5 * dots))[:, None]
     shine = 0.36 + 0.24 * smooth(y, eye[1] + 0.02, crown[1] - 0.02) * smooth(ish, 0.4, 0.8) + 0.24 * ball((0, nose[1], nose[2]), (0.014, 0.016, 0.02)) - 0.18 * grey - 0.25 * dusty
     lips = ball((0, mouth[1], mouth[2]), (0.024, 0.0075, 0.02))
     shine += 0.10 * lips
@@ -139,11 +161,11 @@ def main(data, image, b, s, out):
     for i in np.unique(part):
         f = np.unique(F[part == i])
         t = np.unique(FT[part == i])
-        size = 1.0 if share(f, 'head') > 0.4 else 0.85 if share(f, 'hand.L', 'hand.R') > 0.5 else 0.62 if share(f, 'foot.L', 'foot.R') > 0.5 else 0.5
+        size = 1.0 if share(f, 'head') > 0.4 else 1.1 if share(f, 'hand.L', 'hand.R') > 0.5 else 0.6 if share(f, 'foot.L', 'foot.R') > 0.5 else 0.95 if share(f, 'forearm.L', 'forearm.R') > 0.2 else 0.6
         boxes.append([i, uv[t].min(0) * n - 2, uv[t].max(0) * n + 2, size, (part == i).sum()])
         print('ISLAND', i, boxes[-1][4], np.round(boxes[-1][2] - boxes[-1][1]).tolist(), size)
     px = SKIN_PX
-    k = 0.80
+    k = 1.6
     while True:                                                # shelves, the tallest first, turned on their side where that is lower
         spots, X, Y, high_, ok = {}, 2, 2, 0, True
         for i, a_, b_, size, _ in sorted(boxes, key=lambda q: -max(q[2] - q[1]) * q[3]):
@@ -152,7 +174,7 @@ def main(data, image, b, s, out):
             ww, hh = (wh[1], wh[0]) if turn else wh
             if X + ww > px - 2:
                 X, Y, high_ = 2, Y + high_, 0
-            if X + ww > px - 2 or Y + hh > px - 2 - (100 if X + ww > px - 100 else 0):
+            if X + ww > px - 2 or Y + hh > px - 2 - (0.1 * px if X + ww > 0.9 * px else 0):
                 ok = False
                 break
             spots[i] = (X, Y, turn, size * k, a_)
@@ -189,6 +211,14 @@ def main(data, image, b, s, out):
     d1, d2 = new[tt[:, 1]] - new[tt[:, 0]], new[tt[:, 2]] - new[tt[:, 0]]
     step = np.sqrt(area / np.maximum(np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]), 1e-12)) / px
     step = np.clip(step, 1e-5, 0.01)[g_]
+    # his arms and hands, on the finished sheet: the photograph has little of them
+    here = G >= 0
+    spot_ = lambda A: (A[tri[G[here]]] * B[here][..., None]).sum(1)      # noqa: E731
+    J = {str(n_): (np.linalg.inv(np.vstack([M_[:3], [0, 0, 0, 1]])) @ np.append(j_, 1))[:3] for n_, j_, M_ in zip(b['jnames'], b['J'], b['JM'])}
+    more, tint, spotted, dull = limbs(spot_(R), unit(spot_(wear.normals(R, tri))), spot_(W), names, J, here)
+    hs[here] += more
+    sheet[here] = sheet[here] * tint * (1 - 0.42 * spotted[:, None]) + BROWN * 0.42 * spotted[:, None]
+    ss[here] -= dull
     gy, gx = np.gradient(hs)
     lean = np.stack([-gx / step, -gy / step], -1).clip(-0.8, 0.8)
     lean[G < 0] = 0
@@ -199,13 +229,32 @@ def main(data, image, b, s, out):
     q = np.stack([(xx + 0.5) / px - ex, (yy + 0.5) / px - ey], -1) / half
     d, a = np.hypot(q[..., 0], q[..., 1]), np.arctan2(q[..., 1], q[..., 0])
     iris = 0.300                                               # of the round, whose edge is 105 degrees off the middle
-    white = rgb('#a99f92') * (1 - 0.20 * smooth(d, 0.45, 0.8)[..., None] * [0.2, 1.0, 1.0]) * (1 - 0.10 * smooth(np.sin(a * 13 + 3 * np.sin(d * 14)), 0.93, 1.0) * smooth(d, 0.36, 0.5))[..., None]
+    white = rgb('#a8988c') * (1 - 0.20 * smooth(d, 0.45, 0.8)[..., None] * [0.2, 1.0, 1.0]) * (1 - 0.10 * smooth(np.sin(a * 13 + 3 * np.sin(d * 14)), 0.93, 1.0) * smooth(d, 0.36, 0.5))[..., None]
     fib = 0.5 + 0.5 * np.sin(a * 46 + 2 * np.sin(a * 7)) * smooth(d, 0.07, 0.16)
     ir = rgb('#5d7480') * (0.62 + 0.55 * fib)[..., None] * (1 - 0.70 * smooth(d, iris * 0.80, iris * 0.98)[..., None]) + rgb('#9a7a4a') * (0.30 * np.exp(-((d - 0.13) / 0.035) ** 2))[..., None]
     eyes = np.where((d < iris)[..., None], ir, white)
     blend = smooth(d, iris * 0.93, iris * 1.07)[..., None]
     eyes = np.where((np.abs(d - iris) < iris * 0.07)[..., None], ir * (1 - blend) + white * blend, eyes)
     eyes = eyes * (1 - 0.96 * smooth(d, 0.115, 0.095)[..., None])
+    # what the lids do to it: where they stand over the ball, seen from before him; the upper one's shade, and the wet line along the lower
+    ray = wear.tree((R[:13380], F))
+    th_, front = np.minimum(d, 1) * math.radians(105), wear.unit(np.array([0.0, -0.03, 1.0]))
+    right_ = wear.unit(np.cross([0, 1.0, 0], front))
+    up_ = np.cross(front, right_)
+    ball_ = eye + (front * np.cos(th_)[..., None] + (right_ * np.cos(a)[..., None] - up_ * np.sin(a)[..., None]) * np.sin(th_)[..., None]) * m['r']
+    seen = np.array([ray.ray_cast(wear.Vector(p_), wear.Vector(front), 0.04)[0] is None for p_ in ball_.reshape(-1, 3)]).reshape(d.shape) & (d < 0.75)
+    mm = math.radians(105) * m['r'] * 1000 / (half * px)
+    under_, over_ = np.zeros(d.shape), np.zeros(d.shape)
+    for j_ in range(1, len(seen)):
+        under_[j_] = np.where(seen[j_], under_[j_ - 1] + mm, 0)
+        over_[-1 - j_] = np.where(seen[-1 - j_], over_[-j_] + mm, 0)
+    print('EYE seen', int(seen.sum()), 'of', seen.size, 'open', round(float(under_.max()), 1), 'mm')
+    under_, over_ = nd.gaussian_filter(under_, 1.2), nd.gaussian_filter(over_, 1.0)
+    eyes = eyes * (1 - 0.78 * np.exp(-under_ / 1.5) - 0.12 * np.exp(-under_ / 4))[..., None]
+    rim = np.exp(-(over_ / 0.55) ** 2)[..., None]
+    eyes = eyes * (1 - 0.65 * rim) + rgb('#9c5f50') * 0.65 * rim
+    wet = np.exp(-((over_ - 0.75) / 0.28) ** 2) * smooth(under_, 1.0, 3.0) * (0.6 + 0.4 * smooth(np.sin(q[..., 0] * 40), -0.6, 0.6))
+    eyes = eyes * (1 - 0.55 * wet[..., None]) + rgb('#e9ded6') * 0.55 * wet[..., None]
     sheet[r], ss[r], lean[r] = eyes, 0.93, 0
     saved(sheet, out + '/skin.png')
     saved(np.dstack([0.5 + 0.5 * lean, ss]), out + '/skin-n.png')
@@ -221,17 +270,15 @@ def main(data, image, b, s, out):
     W2, S2 = (W[old][i] * a[..., None]).sum(1), (s['sb'][old][i] * a).sum(1)
     near = cKDTree(P2)
     main_ = lambda *q: W2[Q2][..., [names.index(i) for i in q]].sum((1, 2)) / 4      # noqa: E731
-    head_, hands_, feet_ = main_('head') > 0.5, main_('hand.L', 'hand.R') > 0.5, main_('foot.L', 'foot.R') > 0.5
+    head_, hands_, feet_ = main_('head') > 0.5, main_('hand.L', 'hand.R', 'forearm.L', 'forearm.R') > 0.5, main_('foot.L', 'foot.R') > 0.5
     parts = []
-    for on_, many in ((head_, 5400), (hands_, 3400), (feet_, 1300), (~(head_ | hands_ | feet_), 2200)):
-        for _ in range(2):                                    # two rows over into the next: thinned each by itself, they gaped where they met
-            touched = np.zeros(len(P2), bool)
-            touched[Q2[on_]] = True
-            on_ = on_ | touched[Q2].any(1)
+    for on_, many in ((head_, 5400), (hands_, 4700), (feet_, 1300), (~(head_ | hands_ | feet_), 1500)):
         fv = np.unique(Q2[on_])
+        shared = np.zeros(len(P2), bool)                      # where it meets the next part its corners are kept, the same for both: no gap, and no flap laid over another
+        shared[np.intersect1d(fv, np.unique(Q2[~on_]))] = True
         to = np.zeros(len(P2), int)
         to[fv] = np.arange(len(fv))
-        p, t, u_, _ = wear.thin(P2[fv], to[Q2[on_]], U2[on_], many)
+        p, t, u_, _ = wear.thin(P2[fv], to[Q2[on_]], U2[on_], many, shared[fv])
         i = near.query(p)[1]
         parts.append(wear.Piece(p, t, u_, N2[i], W2[i], 0, np.clip(S2[i], 0, 1)))
     skin_ = wear.joined(parts)
@@ -250,7 +297,7 @@ def main(data, image, b, s, out):
         D = np.stack([look * math.cos(t) + (right * math.cos(p) - up * math.sin(p)) * math.sin(t) for t in th for p in ph])
         rr = m['r'] * 0.985 + 0.0007 * np.exp(-(np.repeat(th, sides + 1) / math.radians(28)) ** 4)
         q = c + D * rr[:, None]
-        uv_ = np.stack([[ex + half * t / th[-1] * math.cos(p), ey + half * t / th[-1] * math.sin(p)] for t in th for p in ph])
+        uv_ = np.stack([[ex + half * t / th[-1] * math.cos(p) * sg, ey + half * t / th[-1] * math.sin(p)] for t in th for p in ph])
         I = np.arange(rows * (sides + 1)).reshape(rows, -1)   # noqa: E741
         A, B_, C_, D_ = I[:-1, :-1].ravel(), I[:-1, 1:].ravel(), I[1:, 1:].ravel(), I[1:, :-1].ravel()
         T = np.concatenate([np.stack([A, B_, C_], 1), np.stack([A, C_, D_], 1)])
@@ -264,6 +311,11 @@ def main(data, image, b, s, out):
         pieces.append(wear.Piece(q, T, uv_, D, np.tile(own, (len(q), 1)), 6, np.clip(0.30 + 0.9 * o, 0, 1)))
     whole = wear.joined(pieces)
     hair_ = locks(R, V, N, F, M, m)
+    hair_['who'] = np.full(len(hair_['root']), names.index('head'))
+    J_ = dict(zip([str(j) for j in b['jnames']], b['J']))
+    for more_ in (lashes(R, data, F, M, m, names), armed(R, V, N, F, W, names, J, J_)):
+        hair_ = {q_: np.concatenate([hair_[q_], more_[q_]]) for q_ in hair_}
+    print('GUIDES', np.bincount(hair_['sort'].astype(int)).tolist())
     np.savez_compressed(out + '/dressed.npz', names=names, **{'skin.' + q: getattr(whole, q) for q in ('V', 'T', 'uv', 'N', 'W', 'kind', 'open')}, **{'hair.' + q: v for q, v in hair_.items()})
     print('SKIN', len(whole.V), 'corners', len(whole.T), 'triangles; locks', len(hair_['root']))
 
@@ -274,9 +326,9 @@ def beard(x, y, z, m):
     ax = np.abs(x)
     t = np.clip((z - ear[2] - 0.012) / (mouth[2] - 0.020 - ear[2] - 0.012), 0, 1)
     top = (ear[1] + 0.004) * (1 - t) ** 1.6 + (mouth[1] + 0.006) * (1 - (1 - t) ** 1.6)      # the cheek's line, hollow
-    grown = smooth(y, top + 0.004, top - 0.005) * smooth(z, ear[2] + 0.010, ear[2] + 0.019) * smooth(y, chin[1] - 0.040, chin[1] - 0.022)
+    grown = smooth(y, top + 0.012, top - 0.007) * smooth(z, ear[2] + 0.010, ear[2] + 0.019) * smooth(y, chin[1] - 0.040, chin[1] - 0.022)
     lip = smooth(np.abs(y - mouth[1] - 0.0105 + 0.25 * np.maximum(0, ax - 0.014)), 0.0085, 0.0060) * smooth(ax, 0.036, 0.029) * smooth(z, mouth[2] - 0.035, mouth[2] - 0.022)
-    open_ = smooth(np.hypot(ax / 0.0290, (y - mouth[1] + 0.001) / 0.0082), 1.12, 0.95) * smooth(z, mouth[2] - 0.03, mouth[2] - 0.02)
+    open_ = smooth(np.hypot(ax / 0.0290, (y - mouth[1] + 0.001) / 0.0082), 1.65, 0.95) * smooth(z, mouth[2] - 0.03, mouth[2] - 0.02)
     under = smooth(np.hypot((ax - 0.0165) / 0.0085, (y - mouth[1] + 0.0125) / 0.0055), 1.0, 0.7) * 0.6      # and hardly any beside the tuft under the lip
     return np.clip(np.maximum(grown, lip) * (1 - open_) * (1 - under), 0, 1)
 
@@ -286,7 +338,7 @@ def fringe(x, y, z, m):
     ear, eye = m['ear'], m['eye']
     ax = np.abs(x)
     top = eye[1] + 0.034 + 0.010 * smooth(z, ear[2] - 0.03, ear[2] - 0.09)
-    k = smooth(y, top + 0.008, top - 0.008) * smooth(z, ear[2] + 0.030, ear[2] + 0.016) * smooth(y, ear[1] - 0.062, ear[1] - 0.045)
+    k = smooth(y, top + 0.018, top - 0.012) * smooth(z, ear[2] + 0.030, ear[2] + 0.016) * smooth(y, ear[1] - 0.062, ear[1] - 0.045)
     k = k * np.where(z > ear[2] + 0.002, smooth(y, ear[1] - 0.012, ear[1] + 0.002), 1)
     pinna = (((ax - ear[0]) / 0.013) ** 2 < 1) & (((y - ear[1]) / 0.038) ** 2 + ((z - ear[2]) / 0.026) ** 2 < 1)
     return k * ~pinna
@@ -313,7 +365,7 @@ def locks(R, V, N, F, M, m):
     arch = eye[1] + 0.0205 + 0.0055 * np.sin(2.3 * t) - 0.0075 * t ** 3
     brow = np.exp(-((y - arch) / 0.0034) ** 2) * (np.abs(x) > 0.010) * (np.abs(x) < 0.049) * (z > eye[2] - 0.02)
     dens = [beard(x, y, z, m) * ~is_lip, beard(x, y, z, m) * is_lip, fringe(x, y, z, m), brow]
-    many = [1050, 230, 640, 190]
+    many = [620, 170, 400, 130]
     out = {k: [] for k in ('root', 'mid', 'tip', 'side', 'wide', 'sort', 'up')}
     for sort, (d, n) in enumerate(zip(dens, many)):
         i = np.flatnonzero(d > q.random(len(d)) * 1.0 + 0.02)
@@ -332,17 +384,17 @@ def locks(R, V, N, F, M, m):
         if sort == 0:
             way = np.stack([0.25 * p[:, 0] / 0.05, -1.0 * o, 0.30 * smooth(p[:, 2], ear[2], mouth[2])], 1)
             tall = 0.020 + 0.022 * smooth(p[:, 1], mouth[1] + 0.01, chin[1] + 0.005) * smooth(np.abs(p[:, 0]), 0.055, 0.015)
-            long, lift, wide, curl = tall[:, None] * r(0.8, 1.25), r(0.15, 0.40), r(0.0048, 0.0078), r(-0.5, 0.5)
+            long, lift, wide, curl = tall[:, None] * r(0.8, 1.25), r(0.15, 0.40), r(0.0075, 0.0110), r(-0.6, 0.6)
         elif sort == 1:
             way = np.stack([s_ * (0.35 + 0.9 * smooth(np.abs(p[:, 0]), 0, 0.02)), -1.0 * o, 0.25 * o], 1)
-            long, lift, wide, curl = r(0.012, 0.019), r(0.22, 0.42), r(0.0040, 0.0060), r(-0.3, 0.3)
+            long, lift, wide, curl = r(0.012, 0.019), r(0.22, 0.42), r(0.0050, 0.0075), r(-0.4, 0.4)
         elif sort == 2:
             way = np.stack([0 * o, -1.0 * o, -0.75 * smooth(p[:, 2], ear[2] - 0.07, ear[2])], 1)
-            long, lift, wide, curl = r(0.024, 0.040), r(0.12, 0.40), r(0.0075, 0.0115), r(-0.55, 0.55)
+            long, lift, wide, curl = r(0.024, 0.040), r(0.12, 0.40), r(0.0095, 0.0140), r(-0.6, 0.6)
         else:
             tt = np.clip((np.abs(p[:, 0]) - 0.012) / 0.036, 0, 1)
             way = np.stack([s_ * (0.55 + 0.6 * tt), 0.75 - 1.15 * tt, 0.2 * o], 1)
-            long, lift, wide, curl = r(0.0080, 0.0125), r(0.15, 0.40), r(0.0015, 0.0025), r(-0.3, 0.3)
+            long, lift, wide, curl = r(0.0085, 0.0165), r(0.20, 0.75), r(0.0022, 0.0034), r(-0.8, 0.8)      # an old man's, wiry
         thick = 0.45 + 0.55 * smooth(d[c], 0.15, 0.85)[:, None]      # short and thin where it begins
         long, wide = long * thick, wide * (0.5 + 0.5 * thick)
         way = way + 0.20 * q.standard_normal((k, 3))
@@ -359,4 +411,89 @@ def locks(R, V, N, F, M, m):
         out['up'].append(u @ M[:3, :3].T)
         out['wide'].append(wide[:, 0])
         out['sort'].append(np.full(k, sort))
+    return {k: np.concatenate(v) for k, v in out.items()}
+
+
+def lashes(R, data, F, M, m, names):
+    """One guide for each little group of lashes, from the lids' own edge as MakeHuman's lash strips have it."""
+    q = np.random.default_rng(78)
+    group, sets, corners = '', {}, 0
+    for line in open(data + '/data/3dobjs/base.obj'):
+        if line.startswith('g '):
+            group = line.split()[1]
+        elif line.startswith('f ') and 'eyelashes' in group:
+            sets.setdefault(group, set()).update(int(t.split('/')[0]) - 1 for t in line.split()[1:])
+        corners += line.startswith('v ')
+    skin_ = cKDTree(R[np.unique(F)])
+    out = {k: [] for k in ('root', 'mid', 'tip', 'side', 'wide', 'sort', 'up', 'who')}
+    for ids in sets.values():
+        i = np.array(sorted(ids))
+        for upper in (True, False):
+            on = i[(R[i, 1] > R[i, 1].mean()) == upper]
+            far = skin_.query(R[on])[0]
+            root, tip = on[far <= np.median(far)], on[far > np.median(far)]
+            if len(root) < 3 or len(tip) < 3:
+                continue
+            a, b = [R[k[np.argsort(R[k, 0])]] for k in (root, tip)]
+            n = 26 if upper else 13
+            t = (np.arange(n) + q.uniform(-0.35, 0.35, n)).clip(0, n - 1) / (n - 1)
+            pick = lambda A: np.stack([np.interp(t, np.linspace(0, 1, len(A)), A[:, c]) for c in range(3)], 1)      # noqa: E731
+            p, e = pick(a), pick(b)
+            way = unit(e - p + 0.0014 * q.standard_normal((n, 3)) + [0, -0.0015 if upper else 0, 0.0015])
+            long = (q.uniform(0.0040, 0.0060, n) if upper else q.uniform(0.0022, 0.0034, n))[:, None]
+            lift = np.array([0, 1.0 if upper else -1.0, 0])
+            mid = p + way * long * 0.55 - lift * long * 0.08
+            end = p + unit(way + (0.22 if upper else 0.05) * lift) * long
+            for name, v in (('root', p), ('mid', mid), ('tip', end)):
+                out[name].append(np.c_[v, np.ones(n)] @ M[:3].T)
+            across = unit(np.cross(way, [0, 0, 1.0]) + [1e-3, 0, 0])
+            out['side'].append(across @ M[:3, :3].T)
+            out['up'].append(unit(np.array([[0, 0.2, 1.0]]).repeat(n, 0)) @ M[:3, :3].T)
+            out['wide'].append(np.full(n, 0.0006))
+            out['sort'].append(np.full(n, 4))
+            out['who'].append(np.full(n, names.index('head')))
+    return {k: np.concatenate(v) for k, v in out.items()}
+
+
+def armed(R, V, N, F, W, names, J, J_):
+    """The hair of his forearms, to the wrist and thinly over the back of the hand, lying toward the little finger. Rooted where he stands now, each going with the bone it is most on."""
+    q = np.random.default_rng(79)
+    T = wear.tris(F)
+    NR = wear.normals(R[:13380], T)
+    out = {k: [] for k in ('root', 'mid', 'tip', 'side', 'wide', 'sort', 'up', 'who')}
+    for s, n in (('L', 170), ('R', 560)):
+        i = [names.index(k + s) for k in ('upperarm.', 'forearm.', 'hand.')]
+        mine = T[(W[T][..., i[1:]].sum(-1) > 0.6).all(1)]
+        A = np.linalg.norm(np.cross(R[mine[:, 1]] - R[mine[:, 0]], R[mine[:, 2]] - R[mine[:, 0]]), axis=1)
+        t = mine[q.choice(len(mine), 9000, p=A / A.sum())]
+        w = q.dirichlet([1, 1, 1], len(t))
+        at = lambda M_: (M_[t] * w[..., None]).sum(1)      # noqa: E731
+        p, u, bone = at(R), unit(at(NR)), at(W)[:, i]
+        wrist, E, K = J['wrist.' + s], J['lowerarm01.' + s], [J[f'finger{k}-1.{s}'] for k in (2, 3, 5)]
+        ahead = unit(K[1] - wrist)
+        back = unit(np.cross(K[0] - K[2], ahead))
+        back = back * -np.sign(back @ (J['finger3-3.' + s] - K[1]))
+        v = (p - wrist) @ ahead
+        long = np.linalg.norm(K[1] - wrist)
+        dense = np.where(v > 0, 0.30 * smooth(v, long * 0.95, long * 0.5) * smooth(u @ back, 0.35, 0.8), 0.30 + 0.70 * smooth(u @ back, -0.6, 0.5))
+        dense = dense * smooth(np.linalg.norm(p - E, axis=1), 0.02, 0.07)
+        c = np.flatnonzero(dense > q.random(len(dense)))[:n]
+        k = len(c)
+        P, U = at(V)[c], unit(at(N))[c]
+        fore, hand_ = unit(J_['wrist.' + s] - J_['lowerarm01.' + s]), unit(J_[f'finger3-1.{s}'] - J_['wrist.' + s])
+        little = unit(J_[f'finger5-1.{s}'] - J_[f'finger2-1.{s}'])
+        way = np.where((v[c] > 0)[:, None], hand_, fore) + little * q.uniform(0.35, 0.95, k)[:, None] + 0.25 * q.standard_normal((k, 3))
+        way = unit(way - U * (way * U).sum(1, keepdims=True))
+        tall = (q.uniform(0.008, 0.017, k) * np.where(v[c] > 0, 0.65, 1))[:, None]
+        across = unit(np.cross(U, way))
+        root = P - U * 0.0003
+        bend = q.uniform(-0.35, 0.35, k)[:, None]
+        out['root'].append(root)
+        out['mid'].append(root + unit(way + 0.42 * U) * tall * 0.5 + across * bend * tall * 0.3)
+        out['tip'].append(root + unit(way + 0.16 * U) * tall)
+        out['side'].append(across)
+        out['up'].append(U)
+        out['wide'].append(np.full(k, 0.0040))
+        out['sort'].append(np.full(k, 5))
+        out['who'].append(np.array(i)[bone[c].argmax(1)])
     return {k: np.concatenate(v) for k, v in out.items()}

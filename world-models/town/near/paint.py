@@ -19,7 +19,7 @@ from tunic import DEEP, HALF, SLEEVE, SLIT                   # noqa: E402
 from wear import smooth, unit                                # noqa: E402
 
 PX = 2048                                                    # the cloths' sheet across, and his skin's
-SKIN_PX = 1024
+SKIN_PX = 2048
 Q = np.random.default_rng(21)
 
 

@@ -279,25 +279,25 @@ attribute vec3 nfGive; uniform float nfFar;
 #endif
 varying vec2 vNf; varying vec2 vNfSort; varying vec3 vNfRest;
 #ifdef NF_HAIR
-attribute vec3 nfWay; varying vec3 vNfWay;
+attribute vec3 nfWay; attribute float nfFat; varying vec3 vNfWay; varying float vNfThin; uniform float nfTall; uniform float nfMore;
 #endif`;
 const TURN = `mat4 vlTurn = vlParts[int(nfWho.x + 0.5)] * nfMuch.x + vlParts[int(nfWho.y + 0.5)] * nfMuch.y + vlParts[int(nfWho.z + 0.5)] * nfMuch.z + vlParts[int(nfWho.w + 0.5)] * nfMuch.w;`;
 const SHARED = `
 varying vec2 vNf; varying vec2 vNfSort; varying vec3 vNfRest;
 uniform sampler2D nfColour; uniform sampler2D nfLean; uniform sampler2D nfFine; uniform sampler2D nfTwill; uniform sampler2D nfStreaks; uniform sampler2D nfNap; uniform vec2 nfSheet;
 uniform highp sampler2DShadow nfShade; uniform mat4 nfShadeM;
-float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0);
+float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; float nfSheen = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0);
 ${'' /* his own shadow on himself */}
 float nfOwn(vec3 n) {
   vec3 s = (nfShadeM * vec4(vVlPos + n * (0.005 + 0.013 * (1.0 - clamp(dot(n, vlSunDir), 0.0, 1.0))), 1.0)).xyz;
   if (any(lessThan(s, vec3(0.002))) || any(greaterThan(s, vec3(0.998)))) return 1.0;
   float sum = 0.0; float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec2 way = vec2(cos(a), sin(a));
-  for (int i = 0; i < 12; i++) {
-    float r = sqrt((float(i) + 0.5) / 12.0) * 4.6 / ${SHADE}.0; float t = float(i) * 2.39996;
+  for (int i = 0; i < NF_LOOKS; i++) {
+    float r = sqrt((float(i) + 0.5) / float(NF_LOOKS)) * 4.6 / ${SHADE}.0; float t = float(i) * 2.39996;
     vec2 d = vec2(cos(t), sin(t)); d = vec2(d.x * way.x - d.y * way.y, d.x * way.y + d.y * way.x) * r;
     sum += texture(nfShade, vec3(s.xy + d, s.z - 0.0012));
   }
-  return sum / 12.0;
+  return sum / float(NF_LOOKS);
 }
 `;
 // Along and down a sheet on the surface, as paint.py had them (frames()), from how the places on it change from pixel to pixel.
@@ -354,7 +354,7 @@ const SKIN = `
   vec3 p = vNfRest / 0.022; vec3 n = abs(normalize(vVlNormal)); float px = length(fwidth(vNfRest)); float near = 1.0 - smoothstep(0.0004, 0.0018, px);
   if (kind < 0.5) {
     vec3 f = n.z > max(n.x, n.y) ? texture2D(nfFine, p.xy).xyz : n.x > n.y ? texture2D(nfFine, p.zy).xyz : texture2D(nfFine, p.xz).xyz;
-    lean += (f.xy * 2.0 - 1.0) * (0.30 * near); c.rgb *= 1.0 + 0.16 * near * (f.z - 0.72); nfRough = clamp(1.0 - l.b + 0.12 * (0.75 - f.z) * near, 0.34, 0.95);
+    lean += (f.xy * 2.0 - 1.0) * (0.42 * near); c.rgb *= 1.0 + 0.30 * near * (f.z - 0.72); nfRough = clamp(1.0 - l.b + 0.12 * (0.75 - f.z) * near, 0.34, 0.95);
   } else { nfRough = 0.08; }
   if (!gl_FrontFacing && vNfRest.y > 1.5) { c.rgb = vec3(0.05, 0.018, 0.012); lean *= 0.0; nfOpen = 0.1; nfRough = 0.9; }      // between his lips
   nfFineN.xy = clamp(lean, -0.9, 0.9); diffuseColor.rgb = c.rgb;
@@ -364,22 +364,25 @@ const HAIR = `
   float lane = floor(vNfSort.x * 4.0 + 0.01); vec2 at = vec2((lane + 0.02 + 0.96 * vNf.x) / 4.0, vNf.y); vec4 h = texture2D(nfFine, at);
   float wide = length(fwidth(vNf * vec2(64.0, 256.0))); float a = h.g;
   a = smoothstep(0.0, 1.0, (a - 0.42) / max(fwidth(a), 0.0001) + 0.5); a = mix(a, smoothstep(0.16, 0.40, h.g), smoothstep(2.0, 6.0, wide));      // a lock far off keeps its breadth
-  if (a < 0.06) discard;
-  diffuseColor.a = a; nfOpen = mix(0.20, 1.0, smoothstep(0.0, 0.75, vNf.y)) * mix(1.0, 0.75, fract(vNfSort.x * 7.3)); nfRough = 0.62;
-  diffuseColor.rgb = mix(vec3(0.42, 0.355, 0.285), vec3(0.94, 0.84, 0.70), clamp(h.r * 0.95 + 0.25 * (vNfSort.y - 0.5), 0.0, 1.0)) * mix(0.62, 1.0, nfOpen); nfDeep = 7.0;
+  if (vNfSort.x > 1.5) { float x = abs(vNf.x * 2.0 - 1.0); a = min(1.0, 1.7 * vNfThin) * (1.0 - smoothstep(0.35, 1.0, x)); }      // a single hair
+  else a *= 0.70 * smoothstep(0.02, 0.35, vNf.y) * (1.0 - smoothstep(0.50, 0.92, vNf.y)) * (1.0 - smoothstep(0.30, 0.50, abs(vNf.x - 0.5)));      // the flat ones have no edge
+  if (a < 0.04) discard;
+  diffuseColor.a = a; bool one = vNfSort.x > 1.5; float of = vNfSort.x - 2.0; float tone = one ? vNfSort.y : 0.55 + 0.35 * h.r;
+  nfOpen = !one ? 0.55 * mix(0.20, 1.0, smoothstep(0.1, 0.9, vNf.y)) : of > 2.5 ? 0.9 : mix(0.22, 1.0, smoothstep(0.0, 0.65, vNf.y)); nfRough = 0.62;
+  diffuseColor.rgb = mix(mix(vec3(0.050, 0.034, 0.024), vec3(0.36, 0.30, 0.235), min(1.0, tone * 2.0)), vec3(1.0, 0.93, 0.80), max(0.0, tone * 2.0 - 1.0)) * mix(0.70, 1.0, nfOpen); nfSheen = one && of > 2.5 ? 0.12 : 1.0; nfDeep = 7.0;
 }`;
 
 function clad(ctx, mode, uniforms, turns, own, sort, first) {
   const { THREE } = ctx;
-  const smooth = ctx.renderer.getContextAttributes().antialias;
   const m = villageMaterial(ctx, mode, uniforms, { parts: turns });
   m.name = 'village-near-' + sort;
   m.vertexColors = false;
   
-  m.defines = { ...m.defines, ['NF_' + sort.toUpperCase()]: '' };
-  if (sort === 'hair' && smooth) m.alphaToCoverage = true;
+  m.defines = { ...m.defines, ['NF_' + sort.toUpperCase()]: '', NF_LOOKS: sort === 'hair' ? 1 : 8 };
+  // laid over what is behind it as fire and water are (material.js, 'soft'), but it keeps its depth
+  if (sort === 'hair') Object.assign(m, { transparent: true, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   const base = m.onBeforeCompile;
-  m.customProgramCacheKey = () => 'village-near-2-' + sort + (first ? '-first' : '');
+  m.customProgramCacheKey = () => 'village-near-3-' + sort + (first ? '-first' : '');
   if (first) m.colorWrite = false;
   m.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
@@ -389,12 +392,20 @@ function clad(ctx, mode, uniforms, turns, own, sort, first) {
     v = need(v, 'mat4 vlTurn = vlParts[int(vlPart + 0.5)];', TURN);
     v = need(v, 'vVl = vlAux;', 'vVl = vec4(200.0, 0.0, 0.0, 255.0); vNf = nfAt; vNfSort = nfSort; vNfRest = position;' + (sort === 'hair' ? '\nvNfWay = mat3(modelMatrix) * mat3(vlTurn) * nfWay;' : ''));
     v = need(v, 'attribute vec4 vlAux;', '');
+    // A hair is drawn at least a pixel and a half wide and as faint as it is thinner than that.
+    if (sort === 'hair') v = need(v, '#include <project_vertex>', `#include <project_vertex>
+vNfThin = 1.0;
+if (nfFat > 0.0) {
+  vec3 way = mat3(viewMatrix) * vNfWay; vec3 out_ = normalize(cross(way, mvPosition.xyz) + 1e-7); float px = -mvPosition.z * 2.0 / (projectionMatrix[1][1] * nfTall);
+  float fat = 0.5 * nfFat * nfMore * mix(1.0, 0.45, nfAt.y * nfAt.y); float half_ = max(fat, 0.75 * px); vNfThin = fat / half_;
+  mvPosition.xyz += out_ * ((nfAt.x * 2.0 - 1.0) * half_); gl_Position = projectionMatrix * mvPosition;
+}`);
     if (sort === 'cloth') v = need(v, '#include <begin_vertex>', '#include <begin_vertex>\ntransformed += nfGive * nfFar;');
     shader.vertexShader = 'invariant gl_Position;\n' + v;
     if (first) { shader.fragmentShader = 'void main() {}'; return; }      // how far off he is and no more
     let f = shader.fragmentShader;
     f = need(f, '#include <color_fragment>', '#include <color_fragment>\n' + { cloth: CLOTH, skin: SKIN, hair: HAIR }[sort]);
-    f = need(f, 'float vlShade(vec3 n) {', SHARED + (sort === 'hair' ? '\nvarying vec3 vNfWay;' : '') + '\nfloat vlShade(vec3 n) {');
+    f = need(f, 'float vlShade(vec3 n) {', SHARED + (sort === 'hair' ? '\nvarying vec3 vNfWay; varying float vNfThin;' : '') + '\nfloat vlShade(vec3 n) {');
     f = need(f, 'float roughnessFactor = vVl.x / 255.0;', 'float roughnessFactor = nfRough;');
     f = need(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (abs(nfDeep - 4.0) < 0.5) metalnessFactor = 0.75;');
     if (sort !== 'hair') f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + LEAN);
@@ -418,10 +429,13 @@ function clad(ctx, mode, uniforms, turns, own, sort, first) {
   if (nfDeep > 1.5 && nfDeep < 2.5) { vec3 ind = reflectedLight.indirectDiffuse; float g = dot(ind, vec3(0.45, 0.45, 0.10)); reflectedLight.indirectDiffuse = mix(vec3(g) * vec3(1.25, 0.92, 0.80), ind, 0.62) * 1.12; }      ${'' /* and dyed wool in shade is browner, not redder */}
   if (nfDeep < 2.5) { float down = edge * edge * edge * (nfDeep > 1.5 ? 1.7 : 1.0); reflectedLight.directDiffuse += (sun_ * nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0)) + vlSky * 0.45 * nfOpen * (nfDeep > 1.5 ? vec3(1.1, 0.85, 0.62) : vec3(1.0))) * (diffuseColor.rgb * 0.7 + 0.05) * down; }
   #elif defined(NF_HAIR)
-  reflectedLight.indirectDiffuse = mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(0.30, 0.55, 0.15))) * vec3(1.10, 1.0, 0.87), reflectedLight.indirectDiffuse, 0.35) * 1.3;      ${'' /* white hair takes the sky's blue; so many of them together do not */}
+  reflectedLight.indirectDiffuse = mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(0.30, 0.55, 0.15))) * vec3(1.12, 1.0, 0.86), reflectedLight.indirectDiffuse, 0.18) * 1.55;      ${'' /* white hair takes the sky's blue; so many of them together do not */}
   { vec3 w = normalize(vNfWay); vec3 h = normalize(vlSunDir + to); float s = sqrt(max(0.0, 1.0 - pow(dot(w, h), 2.0)));
-    reflectedLight.directSpecular *= 0.0; reflectedLight.directDiffuse += sun_ * nfSun * nfOpen * (0.055 * pow(s, 90.0) + diffuseColor.rgb * 0.07 * pow(s, 14.0) + diffuseColor.rgb * 0.10 * max(0.0, -ndl)); }
+    reflectedLight.directSpecular *= 0.0; reflectedLight.directDiffuse += sun_ * nfSun * nfOpen * nfSheen * (0.055 * pow(s, 90.0) + diffuseColor.rgb * 0.07 * pow(s, 14.0) + diffuseColor.rgb * 0.10 * max(0.0, -ndl)); }
   #endif
+  #endif
+  #if defined(NF_HAIR)
+  reflectedLight.indirectSpecular *= 0.25;
   #endif
   reflectedLight.indirectSpecular *= smoothstep(0.0, 0.8, nfOpen);
 }`);
@@ -615,6 +629,107 @@ function spun(THREE, g, { doc, data }) {
   return whole;
 }
 
+// What grows round each guide that is sent, by what it is of: flat locks that fill the depth, and single hairs over them: how many, in how many steps, how far round
+// the guide (of its width) and how much longer or shorter; how thick in mm; how it waves, of its length; and its tones, 0 dark, 1 white.
+const GROWN = [
+  { flat: 1, hairs: 9, steps: 3, wide: 1.7, long: [0.55, 1.35], fat: 0.12, wave: 0.075, tone: [0.70, 1.0], odd: 0.07 },      // beard
+  { flat: 1, hairs: 11, steps: 3, wide: 1.6, long: [0.60, 1.30], fat: 0.115, wave: 0.060, tone: [0.66, 1.0], odd: 0.07 },      // moustache
+  { flat: 1, hairs: 10, steps: 3, wide: 1.7, long: [0.60, 1.40], fat: 0.08, wave: 0.060, tone: [0.72, 1.0], odd: 0.05 },      // round the back
+  { flat: 0, hairs: 4, steps: 4, wide: 1.6, long: [0.45, 1.25], fat: 0.10, wave: 0.080, tone: [0.55, 1.0], odd: 0.22 },       // brows
+  { flat: 0, hairs: 2, steps: 3, wide: 1.0, long: [0.70, 1.10], fat: 0.07, wave: 0.0, tone: [0.03, 0.22], odd: 0 },           // lashes
+  { flat: 0, hairs: 3, steps: 2, wide: 1.6, long: [0.55, 1.15], fat: 0.055, wave: 0.050, tone: [0.18, 0.62], odd: 0.2 },      // arms
+];
+function grownHair(THREE, { doc, data }) {
+  const { locks } = doc.hair;
+  const ends = placed(rows(data, doc.hair.ends, locks, 9, 2), doc);
+  const [side, up, sort, who] = [leaning(rows(data, doc.hair.side, locks, 2, 1)), leaning(rows(data, doc.hair.up, locks, 2, 1)), rows(data, doc.hair.sort, locks, 2, 1), rows(data, doc.hair.who, locks, 1, 1)];
+  const thick = (k) => sort[k * 2] > (sort[k * 2 + 1] === 2 ? 85 : 55);      // where hair begins it is thin, and only single
+  let [corners, many] = [0, 0];
+  for (let k = 0; k < locks; k += 1) { const s = GROWN[sort[k * 2 + 1]]; const flats = thick(k) ? s.flat : 0; corners += flats * 15 + s.hairs * (s.steps + 1) * 2; many += flats * 48 + s.hairs * s.steps * 6; }
+  const [P, N, D] = [0, 1, 2].map(() => new Float32Array(corners * 3));
+  const [A, S] = [0, 1].map(() => new Float32Array(corners * 2));
+  const fat = new Float32Array(corners);
+  const [whose, much] = [new Uint8Array(corners * 4), new Uint8Array(corners * 4)];
+  const [flat, hairs] = [[], []];
+  const next = chance(99);
+  const some = ([lo, hi]) => lo + (hi - lo) * next();
+  const [p, d, s, u, a, b, c, e, f] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => new THREE.Vector3());
+  let at = 0;
+  const put = (x, t, lane, tone, wide, bone) => {
+    p.toArray(P, at * 3);
+    d.toArray(D, at * 3);
+    A.set([x, t], at * 2);
+    S.set([lane, tone], at * 2);
+    fat[at] = wide;
+    whose[at * 4] = bone;
+    much[at * 4] = 255;
+    at += 1;
+  };
+  const bow = (t) => { p.copy(a).multiplyScalar((1 - t) ** 2).addScaledVector(b, 2 * t * (1 - t)).addScaledVector(c, t * t); d.copy(b).sub(a).multiplyScalar(1 - t).addScaledVector(c, t).addScaledVector(b, -t).normalize(); };
+  for (let k = 0; k < locks; k += 1) {
+    const how = GROWN[sort[k * 2 + 1]];
+    const wide = sort[k * 2] / 10000;
+    s.fromArray(side, k * 3);
+    u.fromArray(up, k * 3);
+    const guide = [0, 3, 6].map((o) => new THREE.Vector3().fromArray(ends, k * 9 + o));
+    const long = guide[2].distanceTo(guide[0]);
+    for (let n = 0; n < (thick(k) ? how.flat : 0); n += 1) {
+      [a, b, c].forEach((v, i) => v.copy(guide[i]).addScaledVector(u, -0.0012 * i));
+      const [lane, tone] = [Math.floor(next() * 4) / 4 + 0.01, next()];
+      for (let i = 0; i < 5; i += 1) for (let j = 0; j < 3; j += 1) {
+        const [t, x] = [i / 4, j / 2 - 0.5];
+        bow(t);
+        p.addScaledVector(s, x * wide * 1.15).addScaledVector(u, -Math.abs(x) * wide * 0.45);
+        e.copy(u).addScaledVector(s, x * 0.45).addScaledVector(d, 0.2).normalize().toArray(N, at * 3);
+        if (i && j) flat.push(at - 4, at - 3, at - 1, at - 1, at - 3, at);
+        put(x + 0.5, t, lane, tone, 0, who[k]);
+      }
+    }
+    for (let n = 0; n < how.hairs; n += 1) {
+      const [x, y, more] = [(next() - 0.5) * wide * how.wide, (next() - 0.5) * wide * 0.7, some(how.long)];
+      const stray = next() < 0.12 ? 0.55 : 0.16;                       // one in eight goes its own way
+      a.copy(guide[0]);
+      d.copy(guide[1]).sub(guide[0]).normalize();
+      a.addScaledVector(s, x).addScaledVector(d, y);
+      e.set(next() - 0.5, next() - 0.5, next() - 0.5).multiplyScalar(long * stray);
+      f.set(next() - 0.5, next() - 0.5, next() - 0.5).multiplyScalar(long * stray * 1.6);
+      if (e.dot(u) < 0) e.addScaledVector(u, -e.dot(u));
+      if (f.dot(u) < 0) f.addScaledVector(u, -f.dot(u));
+      b.copy(guide[1]).sub(guide[0]).multiplyScalar(more).addScaledVector(s, -x * 0.25).add(e).add(a);
+      c.copy(guide[2]).sub(guide[0]).multiplyScalar(more).addScaledVector(s, -x * 0.65).add(f).add(a);
+      const [turn, over] = [next() * 6.283, 3 + 5 * next()];
+      const tone = next() < how.odd ? 0.10 + 0.4 * next() : some(how.tone);
+      const mine = [];
+      for (let i = 0; i <= how.steps; i += 1) {
+        const t = i / how.steps;
+        bow(t);
+        p.addScaledVector(s, Math.sin(turn + over * t) * how.wave * long * t).addScaledVector(u, Math.cos(turn * 1.7 + over * t) * how.wave * 0.7 * long * t);
+        for (const j of [0, 1]) {
+          e.copy(u).addScaledVector(s, 0.5 * Math.sin(turn)).normalize().toArray(N, at * 3);
+          if (i && j) mine.push(at - 3, at - 2, at - 1, at - 1, at - 2, at);
+          put(j, t, 2 + sort[k * 2 + 1], tone, how.fat / 1000, who[k]);
+        }
+      }
+      hairs.push(mine);
+    }
+  }
+  // the single hairs in no order, so that the first half of them is a thinner beard and not half a one
+  for (let i = hairs.length - 1; i > 0; i -= 1) { const j = Math.floor(next() * (i + 1)); [hairs[i], hairs[j]] = [hairs[j], hairs[i]]; }
+  const face = new Uint32Array(many);
+  face.set(flat);
+  let filled = flat.length;
+  for (const h of hairs) { face.set(h, filled); filled += h.length; }
+  const h = new THREE.BufferGeometry();
+  for (const [name, array, size] of [['position', P, 3], ['normal', N, 3], ['nfWay', D, 3], ['nfAt', A, 2], ['nfSort', S, 2], ['nfFat', fat, 1]]) h.setAttribute(name, new THREE.BufferAttribute(array, size));
+  h.setAttribute('nfWho', new THREE.BufferAttribute(whose, 4));
+  h.setAttribute('nfMuch', new THREE.BufferAttribute(much, 4, true));
+  h.setIndex(new THREE.BufferAttribute(face, 1));
+  h.addGroup(0, flat.length, 0);
+  h.addGroup(flat.length, many - flat.length, 1);
+  h.userData = { flat: flat.length, all: many };
+  return h;
+}
+
 function shapes(THREE, { doc, data }) {
   const out = {};
   for (const m of doc.meshes) {
@@ -636,48 +751,7 @@ function shapes(THREE, { doc, data }) {
     }
     out[m.name] = m.name === 'skin' ? rounded(THREE, g) : spun(THREE, g, { doc, data });      // thin things with sharp edges, his belt and his hems, are only crumpled by it
   }
-  // The locks: each a ribbon along a bow through its three points, a little hollow across, in five rows of three corners.
-  const { locks, who } = doc.hair;
-  const ends = placed(rows(data, doc.hair.ends, locks, 9, 2), doc);
-  const [side, up, sort] = [leaning(rows(data, doc.hair.side, locks, 2, 1)), leaning(rows(data, doc.hair.up, locks, 2, 1)), rows(data, doc.hair.sort, locks, 2, 1)];
-  const [R, C] = [5, 3];
-  const n = locks * R * C;
-  const [P, N, D, A, S] = [3, 3, 3, 2, 2].map((k) => new Float32Array(n * k));
-  const I = [];
-  const next = chance(99);
-  const [p, d, s, u] = [0, 1, 2, 3].map(() => new THREE.Vector3());
-  for (let k = 0; k < locks; k += 1) {
-    const [a, b, c] = [0, 3, 6].map((o) => new THREE.Vector3().fromArray(ends, k * 9 + o));
-    const wide = sort[k * 2] / 10000;
-    const [lane, tone] = [Math.floor(next() * 4) / 4 + 0.01, next()];
-    s.fromArray(side, k * 3);
-    u.fromArray(up, k * 3);
-    for (let i = 0; i < R; i += 1) {
-      const t = i / (R - 1);
-      for (let j = 0; j < C; j += 1) {
-        const x = j / (C - 1) - 0.5;
-        const at = (k * R + i) * C + j;
-        p.copy(a).multiplyScalar((1 - t) ** 2).addScaledVector(b, 2 * t * (1 - t)).addScaledVector(c, t * t);
-        d.copy(b).sub(a).multiplyScalar(1 - t).addScaledVector(c, t).addScaledVector(b, -t).normalize();
-        p.addScaledVector(s, x * wide * (1 - 0.35 * t)).addScaledVector(u, -Math.abs(x) * wide * 0.45);
-        p.toArray(P, at * 3);
-        u.clone().addScaledVector(s, x * 0.45).addScaledVector(d, 0.2).normalize().toArray(N, at * 3);
-        d.toArray(D, at * 3);
-        A.set([x + 0.5, t], at * 2);
-        S.set([lane, tone], at * 2);
-        if (i && j) I.push(at - C - 1, at - C, at - 1, at - 1, at - C, at);
-      }
-    }
-  }
-  const h = new THREE.BufferGeometry();
-  for (const [name, array, size] of [['position', P, 3], ['normal', N, 3], ['nfWay', D, 3], ['nfAt', A, 2], ['nfSort', S, 2]]) h.setAttribute(name, new THREE.BufferAttribute(array, size));
-  const whole = new Uint8Array(n * 4);
-  const much = new Uint8Array(n * 4);
-  for (let i = 0; i < n; i += 1) { whole[i * 4] = who; much[i * 4] = 255; }
-  h.setAttribute('nfWho', new THREE.BufferAttribute(whole, 4));
-  h.setAttribute('nfMuch', new THREE.BufferAttribute(much, 4, true));
-  h.setIndex(I);
-  out.hair = h;
+  out.hair = grownHair(THREE, { doc, data });
   return out;
 }
 
@@ -705,10 +779,14 @@ export function makeNear(ctx, f, uniforms, name) {
     const own = (colour, lean, fine) => ({ nfStreaks: { value: broad }, nfNap: { value: fluff }, nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: { value: map }, nfShadeM: shadeM });
     const group = new THREE.Group();
     const rise = { value: 0 };
-    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: own(skin, skinN, pores(THREE, 3)), hair: own(null, null, hairs(THREE, 41)) };
+    const [tall, more] = [{ value: 1000 }, { value: 1 }];               // pixels the picture is high; and how much thicker each hair is where fewer are drawn
+    const size = new THREE.Vector2();
+    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: own(skin, skinN, pores(THREE, 3)), hair: { ...own(null, null, hairs(THREE, 41)), nfTall: tall, nfMore: more } };
     const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { vlParts: { value: turns } }, vertexShader: `attribute vec4 nfWho; attribute vec4 nfMuch; uniform mat4 vlParts[${PARTS}]; void main() { ${TURN} gl_Position = projectionMatrix * modelViewMatrix * vlTurn * vec4(position, 1.0); }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
     for (const [sort, maps] of Object.entries(parts)) {
-      const mesh = new THREE.Mesh(geometry[sort], clad(ctx, mode, uniforms, turns, maps, sort));
+      const material = clad(ctx, mode, uniforms, turns, maps, sort);
+      // the flat locks keep no depth: a hair behind their thin ends is still to be seen
+      const mesh = new THREE.Mesh(geometry[sort], sort === 'hair' ? [Object.assign(clad(ctx, mode, uniforms, turns, maps, sort), { depthWrite: false }), material] : material);
       mesh.name = 'near-' + sort;
       mesh.renderOrder = -11;
       mesh.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.25);
@@ -758,7 +836,15 @@ export function makeNear(ctx, f, uniforms, name) {
       back.forEach((b, i) => h.multiplyMatrices(m.fromArray(f.turns, i * 16), b).toArray(turns, i * 16));
       rise.value = Math.min(1.1, angle([a.fromArray(turns, arm * 16), c.fromArray(turns, chest * 16)]) / most);
     };
-    state = { group, follow, shade };
+    // Past two metres and a half fewer single hairs are drawn, and each a little thicker.
+    const thinned = (far) => {
+      const part = Math.min(1, Math.max(0.22, (2.5 / Math.max(far, 0.1)) ** 1.5));
+      const { flat, all } = geometry.hair.userData;
+      geometry.hair.setDrawRange(0, flat + Math.floor(((all - flat) * part) / 36) * 36);
+      more.value = part ** -0.6;
+      tall.value = renderer.getDrawingBufferSize(size).y;
+    };
+    state = { group, follow, shade, thinned };
   }
 
   return {
@@ -773,6 +859,7 @@ export function makeNear(ctx, f, uniforms, name) {
       state.group.visible = here;
       if (!here) return;
       state.follow();
+      state.thinned(far);
       f.mesh.updateWorldMatrix(true, true);
       state.shade();
     },
