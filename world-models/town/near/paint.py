@@ -2,6 +2,7 @@
 #   blender --background --factory-startup --python paint.py -- MAKEHUMAN SKIN.png BODY.npz SHAPE.npz OUT
 # Writes OUT/cloth.png, cloth-n.png (where it leans: red and green; how open it lies: blue), skin.png, skin-n.png (the same, blue: how it shines), and OUT/dressed.npz for pack.py.
 # SKIN.png: MakeHuman's old_lightskinned_male_diffuse.png (CC0), on its own body's sheet.
+import json
 import math
 import os
 import sys
@@ -15,7 +16,6 @@ from scipy import ndimage as nd                              # noqa: E402
 
 import wear                                                  # noqa: E402
 from shape import DROP, SHEET, SIDE, TUNIC_AT                      # noqa: E402
-from tunic import DEEP, HALF, SLEEVE, SLIT                   # noqa: E402
 from wear import smooth, unit                                # noqa: E402
 
 PX = 2048                                                    # the cloths' sheet across, and his skin's
@@ -114,7 +114,7 @@ def braid(shape, along, across, wide, cream, dark, gold):
     return c * (1 - 0.35 * cord[..., None]), 0.0007 * (d < 0.68) + 0.0005 * (0.5 + 0.5 * np.cos(2 * math.pi * p)) * (ring < 1)
 
 
-def used(base, a, b, side, slit, stripe, cloud, fine):
+def used(base, a, b, long, side, slit, stripe, cloud, fine):
     """What years have done to his tunic: base with it, and the relief of it. a, b: metres from the middle and down from the shoulder; side 0 is the front."""
     q = np.random.default_rng(40 + side)
     up = np.zeros(a.shape)
@@ -159,7 +159,7 @@ def used(base, a, b, side, slit, stripe, cloud, fine):
         up += own * (0.0006 + 0.0007 * weft)
         pull = np.exp(-(v / 0.004) ** 2) * smooth(np.abs(u), 0.045, 0.014) * smooth(np.abs(u), 0.010, 0.016)
         up += 0.0010 * pull
-    foot = 1.40 - b + 0.012 * cloud + 0.008 * fine
+    foot = long - b + 0.012 * cloud + 0.008 * fine
     soil = 0.42 * smooth(foot, 0.105, 0.0) + 0.22 * smooth(foot, 0.022, 0.004)
     base = base * (1 - (soil * (1 - 0.65 * stripe))[..., None]) + rgb('#7d6a50') * (soil * (1 - 0.65 * stripe))[..., None]
     return base, up
@@ -231,7 +231,8 @@ def cloths(s):
     # -- the tunic: the wool's own cream, a narrow band at the hem, the sleeves and the neck
     ids, H = s['ids'], float(s['h'])
     XX, NX, SX = s['X'], s['NX'], s['sx']
-    half, nx = HALF, int(s['nx'])
+    cut, nx = json.loads(str(s['cut'])), int(s['nx'])
+    HALF, SLEEVE, DEEP, SLIT = (cut[k] for k in ('half', 'sleeve', 'deep', 'slit'))      # noqa: N806
     for side in (0, 1):
         I = ids[side]                                        # noqa: E741
         ok = I >= 0
@@ -279,12 +280,12 @@ def cloths(s):
         tuck = b - 0.545 - 0.0012 * np.sin(a * 23)
         high[r] += 0.0011 * smooth(tuck, 0.0, 0.0015) * smooth(tuck, 0.011, 0.0095)
         base *= 1 - 0.13 * (np.exp(-((tuck - 0.0105) / 0.0013) ** 2) + 0.6 * np.exp(-(tuck / 0.0012) ** 2))[..., None]
-        seam = np.where(b > DEEP - 0.005, half - np.abs(a), 9)
+        seam = np.where(b > DEEP - 0.005, HALF - np.abs(a), 9)
         high[r] += 0.0010 * smooth(seam, 0.011, 0.008) * (1 + 0.5 * np.sin(b * 2 * math.pi / 0.021 + 2 * fine[r]))
         base *= 1 - 0.16 * (np.exp(-((seam - 0.0095) / 0.0016) ** 2))[..., None]
         dust = smooth(p[..., 1], 0.60, 0.27) * (0.25 + 0.75 * smooth(fine[r] + 0.9 * cloud[r], -1.0, 1.4))
         base = base * (1 - 0.66 * dust[..., None]) + rgb('#8f7a5c') * 0.66 * dust[..., None]
-        base, up = used(base, a, b, side, slit, stripe, cloud[r], fine[r])
+        base, up = used(base, a, b, cut['long'], side, slit, stripe, cloud[r], fine[r])
         high[r] += up
         col[r] = base
     # the memory of old creases, and the small unevenness of wool that has been fulled

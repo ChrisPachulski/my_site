@@ -16,7 +16,7 @@ from scipy.spatial import cKDTree                            # noqa: E402
 
 import body                                                  # noqa: E402
 import wear                                                  # noqa: E402
-from tunic import SLIT                                       # noqa: E402
+from measures import measures                                # noqa: E402
 from wear import Piece, TAU, joined, rod, smooth, swept, tris, unit      # noqa: E402
 
 SHEET = (2.88, 2.78)
@@ -35,11 +35,11 @@ def lent(P, N, body, W, allowed, spread=6):
     return (W[mine[i]] * (w / w.sum(1, keepdims=True))[..., None]).sum(1)
 
 
-def cords(t, X, NX, WX, light):
+def cords(t, X, NX, WX, light, slit):
     """The twisted cords his tunic's edges end in, each along its edge; and the one down beside the slit, with its knot and what hangs from it."""
     I, h = t['ids'], float(t['h'])                            # noqa: E741
     nx, (rows, cols) = int(t['nx']), t['ids'].shape[1:]
-    s, d = round(SLIT / h), int(np.flatnonzero((I[0, :, 0] >= 0))[-1])
+    s, d = round(slit / h), int(np.flatnonzero((I[0, :, 0] >= 0))[-1])
     F, K = I
     body_ = np.flatnonzero(F[-1] >= 0)
     edge = wear.tree((light.V, light.T))
@@ -418,6 +418,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     b, t, m = [np.load(f) for f in (body_, tunic_, mantle_)]
     names, W, V, F = list(b['names']), b['W'].astype(float), b['V'], b['F']
     J = dict(zip(b['jnames'], b['J']))
+    size, broad, made, _ = measures(json.load(open(figure))['person'], J)      # the heights and breadths below are the old man's, at their size
     share = lambda *who: W[:, [names.index(w) for w in who]].sum(1)      # noqa: E731
     skin = np.arange(len(V)) < 13380
     X = wear.eased(t['X'], wear.edges(t['quads']), 10)
@@ -430,7 +431,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     for _ in range(4):
         far, i = cKDTree(M).query(X + in_)
         out_ = ((X + in_ - M[i]) * N_[i]).sum(1)
-        go = np.where((far < 0.016) & (X[:, 1] < 1.18), np.maximum(out_ + 0.007, 0), 0)
+        go = np.where((far < 0.016) & (X[:, 1] < 1.18 * size), np.maximum(out_ + 0.007, 0), 0)
         in_ = wear.eased(in_ - N_[i] * go[:, None], wear.edges(t['quads']))
     X = X + in_
     print('PRESSED', int((np.linalg.norm(in_, axis=1) > 0.001).sum()), 'at most', np.linalg.norm(in_, axis=1).max().round(4))
@@ -462,10 +463,10 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
             near[Q[near[Q].any(1)].ravel()] = True
         keep = near[Q].all(1)
         print(kind, 'squares', len(Q), 'kept', int(keep.sum()))
-        dear = (P[:, 1] > 1.27) & (np.abs(P[:, 0]) < 0.15) & (P[:, 2] > 0) if kind == TABBY else None      # his neck, where one looks
+        dear = (P[:, 1] > 1.27 * size) & (np.abs(P[:, 0]) < 0.15 * broad) & (P[:, 2] > 0) if kind == TABBY else None      # his neck, where one looks
         p, T, uv, N = wear.thin(P, Q[keep], uvq[keep], many, dear)
         if kind == TABBY:
-            print('AT THE NECK', int(((p[:, 1] > 1.27) & (np.abs(p[:, 0]) < 0.15) & (p[:, 2] > 0)).sum()), 'of', len(p))
+            print('AT THE NECK', int(((p[:, 1] > 1.27 * size) & (np.abs(p[:, 0]) < 0.15 * broad) & (p[:, 2] > 0)).sum()), 'of', len(p))
         k = cKDTree(P)
         far, i = k.query(p, k=4)
         a = 1 / (far + 1e-4)
@@ -482,27 +483,27 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     def hem(uv):
         s = (uv[:, 0] > (TUNIC_AT[0][0] + TUNIC_AT[1][0]) / 2).astype(int)
         x, y = np.abs(uv[:, 0] - at[s, 0]), uv[:, 1] - at[s, 1]
-        return (y > long - 0.004) | (x > wide - 0.004) | ((y < 0.003) & (x < 0.172))
-    size = m['rest'][:, :2].max(0)
-    small = lambda uv: (uv[:, 0] < 0.004 + 0.01) | (uv[:, 0] > size[0] + 0.01 - 0.004) | (uv[:, 1] < 0.014) | (uv[:, 1] > size[1] + 0.006)      # noqa: E731
+        return (y > long - 0.004) | (x > wide - 0.004) | ((y < 0.003) & (x < made['slit'] + 0.002))
+    ends = m['rest'][:, :2].max(0)
+    small = lambda uv: (uv[:, 0] < 0.004 + 0.01) | (uv[:, 0] > ends[0] + 0.01 - 0.004) | (uv[:, 1] < 0.014) | (uv[:, 1] > ends[1] + 0.006)      # noqa: E731
     um = m['rest'][m['quads']][..., :2] + 0.01
-    pieces = {'tunic': cloth(X, t['quads'], flat, sx, ix, 0.8 * ((X[:, 1] < 0.45) | (np.abs(rest[:, 0]) > 0.40)), WX, MANY['tunic'], TABBY, hem), 'mantle': cloth(M, m['quads'], um, sm, im, 0.8, WM, MANY['mantle'], TWILL, small)}
+    pieces = {'tunic': cloth(X, t['quads'], flat, sx, ix, 0.8 * ((X[:, 1] < 0.45 * size) | (np.abs(rest[:, 0]) > 0.40 * broad)), WX, MANY['tunic'], TABBY, hem), 'mantle': cloth(M, m['quads'], um, sm, im, 0.8, WM, MANY['mantle'], TWILL, small)}
 
     # leather, bronze, papyrus
     bvh = wear.tree((V[:13380], F))
     side_ = [share('foot.L', 'shin.L') > 0.5, share('foot.R', 'shin.R') > 0.5]
     row = lambda n: np.eye(len(names))[names.index(n)]        # noqa: E731
     for s, on, yaw in (('L', side_[0], math.radians(12)), ('R', side_[1], math.radians(-12))):
-        foot = V[skin & on & (V[:, 1] < 0.25)]
+        foot = V[skin & on & (V[:, 1] < 0.25 * size)]
         ten = foot[foot[:, 1] < 0.04]
         c = ten[:, [0, 2]] - ten[:, [0, 2]].mean(0)
         way = np.linalg.svd(c, full_matrices=False)[2][0]
         yaw = math.atan2(way[0], way[1]) if way[1] > 0 else math.atan2(-way[0], -way[1])
         print('FOOT', s, round(math.degrees(yaw), 1))
         pieces['sandal' + s] = sandal(bvh, foot, yaw, row('foot.' + s))
-    mid = np.array([0.0, float(X[np.abs(X[:, 1] - 1.085) < 0.02][:, 2].mean())])
-    pieces['belt'] = belt(X, mid, 1.085)
-    spun = cords(t, X, NX, WX, pieces['tunic'])
+    mid = np.array([0.0, float(X[np.abs(X[:, 1] - made['at']) < 0.02][:, 2].mean())])
+    pieces['belt'] = belt(X, mid, made['at'])
+    spun = cords(t, X, NX, WX, pieces['tunic'], made['slit'])
     pieces['cord'] = joined(spun)
     pieces['cord'].kind[:] = TABBY
     pieces['fringe'], tassels = fringe(m, M, WM)
@@ -523,20 +524,20 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
 
     # his skin where it shows
     see = share('head', 'neck') > 0.02
-    see |= (V[:, 1] > 1.43) & (np.abs(V[:, 0]) < 0.115)
-    see |= (V[:, 1] > 1.20) & (np.abs(V[:, 0]) < 0.17) & (V[:, 2] > 0.0)      # his breast, down into the sagging neck
+    see |= (V[:, 1] > 1.43 * size) & (np.abs(V[:, 0]) < 0.115 * broad)
+    see |= (V[:, 1] > 1.20 * size) & (np.abs(V[:, 0]) < 0.17 * broad) & (V[:, 2] > 0.0)      # his breast, down into the sagging neck
     see |= share('forearm.R', 'hand.R', 'forearm.L', 'hand.L') > 0.05
-    see |= (V[:, 1] > 1.10) & (V[:, 1] < 1.40) & (V[:, 0] < -0.07)               # his side, through the open sleeve
-    arm = (share('upperarm.R', 'forearm.R', 'hand.R') > 0.3) & (np.linalg.norm(V - J['upperarm01.R'], axis=1) > 0.13)      # as he talks it comes further out of its sleeve
-    see |= arm | ((share('upperarm.L') > 0.3) & (np.linalg.norm(V - J['upperarm01.L'], axis=1) > 0.08))
-    see |= V[:, 1] < 0.50
-    see &= ~((V[:, 1] > 1.38) & (V[:, 0] < -0.115) & (V[:, 0] > -0.30) & (share('forearm.R', 'hand.R') < 0.02))      # on top of the shoulder that moves the tunic lies on him whatever he does
+    see |= (V[:, 1] > 1.10 * size) & (V[:, 1] < 1.40 * size) & (V[:, 0] < -0.07 * broad)               # his side, through the open sleeve
+    arm = (share('upperarm.R', 'forearm.R', 'hand.R') > 0.3) & (np.linalg.norm(V - J['upperarm01.R'], axis=1) > 0.13 * size)      # as he talks it comes further out of its sleeve
+    see |= arm | ((share('upperarm.L') > 0.3) & (np.linalg.norm(V - J['upperarm01.L'], axis=1) > 0.08 * size))
+    see |= V[:, 1] < 0.50 * size
+    see &= ~((V[:, 1] > 1.38 * size) & (V[:, 0] < -0.115 * broad) & (V[:, 0] > -0.30 * broad) & (share('forearm.R', 'hand.R') < 0.02))      # on top of the shoulder that moves the tunic lies on him whatever he does
     see &= skin
     # what is well under the tunic is drawn in a little, or it comes through as he breathes and talks
     under, i = cKDTree(X).query(V)
     a, b_ = np.abs(t['rest'][i][:, 0]), -t['rest'][i][:, 1]
-    edge = np.minimum(np.hypot(np.maximum(a - 0.170, 0), b_), np.where(b_ < 0.28, np.abs(t['rest'][:, 0]).max() - a, 9))
-    sink = 0.020 * smooth(edge, -0.008, 0.030) * (under < 0.06) * (V[:, 1] > 1.0) * smooth(share('head', 'neck', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R'), 0.5, 0.1)
+    edge = np.minimum(np.hypot(np.maximum(a - made['slit'], 0), b_), np.where(b_ < made['deep'], np.abs(t['rest'][:, 0]).max() - a, 9))
+    sink = 0.020 * smooth(edge, -0.008, 0.030) * (under < 0.06) * (V[:, 1] > 1.0 * size) * smooth(share('head', 'neck', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R'), 0.5, 0.1)
     keep = see[F].all(1) & ((sb[F] > 0.015).any(1) | (arm | (share('forearm.L', 'hand.L') > 0.5))[F].all(1))      # his left wrist too, seen between the folds
     print('SKIN squares', int(keep.sum()), 'head', int((keep & (share('head')[F] > 0.5).all(1)).sum()))
     if look:
@@ -558,7 +559,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     gone = np.concatenate([give[len(pieces['tunic'].V):], np.zeros((len(both[1].V), 3))])
     spun = lines([q.line for q in spun] + tassels, np.concatenate([q.V for q in both]), np.concatenate([q.open for q in both]), gone)
     rows = {f'{n}.{k}': getattr(p, k) for n, p in pieces.items() for k in ('V', 'T', 'uv', 'N', 'W', 'kind', 'open')}
-    np.savez_compressed(out, sink=sink, give=give, names=names, skin=F[keep], skinT=b['FT'][keep], sb=sb, NB=NB, X=X, NX=NX, M=M, NM=NM, sx=sx, sm=sm, ids=t['ids'], idm=m['ids'], h=h, hm=hm, nx=t['nx'], **rows, **spun)
+    np.savez_compressed(out, sink=sink, give=give, names=names, skin=F[keep], skinT=b['FT'][keep], sb=sb, NB=NB, X=X, NX=NX, M=M, NM=NM, sx=sx, sm=sm, ids=t['ids'], idm=m['ids'], cut=json.dumps(made), h=h, hm=hm, nx=t['nx'], **rows, **spun)
 
 
 if __name__ == '__main__':

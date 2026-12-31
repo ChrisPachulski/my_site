@@ -1,5 +1,5 @@
-# His tunic: two lengths of wool sewn at the shoulders and the sides, let down over him with his arms out, belted, and left to hang as he takes up his pose.
-#   blender --background --factory-startup --python tunic.py -- MAKEHUMAN FIGURE.json OUT.npz MESH_MM [LOOK.png]
+# A tunic: two lengths of wool sewn at the shoulders and the sides, let down over him with his arms out, belted, and left to hang as he takes up his pose.
+#   blender --background --factory-startup --python tunic.py -- MAKEHUMAN FIGURE.json OUT.npz MESH_MM [LOOK.png]      its measures: measures.py and person.json's "clothes"
 import json
 import math
 import os
@@ -12,13 +12,7 @@ import numpy as np                                           # noqa: E402
 
 import body                                                  # noqa: E402
 import cloth                                                 # noqa: E402
-
-HALF, SLEEVE, DEEP, LONG, SLIT = 0.490, 0.515, 0.28, 1.40, 0.170  # half its width; to the sleeves' ends; how deep they are; how long it is; half the slit for the head
-BELT, AT = 0.600, 1.085                                           # the thread the belt lies on, down from the shoulder, and how high that is on him
-HEAD_AT = 1.50
-THROAT, NAPE = 1.372, 1.500
-NECK = 0.088                                                      # where the slit's ends come to lie, from his middle: what is over hangs before his chest
-
+from measures import measures                                # noqa: E402
 
 GREY = [(20, 2.6, 0.95, 45), (-65, 2.6, 0.95, 45), (110, 2.6, 0.95, 45), (200, 2.6, 0.95, 45), (5, 0.75, 1.38, 40), (-50, 0.85, 1.20, 40)]      # all round, and from as near as one comes
 
@@ -28,9 +22,9 @@ def smooth(x, a=0.0, b=1.0):
     return t * t * (3 - 2 * t)
 
 
-def cut(h):
+def cut(h, c):
     """The tunic's corners as it lies flat, front over back: (rest, ids[side][row, column] or -1, columns, rows)."""
-    nx, body_, ny, deep, slit = round(SLEEVE / h), round(HALF / h), round(LONG / h), round(DEEP / h), round(SLIT / h)
+    nx, body_, ny, deep, slit = round(c['sleeve'] / h), round(c['half'] / h), round(c['long'] / h), round(c['deep'] / h), round(c['slit'] / h)
     ids = np.full((2, ny + 1, 2 * nx + 1), -1, int)
     rest = []
     for side in (0, 1):
@@ -113,6 +107,10 @@ def main(data, figure, out, mm, look=None):      # mm 0: only say the way his ar
     spot = lambda p, b: (p['bones'][b] @ [*p['head'][b], 1])[:3].round(2).tolist()      # noqa: E731
     for i, p in enumerate(poses):
         print('PATH', i, *[spot(p, b) for b in ('upperarm01.R', 'lowerarm01.R', 'wrist.R', 'lowerarm01.L', 'wrist.L')])
+    J = {b: (poses[-1]['bones'][b] @ [*poses[-1]['head'][b], 1])[:3] for b in ('upperarm01.L', 'upperarm01.R', 'upperleg01.L', 'upperleg01.R', 'lowerarm01.L', 'neck01')}
+    size, broad, c, _ = measures(fig['person'], J)
+    print('MEASURES', round(size, 4), round(broad, 4), {k: round(v, 4) for k, v in c.items()})
+    HALF, SLEEVE, DEEP, SLIT, AT, NECK = (c[k] for k in ('half', 'sleeve', 'deep', 'slit', 'at', 'neck'))      # noqa: N806
     begin, long, cinch = 26, 70, 24
     if mm == '0':
         return
@@ -121,26 +119,26 @@ def main(data, figure, out, mm, look=None):      # mm 0: only say the way his ar
         k = np.clip((f - begin) / long, 0, 1) * (keys - 1)
         i = min(int(k), keys - 2)
         return at[i] + (at[i + 1] - at[i]) * (k - i), F
-    rest, ids, nx, ny = cut(h)
+    rest, ids, nx, ny = cut(h, c)
     links, runs, across, quads, of = sewn(ids)
     low = at[0]
-    top = max(low[(np.abs(low[:, 0]) > 0.16) & (np.abs(low[:, 0]) < 0.24), 1].max(), 1.47) + 0.012
+    top = max(low[(np.abs(low[:, 0]) > 0.16 * broad) & (np.abs(low[:, 0]) < 0.24 * broad), 1].max(), 1.47 * size) + 0.012
     X = rest.copy()
     X[:, 1] += top
     thin = smooth(np.minimum(np.where(np.abs(rest[:, 0]) > HALF, DEEP + rest[:, 1], HALF - np.abs(rest[:, 0])), 9), 0, 0.10)
     over = smooth(-rest[:, 1], 0, 0.10)
-    X[:, 2] = np.sign(rest[:, 2]) * (0.155 * np.minimum(thin, 1) * np.where(np.abs(rest[:, 0]) < SLIT, np.maximum(over, 0.55), over)) + 0.012
+    X[:, 2] = np.sign(rest[:, 2]) * (0.155 * broad * np.minimum(thin, 1) * np.where(np.abs(rest[:, 0]) < SLIT, np.maximum(over, 0.55), over)) + 0.012
     # its sleeves begin round his arms, wherever those are: a sleeve laid beside one hung beside it ever after
     ARM = {n: poses[0]['W'][:, [names.index(b + n) for b in ('upperarm.', 'forearm.', 'hand.')]].sum(axis=1) > 0.5 for n in 'RL'}
     for n, g in (('R', -1), ('L', 1)):
         ARM[n][13380:] = False
-        A = low[ARM[n] & (low[:, 0] * g > 0.19) & (poses[0]['W'][:, names.index('upperarm.' + n)] > 0.5)]
-        xs = np.arange(0.20, SLEEVE + 0.03, 0.015)
+        A = low[ARM[n] & (low[:, 0] * g > 0.19 * broad) & (poses[0]['W'][:, names.index('upperarm.' + n)] > 0.5)]
+        xs = np.arange(0.20 * broad, SLEEVE + 0.03, 0.015)
         near = [A[np.abs(A[:, 0] * g - x) < 0.02] for x in xs]
         mid, tall, half = np.array([[(a[:, 2].max() + a[:, 2].min()) / 2, a[:, 1].max(), (a[:, 2].max() - a[:, 2].min()) / 2] for a in near if len(a)]).T
         xs = xs[[len(a) > 0 for a in near]]
         ax = X[:, 0] * g
-        k = smooth(ax, 0.14, 0.22)
+        k = smooth(ax, 0.14 * broad, 0.22 * broad)
         X[:, 1] += k * (np.interp(ax, xs, tall) + 0.016 - top)
         full = smooth(-rest[:, 1], 0, 0.035) * np.where(ax > HALF, smooth(DEEP + rest[:, 1], 0, 0.05), 1)
         X[:, 2] = X[:, 2] * (1 - k) + k * (np.interp(ax, xs, mid) + np.sign(rest[:, 2]) * (np.interp(ax, xs, half) + 0.014) * full)
@@ -148,7 +146,7 @@ def main(data, figure, out, mm, look=None):      # mm 0: only say the way his ar
     print('TUNIC', len(X), 'corners', len(quads), 'squares')
     s = cloth.Sheet(X, rest, links, runs, across, h, weight=0.24, bend=float(os.environ.get('BEND', 1.2e-5)), skew=9e-3)
     # the belt: three threads round him drawn in to his waist, their slack in small pleats, no two alike
-    rows = [round(BELT / h) + k for k in range(-round(0.012 / h), round(0.012 / h) + 1)]
+    rows = [round(c['belt'] / h) + k for k in range(-round(0.012 / h), round(0.012 / h) + 1)]
     less = lambda i: -round(0.035 / h * math.cos(math.pi * i * h / (2 * HALF)) ** 2)      # noqa: E731    how much nearer the shoulder it is tied in front
     ring = [np.concatenate([[ids[0, j + less(i), nx + i] for i in range(-round(HALF / h), round(HALF / h) + 1)], ids[1, j, nx - round(HALF / h) + 1:nx + round(HALF / h)][::-1]]) for j in rows]
     m = len(ring[0])
@@ -175,9 +173,9 @@ def main(data, figure, out, mm, look=None):      # mm 0: only say the way his ar
     NAPES = range(-round(0.056 / h), round(0.056 / h) + 1, 2)      # noqa: N806
     downs = [round(d / h) for d in (0, 0.055, 0.11, 0.165, 0.22)]
     mid = np.array([ids[0, j, nx + i] for j in downs for i in SIDE] + [ids[1, 0, nx + i] for i in NAPES])
-    behind = skin[(np.abs(low[skin, 0]) < 0.075) & (low[skin, 2] < 0)]
+    behind = skin[(np.abs(low[skin, 0]) < 0.075 * broad) & (low[skin, 2] < 0)]
     front, back = [skin[(np.abs(low[skin, 0]) < 0.012) & ((low[skin, 2] > 0.02) if side == 0 else (low[skin, 2] < 0))] for side in (0, 1)]
-    lead = np.array([front[np.abs(low[front, 1] - THROAT + j * h * 0.70).argmin()] for j in downs for _ in SIDE] + [behind[np.hypot(low[behind, 0] - i * h, low[behind, 1] - NAPE - 0.020 * (i * h / NECK) ** 2).argmin()] for i in NAPES])
+    lead = np.array([front[np.abs(low[front, 1] - c['throat'] + j * h * 0.70).argmin()] for j in downs for _ in SIDE] + [behind[np.hypot(low[behind, 0] - i * h, low[behind, 1] - c['nape'] - 0.020 * (i * h / NECK) ** 2).argmin()] for i in NAPES])
     away = np.array([[i * h * 0.85, 0.40 * (i * h) ** 2 / 0.05, 0.008 - 0.9 * (i * h) ** 2 / 0.09] for _ in downs for i in SIDE] + [[0, 0, -0.008] for _ in NAPES])
     print('LED', low[lead[::len(SIDE)]].round(3).tolist())
     start = {'ends': s.X[ends].copy(), 'mid': s.X[mid].copy()}
@@ -219,7 +217,7 @@ def main(data, figure, out, mm, look=None):      # mm 0: only say the way his ar
     done, s.X = s.X, X
     for n in 'RL':
         print('PIERCED', n, pierced(at[-1], F, ARM[n], X, quads), 'and as he talks', pierced(told, F, ARM[n], done, quads))
-    np.savez_compressed(out, act=done, X=s.X, rest=rest, quads=quads, of=of, ids=ids, nx=nx, h=h, pin=pin)
+    np.savez_compressed(out, act=done, X=s.X, rest=rest, quads=quads, of=of, ids=ids, nx=nx, h=h, pin=pin, cut=json.dumps(c))
     if look:
         import show
         import wear

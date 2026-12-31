@@ -1,6 +1,7 @@
 # His mantle: one oblong of wool, laid round him over the tunic as a philosopher wore it: over the left shoulder and arm, across the back, under the right arm, its upper
 # edge gathered into a thick loose roll over the hips, up to the left forearm and over it. It is laid roughly where it goes, and falls into its folds by its own weight.
-#   blender --background --factory-startup --python mantle.py -- BODY.npz TUNIC.npz OUT.npz MESH_MM [LOOK.png]
+#   blender --background --factory-startup --python mantle.py -- FIGURE.json BODY.npz TUNIC.npz OUT.npz MESH_MM [LOOK.png]      its measures: measures.py and person.json's "clothes"
+import json
 import math
 import os
 import sys
@@ -11,14 +12,9 @@ sys.path.append(os.environ['NEAR_LIBS'])
 import numpy as np                                           # noqa: E402
 
 import cloth                                                 # noqa: E402
+from measures import measures                                # noqa: E402
 
-WIDE = float(os.environ.get('WIDE', 1.30))  # metres of it from edge to edge
-BEGIN, OFF = 76, 372                        # degrees round him from the front by his left: where it begins, and where it leaves him for the forearm
-OVER, HANG = 0.50, 0.52                     # metres of it from there to the forearm's top, and down the other side
-# how high its upper edge is, by degrees round
-EDGE = [(64, 1.40), (72, 1.46), (84, 1.525), (100, 1.545), (118, 1.50), (140, 1.41), (165, 1.33), (190, 1.26), (225, 1.15), (270, 1.075), (320, 1.050), (360, 1.055), (380, 1.075)]
-HEM = 0.36
-ROPE, PLEATS = 0.15, 4                      # how deep the gathered part is as it lies, and in how many folds
+BEGIN, OFF = 76, 372                                         # degrees round him from the front by his left: where it begins, and where it leaves him for the forearm
 GREY = [(20, 2.6, 0.95, 45), (-65, 2.6, 0.95, 45), (110, 2.6, 0.95, 45), (200, 2.6, 0.95, 45), (15, 0.9, 1.10, 45), (75, 1.0, 1.15, 45)]      # all round; the roll across his belly; his left arm and what hangs from it
 
 
@@ -46,18 +42,21 @@ def hull(P, mid, ys, m=120):
     return out
 
 
-def main(body_, tunic_, out, mm, look=None):
+def main(figure, body_, tunic_, out, mm, look=None):
     h = float(mm) / 1000
     b, t = np.load(body_), np.load(tunic_)
     names, W, V = list(b['names']), b['W'], b['V']
     J = dict(zip(b['jnames'], b['J']))
+    size, broad, _, made = measures(json.load(open(figure))['person'], J)
+    WIDE, OVER, HANG, ROPE, PLEATS = (made[k] for k in ('wide', 'over', 'hang', 'rope', 'pleats'))      # noqa: N806
+    print('MEASURES', round(size, 4), round(broad, 4), {k: v for k, v in made.items() if k != 'edge'})
     F = cloth.tris(b['F'])
     share = lambda *who: W[:, [names.index(w) for w in who]].sum(axis=1)      # noqa: E731
     X, rest = t['X'], t['rest']
     skin = np.arange(len(V)) < 13380
-    mid = np.array([0.0, float(X[np.abs(X[:, 1] - 1.0) < 0.05][:, 2].mean())])
-    ys = np.arange(0.0, 1.62, 0.01)
-    sleeve = (np.abs(rest[:, 0]) > 0.27) & (rest[:, 1] > -0.30)
+    mid = np.array([0.0, float(X[np.abs(X[:, 1] - 1.0 * size) < 0.05][:, 2].mean())])
+    ys = np.arange(0.0, 1.62 * size, 0.01)
+    sleeve = (np.abs(rest[:, 0]) > 0.27 * broad) & (rest[:, 1] > -0.30 * size)
     trunk = np.concatenate([V[skin & (share('upperarm.R', 'forearm.R', 'hand.R', 'upperarm.L', 'forearm.L', 'hand.L', 'head') < 0.4)], X[~sleeve]])
     left = np.concatenate([trunk, V[skin & (share('upperarm.L', 'forearm.L') > 0.5)], X[sleeve & (rest[:, 0] > 0)]])
     outer = lambda H: np.maximum.accumulate(H[::-1], axis=0)[::-1]           # noqa: E731    what hangs from above is as far out as whatever it passed
@@ -69,7 +68,7 @@ def main(body_, tunic_, out, mm, look=None):
 
     def column(deg):
         """The sheet's points down one column, degrees round him: from its upper edge to its lower."""
-        top = float(np.interp(deg, *zip(*EDGE)))
+        top = float(np.interp(deg, *zip(*made['edge'])))
         i = deg / 360 * A.shape[1]
         k = float(smooth(deg, 170, 145)) if deg < 200 else 0.0
         at = lambda H: H[:, int(i) % 120] * (1 - i % 1) + H[:, (int(i) + 1) % 120] * (i % 1)      # noqa: E731
@@ -80,7 +79,7 @@ def main(body_, tunic_, out, mm, look=None):
         rr = np.interp(y, ys, r)
         rr = np.convolve(np.pad(rr, 6, 'edge'), np.ones(13) / 13, 'valid')
         s = np.concatenate([[0], np.cumsum(np.hypot(np.diff(y), np.diff(rr)))])
-        down = float(np.interp(HEM, y[::-1], s[::-1]))
+        down = float(np.interp(made['hem'], y[::-1], s[::-1]))
         # what is over lies in thick pleats along the upper edge: a loose rope of them
         spare, rope = max(0.0, WIDE - down), ROPE
         long = rope + spare
