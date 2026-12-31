@@ -61,10 +61,10 @@ def scalp(x, y, z, m, line=0.0):
 
 
 def browed(x, y, z, m, thickly=1.0, tilt=0.0):
-    """The brows, 0 to 1."""
+    """The brows, 0 to 1: on the edge of the bone, wherever this face has it (skin.py, ridge), a little above it in their outer half."""
     eye, ax = m['eye'], np.abs(x)
     t = np.clip((ax - 0.012) / 0.036, 0, 1)
-    arch = eye[1] + 0.0172 + t * (0.0098 + t * (0.0046 - 0.0116 * t) + 0.0012 + tilt)      # lowest at its inner end, highest two thirds out
+    arch = eye[1] + np.interp(ax, *m['brow']) + 0.0012 + t * (0.0075 - 0.0068 * t ** 2 + tilt)      # lowest at its inner end, highest two thirds out
     return np.exp(-((y - arch) / (0.0022 + 0.0010 * thickly) / (1.1 - 0.45 * t)) ** 2) * smooth(ax, 0.009, 0.014) * smooth(ax, 0.050, 0.045) * (z > eye[2] - 0.02)
 
 
