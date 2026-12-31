@@ -252,7 +252,7 @@ def band(skin, J, s, k):
     over = (f * N[T].sum(1)).sum(1) < 0
     T[over] = T[over][:, ::-1]
     parts = [Piece(V, T, uv, N)]
-    at = lambda j, t, off: Wr + way * np.interp(j, range(len(along)), along) + (u * math.cos(t) + v * math.sin(t)) * (np.interp(j, range(len(along)), R[:, 0]) + off)      # noqa: E731
+    at = lambda j, t, off: Wr + way * np.interp(j, range(len(along)), along) + (u * math.cos(t) + v * math.sin(t)) * (np.interp(j, range(len(along)), R[:, np.abs(th - t % TAU).argmin()]) + off)      # noqa: E731
     for j in (1.0, 2.5, 4.0):
         parts.append(rod([at(j, t, o) for t, o in ((-0.34, 0.001), (-0.28, 0.0046), (0.0, 0.0050), (0.28, 0.0046), (0.34, 0.001))], 0.0013, THONG, (0.05, 0.018), 5, False))
     p = joined([with_none(q) for q in parts])

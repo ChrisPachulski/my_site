@@ -22,6 +22,28 @@ def pieces(b, J, share, X, Q, folder, size):
     return gear.pieces(b, J, share, X, Q, dict(np.load(folder + '/apron.npz')), size)
 
 
+def skin(P, N, W, names, J, on):
+    """What the forge leaves on him: soot in the creases of his hands, thickest about the knuckles, thinner up the forearm, where he has wiped it off again."""
+    n = len(P)
+    up, tint, laid_, much, dull = np.zeros(n), np.ones((n, 3)), np.tile(rgb('#33271f'), (n, 1)), np.zeros(n), np.zeros(n)
+    cloud, fine, streak = [grain(on.shape, size, seed=240 + i)[on] for i, size in enumerate((22, 5, (3, 18)))]
+    line = np.exp(-(np.minimum(np.abs(grain(on.shape, (2.0, 9), seed=245)[on]), np.abs(grain(on.shape, (9, 2.0), seed=246)[on])) / 0.16) ** 2)
+    share = lambda b: W[:, names.index(b)]                    # noqa: E731
+    for g in 'LR':
+        E, H = J['lowerarm01.' + g], J['wrist.' + g]
+        hand, t = share('hand.' + g), ((P - E) @ (H - E)) / ((H - E) @ (H - E))
+        arm = share('forearm.' + g) * smooth(t, 0.35, 1.0)
+        joints = np.zeros(n)
+        for f in range(1, 6):
+            for j in (1, 2, 3):
+                joints = np.maximum(joints, np.exp(-(np.linalg.norm(P - J[f'finger{f}-{j}.{g}'], axis=1) / 0.0125) ** 4))
+        dirty = hand * (0.09 + 0.12 * smooth(cloud, -0.6, 1.4) + 0.10 * joints + line * (0.05 + 0.22 * joints)) + arm * (0.16 * smooth(cloud + 0.6 * streak, 0.2, 1.9) + 0.12 * line * smooth(cloud, -0.5, 1.0))
+        much = np.maximum(much, dirty * (0.80 + 0.20 * smooth(fine, -1, 1)))
+        dull = np.maximum(dull, 0.14 * hand + 0.10 * arm)
+        up -= 0.00008 * hand * line
+    return up, tint, laid_, much.clip(0, 0.6), dull
+
+
 def over(c, much, on):
     """Colour c, and this much of another over it."""
     return c * (1 - much[..., None]) + on * much[..., None]

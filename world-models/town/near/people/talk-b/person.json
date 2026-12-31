@@ -47,8 +47,8 @@
   "face": {
     "mouth-corner-puller": 0.18,
     "eyebrows-{}-inner-up": -0.55,
-    "eyebrows-{}-down": 0.4,
-    "eye-{}-slit": 0.24
+    "eyebrows-{}-down": 0.45,
+    "eye-{}-slit": 0.17
   },
   "skin": [
     [
@@ -73,7 +73,10 @@
     "beard": "full",
     "arms": 0.3,
     "brows": 1.35,
-    "tilt": 0.001,
+    "tilt": [
+      -0.005,
+      -0.0015
+    ],
     "line": -0.004,
     "curl": 0.0198
   },
