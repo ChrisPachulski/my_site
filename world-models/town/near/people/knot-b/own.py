@@ -173,7 +173,7 @@ def patched(col, high, x, y, s, k):
     u, v = u + 0.0022 * np.sin(v * 31 + 1) + 0.0008 * slow, v + 0.0025 * np.sin(u * 27) + 0.0008 * slow
     inside = np.minimum(w - np.abs(u), h - np.abs(v))
     on = smooth(inside, -0.0010, 0.0010)
-    wool = rgb('#9c8e72') * (1 + 0.05 * slow + 0.055 * fine)[..., None]
+    wool = rgb('#80745d') * (1 + 0.05 * slow + 0.055 * fine)[..., None]
     fold = np.exp(-((inside - 0.0085) / 0.0016) ** 2)         # where the edge turned under ends
     wool *= (1 - 0.13 * fold - 0.10 * smooth(inside, 0.0025, 0.0))[..., None]
     col[r] = col[r] * (1 - on[..., None]) + wool * on[..., None]
@@ -214,6 +214,74 @@ def edged(col, high, x, y, s, k):
         much = 0.80 * band[..., None]
         col[r] = col[r] * (1 - much) + dye * much
         high[r] += 0.00035 * band * rib
+
+
+def skin(R, N, W, names, J, here):
+    """What very dark skin has that the shared marks leave out: the light goes along its bones as gloss, and it is darker over joints, round the eyes and along the hair. Measures are a grown head's (skin.py)."""
+    n = len(R)
+    x, y, z = R.T
+    more, tint, laid, much, dull = np.zeros(n), np.ones((n, 3)), np.zeros((n, 3)), np.zeros(n), np.zeros(n)
+    noise = lambda *q, seed: grain(here.shape, *q, seed=seed)[here]      # noqa: E731
+    slow, mid, fine, dot = noise(30, seed=171), noise(7, seed=172), noise(2.2, seed=173), noise(1.0, seed=174)
+    on = lambda *q: W[:, [names.index(b) for b in q]].sum(1)      # noqa: E731
+    tint *= 1 + (0.045 * slow + 0.028 * mid)[:, None] * [0.8, 1.0, 1.05]
+    # the head
+    eye = J['eye.L']
+    head = smooth(on('head'), 0.4, 0.8) * smooth(z, eye[2] - 0.115, eye[2] - 0.075)
+    ball = lambda c, r, d=0.03: np.exp(-(((np.abs(x) - c[0]) / r[0]) ** 2 + ((y - eye[1] - c[1]) / r[1]) ** 2 + ((z - eye[2] - c[2]) / d) ** 2)) * head      # noqa: E731
+    socket = ball((0.030, -0.002, 0.0), (0.021, 0.015))
+    tint *= 1 - 0.17 * socket[:, None] * [0.85, 1.0, 1.05]
+    tint *= 1 + ball((0.043, -0.030, 0.02), (0.017, 0.016))[:, None] * [0.10, 0.03, 0.01]
+    tint *= 1 + ball((0.0, -0.043, 0.04), (0.014, 0.014))[:, None] * [0.09, 0.02, 0.0]
+    tint *= 1 - 0.10 * smooth(np.abs(x), 0.052, 0.070)[:, None] * head[:, None]      # toward the ears and the jaw's corner
+    lip = np.exp(-((x / 0.017) ** 2 + ((y - eye[1] + 0.0745) / 0.0038) ** 2) ** 2) * smooth(z, eye[2] + 0.015, eye[2] + 0.025)
+    crease = np.maximum(np.sin(x * 2600 + 2 * np.sin(y * 700)), 0) ** 3
+    laid += rgb('#7d463e')
+    much += 0.42 * lip * (1 - 0.35 * crease)
+    more -= 0.00010 * lip * crease
+    gloss = 0.15 * ball((0.014, 0.043, 0.02), (0.026, 0.017), 0.05) + 0.17 * ball((0.046, -0.017, 0.0), (0.015, 0.011)) + 0.10 * ball((0.0, -0.028, 0.04), (0.006, 0.020)) + 0.20 * lip + 0.07 * ball((0.0, -0.100, 0.02), (0.014, 0.012))
+    pore = smooth(dot, 1.3, 2.4)
+    open_ = np.clip(ball((0.0, -0.040, 0.04), (0.020, 0.018)) + 0.8 * ball((0.034, -0.040, 0.02), (0.018, 0.020)) + 0.35 * ball((0.0, 0.045, 0.02), (0.045, 0.018), 0.05), 0, 1)
+    more -= 0.00007 * pore * open_
+    tint *= 1 - 0.09 * (pore * open_)[:, None]
+    more += 0.00016 * smooth(noise(1.7, seed=175), 2.5, 3.2) * ball((0.052, -0.080, -0.02), (0.022, 0.026), 0.05)      # where he shaves
+    # hands: over every joint of the fingers it is darkest, and the back is darker toward the knuckles
+    for s in 'LR':
+        hand = on('hand.' + s)
+        i = np.flatnonzero(hand > 0.3)
+        wrist, K = J['wrist.' + s], [J[f'finger{f}-1.{s}'] for f in (2, 3, 4, 5)]
+        ahead = unit((K[1] + K[2]) / 2 - wrist)
+        out = unit(np.cross(K[0] - K[3], ahead))
+        out = out * -np.sign(out @ (J['finger3-3.' + s] - K[1]))
+        back = smooth(N[i] @ out, -0.05, 0.45)
+        joint = np.zeros(len(i))
+        for f in range(1, 6):
+            for j in (1, 2, 3) if f > 1 else (2, 3):
+                joint = np.maximum(joint, (0.55 if j == 1 else 1.0) * np.exp(-(np.linalg.norm(R[i] - J[f'finger{f}-{j}.{s}'], axis=1) / 0.0125) ** 4))
+        joint *= back * (0.85 + 0.15 * smooth(mid[i], -1, 1))
+        tint[i] *= 1 - 0.34 * joint[:, None] * [0.88, 1.0, 1.05]
+        dull[i] += 0.05 * joint - 0.06 * back * (1 - joint)
+        # the elbow, and the light along the arm
+        E, S = J['lowerarm01.' + s], J['upperarm01.' + s]
+        point = E + unit(E - (S + wrist) / 2) * 0.030
+        dry = np.exp(-(np.linalg.norm(R - point, axis=1) / 0.036) ** 4) * (0.7 + 0.3 * smooth(mid, -1, 1))
+        # knee, shin, heel
+        A, B = J['lowerleg01.' + s], J['foot.' + s]
+        leg = on('thigh.' + s, 'shin.' + s, 'foot.' + s)
+        knee = np.exp(-(np.linalg.norm((R - A - [0, 0.005, 0.050]) * [1.0, 0.85, 0.8], axis=1) / 0.040) ** 4) * leg
+        heel = np.exp(-(np.linalg.norm(R - B - [0, -0.055, -0.045], axis=1) / 0.034) ** 4) * leg
+        dry = np.clip(dry + knee + heel, 0, 1)
+        tint *= 1 - 0.20 * dry[:, None] * [0.9, 1.0, 1.05]
+        ash = 0.17 * dry * smooth(fine + 0.5 * mid, 0.0, 1.6)      # dry skin goes grey
+        laid = laid * (1 - np.clip(ash * 5, 0, 1))[:, None] + rgb('#84736a') * np.clip(ash * 5, 0, 1)[:, None]
+        much = np.maximum(much, ash)
+        dull += 0.13 * dry
+        way = unit(B - A)
+        r = R - A
+        off = np.linalg.norm(r - (r @ way)[:, None] * way, axis=1)
+        gloss = gloss + 0.13 * leg * smooth(N[:, 2], 0.55, 0.95) * smooth(r @ way, 0.06, 0.12) * smooth(r @ way, 0.36, 0.28) * smooth(off, 0.09, 0.05)
+        gloss = gloss + 0.07 * on('upperarm.' + s, 'forearm.' + s) * (1 - dry) * smooth(slow, -1.5, 0.5)
+    return more, tint, laid, much, dull - gloss * (0.8 + 0.2 * smooth(fine, -1, 1))
 
 
 def paint(s, col, high, x, y, k):
