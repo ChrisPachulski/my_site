@@ -360,7 +360,7 @@ function dress(material, { rig, mode }, face, head, book = null) {
   if (book) Object.assign(own, { fgBook: { value: book } });
   material.userData.fg = own;
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => (book ? 'village-throng-9' : 'village-figure-11');
+  material.customProgramCacheKey = () => (book ? 'village-throng-10' : 'village-figure-12');
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     Object.assign(shader.uniforms, own);
@@ -395,11 +395,15 @@ objectNormal = mat3(vlTurn) * objectNormal;`), 'transformed = (vlTurn * vec4(tra
   for (int i = 0; i < 4; i++) fgAt[i] = texelFetch(fgBook, ivec2(at + 1 + i, row), 0);
   fgLamp = texelFetch(fgBook, ivec2(at + 6, row), 0); vec4 tint = texelFetch(fgBook, ivec2(at + 7, row), 0); fgTint = tint.rgb; fgSize = tint.a; fgMien = texelFetch(fgBook, ivec2(at + 8, row), 0); }
 ` : ''}float fgKind = floor(vVl.z + 0.5); bool fgSleeve = fgKind == 64.0; bool fgHung = fgSleeve || fgKind == 63.0; if (fgHung) fgKind = 56.0;
-#ifndef VL_DAY
-if (fgKind == 56.0) diffuseColor.rgb = diffuseColor.rgb * vec3(1.14, 1.05, 0.96) + vec3(0.024, 0.018, 0.015);
-else if (fgKind == 52.0 || fgKind == 54.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.15 + vec3(0.007, 0.006, 0.008), smoothstep(0.34, 0.06, dot(diffuseColor.rgb, vec3(0.33))));      // a dark coat was a hole over a bright shirt: its hairs have grey in them
-#endif
 float fgPx = length(fwidth(vFg));
+#ifndef VL_DAY
+float fgFar = smoothstep(0.003, 0.009, fgPx) * step(abs(vFgPart - fgHeadPart), 0.5);      // on a face of twelve pixels a stripe is two and an eye is one: both the paler for it
+if (fgKind == 56.0) diffuseColor.rgb = diffuseColor.rgb * vec3(1.14, 1.05, 0.96) + vec3(0.024, 0.018, 0.015);
+else if (fgKind == 52.0 || fgKind == 54.0) {                          // a dark coat was a hole over a bright shirt, and a badger or a raccoon had no head at eight metres: its dark has grey in it, and the pale marks in it are paler (likeness() has the same)
+  float coat = dot(diffuseColor.rgb, vec3(0.33));
+  diffuseColor.rgb = diffuseColor.rgb * (1.0 + 1.1 * smoothstep(0.10, 0.0, coat) + (1.0 + 0.8 * fgFar) * smoothstep(0.07, 0.22, coat)) + vec3(0.018, 0.016, 0.021) * (1.0 + 0.8 * fgFar) * smoothstep(0.20, 0.0, coat);
+} else if (fgKind == 60.0) diffuseColor.rgb *= 1.0 + 1.2 * fgFar;
+#endif
 vec2 fgUp = fgRelief(fgKind, vFg, normalize(vFgN), fgPx);
 if (fgHung) fgUp += fgPleats(vFg / max(fgSize, 0.1), fgPx / max(fgSize, 0.1), fgSleeve);
 vec3 fgLie = vec3(0.0, -1.0, 0.0); float fgSheen = 0.0;
@@ -1784,7 +1788,13 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
         v.fromBufferAttribute(position, i).applyMatrix4(skin).toArray(P, k * 3);
         v.fromBufferAttribute(normal, i).transformDirection(skin).toArray(N, k * 3);
         const pale = mode !== 'day' && vlAux.getZ(i) === 56 || vlAux.getZ(i) >= 63;             // as dress() has their cloth after hours, and near enough its rim
-        dyed.set(pale ? [color.getX(i) * 1.32 + 0.03, color.getY(i) * 1.21 + 0.024, color.getZ(i) * 1.1 + 0.02] : [color.getX(i), color.getY(i), color.getZ(i)], k * 3);
+        const dark = mode !== 'day' && (vlAux.getZ(i) === 52 || vlAux.getZ(i) === 54);
+        if (dark) {
+          const c = [color.getX(i), color.getY(i), color.getZ(i)];
+          const coat = (c[0] + c[1] + c[2]) * 0.33;
+          const by = 1 + 1.1 * smooth(clamp(1 - coat / 0.10, 0, 1)) + 1.8 * smooth(clamp((coat - 0.07) / 0.15, 0, 1));
+          dyed.set(c.map((x, n) => x * by + [0.032, 0.029, 0.038][n] * smooth(clamp(1 - coat / 0.20, 0, 1))), k * 3);
+        } else dyed.set(pale ? [color.getX(i) * 1.32 + 0.03, color.getY(i) * 1.21 + 0.024, color.getZ(i) * 1.1 + 0.02] : [color.getX(i), color.getY(i), color.getZ(i)], k * 3);
       });
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(P, 3));
