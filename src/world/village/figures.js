@@ -360,7 +360,7 @@ function dress(material, { rig, mode }, face, head, book = null) {
   if (book) Object.assign(own, { fgBook: { value: book } });
   material.userData.fg = own;
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => (book ? 'village-throng-10' : 'village-figure-12');
+  material.customProgramCacheKey = () => (book ? 'village-throng-11' : 'village-figure-13');
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     Object.assign(shader.uniforms, own);
@@ -395,15 +395,17 @@ objectNormal = mat3(vlTurn) * objectNormal;`), 'transformed = (vlTurn * vec4(tra
   for (int i = 0; i < 4; i++) fgAt[i] = texelFetch(fgBook, ivec2(at + 1 + i, row), 0);
   fgLamp = texelFetch(fgBook, ivec2(at + 6, row), 0); vec4 tint = texelFetch(fgBook, ivec2(at + 7, row), 0); fgTint = tint.rgb; fgSize = tint.a; fgMien = texelFetch(fgBook, ivec2(at + 8, row), 0); }
 ` : ''}float fgKind = floor(vVl.z + 0.5); bool fgSleeve = fgKind == 64.0; bool fgHung = fgSleeve || fgKind == 63.0; if (fgHung) fgKind = 56.0;
-float fgPx = length(fwidth(vFg));
 #ifndef VL_DAY
-float fgFar = smoothstep(0.003, 0.009, fgPx) * step(abs(vFgPart - fgHeadPart), 0.5);      // on a face of twelve pixels a stripe is two and an eye is one: both the paler for it
+float fgOff = smoothstep(3.0, 7.5, length(cameraPosition - vVlPos));
+float fgFar = fgOff * step(abs(vFgPart - fgHeadPart), 0.5);          // on a face of twelve pixels a stripe is two and an eye is one: both the paler for it
 if (fgKind == 56.0) diffuseColor.rgb = diffuseColor.rgb * vec3(1.14, 1.05, 0.96) + vec3(0.024, 0.018, 0.015);
 else if (fgKind == 52.0 || fgKind == 54.0) {                          // a dark coat was a hole over a bright shirt, and a badger or a raccoon had no head at eight metres: its dark has grey in it, and the pale marks in it are paler (likeness() has the same)
   float coat = dot(diffuseColor.rgb, vec3(0.33));
-  diffuseColor.rgb = diffuseColor.rgb * (1.0 + 1.1 * smoothstep(0.10, 0.0, coat) + (1.0 + 0.8 * fgFar) * smoothstep(0.07, 0.22, coat)) + vec3(0.018, 0.016, 0.021) * (1.0 + 0.8 * fgFar) * smoothstep(0.20, 0.0, coat);
+  vec3 near_ = mix(diffuseColor.rgb, diffuseColor.rgb * 1.15 + vec3(0.007, 0.006, 0.008), smoothstep(0.34, 0.06, coat));      // from close by it is black, and the stripes are sharp in it
+  diffuseColor.rgb = mix(near_, diffuseColor.rgb * (1.0 + 1.1 * smoothstep(0.10, 0.0, coat) + (1.0 + 0.8 * fgFar) * smoothstep(0.07, 0.22, coat)) + vec3(0.018, 0.016, 0.021) * (1.0 + 0.8 * fgFar) * smoothstep(0.20, 0.0, coat), fgOff);
 } else if (fgKind == 60.0) diffuseColor.rgb *= 1.0 + 1.2 * fgFar;
 #endif
+float fgPx = length(fwidth(vFg));
 vec2 fgUp = fgRelief(fgKind, vFg, normalize(vFgN), fgPx);
 if (fgHung) fgUp += fgPleats(vFg / max(fgSize, 0.1), fgPx / max(fgSize, 0.1), fgSleeve);
 vec3 fgLie = vec3(0.0, -1.0, 0.0); float fgSheen = 0.0;

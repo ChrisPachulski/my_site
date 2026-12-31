@@ -1138,7 +1138,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   Keepers move until sixty. The piazza's frame
   is held by this: whoever adds people measures it (`shoot-village.mjs --cost`).
 - **After hours** their cloth is a little paler and warmer than its dye, and along the edges turned from the eye they take the aurora and the lamps behind them (`dress()` in `figures.js`).
-  A dark coat has grey in it and its pale marks are paler, on a face more so the fewer pixels it has (`fgFar`), or a badger was headless at eight metres. `likeness()` has the same sum for who stands far off: change both.
+  From three metres off to seven and a half a dark coat gets grey in it and its pale marks get paler, on a face the most (`fgOff`, `fgFar`), or a badger was headless at eight metres; from close by it is black. `likeness()` has the same sum for who stands far off: change both.
 - **Room round them.** A group leaves a visitor a way round every pair, and nobody stands before a door, a stall or where a caption is read. `check-village.mjs` sets a spot aside as somebody's only if
   they are seen there and it is within their radius and the visitor's: a solid with nobody in it still fails.
 - **The pigeons**, by day: `flock()`, three birds to a mesh, one bird in the file in four coats. They walk, peck, and go up for the next of their `roosts` when a visitor comes within two metres.
