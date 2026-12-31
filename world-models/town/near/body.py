@@ -136,6 +136,7 @@ HAND = {'L': {'finger1': (18, 26, 34), 'finger2': (58, 74, 46), 'finger3': (62, 
 # "hands" in person.json, for either side or both: {"L": "flat", "R": {"grip": 0.034, "finger1": [10, 20, 20]}}.
 #   a name      fist and talk (the old man's left and right), loose (hanging, or laid on a hip), flat (laid against something)
 #   "grip"      closed round a handle so many metres thick, the thumb over it     "like"   one of the names, for the fingers that are not said
+#   "up"        metres the whole hand is higher than the town's bones hold it, the forearm going along: a palm laid on stone is thicker than the plain figure's
 #   "fingerN"   its three joints, and if there is a fourth number, how many degrees it is spread toward the thumb's side (below 0: away from it)
 HANDS = {'fist': HAND['L'], 'talk': HAND['R'],
          'loose': {'finger1': (6, 14, 14), 'finger2': (14, 22, 12), 'finger3': (18, 26, 14), 'finger4': (22, 30, 16), 'finger5': (26, 32, 18)},
@@ -159,7 +160,7 @@ def fingers(who, s, H, E):
             out[f] = (min(88.0, half[0] + 22), min(105.0, half[0] + half[1]), min(75.0, half[1] + half[2]))
         far = 0.4 + 0.6 * said['grip'] / 0.034 * 0.045 / long('finger2-1')
         out['finger1'] = [(0.55, 0.50 * far, 0.45), (0.50, 0.70 * far, -0.30), (0.45, 0.02, -0.90)]
-    known = {'grip', 'like', *HAND[s]}
+    known = {'grip', 'like', 'up', *HAND[s]}
     if set(said) - known:
         raise SystemExit(f'hands {s}: {sorted(set(said) - known)} is not one of {sorted(known)}')
     out.update({f: tuple(v) for f, v in said.items() if f in HAND[s]})
@@ -235,6 +236,17 @@ def posed(data, fig, act=0.0, clear=0.0, share=1.0):
         fore = F0 @ at(turn2, L_, b) @ slide2
         Hd = F0 @ np.linalg.inv(T['forearm.' + s]) @ T['hand.' + s]
         hand = Hd @ at(turn2, Wr, c)
+        rise = who.get('hands', {}).get(s)
+        rise = rise.get('up', 0) * share if isinstance(rise, dict) and not clear else 0
+        if rise:
+            elbow, wrist, to = (F0 @ [*b, 1])[:3], (hand @ [*Wr, 1])[:3], np.array([0, rise, 0])
+            long = np.eye(4)
+            d3 = unit(wrist - elbow)
+            long[:3, :3] = np.eye(3) + (np.linalg.norm(wrist + to - elbow) / np.linalg.norm(wrist - elbow) - 1) * np.outer(d3, d3)
+            long[:3, 3] = elbow - long[:3, :3] @ elbow
+            fore = at(between(wrist - elbow, wrist + to - elbow), elbow) @ long @ fore
+            hand = hand.copy()
+            hand[:3, 3] += to
         for b_ in ('upperarm01.', 'upperarm02.'):
             M[b_ + s], own[b_ + s] = up_, 'upperarm.' + s
         M['lowerarm01.' + s], own['lowerarm01.' + s] = fore, 'forearm.' + s
