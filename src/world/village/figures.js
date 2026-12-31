@@ -1363,7 +1363,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     look.on += (on - look.on) * k;
   }
 
-  // Who walks turns the shoulders against the hips by twist (walk()), and the neck gives the rest back: the head goes level. What is held up, on a shoulder or a head, takes half of it: it would swing.
+  // Who walks turns the shoulders against the hips by twist (walk()), and the neck gives the rest back: the head goes level. With something held up, on a shoulder or a
+  // head, half as much: it would swing.
   const twist = { hips: 0, chest: 0 };
   const counter = ['L', 'R'].some((side) => (held['upperarm.' + side]?.[0] ?? 0) < -45) ? 0.095 : 0.19;
   function people(t, dt, eye) {
@@ -1804,7 +1805,7 @@ export function rover(actor, way, top, ground, at, yaw) {
 const DOWN = { walk: 0.60, run: 0.36 };
 export function strider(THREE, bones, rest, foot, { ran = false, robed = false, lift = 0 } = {}) {
   const at = (name) => bones.find(([b]) => b === name)[2];
-  const flex = robed ? 0.4 : 1;                                       // under a long skirt a foot is hardly raised: it came out through the cloth
+  const flex = robed ? (ran ? 0.75 : 0.4) : 1;                                       // under a long skirt a foot is hardly raised: it came out through the cloth
   const legs = ['L', 'R'].map((side, i) => {
     const [hip, knee, ankle] = ['thigh.', 'shin.', 'foot.'].map((name) => at(name + side));
     const [a, b] = [[knee, hip], [ankle, knee]].map(([p, q]) => [p[1] - q[1], p[2] - q[2]]);
@@ -1867,7 +1868,7 @@ export function strider(THREE, bones, rest, foot, { ran = false, robed = false, 
       leg.yaw = from.yaw + wrap(leg.yaw - from.yaw) * e;
       leg.y = Math.max(from.y + (leg.y - from.y) * rise, under(leg, ground));      // and never through the edge
       leg.tip = from.tip + (-0.26 * much * flex - from.tip) * smooth(Math.min(1, k / 0.8));
-      leg.air = long * (ran ? (robed ? 0.04 : 0.18) : robed ? 0.025 : 0.055) * Math.max(0.5, much) * smooth(Math.min(1, k / 0.35)) * smooth(Math.min(1, (1 - k) / 0.65));
+      leg.air = long * (ran ? (robed ? 0.08 : 0.18) : robed ? 0.035 : 0.055) * Math.max(0.5, much) * (1 - ((k - 0.35) / (k < 0.35 ? 0.35 : 0.65)) ** 2);
     }
   }
   const fore_ = (side) => much * Math.cos(phase(legs[side === 'L' ? 0 : 1]) * 2 * Math.PI - 0.2);
