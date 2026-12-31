@@ -64,20 +64,31 @@ const FACE = `
 uniform vec4 fgHead; uniform float fgHeadPart; uniform vec4 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint; uniform float fgSize; uniform vec4 fgMien;
 varying float vFgPart;
 float fgGloss = 0.0;
+// Pores as a hand's breadth away shows them: round pits a millimetre apart, none beside another in a row. 1 in the middle of one.
+float fgPits(vec3 p) {
+  vec3 i = floor(p - 0.5); float a = 9.0; float deep = 0.0;
+  for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 2; z++) {
+    vec3 c = i + vec3(x, y, z); vec3 d = c + 0.5 + 0.55 * (vec3(vlHash(c), vlHash(c + 31.0), vlHash(c + 57.0)) - 0.5) - p; float l = dot(d, d);
+    if (l < a) { a = l; deep = vlHash(c + 11.0); }
+  }
+  return (1.0 - smoothstep(0.004, 0.110, a)) * (0.25 + 0.75 * deep);
+}
 float fgFace(vec3 q, float px, inout vec3 paint) {
   float ew = fgAt[0].x; float wide = fgAt[0].y; float brow = fgAt[0].z; float old = fgAt[1].x; float smile = fgAt[1].y; float beard = fgAt[1].z; float red = fgAt[2].x; float bald = max(0.0, fgAt[2].y); float cap = max(0.0, -fgAt[2].y); float tall = fgAt[2].z;
   float ax = abs(q.x); float front = smoothstep(0.040, 0.062, q.z); float relief = 0.0;
   float blot = vlNoise(q * 130.0 + 5.0); float fine = vlNoise(q * 420.0);
   float cloud = vlNoise(q * 46.0 + 13.0); float pore = vlNoise(q * 540.0);
-  paint *= 1.0 + (0.13 * (blot - 0.5) + 0.09 * (cloud - 0.5)) * vec3(0.45, 1.0, 1.15) + (0.10 * (fine - 0.5)) * fgFade(0.0024, px) - 0.13 * smoothstep(0.58, 0.80, pore) * fgFade(0.0022, px);
-  relief += 0.30 * (fine - 0.5) * fgFade(0.0024, px) - 0.34 * smoothstep(0.56, 0.80, pore) * fgFade(0.0022, px);
+  float close = smoothstep(0.00150, 0.00065, px);                      // the noise that is a skin's grain at a metre is a maze of worms at a third of one: it goes, and pits come in its place
+  float pits = close > 0.0 ? close * fgPits(q * 900.0) * fgFade(0.0011, px) * (0.45 + 0.75 * smoothstep(0.040, 0.012, abs(q.x)) * smoothstep(0.030, 0.050, q.y)) : 0.0;
+  paint *= 1.0 + (0.13 * (blot - 0.5) + 0.09 * (cloud - 0.5)) * vec3(0.45, 1.0, 1.15) + (0.10 * (fine - 0.5)) * fgFade(0.0024, px) * mix(1.0, 0.45, close) - 0.13 * smoothstep(0.58, 0.80, pore) * fgFade(0.0022, px) * (1.0 - close) - 0.10 * pits;
+  relief += 0.30 * (fine - 0.5) * fgFade(0.0024, px) * mix(1.0, 0.12, close) - 0.34 * smoothstep(0.56, 0.80, pore) * fgFade(0.0022, px) * (1.0 - close) - 0.045 * pits;
   vec3 left = fgAt[3].xyz;
   bool made = fgAt[0].w > 0.0; vec3 kiss = made ? vec3(fgAt[0].w, fgAt[1].w, fgAt[2].w) : vec3(1.0); float hood = max(0.0, fgAt[3].w - 0.1);      // a face modelled for itself (faces.py, FORMS): its mouth's width and two lips, and how far the skin hangs on its lids
   // a face is not of one colour: yellower over the brow, redder across the middle, cooler round the mouth and the jaw; and none of it is even
   float high = smoothstep(0.104, 0.130, q.y); float low_ = smoothstep(0.046, 0.016, q.y);
   paint *= mix(vec3(1.0), vec3(1.02, 1.015, 0.93), high * front) * mix(vec3(1.0), vec3(0.955, 0.985, 1.03), low_ * smoothstep(-0.05, 0.02, q.z));
   float patch_ = vlNoise(q * 74.0 + 31.0); paint *= mix(vec3(1.0), vec3(1.0, 0.86, 0.82), 0.55 * smoothstep(0.52, 0.86, patch_)) * mix(vec3(1.0), vec3(1.05, 1.07, 1.05), 0.6 * smoothstep(0.46, 0.18, patch_));
-  fgGloss += 0.10 * (vlNoise(q * 210.0 + 9.0) - 0.5) * fgFade(0.0048, px) - 0.09 * smoothstep(0.55, 0.80, pore) * fgFade(0.0022, px);      // and shines unevenly, or it is wax
+  fgGloss += 0.10 * (vlNoise(q * 210.0 + 9.0) - 0.5) * fgFade(0.0048, px) - 0.09 * smoothstep(0.55, 0.80, pore) * fgFade(0.0022, px) * (1.0 - close) - 0.05 * pits;      // and shines unevenly, or it is wax
   // blood: cheeks, the nose's end, ears, chin; and paler over the brow's bone
   vec3 c = (vec3(ax, q.yz) - vec3(0.046 * wide, 0.060, 0.062)) / vec3(0.017, 0.015, 0.022);
   float warm = 0.75 * exp(-dot(c, c)) + 0.85 * exp(-dot(q - vec3(0.0, 0.052, 0.112), q - vec3(0.0, 0.052, 0.112)) / 0.00018) + 0.35 * exp(-dot(q - vec3(0.0, -0.006, 0.090), q - vec3(0.0, -0.006, 0.090)) / 0.00020) + 0.6 * smoothstep(0.080, 0.088, ax) * step(q.z, 0.02);
@@ -213,7 +224,7 @@ float fgCells(vec3 p) {                                              // scales: 
 }
 // The relief of a spot, in millimetres or so, and how much lighter or darker its paint is for it.
 vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
-  if (kind == 51.0) { float h = 0.10 * (vlNoise(p * 620.0) - 0.5) * fgFade(0.0016, px) + 0.25 * (vlNoise(p * 95.0) - 0.5) * fgFade(0.010, px); return vec2(h, 0.35 * h); }
+  if (kind == 51.0) { float h = 0.10 * (vlNoise(p * 620.0) - 0.5) * fgFade(0.0016, px) * mix(1.0, 0.15, smoothstep(0.00150, 0.00065, px)) + 0.25 * (vlNoise(p * 95.0) - 0.5) * fgFade(0.010, px); return vec2(h, 0.35 * h); }
   if (kind == 52.0) {                                                 // hairs, the strands they lie in, and here and there a pale point: drawn, and hardly raised (raised, a coat was bark)
     vec3 lie = vec3(0.0, -0.955, -0.297);
     float h = fgHair(p, lie, 0.0030, px);
