@@ -46,7 +46,7 @@ def drawn(X, mid, at):
     most = np.full(len(X), 9.0)
     for y, q in lines:
         d = X[:, 1] - np.interp(a, DEG, y, period=360)
-        over = 0.003 + 0.003 * np.sin(np.radians(3 * a) + 1.0)      # here and there the blouse hangs a little way over its upper edge
+        over = (0.009 + 0.006 * np.sin(np.radians(3 * a) + 1.0)) * (1 - 1.6 * np.exp(-((a - TIED) / 20) ** 2))      # here and there the blouse hangs a little way over its upper edge, but not on the knot
         d = np.maximum(np.where(d > 0, 2.2 * (d - 0.021 + over), -d - 0.021), 0)
         most = np.minimum(most, np.interp(a, DEG, q, period=360) - 0.0070 + 1.1 * d + 40 * np.maximum(d - 0.03, 0))
     f = np.minimum(1, most / np.maximum(r, 1e-6))[:, None]
@@ -109,11 +109,11 @@ def girdle(X, quads, lines, mid):
             hit = skirt.ray_cast(wear.Vector(o + out * 0.14), wear.Vector(-out), 0.24)[0]
             P.append(np.array(hit) if hit is not None else o)
         P = np.array(P)
-        for _ in range(8):                                    # it hangs over the folds and not into them
+        for _ in range(24):                                   # it hangs over the folds and not into them
             m = P.copy()
             m[1:-1] = (P[:-2] + P[2:]) / 2
             P += out * np.maximum((m - P) @ out, 0)[:, None]
-        P += out * (0.0050 + 0.012 * np.exp(-t / 0.10))[:, None]
+        P += out * (0.0115 + 0.006 * np.exp(-t / 0.10))[:, None]
         P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
         way = unit(np.gradient(P, axis=0))
         lean = unit(out + side * g * (0.55 * np.sin(4.2 * t + 0.6 * g) * t)[:, None] - way * ((out + 0 * way) * way).sum(1, keepdims=True))

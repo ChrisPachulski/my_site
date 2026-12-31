@@ -137,7 +137,10 @@ def painted(w, h):
     clay = clay * (1 - r_) + rgb('#cb946b') * r_
     clay = clay * (1 - 0.30 * smooth(np.abs(b - 0.5), 0.20, 0.05))[..., None]
     col = np.where(low[..., None], clay, col)
-    high = np.where(low, 0.00022 * noise((h, w), 0.8, 60, 55) + 0.00005 * grit, high)
+    print_ = np.exp(-1.5 * ((((x - 0.08) % 0.46 / 0.40 - 0.93) / 0.050) ** 2 + (np.minimum(b, 1 - b) / 0.13) ** 2))      # the thumb that pressed its lower end on
+    clay = clay * (1 - 0.20 * print_)[..., None]
+    col = np.where(low[..., None], clay, col)
+    high = np.where(low, 0.00022 * noise((h, w), 0.8, 60, 55) + 0.00005 * grit - 0.0020 * print_, high)
     gloss = np.where(low, 0.12 + 0.10 * back, gloss)
     water = low & (v > 0.966) & (np.abs(x - 0.10) < 0.03)
     col = np.where(water[..., None], rgb('#2b1a12'), col)

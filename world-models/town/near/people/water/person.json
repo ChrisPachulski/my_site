@@ -59,9 +59,11 @@
   },
   "clothes": {
     "tunic": {
-      "long": 1.475,
+      "half": 0.48,
+      "sleeve": 0.505,
+      "long": 1.512,
       "slit": 0.126,
-      "belt": 0.575
+      "belt": 0.582
     },
     "wool": "#bdac86",
     "stripes": false,

@@ -134,4 +134,10 @@ def skin(R, N, W, names, J, here):
     dust = foot * smooth(y, 0.11, 0.02) * (0.25 + 0.45 * low) * (0.45 + 0.55 * smooth(N[:, 1], 0.9, 0.1))
     hand = smooth(share('hand.L'), 0.5, 0.95) * smooth(low, 0.30, 0.62)
     tint = 1 - 0.10 * hand[:, None] * [0.8, 1.0, 1.1]
-    return np.zeros(len(R)), tint, np.broadcast_to(rgb('#8d7657'), R.shape), dust, 0.30 * dust - 0.22 * hand
+    # knuckles and finger joints red and dry from cold water
+    red = np.zeros(len(R))
+    for q in [q for q in J if q.startswith(('finger2', 'finger3', 'finger4', 'finger5')) and q[7:9] in ('-1', '-2')]:
+        red = np.maximum(red, np.exp(-(np.linalg.norm(R - J[q], axis=1) / 0.013) ** 2))
+    red = red * smooth(N[:, 1], -0.1, 0.5) * (0.6 + 0.4 * low)      # at rest the backs of the hands look up
+    tint = tint * (1 - 0.21 * red[:, None] * [0.10, 1.0, 0.95])
+    return np.zeros(len(R)), tint, np.broadcast_to(rgb('#8d7657'), R.shape), dust, 0.30 * dust - 0.22 * hand + 0.10 * red
