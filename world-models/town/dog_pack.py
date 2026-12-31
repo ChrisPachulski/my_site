@@ -28,6 +28,8 @@ IRIS = {'poppy': ('#24120b', '#0d0705'), 'ruby': ('#24120b', '#0d0705'), 'moose'
 TONE = {'poppy': (0.2163, 0.0880, 0.0472), 'moose': (0.0345, 0.0145, 0.0095)}
 # The coat asleep, from its darkest eighth to its lightest, in light: what one dog looks like the other way up. PALETTE printed for the one that lies.
 PALETTE = {'poppy': [(0.0450, 0.0185, 0.0096), (0.0680, 0.0278, 0.0145), (0.1082, 0.0453, 0.0235), (0.1447, 0.0598, 0.0316), (0.1805, 0.0723, 0.0383), (0.2178, 0.0862, 0.0457), (0.2612, 0.1090, 0.0575), (0.3499, 0.1643, 0.0870)]}
+# What the site draws a painted coat with, in light: the town's sun is stronger than the one it was painted under. One for both bodies.
+TINT = {'poppy': (0.50, 0.60, 0.82)}
 GAZE = math.radians(10)                                     # how much further ahead they look than their sockets do
 STRAPS = {'poppy': '#323a4a', 'ruby': '#4c1615', 'moose': '#17454c'}
 # The way the hair lies and how long it is, in metres, by bone, in the frame it stands in (left side; the right is its mirror).
@@ -230,8 +232,9 @@ def main(name, moved, source, out, maps=None, eyed=None):
     colour[on] = colour[on] * (1 - rim) + np.array([0.10, 0.065, 0.05]) * rim      # the lids' edge is dark on all three, whatever was painted there
     furry = ease(0.0006, 0.0030, at(long))[:, None]
     colour[on] = colour[on] * (1 + 0.045 * np.clip(lock, -2, 2)[:, None] * furry)
+    strapless = 1 - ease(1.25, 1.0, np.abs((P - ring) @ up) / (DOGS[name]['strap_wide'] / 2 + 0.0008)) * (np.linalg.norm(P - ring, axis=1) < 0.08) * (1 if lies else at(part('ear')) < 0.3)
     comb = np.zeros((N_, N_, 3))
-    comb[on] = np.concatenate([(flat * [1, -1]) * 0.5 + 0.5, (at(long) * (1 - ease(1.25, 1.0, np.abs((P - ring) @ up) / (DOGS[name]['strap_wide'] / 2 + 0.0008)) * (np.linalg.norm(P - ring, axis=1) < 0.08)) / FULL)[:, None]], axis=1)      # none under the strap; green: up the sheet
+    comb[on] = np.concatenate([(flat * [1, -1]) * 0.5 + 0.5, (at(long) * strapless / FULL)[:, None]], axis=1)      # none under the strap; green: up the sheet
     high, wet = np.zeros((N_, N_)), np.zeros((N_, N_))
     high[on] = lock * furry[:, 0]
     wet[on] = at(bare) * (1 if lies else at(part('head'))) * 0.7
@@ -247,7 +250,8 @@ def main(name, moved, source, out, maps=None, eyed=None):
     z = 40
     whole = c[z:, z:] - c[:-z, z:] - c[z:, :-z] + c[:-z, :-z] == z * z
     py, px_ = np.argwhere(whole)[0]
-    leather = np.array([int(STRAPS[name][i:i + 2], 16) / 255 for i in (1, 3, 5)])
+    tint = TINT.get(name) if maps else None
+    leather = back(lin(np.array([int(STRAPS[name][i:i + 2], 16) / 255 for i in (1, 3, 5)])) / (tint or 1))      # that is no coat
     colour[py:py + z, px_:px_ + z], comb[py:py + z, px_:px_ + z], normal[py:py + z, px_:px_ + z] = leather, [0.5, 0.5, 0], [0.5, 0.5, 0.72]
     spot = np.array([px_ + z / 2, py + z / 2]) / N_
     made = {'colour': colour, 'normal': normal, 'comb': comb}
@@ -259,7 +263,7 @@ def main(name, moved, source, out, maps=None, eyed=None):
             M = np.array(im.pixels[:], dtype=np.float32).reshape(im.size[1], im.size[0], im.channels)[::-1, :, :3].astype(float)
             assert M.shape[0] == N_, path + ' is not %d' % N_
             if k_ == 'comb':
-                M[on, 2] *= at(point)
+                M[on, 2] *= at(point) * strapless
             M[py:py + z, px_:px_ + z] = made[k_][py:py + z, px_:px_ + z]
             made[k_] = M
             print('MAP', path)
@@ -269,7 +273,7 @@ def main(name, moved, source, out, maps=None, eyed=None):
             coat[on] = (at(NV)[:, 1] > 0.15) & (at(long) > 0.0075)
             is_ = np.median(lin(M[coat]), axis=0)
             print('TONE', is_.round(4).tolist(), int(coat.sum()), 'texels')
-            if name in TONE:
+            if name in TONE and not (name == 'poppy' and maps):                                 # hers are painted as they are meant
                 M = lin(M)
                 coat[on] = (at(long) > 0.004) & (at(NV)[:, 1] > -0.4) & ~band
                 mine, row = shades(M[coat], 8)
@@ -407,6 +411,8 @@ def main(name, moved, source, out, maps=None, eyed=None):
         return {'attributes': attr, 'indices': put(index.astype(np.uint16).ravel(), 'SCALAR', 5123, 34963)}
     meshes = [{'name': 'skin', 'primitives': [prim(one, ao, F)]}, {'name': 'cards', 'primitives': [{'attributes': {'_ROOT': put(roots, 'VEC4', 5123), '_LEAN': put(lean, 'VEC4', 5120, norm=True)}, 'mode': 0}]}]
     extras = {'grain': GRAIN, 'bones': order, 'joints': [[up, *head] for _, up, head in ex['bones']], 'poses': ps, 'sheet': ex['sheet'], 'full': FULL, 'skin': [0, F.size, 0], 'cards': [0, many, 0]}
+    if tint:
+        extras['tint'] = tint
     if ex['eyes']:
         extras['iris'] = IRIS[name]
     if lies:

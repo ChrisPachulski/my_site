@@ -8,7 +8,7 @@
 //     where on it, round the way it looks); _SIT, how far a corner is moved before its bones when the dog sits; _SITN, NORMAL as it is then
 //     _SIT's fourth number is how much closer than on the body the sheet's texels lie there, in thousandths: twice as close on the head
 //     a root (rooted()): _ROOT, its triangle, how much of that's second and third corner is in it, how long the ribbon is (65535: full); _LEAN, how far off the hair's way it stands
-//     scene extras  iris: its colour and its edge's; sheet: metres the sheet is wide, on the body; full; grain; joints and poses, which its figure takes on (figures.js, adopt())
+//     scene extras  tint: what its colours are drawn with, 1 where there is none; iris: its colour and its edge's; sheet: metres the sheet is wide, on the body; full; grain; joints and poses, which its figure takes on (figures.js, adopt())
 //   <name>-colour.webp    sRGB, no light in it
 //   <name>-normal.webp    tangent space, +Y up; in place of its blue, which follows from the rest, 1 less how wet the skin is (lid rims)
 //   <name>-comb.webp      red, green: the way the hair lies on the sheet, +Y up, 0.5 is none; blue: its length, 1 for full
@@ -88,7 +88,7 @@ vec3 fuEye(vec2 q, vec3 n, vec3 x, vec3 y, vec3 eye, float sunny) {
   return sum + fuSeen(back) * f * mix(0.35, 1.0, smoothstep(0.50, -0.05, q.y)) + sun * sunny * (0.9 * pow(max(dot(back, vlSunDir), 0.0), 1400.0) + 0.012 * pow(max(dot(back, vlSunDir), 0.0), 60.0));
 }`;
 const SKIN_F = `${LIGHT}${EYE}
-uniform sampler2D fuColour; uniform sampler2D fuNormal; uniform sampler2D fuComb; uniform sampler2D fuHair; uniform float fuFull; uniform float fuSheet; uniform float fuTile; uniform float fuFade; uniform float fuLayers;
+uniform sampler2D fuColour; uniform vec3 fuTint; uniform sampler2D fuNormal; uniform sampler2D fuComb; uniform sampler2D fuHair; uniform float fuFull; uniform float fuSheet; uniform float fuTile; uniform float fuFade; uniform float fuLayers;
 varying vec2 vUv_; varying vec3 vW; varying vec3 vN; varying vec3 vT; varying vec2 vMore; flat varying float vH; flat varying float vEye; flat varying float vClose;
 void main() {
   vec3 eye = normalize(cameraPosition - vW); vec3 n = normalize(vN);
@@ -115,7 +115,7 @@ void main() {
     }
     vec3 map = texture2D(fuNormal, root).xyz; vec2 bump = map.xy * 2.0 - 1.0; float wet = smoothstep(0.55, 0.10, map.z);
     n = normalize(n + (tu * bump.x + tv * bump.y) * 0.7);
-    vec3 c = texture2D(fuColour, root).rgb; float bare = smoothstep(0.0016, 0.0006, len);
+    vec3 c = texture2D(fuColour, root).rgb * fuTint; float bare = smoothstep(0.0016, 0.0006, len);
     c *= mix(mix(0.80 + 0.10 * size, 1.26, vH) * mix(1.0, 0.70 + 0.60 * hair.g, (1.0 - smoothstep(0.7, 2.6, foot)) * (1.0 - 0.36 * size)), 1.0, bare);
         vec3 along_ = tu * way.x - tv * way.y + vT * 0.02;                  // as the sheet has it: a shape turns the skin more than its bones do
     vec3 sum = fuLit(c, n, normalize(along_ - n * dot(along_, n) + n * 0.22), eye, mix(vH, 0.7, bare), vMore.x, vMore.y, (hair.g - 0.5) * 0.34 * (1.0 - 0.4 * size) + bump.x * 0.2);
@@ -139,7 +139,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * p;
 }`;
 const CARD_F = `${LIGHT}
-uniform sampler2D fuColour; uniform float fuFade;
+uniform sampler2D fuColour; uniform vec3 fuTint; uniform float fuFade;
 varying vec2 vUv_; varying vec3 vW; varying vec3 vN; varying vec3 vT; varying vec2 vMore; varying vec3 vCard;
 void main() {
   float x = vCard.x * 4.0; float k = floor(x); float one = fract(sin(k * 41.7 + vCard.z * 97.0) * 437.5);
@@ -147,7 +147,7 @@ void main() {
   float a = smoothstep(wide + px, wide - px, off) * min(1.0, 0.6 / max(px, 0.6)) * smoothstep(0.0, 0.30, vCard.y) * smoothstep(1.0, 0.72, vCard.y + 0.25 * one);
   a *= fuFade * mix(1.0, 0.16, smoothstep(0.20, 0.62, abs(dot(normalize(vN), normalize(cameraPosition - vW)))));      // for the outline: over the coat they were tufts
   if (a < 0.03) discard;
-  vec3 c = texture2D(fuColour, vUv_).rgb * (1.02 + 0.30 * one);
+  vec3 c = texture2D(fuColour, vUv_).rgb * fuTint * (1.02 + 0.30 * one);
   gl_FragColor = vec4(fuLit(c, normalize(vN), normalize(vT), normalize(cameraPosition - vW), 0.55 + 0.45 * vCard.y, vMore.x, vMore.y, (one - 0.5) * 0.4), a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -255,7 +255,7 @@ async function furred({ THREE, rig }, { f, drawn }, name, hair, fuSun) {
   // In one step: its own joints, its own skin, and nothing of the old one.
   f.adopt(stands[0].userData, lies[0]?.userData.poses);
   for (const coat of [up, bed]) if (coat) f.mesh.add(coat.skin, coat.cards);
-  drawn.layers.mask = 0;
+  drawn.visible = false;
   return { f, up, bed };
 }
 
@@ -284,9 +284,9 @@ function rooted({ index, attributes }, { _root: root, _lean: lean }) {
 
 // One body in its coat: { skin, cards, uniforms }.
 function clad(THREE, f, [model, colour, normal, comb], hair, fuSun, parts) {
-  const { sheet, full, grain, iris = ['#24120b', '#0d0705'] } = model.userData;
+  const { sheet, full, grain, iris = ['#24120b', '#0d0705'], tint = [1, 1, 1] } = model.userData;
   const lit = Object.fromEntries(['vlSun', 'vlSunDir', 'vlSky', 'vlEarth', 'vlShadow', 'vlShadowM'].map((k) => [k, f.lit[k]]));
-  const uniforms = { ...lit, fuSun, vlParts: { value: parts }, fuColour: { value: colour }, fuNormal: { value: normal }, fuComb: { value: comb }, fuHair: { value: hair }, fuFull: { value: full }, fuSheet: { value: sheet }, fuTile: { value: sheet / (HAIR * CELLS) }, fuLayers: { value: 1 }, fuWide: { value: 0.0016 }, fuFade: { value: 1 }, fuRest: { value: new THREE.Vector3() }, fuGrain: { value: grain }, fuIris: { value: new THREE.Color(iris[0]) }, fuEdge: { value: new THREE.Color(iris[1]) } };
+  const uniforms = { ...lit, fuSun, vlParts: { value: parts }, fuColour: { value: colour }, fuTint: { value: new THREE.Vector3(...tint) }, fuNormal: { value: normal }, fuComb: { value: comb }, fuHair: { value: hair }, fuFull: { value: full }, fuSheet: { value: sheet }, fuTile: { value: sheet / (HAIR * CELLS) }, fuLayers: { value: 1 }, fuWide: { value: 0.0016 }, fuFade: { value: 1 }, fuRest: { value: new THREE.Vector3() }, fuGrain: { value: grain }, fuIris: { value: new THREE.Color(iris[0]) }, fuEdge: { value: new THREE.Color(iris[1]) } };
   const part = (node, g, vertexShader, fragmentShader, side, depthWrite) => {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side, transparent: true, depthWrite, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
     Object.assign(m, { name: 'fur-' + node, frustumCulled: false, visible: false, renderOrder: node === 'skin' ? -10 : -9.9 });
