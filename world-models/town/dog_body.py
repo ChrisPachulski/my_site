@@ -150,8 +150,9 @@ def thinned(V, T, dear, tris):
     return V, T
 
 
-def tidied(V, T, times=6):
-    """The slivers out of it: an edge between two triangles turned the other way where that makes the worse of them better and leaves the surface where it is."""
+def tidied(V, T, times=6, taken=frozenset()):
+    """The slivers out of it: an edge between two triangles turned the other way where that makes the worse of them better and leaves the surface where it is.
+    taken: edges there are already, outside T."""
     fit = lambda a, b, c: 4 * math.sqrt(3) * np.linalg.norm(np.cross(b - a, c - a)) / 2 / max(((b - a) ** 2).sum() + ((c - b) ** 2).sum() + ((a - c) ** 2).sum(), 1e-18)      # noqa: E731
     T = [tuple(t) for t in T.tolist()]
     for _ in range(times):
@@ -164,7 +165,7 @@ def tidied(V, T, times=6):
             if j is None or a > b or i in done or j in done:
                 continue
             c, d = next(v for v in T[i] if v not in (a, b)), next(v for v in T[j] if v not in (a, b))
-            if (c, d) in at or (d, c) in at:
+            if (c, d) in at or (d, c) in at or (min(c, d), max(c, d)) in taken:
                 continue
             A, B, C, D = V[a], V[b], V[c], V[d]
             was, now = min(fit(A, B, C), fit(B, A, D)), min(fit(A, D, C), fit(D, B, C))
@@ -660,25 +661,34 @@ def grown(m, r):
 SPOTS = np.array([(i / 12, j / 12, 1 - (i + j) / 12) for i in range(13) for j in range(13 - i)])
 
 
-def nested(shapes, k, sheet, pad, cells=256, turns=24):
-    """Each shape (triangles, in metres of its own) laid by its real outline as low as it goes, k sheets to a metre. Gives [(turn, shift)], or None where they do not go in."""
+def nested(shapes, k, sheet, pad, cells=256, turns=24, names=None, known=None):
+    """Each shape (triangles, in metres of its own) laid by its real outline as low as it goes, k sheets to a metre. Gives [(turn, shift)], or None where they do not go in.
+    known: the outlines there are already at this k, by names."""
     r = max(1, math.ceil(pad / 2 / (sheet / cells)))
     full, f, out = np.zeros((cells, cells)), 2 * cells, []
-    for q in shapes:
+    known = {} if known is None else known
+    for i_, q in enumerate(shapes):
         best = None
         there = np.fft.rfft2(full, (f, f))
         for a in range(turns):
-            c, s = math.cos(a * 2 * math.pi / turns), math.sin(a * 2 * math.pi / turns)
-            R = np.array([[c, -s], [s, c]])
-            p = q @ R * k * cells
-            lo = p.reshape(-1, 2).min(axis=0)
-            at = (SPOTS @ (p - lo)).reshape(-1, 2).astype(int)
-            w, h = at.max(axis=0) + 1 + 2 * r
-            if w > cells or h > cells:
+            key = (names[i_] if names else i_, a)
+            if key not in known:
+                c, s = math.cos(a * 2 * math.pi / turns), math.sin(a * 2 * math.pi / turns)
+                R = np.array([[c, -s], [s, c]])
+                p = q @ R * k * cells
+                lo = p.reshape(-1, 2).min(axis=0)
+                at = (SPOTS @ (p - lo)).reshape(-1, 2).astype(int)
+                w, h = at.max(axis=0) + 1 + 2 * r
+                m = None
+                if w <= cells and h <= cells:
+                    m = np.zeros((h, w), dtype=bool)
+                    m[at[:, 1] + r, at[:, 0] + r] = True
+                    m = grown(m, r)
+                known[key] = (m, R, lo)
+            m, R, lo = known[key]
+            if m is None:
                 continue
-            m = np.zeros((h, w), dtype=bool)
-            m[at[:, 1] + r, at[:, 0] + r] = True
-            m = grown(m, r)
+            h, w = m.shape
             hit = np.fft.irfft2(there * np.conj(np.fft.rfft2(m.astype(float), (f, f))), (f, f))[:cells - h + 1, :cells - w + 1]
             free = np.argwhere(hit < 0.5)
             if len(free):
@@ -704,10 +714,15 @@ def packed(V, T, uv, dense, sheet=1024, pad=10, orders=30):
     shapes = [uv[m] * math.sqrt(real[m].sum() / drawn[m].sum()) * dense(m) for m in masks]
     spare = np.array([[[0, 0], [1, 0], [1, 1]], [[0, 0], [1, 1], [0, 1]]]) * 48 / sheet      # a square for the strap's leather (dog_pack.py)
     size = [np.prod(np.ptp(q.reshape(-1, 2), axis=0)) for q in shapes]
-    luck, best = np.random.default_rng(4), (0.0, None, None)
+    luck, best, known = np.random.default_rng(4), (0.0, None, None), {}
     for turn in range(orders):
         order = sorted(range(len(shapes)), key=lambda i: -size[i] * (luck.uniform(0.35, 1.6) if turn else 1.0))
-        lay = lambda k: nested([shapes[i] for i in order] + [spare / k], k, sheet, pad)      # noqa: E731, B023
+
+        def lay(k):
+            if known.get('k') != k:
+                known.clear()
+                known['k'] = k
+            return nested([shapes[i] for i in order] + [spare / k], k, sheet, pad, names=[*order, -1], known=known)      # noqa: B023
         lo, hi = best[0] * 1.004 or 0.3, 3.0
         got = lay(lo)
         if got is None:

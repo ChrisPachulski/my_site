@@ -156,14 +156,13 @@ def main(name, moved, source, out, maps=None):
 
     # the source's own colours, from the nearest spot of it; under the strap, what is round it
     SV, ST, suv, px = load(source)
-    if lies:                                                # as it was turned to lie level, and set down on its middle's spot
-        SV = SV * ex['source']['scale'] @ np.array(ex['source']['turn']).T
-        SV += (V.min(axis=0) + V.max(axis=0) - SV.min(axis=0) - SV.max(axis=0)) / 2
+    if lies:                                                # as it was turned to lie level
+        SV = SV * ex['source']['scale'] @ np.array(ex['source']['turn']).T + ex['source']['shift']
     else:
         SV, _ = stood(SV, ST)
     bvh, h = tree(SV, ST), px.shape[0]
     col = np.zeros((len(P), 3))
-    for i, p in enumerate(P):
+    for i, p in enumerate(at(a['_WAS']) if lies else P):
         spot, _, t, _ = bvh.find_nearest(Vector(p))
         c = SV[ST[t]]
         e, f_, r = c[1] - c[0], c[2] - c[0], np.array(spot) - c[0]
@@ -174,6 +173,8 @@ def main(name, moved, source, out, maps=None):
         col[i] = px[min(h - 1, max(0, int(s[1] * h))), min(h - 1, max(0, int(s[0] * h)))]
     ring, up = np.array(ex['collar']['at']) / big, np.array(ex['collar']['way'])
     band = (np.abs((P - ring) @ up) < ex.get('under', DOGS[name]['strap_wide'] * 1.15)) & (np.linalg.norm(P - ring, axis=1) < 0.08)
+    if name == 'moose' and lies:                            # the cushion's own grey, where his jaw is made anew
+        band |= (np.ptp(col, axis=1) < 0.16 * col.max(axis=1)) & (col.mean(axis=1) > 0.30)
     lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)                         # noqa: E731
     back = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)  # noqa: E731
     col = lin(col) * DOGS[name].get('dim', 0.55)                                                            # the town's sun is as strong as the one the source was lit by
@@ -269,14 +270,14 @@ def main(name, moved, source, out, maps=None):
         if 'lids' in parts:
             continue
         # a lid until the modelled ones come: a shell about the ball that hides under the brow and comes down over it
-        brow = np.linalg.norm(V - (mid + look * r * 0.8 + np.array([0, 0.019, -0.004])), axis=1).argmin()
-        aa, bb = np.radians(np.linspace(18, 162, 13)), np.radians(np.linspace(62, 172, 9))
+        brow = np.linalg.norm(V - (mid + look * r * 0.8 + np.array([np.sign(mid[0]) * 0.014, 0.008, -0.010])), axis=1).argmin()      # beside it: over it are the tan spots
+        aa, bb = np.radians(np.linspace(32, 148, 13)), np.radians(np.linspace(62, 172, 9))
         p = np.array([[math.cos(x), math.sin(x) * math.sin(y), math.sin(x) * math.cos(y)] for y in bb for x in aa])
         i = lambda y, x: y * 13 + x      # noqa: E731
         t = np.array([v for y in range(8) for x in range(12) for v in ((i(y, x), i(y, x + 1), i(y + 1, x + 1)), (i(y, x), i(y + 1, x + 1), i(y + 1, x)))])
         if (np.cross(p[t[0, 1]] - p[t[0, 0]], p[t[0, 2]] - p[t[0, 0]]) @ p[t[0, 0]]) < 0:
             t = t[:, ::-1]
-        all_.append(ridden(mid + p * (r + 0.0009), p, 'lids', uv=np.clip(uv[brow] + p[:, :2] * 0.004, 0, 1), long=np.full(len(p), 0.0014), t=t))
+        all_.append(ridden(mid + p * (r + 0.0009), p, 'lids', uv=np.clip(uv[brow] + p[:, :2] * 0.0008, 0, 1), long=np.full(len(p), 0.0014), t=t))
     if 'lids' in parts:
         l, lt = parts['lids']
         all_.append(ridden(l['POSITION'], l['NORMAL'], 'lids', uv=l['TEXCOORD_0'], long=np.full(len(l['POSITION']), 0.0014), t=lt))
@@ -313,7 +314,7 @@ def main(name, moved, source, out, maps=None):
     want = {'ear': 2.2, 'neck': 1.3, 'chest': 1.2, 'body': 1.0, 'tail': 4.0, 'tail2': 5.0, 'hind': 1.5, 'fore': 1.0, 'head': 0.5}
     if lies:
         ao['_SITN'] = ao['n']
-        want.update(laid=1.0)
+        want.update(laid=1.0, tail=1.5)
     much = area * np.array([want.get(root[j], 0.0) for j in J[T[:, 0], 0]]) * (long[T].min(axis=1) > 0.004)
     many = 1300
     pick = q.choice(len(T), many, p=much / much.sum())
