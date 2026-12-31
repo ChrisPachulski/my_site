@@ -84,5 +84,15 @@ def shots(things, out, sides=None, size=(700, 1100), clear=True):
         s.render.filepath = out.replace('.png', '-%d.png' % i)
         bpy.ops.render.render(write_still=True)
         files.append(s.render.filepath)
-    os.system('magick ' + ' '.join("'%s'" % f for f in files) + " +append '%s' && rm " % out + ' '.join("'%s'" % f for f in files))
+    rows = []
+    for f in files:
+        im = bpy.data.images.load(f)
+        P = np.empty(size[0] * size[1] * 4, np.float32)
+        im.pixels.foreach_get(P)
+        rows.append(P.reshape(size[1], size[0], 4))
+        os.remove(f)
+    im = bpy.data.images.new('all', size[0] * len(files), size[1])
+    im.pixels.foreach_set(np.concatenate(rows, 1).ravel())
+    im.filepath_raw, im.file_format = out, 'PNG'
+    im.save()
     print('LOOK', out)

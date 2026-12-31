@@ -258,24 +258,28 @@ def combed(P, D, m, how, q, put):
     if style == 'tied':                                       # the knot: a rope of it turned round itself and laid in a coil
         u = unit(np.cross(out_, [0, 1.0, 0]))
         v = np.cross(out_, u)
-        th = np.linspace(0.3, 0.3 + 2 * np.pi * 1.85, 64)
-        t = np.linspace(0, 1, 64)
+        th = np.linspace(0.3, 0.3 + 2 * np.pi * 2.5, 88)
+        t = np.linspace(0, 1, 88)
         big = how.get('big', 1.0) * (0.85 + 0.15 * bulk)
-        r = big * (0.0315 - 0.0190 * t + 0.0022 * np.sin(2.3 * th + 1))
+        r = big * (0.0315 - 0.0265 * t + 0.0022 * (1 - t) * np.sin(2.3 * th + 1))
         ring = np.outer(np.cos(th), u) + np.outer(np.sin(th), v)
         core = knot + out_ * 0.019 + ring * r[:, None] + np.outer(big * (0.004 + 0.014 * t ** 1.5 + 0.002 * np.sin(1.7 * th)), out_)
-        fat = big * (0.0150 - 0.0030 * t) * (1 + 0.14 * np.sin(3.1 * th))
+        fat = big * (0.0150 - 0.0060 * t) * (1 + 0.14 * np.sin(3.1 * th))
         k = 30
         ph = np.arange(k) / k * 2 * np.pi
-        path, ups, lies = np.zeros((k, 64, 3)), np.zeros((k, 64, 3)), np.zeros((k, 64), int)
+        path, ups, lies = np.zeros((k, 88, 3)), np.zeros((k, 88, 3)), np.zeros((k, 88), int)
         for j in range(k):
-            a = ph[j] + 3.4 * t * 1.85 + 0.12 * np.sin(5 * th + j)
+            a = ph[j] + 3.4 * t * 2.5 + 0.12 * np.sin(5 * th + j)
             e = ring * np.cos(a)[:, None] + np.outer(np.sin(a), out_)
             path[j], ups[j] = core + e * (fat * (0.93 + 0.12 * q.random()))[:, None], e
             lies[j] = np.select([np.sin(a) > 0.35, np.sin(a) > -0.15], [3, 2], 1)      # dark where one turn goes down beside the next
-        many['knot'] = told(path, ups, np.full(k, 64), q.uniform(0.0070, 0.0105, k), lies, 9, lap=0.4, coil=True)
+        many['knot'] = told(path, ups, np.full(k, 88), q.uniform(0.0070, 0.0105, k), lies, 9, lap=0.4, coil=True)
+        turn = np.arange(14) / 14 * np.pi
+        way = np.outer(np.cos(turn), u) + np.outer(np.sin(turn), v)      # and dark hair under its middle, or the head shows through
+        o = np.tile(out_, (14, 1))
+        put(knot - way * 0.026 * big + o * 0.006, knot + o * 0.022 * big, knot + way * 0.026 * big + o * 0.006, o, unit(np.cross(o, way)), 0.0120, 2 + 8 + 32)
         c = q.integers(0, k, 26)
-        i = q.integers(4, 58, 26)
+        i = q.integers(4, 78, 26)
         loose(path[c, i], unit(np.gradient(core, axis=0)[i] * 60 + ups[c, i] * 0.7 + 0.5 * q.standard_normal((26, 3))), ups[c, i], q.uniform(0.012, 0.032, 26), q.uniform(0.1, 0.5, 26))
     print('COMBED', style, many)
 

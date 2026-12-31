@@ -2,3 +2,7 @@
 step() { name=$1; made=$2; shift 2; touch $O/$name.begun
   /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python $name.py -- "$@" > $O/$name.log 2>&1
   if grep -q "Traceback\|Error" $O/$name.log || [ ! $made -nt $O/$name.begun ]; then tail -30 $O/$name.log; echo "FAILED $name"; exit 3; fi; }
+# The same in plain Python: numba cannot compile inside Blender on every machine, so whatever lets a cloth fall runs outside it.
+plainly() { name=$1; made=$2; shift 2; touch $O/$name.begun
+  $(ls -d $HOME/.local/share/uv/python/cpython-3.11*/bin/python3.11 | head -1) $name.py -- "$@" > $O/$name.log 2>&1
+  if grep -q "Traceback\|Error" $O/$name.log || [ ! $made -nt $O/$name.begun ]; then tail -30 $O/$name.log; echo "FAILED $name"; exit 3; fi; }
