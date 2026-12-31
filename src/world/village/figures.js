@@ -336,18 +336,45 @@ const need = (source, find, put) => {
 const FACE_OF = 'uniform vec4 fgHead; uniform float fgHeadPart; uniform vec4 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint; uniform float fgSize; uniform vec4 fgMien;';
 const FOUR = `uniform highp sampler2D fgBook; attribute float fgWho; flat varying float vFgWho;
 mat4 fgFour(int at) { int row = int(fgWho + 0.5); return mat4(texelFetch(fgBook, ivec2(at, row), 0), texelFetch(fgBook, ivec2(at + 1, row), 0), texelFetch(fgBook, ivec2(at + 2, row), 0), texelFetch(fgBook, ivec2(at + 3, row), 0)); }`;
+// The skirt of a short tunic gives way to the legs under it: what a thigh or a calf would come through goes out over it, with the cloth beside, and the hem rises a little.
+// In the hips' own axes, before they are turned. fgLeg: a knee and how thick the leg is there (0: nothing gives), the other knee and how high the hip joints are, and how far
+// each shin goes forward for a metre down (walk() has them).
+const GIVE = `
+vec3 fgGive(vec3 p, vec4 a, vec4 b, vec2 shin) {
+  vec2 sum = vec2(0.0); float low = 0.0;
+  for (int i = 0; i < 2; i++) {
+    vec3 knee = i == 0 ? a.xyz : b.xyz;
+    float up = clamp((p.y - knee.y) / max(b.w - knee.y, 0.05), 0.0, 1.0);
+    float r = a.w * (1.0 + 0.10 * up); float z = knee.z * (1.0 - up) + (i == 0 ? shin.x : shin.y) * clamp(knee.y - p.y, 0.0, 1.6 * a.w);
+    float beside = max(0.0, abs(p.x - knee.x) / r - 0.9);
+    vec2 in_ = vec2(z - p.z, p.z - z) + r + 0.80 * a.w;                 // how deep in the leg the cloth is that lies before it, and that behind it
+    in_ = 0.5 * (in_ + sqrt(in_ * in_ + 0.07 * a.w * a.w)) * exp(-0.45 * beside * beside);
+    sum += in_ * in_; low = max(low, 1.0 - up);
+  }
+  vec2 out_ = 0.92 * sqrt(sum) * smoothstep(-0.6 * a.w, 1.2 * a.w, vec2(p.z, -p.z));
+  return vec3(0.0, 0.20 * low * (out_.x + out_.y), out_.x - out_.y);
+}`;
 function dress(material, { rig, mode }, face, head, book = null) {
   const [at, hair] = face ? [[0, 1, 2, 3].flatMap((k) => [...face.at.slice(k * 3, k * 3 + 3), face.at[12 + k] ?? 0]), rig.color(mode === 'day' ? face.hair[0][0] : face.hair[0][1])] : [Array(16).fill(0), { r: 0, g: 0, b: 0 }];
-  const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] }, fgLamp: { value: [0, 0, 0, 0] }, fgTint: { value: [0, 0, 0] }, fgSize: { value: 1 }, fgMien: { value: face?.mien ?? [1, 1, 1, 0] } };
+  const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] }, fgLamp: { value: [0, 0, 0, 0] }, fgTint: { value: [0, 0, 0] }, fgSize: { value: 1 }, fgMien: { value: face?.mien ?? [1, 1, 1, 0] }, fgLegs: { value: new Float32Array(12) } };
   if (book) Object.assign(own, { fgBook: { value: book } });
   material.userData.fg = own;
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => (book ? 'village-throng-8' : 'village-figure-10');
+  material.customProgramCacheKey = () => (book ? 'village-throng-9' : 'village-figure-11');
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     Object.assign(shader.uniforms, own);
-    if (book) shader.vertexShader = '#undef USE_BATCHING\n' + need(need(shader.vertexShader, 'uniform mat4 vlParts[VL_PARTS];', FOUR), 'mat4 vlTurn = vlParts[int(vlPart + 0.5)];', 'vFgWho = fgWho;\nmat4 vlTurn = fgFour(VL_PARTS * 4) * fgFour(4 * int(vlPart + 0.5));');
+    if (book) shader.vertexShader = '#undef USE_BATCHING\n' + need(need(shader.vertexShader, 'uniform mat4 vlParts[VL_PARTS];', FOUR), 'mat4 vlTurn = vlParts[int(vlPart + 0.5)];', 'vFgWho = fgWho;\nmat4 vlTurn = fgFour(VL_PARTS * 4 + 3) * fgFour(4 * int(vlPart + 0.5));');
     shader.vertexShader = need(need(shader.vertexShader, 'attribute float vlPart;', 'attribute float vlPart;\nvarying vec3 vFg; varying vec3 vFgN; varying float vFgPart;'), 'vVl = vlAux;', 'vVl = vlAux;\nvFg = position; vFgN = normal; vFgPart = vlPart;');
+    shader.vertexShader = need(need(need(shader.vertexShader, 'void main() {', (book ? 'vec4 fgLeg(int i) { return texelFetch(fgBook, ivec2(VL_PARTS * 4 + i, int(fgWho + 0.5)), 0); }' : 'uniform vec4 fgLegs[3];\nvec4 fgLeg(int i) { return fgLegs[i]; }') + GIVE + '\nvoid main() {'),
+      'objectNormal = mat3(vlTurn) * objectNormal;', `vec3 fgGiven = vec3(0.0); float fgCloth = floor(vlAux.z + 0.5); vec4 fgA = vlPart < 0.5 && (fgCloth == 56.0 || fgCloth == 57.0 || fgCloth == 63.0) ? fgLeg(0) : vec4(0.0);
+if (fgA.w > 0.0) {
+  vec4 b = fgLeg(1); vec2 shin = fgLeg(2).xy; fgGiven = fgGive(position, fgA, b, shin);
+  float e = 0.004; vec3 dx = fgGive(position + vec3(e, 0.0, 0.0), fgA, b, shin) - fgGiven; vec3 dy = fgGive(position + vec3(0.0, e, 0.0), fgA, b, shin) - fgGiven; vec3 dz = fgGive(position + vec3(0.0, 0.0, e), fgA, b, shin) - fgGiven;
+  dx = dx / e + vec3(1.0, 0.0, 0.0); dy = dy / e + vec3(0.0, 1.0, 0.0); dz = dz / e + vec3(0.0, 0.0, 1.0);
+  objectNormal = normalize(cross(dy, dz) * objectNormal.x + cross(dz, dx) * objectNormal.y + cross(dx, dy) * objectNormal.z);
+}
+objectNormal = mat3(vlTurn) * objectNormal;`), 'transformed = (vlTurn * vec4(transformed, 1.0)).xyz;', 'transformed = (vlTurn * vec4(transformed + fgGiven, 1.0)).xyz;');
     let f = need(shader.fragmentShader, 'uniform highp sampler2DShadow vlShadow;', (book ? need(GRAIN, FACE_OF, 'uniform highp sampler2D fgBook; flat varying float vFgWho; ' + FACE_OF.replaceAll('uniform ', '')) : GRAIN) + '\nuniform highp sampler2DShadow vlShadow;');
     // After hours, so that nobody is a hole in the dark: more of the sky's light than stone has, the aurora along every edge that is turned from the eye, teal to the north
     // and violet elsewhere, and along the same edges the light of the lamps behind them. Their cloth is a shade paler and warmer than its dye.
@@ -361,7 +388,7 @@ function dress(material, { rig, mode }, face, head, book = null) {
   { vec3 fgOff = normalize(cameraPosition - vVlPos); float fgRim = 1.0 - abs(dot(vlN, fgOff));
     if (fgRim > 0.3) reflectedLight.directDiffuse += vlLamps(normalize(vlN - 0.9 * fgOff)) * mix(diffuseColor.rgb, vec3(0.5), 0.35) * (3.06 * RECIPROCAL_PI * (fgRim - 0.3) * (fgRim - 0.3)); }
   #endif`);
-    f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `${book ? `{ int row = int(vFgWho + 0.5); int at = VL_PARTS * 4 + 4;
+    f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `${book ? `{ int row = int(vFgWho + 0.5); int at = VL_PARTS * 4 + 7;
   fgHead = texelFetch(fgBook, ivec2(at, row), 0); vec4 last = texelFetch(fgBook, ivec2(at + 5, row), 0); fgHairs = last.rgb; fgHeadPart = last.a;
   for (int i = 0; i < 4; i++) fgAt[i] = texelFetch(fgBook, ivec2(at + 1 + i, row), 0);
   fgLamp = texelFetch(fgBook, ivec2(at + 6, row), 0); vec4 tint = texelFetch(fgBook, ivec2(at + 7, row), 0); fgTint = tint.rgb; fgSize = tint.a; fgMien = texelFetch(fgBook, ivec2(at + 8, row), 0); }
@@ -999,12 +1026,13 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   }
   geometry.setAttribute('fgWho', new THREE.BufferAttribute(who, 4));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
-  const wide = PARTS * 4 + 13;
+  const stands = PARTS * 4 + 3;                                       // a row: the bones, the legs under a tunic (GIVE), and from here how it stands, its face, its light
+  const wide = stands + 13;
   const page = new Float32Array(wide * all.length * 4);
   const unseen = new THREE.MeshBasicMaterial({ visible: false });     // not their own, unseen: the card would make its program, for nobody
   const book = new THREE.DataTexture(page, wide, all.length, 1023, 1015);                 // three's RGBAFormat and FloatType, names rig.js does not hand on
   all.forEach((f, i) => {
-    const row = (i * wide + PARTS * 4 + 4) * 4;
+    const row = (i * wide + stands + 4) * 4;
     page.set(f.fg.fgHead.value, row);
     page.set(f.fg.fgAt.value, row + 4);
     page.set([...f.fg.fgHairs.value, f.fg.fgHeadPart.value], row + 20);
@@ -1042,8 +1070,9 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     seen.sort((p, q) => p[0] - q[0]).forEach(([, i], n) => {
       const { geometry: g, turns, mesh: { matrixWorld } } = all[i];
       page.set(turns, i * wide * 4);
-      page.set(matrixWorld.elements, (i * wide + PARTS * 4) * 4);
-      if (all[i].lamp) page.set([...mid.copy(all[i].lamp.position).applyMatrix4(matrixWorld).toArray(), LAMP], (i * wide + PARTS * 4 + 10) * 4);
+      page.set(matrixWorld.elements, (i * wide + stands) * 4);
+      page.set(all[i].fg.fgLegs.value, (i * wide + PARTS * 4) * 4);
+      if (all[i].lamp) page.set([...mid.copy(all[i].lamp.position).applyMatrix4(matrixWorld).toArray(), LAMP], (i * wide + stands + 10) * 4);
       mesh._multiDrawStarts[n] = (first[i] + g.drawRange.start) * 4;
       mesh._multiDrawCounts[n] = Math.min(g.drawRange.count, g.index.count);
     });
@@ -1134,6 +1163,43 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
         position.setXYZ(k, x + (position.getX(k) - x) * f, to, z + (position.getZ(k) - z) * f);
       }
     }
+  }
+  // The skirt of a child's tunic, which has few corners, in smaller pieces, for it to lie round over a knee (GIVE): each side of a triangle that is over 40 mm long on somebody grown is halved, twice.
+  function finer(part) {
+    if (!/^(pleat|weave|hide)$/.test(part.finish)) return part;
+    const { position: p, normal: n, color: c, index, bone } = part;
+    const hips = bones.findIndex(([name]) => name === 'pelvis');
+    const least = (0.04 * bones[hips][2][1]) / 0.98;
+    const [P, N, C, B] = [[], [], [], []];
+    for (let i = 0; i < p.count; i += 1) { P.push([p.getX(i), p.getY(i), p.getZ(i)]); N.push([n.getX(i), n.getY(i), n.getZ(i)]); C.push([c.getX(i), c.getY(i), c.getZ(i)]); B.push(bone(i)); }
+    let at = Array.from({ length: index.count }, (_, k) => index.getX(k));
+    const many = P.length;
+    for (let pass = 0; pass < 2; pass += 1) {
+      const made = new Map();
+      const half = (a, b) => {
+        if (B[a] !== hips || B[b] !== hips || Math.hypot(...P[a].map((x, k) => x - P[b][k])) < least) return -1;
+        const key = Math.min(a, b) * 1e6 + Math.max(a, b);
+        if (!made.has(key)) { made.set(key, P.length); for (const list of [P, N, C]) list.push(list[a].map((x, k) => (x + list[b][k]) / 2)); B.push(hips); }
+        return made.get(key);
+      };
+      const next = [];
+      for (let t = 0; t < at.length; t += 3) {
+        const three = at.slice(t, t + 3);
+        const mid = three.map((a, k) => half(a, three[(k + 1) % 3]));
+        const cut = mid.filter((x) => x >= 0).length;
+        if (!cut) { next.push(...three); continue; }
+        const k = cut === 1 ? mid.findIndex((x) => x >= 0) : cut === 2 ? (mid.findIndex((x) => x < 0) + 1) % 3 : 0;      // turned so that the first side is cut, and of two the second as well
+        const [a, b, d] = [three[k], three[(k + 1) % 3], three[(k + 2) % 3]];
+        const [ab, bd, da] = [mid[k], mid[(k + 1) % 3], mid[(k + 2) % 3]];
+        if (cut === 1) next.push(a, ab, d, ab, b, d);
+        else if (cut === 2) next.push(ab, b, bd, a, ab, bd, a, bd, d);
+        else next.push(a, ab, da, ab, b, bd, da, bd, d, ab, bd, da);
+      }
+      at = next;
+    }
+    if (P.length === many) return part;
+    const list = (of) => new THREE.BufferAttribute(new Float32Array(of.flat()), 3);
+    return { ...part, position: list(P), normal: list(N), color: { itemSize: 4, getX: (i) => C[i][0], getY: (i) => C[i][1], getZ: (i) => C[i][2] }, index: new THREE.BufferAttribute(new Uint32Array(at), 1), bone: (i) => B[i] };
   }
   // The thigh of who walks in a short tunic, which the figures come without: at a step the shin came out from under it with nothing above. As thick as the shin at the
   // knee, round there, and of its skin. parts: those lent() has.
@@ -1226,7 +1292,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     });
     const joined = new Set();
     const loan = like && !twin ? lent(ctx, source, bones, joined) : null;
-    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, held, false, joined), ...(loan?.parts ?? []), ...(actor.path && !robed && loan ? ['L', 'R'].flatMap((side) => thigh(loan.parts, side) ?? []) : [])]) {
+    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, held, false, joined), ...(loan?.parts ?? []), ...(actor.path && !robed && loan ? ['L', 'R'].flatMap((side) => thigh(loan.parts, side) ?? []) : [])].map((p) => (ran && !robed && !rough ? finer(p) : p))) {
       const [kind, rough, light = 0] = WEAR[finish];
       mass.add({ geometry: { attributes: { position, normal, color: { ...color, getZ: () => 128 / 255, getW: (i) => bone(i) / 255 } }, index } }, source.matrixWorld.clone().identity(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
       ramps.push({ at: { count: position.count, getZ: color.getZ }, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
@@ -1249,6 +1315,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const turns = new Float32Array(PARTS * 16);
   const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, first_.face, bones.findIndex(([name]) => name === 'head')));
   mesh.name = 'actor-' + actor.id;
+  mesh.userData.legs = mesh.material.userData.fg.fgLegs.value;
   mesh.userData.turns = turns;                                        // for whoever takes pictures: the material is the throng's (scripts/shoot-figures.mjs)
   mesh.material.userData.fg.fgSize.value = (bones.find(([name]) => name === 'pelvis')?.[2][1] ?? 0.98) / 0.98;
 
@@ -1549,6 +1616,31 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     for (let k = 0; k < position.count; k += 1) if (vlPart.getX(k) === i) [low, near, far] = [Math.min(low, position.getY(k)), Math.min(near, position.getZ(k)), Math.max(far, position.getZ(k))];
     return far > near ? { low: y - low, heel: z - near, toe: (far - z) * 0.9 } : { low: y, heel: 0.05, toe: 0.13 };      // a stand-in may have none
   }
+  // How far a bent knee reaches from its joint, the shin's own end with it, for the tunic over it to give way; 0 for who has no thigh there.
+  function thick() {
+    const { position, vlPart } = geometry.attributes;
+    const [up, low] = ['thigh.L', 'shin.L'].map((b) => bones.findIndex(([name]) => name === b));
+    const [x, y, z] = bones[low][2];
+    let [r, has] = [0, false];
+    for (let k = 0; k < position.count; k += 1) {
+      const i = vlPart.getX(k);
+      if (i === up) has = true;
+      else if (i === low && position.getY(k) > y) r = Math.max(r, Math.hypot(position.getX(k) - x, position.getY(k) - y, position.getZ(k) - z));
+    }
+    return has ? r : 0;
+  }
+  let calf = way && !robed ? thick() : 0;
+  const limb = way && ['L', 'R'].map((side) => { const [hip, knee, ankle] = ['thigh.', 'shin.', 'foot.'].map((name) => new THREE.Vector3(...bones.find(([b]) => b === name + side)[2])); return { hip, thigh: knee.clone().sub(hip), shin: ankle.sub(knee), a: rest.get('thigh.' + side).o, b: rest.get('shin.' + side).o }; });
+  function give() {
+    const to = mesh.userData.legs;
+    limb.forEach(({ hip, thigh, shin, a, b }, i) => {
+      v.copy(thigh).applyQuaternion(a.quaternion).add(hip).toArray(to, i * 4);
+      v.copy(shin).applyQuaternion(b.quaternion).applyQuaternion(a.quaternion);
+      to[8 + i] = clamp(-v.z / Math.min(v.y, -0.02), -1.4, 1.4);
+    });
+    to[3] = calf;
+    to[7] = limb[0].hip.y;
+  }
   function tread() {
     if (!pads) return;
     const { x: px, y: py, z: pz } = mesh.position;
@@ -1623,6 +1715,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     Object.assign(twist, { hips: gait.hips(), chest: counter * gait.fore('L') });
     people(t, dt, eye);
     gait.stand(go.x, floor, go.z, yaw);
+    if (calf) give();
     const much = Math.min(1, go.pace / top_);
     for (const side of actor.free ?? []) {
       const a = gait.fore(side);
@@ -1722,6 +1815,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     geometry.dispose();
     ({ geometry, levels, joined } = own);
     mesh.geometry = this.geometry = geometry;
+    if (calf) calf = thick();
     settle();                                                          // it has joints the coarse one had not
     this.fill = null;
   }
