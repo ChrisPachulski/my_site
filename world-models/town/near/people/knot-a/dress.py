@@ -31,6 +31,13 @@ MANY = dict(toga=15500, tunic=5200)
 CREAM, DUN, HIDE_, PAPYRUS = '#b8ab8f', '#6f5d45', '#5a3d28', '#cdb98c'
 
 
+def of_front(t):
+    """Which corners are of the tunic's front."""
+    out = np.zeros(len(t['X']), bool)
+    out[t['ids'][0][t['ids'][0] >= 0]] = True
+    return out
+
+
 def shaped(figure, b, t, g, out):
     fig = json.load(open(figure))
     names, W, V, F = [str(n) for n in b['names']], b['W'].astype(float), b['V'], b['F']
@@ -91,7 +98,7 @@ def shaped(figure, b, t, g, out):
     on = r[:, :2] + np.where(r[:, 2:] > 0.5, LAP, AT)
     around = lambda A: np.concatenate([A[0], A[-1], A[:, 0], A[:, -1]])      # noqa: E731
     pieces = {
-        'tunic': cloth(X, t['quads'], flat, sx, ix, 0.8 * (np.abs(rest[:, 0]) > 0.40 * broad), WX, MANY['tunic'], TWILL, rim_t[rim_t >= 0], -rest[:, 1] < SEEN * size),
+        'tunic': cloth(X, t['quads'], flat, sx, ix, 0.8 * (np.abs(rest[:, 0]) > 0.40 * broad), WX, MANY['tunic'], TWILL, rim_t[rim_t >= 0], (-rest[:, 1] < SEEN * size) & ~((rest[:, 0] > 0.125 * size) & (rest[:, 1] < -0.045 * size) & of_front(t) & (cKDTree(M).query(X)[0] < 0.035) & (sx < 0.5))),      # on his left nothing of it is seen: there it only came through between the toga's folds
         'mantle': cloth(M, g['quads'], on[g['quads']], sm, im, 0.8, WM, MANY['toga'], TABBY, np.concatenate([around(ids), around(idl)[len(idl[0]) // 2:]])),
     }
     NV = np.concatenate([NB, np.zeros((len(V) - len(NB), 3))]) if len(NB) < len(V) else NB
@@ -116,6 +123,7 @@ def shaped(figure, b, t, g, out):
     see |= share('forearm.R', 'hand.R', 'forearm.L', 'hand.L') > 0.05
     arm = (share('upperarm.R', 'forearm.R', 'hand.R') > 0.3) & (np.linalg.norm(V - J['upperarm01.R'], axis=1) > 0.13 * size)
     see |= arm | (V[:, 1] < 0.45 * size)
+    see &= ~((V[:, 1] > 1.38 * size) & (V[:, 0] < -0.115 * broad) & (V[:, 0] > -0.30 * broad) & (share('forearm.R', 'hand.R', 'head', 'neck') < 0.02))      # on top of the shoulder that moves the tunic lies on him whatever he does
     see &= ~((share('foot.L', 'foot.R') > 0.5) & (V[:, 1] < 0.092))      # not what is in his shoes
     see &= skin
     under, i = cKDTree(X).query(V)                            # what is well under the tunic is drawn in a little, or it comes through as he talks
@@ -135,12 +143,6 @@ def shaped(figure, b, t, g, out):
     threads = lines([q.line for q in spun], pieces['cord'].V, pieces['cord'].open, give[len(pieces['tunic'].V):])
     rows = {f'{n}.{k}': getattr(p, k) for n, p in pieces.items() for k in ('V', 'T', 'uv', 'N', 'W', 'kind', 'open')}
     np.savez_compressed(out + '/shape.npz', person=json.dumps(fig['person']), who='knot-a', room=1.0, sink=sink, give=give, names=names, skin=F[keep], skinT=b['FT'][keep], sb=sb, NB=NB, X=X, NX=NX, sx=sx, M=M, NM=NM, sm=sm, cut=json.dumps(made), ids=t['ids'], nx=t['nx'], h=t['h'], idg=ids, idl=idl, rest=r, hm=g['h'], **rows, **threads)
-
-
-def spot(shape, at, r, seed, ragged=0.18):
-    """A round stain's distance from its middle, 1 at its edge, uneven."""
-    y, x = shape
-    return np.hypot(x - at[0], y - at[1]) / r + ragged * grain(x.shape, 5, 2, seed=seed)
 
 
 def painted(s, sheets):

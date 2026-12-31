@@ -52,23 +52,24 @@
   "skin": [
     [
       "old_caucasian_male",
-      0.5
+      0.35
     ],
     [
       "middleage_caucasian_male",
-      0.5
+      0.65
     ]
   ],
   "eyes": "#54331c",
   "sun": 0.3,
   "hair": {
-    "style": "none",
+    "style": "bald",
     "colour": "#cfc8bb",
-    "grey": 0.1,
-    "beard": "none",
+    "grey": 0.08,
+    "beard": "stubble",
     "brows": 1.2,
     "tilt": 0.002,
-    "arms": 0.6
+    "arms": 0.6,
+    "ring": 0.014
   },
   "plain": {
     "cloth": "#7d6c52",
