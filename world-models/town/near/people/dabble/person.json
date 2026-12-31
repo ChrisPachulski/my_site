@@ -29,7 +29,7 @@
   "colour": "#1f1511",
   "arms": 0,
   "brows": 0.55,
-  "tilt": 0.001,
+  "tilt": 0.0025,
   "line": -0.011
  },
  "plain": {
@@ -39,7 +39,7 @@
  },
  "face": {
   "mouth-corner-puller": 0.32,
-  "eyebrows-{}-inner-up": -0.02,
+  "eyebrows-{}-inner-up": -0.14,
   "eyebrows-{}-extern-up": 0.06
  },
  "features": {
@@ -54,5 +54,15 @@
   "chin/chin-width-decr": 0.25,
   "ears/l-ear-wing-incr": 0.35,
   "ears/r-ear-wing-incr": 0.25
+ },
+ "clothes": {
+  "size": 0.6466,
+  "broad": 0.56,
+  "tunic": {
+   "at": 0.717,
+   "throat": 0.916,
+   "nape": 0.969,
+   "long": 0.86
+  }
  }
 }
