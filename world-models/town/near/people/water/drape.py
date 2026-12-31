@@ -1,5 +1,5 @@
 # Her head cloth as it lies with the jar set down on it: veil.py's fall, and the jar let down onto her shoulder while it falls.
-#   python3.11 people/water/drape.py -- FIGURE.json BODY.npz OUT.npz      run from near/, as veil.py is
+#   python3.11 people/water/drape.py -- FIGURE.json BODY.npz TUNIC.npz OUT.npz      run from near/, as veil.py is
 import json
 import os
 import sys
@@ -9,23 +9,45 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.dirname(os.path.dirname(HERE)), HERE]
 import veil                                                  # noqa: E402  (first: it stands in for Blender)
 import numpy as np                                           # noqa: E402
+from scipy.spatial import cKDTree                            # noqa: E402
 
 import cloth                                                 # noqa: E402
+import girdle                                                # noqa: E402
 import jar                                                   # noqa: E402
 import wear                                                  # noqa: E402
 
-UNDER = 0.020                                                # tunic and cloth between her shoulder and its foot
+UNDER = 0.007                                                # how far over the tunic its foot stays: the cloth is between
 
 
-def main(figure, body_, out):
+def main(figure, body_, tunic, out):
     fig, b = json.load(open(figure)), dict(np.load(body_))
     skin = b['V'][:13380]
-    clad = skin + wear.normals(skin, wear.tris(b['F'])) * 0.004
-    M = jar.stands(fig, clad, UNDER)
+    names = [str(n) for n in b['names']]
+    t = dict(np.load(tunic))
+    t['X'] = t.get('loose', t['X'])                          # as it fell, before it was pressed under the cloth below
+    X = wear.eased(t['X'], wear.edges(t['quads']), 8)
+    M = jar.stands(fig, np.concatenate([skin, X]), UNDER)
+    # it falls on one closed skin, her body as high as the tunic lies on it: the tunic's own folds have faces that look inward, and they flung it about.
+    # veil.py makes the body thicker for a tunic it does not know; that much is taken off again
+    size = b['J'][[str(n) for n in b['jnames']].index('head')][1] / 1.60
+    bare = (1 - b['W'][:13380][:, [names.index('head'), names.index('neck')]].sum(1)).clip(0, 1)
+    N, high = wear.normals(skin, wear.tris(b['F'])), np.zeros(len(skin))
+    for i, q in enumerate(cKDTree(X).query_ball_point(skin, 0.060)):
+        if q and bare[i] > 0 and skin[i, 1] > 0.60 * size:
+            d = X[q] - skin[i]
+            up = d @ N[i]
+            up = up[(up > 0) & (np.linalg.norm(d - up[:, None] * N[i], axis=1) < 0.012)]
+            high[i] = up.max() if len(up) else 0
+    for _ in range(3):
+        high = np.maximum(high, wear.eased(high[:, None], wear.edges(b['F']), 4)[:, 0])
+    print('TUNIC lies', np.percentile(high[high > 0], [50, 90, 100]).round(3))
+    b['V'] = b['V'].copy()
+    b['V'][:13380] += N * ((np.maximum(high, 0.006) - 0.022 * size) * bare)[:, None]
+    slim = out.replace('.npz', '-on.npz')
+    np.savez_compressed(slim, **b)
     V, T, _, _ = jar.jar(24, 28)
     V = V @ M[:3, :3].T + M[:3, 3]
-    head = b['W'][:13380, [str(n) for n in b['names']].index('head')] > 0.6
-    from scipy.spatial import cKDTree
+    head = b['W'][:13380, names.index('head')] > 0.6
     print('JAR to her head', round(float(cKDTree(skin[head]).query(V)[0].min()), 3))
     away = np.array([0.10, 0.30, 0.0])
     plain, seen = cloth.Sheet, [0]
@@ -45,9 +67,29 @@ def main(figure, body_, out):
                 return np.concatenate([P, V + away * (1 - t)]), np.concatenate([F, T + len(P)])
             return super().run(frames, both, pins, **k)
     cloth.Sheet = Under
-    veil.main(figure, body_, out)
+    veil.main(figure, slim, out)
     d = dict(np.load(out))
+    # where her own shoulder still comes through the cloth, the cloth is lifted off it
+    e, NS, up = wear.edges(d['Q']), N, np.zeros_like(d['P'])
+    for _ in range(6):
+        far, i = cKDTree(skin).query(d['P'] + up)
+        go = np.where((far < 0.030) & (bare[i] > 0), np.maximum(0.008 - ((d['P'] + up - skin[i]) * NS[i]).sum(1), 0), 0)
+        up = wear.eased(up + NS[i] * go[:, None], e, 2)
+    print('LIFTED', int((np.linalg.norm(up, axis=1) > 0.001).sum()), 'at most', np.linalg.norm(up, axis=1).max().round(4))
+    d['P'] = d['P'] + up
     np.savez_compressed(out, **d, jar=M)
+    # the tunic is drawn in under her girdle, and where it still comes through the cloth it is pressed in under that
+    P, N, X, at = d['P'], wear.normals(d['P'], wear.tris(d['Q'])), t['X'], json.loads(str(t['cut']))['at']
+    mid = (0.0, float(X[np.abs(X[:, 1] - at) < 0.02][:, 2].mean()))
+    hand = skin[b['W'][:13380][:, [names.index('hand.R'), names.index('forearm.R')]].sum(1) > 0.9]
+    in_ = girdle.beneath(girdle.drawn(X, mid, at), hand, mid, 0.014) - X
+    in_ = np.where(np.linalg.norm(in_, axis=1, keepdims=True) > 0.001, in_, wear.eased(in_, wear.edges(t['quads']), 4))
+    for _ in range(8):
+        far, i = cKDTree(P).query(X + in_)
+        go = np.where((X[:, 1] > 0.80 * size) & (far < 0.034), np.maximum(((X + in_ - P[i]) * N[i]).sum(1) + 0.006, 0), 0)
+        in_ = wear.eased(in_ - N[i] * go[:, None], wear.edges(t['quads']), 2)
+    print('PRESSED', int((np.linalg.norm(in_, axis=1) > 0.001).sum()), 'at most', np.linalg.norm(in_, axis=1).max().round(4))
+    np.savez_compressed(tunic, **{**t, 'loose': X, 'X': X + in_, 'act': t['act'] + in_})
 
 
 if __name__ == '__main__':

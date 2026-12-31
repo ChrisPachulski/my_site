@@ -21,21 +21,14 @@
     "chin/chin-prominent-incr": 0.15,
     "mouth/mouth-scale-horiz-incr": 0.25,
     "eyes/l-eye-bag-incr": 0.2,
-    "eyes/r-eye-bag-incr": 0.2
+    "eyes/r-eye-bag-incr": 0.2,
+    "breast/nipple-size-decr": 1.0,
+    "breast/nipple-point-decr": 1.0
   },
   "skin": [
-    [
-      "middleage_caucasian_female",
-      0.5
-    ],
-    [
-      "young_african_female",
-      0.22
-    ],
-    [
-      "young_caucasian_female",
-      0.28
-    ]
+    ["middleage_caucasian_female", 0.5],
+    ["young_african_female", 0.22],
+    ["young_caucasian_female", 0.28]
   ],
   "eyes": "#3d2817",
   "sun": 0.75,
@@ -63,5 +56,34 @@
     "eyebrows-{}-inner-up": -0.32,
     "eye-{}-slit": 0.22,
     "mouth-compression": 0.08
+  },
+  "clothes": {
+    "tunic": {
+      "long": 1.475,
+      "slit": 0.126,
+      "belt": 0.575
+    },
+    "wool": "#bdac86",
+    "stripes": false,
+    "belt": false
+  },
+  "hands": {
+    "L": {
+      "like": "flat",
+      "wrist": [30, 10, -10],
+      "finger1": [0, 4, 6],
+      "finger2": [0, 0, 0, 5],
+      "finger3": [0, 0, 0, 0],
+      "finger4": [0, 0, 0, -4],
+      "finger5": [0, 0, 0, -10]
+    },
+    "R": {
+      "like": "flat",
+      "finger1": [4, 10, 10],
+      "finger2": [8, 12, 7],
+      "finger3": [10, 15, 8],
+      "finger4": [13, 18, 10],
+      "finger5": [16, 20, 11]
+    }
   }
 }

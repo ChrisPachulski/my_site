@@ -12,7 +12,8 @@
    "deg": 178,
    "look": 1,
    "eye": 1.6,
-   "fov": 54
+   "fov": 54,
+   "wait": 4000
   },
   {
    "name": "left",
