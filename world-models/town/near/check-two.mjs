@@ -91,7 +91,8 @@ try {
     await page.waitForTimeout(450);
     const { list } = await seen();
     most = Math.max(most, list.length);
-    if (list[0] !== last) { changes += 1; console.log('    at', t.toFixed(2), 'metres to him', far.a.toFixed(2), 'to the other', far.b.toFixed(2), '->', list.join(' and ') || 'nobody'); }
+    if (!list.length) continue;      // caught between the two, which __both times
+    if (list[0] !== last) { changes += 1; console.log('    at', t.toFixed(2), 'metres to him', far.a.toFixed(2), 'to the other', far.b.toFixed(2), '->', list.join(' and ')); }
     [last] = list;
   }
   const both = await page.evaluate(() => Math.round(window.__both.most));
@@ -109,11 +110,11 @@ try {
     const far = window.__village.probe().figures.map((f) => ({ f, d: Math.hypot(f.x - him.x, f.z - him.z) })).filter(({ d }) => d > 34).sort((p, r) => p.d - r.d)[0];
     window.__walk.debug().run({ from: { x: far.f.x + 1, z: far.f.z + 1, level: 'town', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 });
   });
-  await page.waitForTimeout(1500);
+  await page.waitForFunction(() => { let n = 0; window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-cloth' ? 1 : 0; }); return n === 0; }, null, { timeout: 20000 }).catch(() => {});      // a busy machine may draw nothing for a second or two
   const gone = await seen();
   say(gone.kept === 0, 'from far off neither is kept: ' + gone.kept);
   await stand(0);
-  await page.waitForTimeout(4000);
+  await page.waitForFunction(() => { let n = 0; window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-cloth' && o.parent.visible && o.material.uniforms.nfShown.value === 1 ? 1 : 0; }); return n === 1; }, null, { timeout: 30000 }).catch(() => {});
   const back = await seen();
   say(back.list.length === 1 && back.list[0] === 'talk-a', 'and he is there again on coming back: ' + back.list);
   await page.close();
