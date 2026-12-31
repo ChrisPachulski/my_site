@@ -4,7 +4,7 @@ Standing: the same with --over DIR/DOG, the maps groom.py made, and --eyed EYED.
 A lying dog that is awake: --eyed as above, and --stands STANDING-eyed.glb --nose X Y Z (its nose, mm), so that the head has the standing one's colours.
 Marks, mm in the skin's own frame (y up): nose, leather (how far round it the bare nose may reach), lids (a line of spots for each shut eye), toes, strap (its colour, which is no coat), like (the dog in groom.py).
 --was MOVED.glb: the same skin with _WAS, where each corner was before its neck was bent. --size: texels a side of a lying dog's maps.
-Marks may also have: dust (how much of the grey about the mouth stays, 0 to 1), even (places to calm: x, y, z, how far round), tan (marks to paint, the same way).
+Marks may also have: dust (how much of the grey about the mouth stays, 0 to 1), even (places to calm: x, y, z, how far round), plain (pale specks to paint over, the same way), tan (marks to paint, the same way).
 --as: a colour map whose middle tone this one takes, --much of the way, so that a dog does not change colour as she gets up.
 A lying dog's hair lies away from the nose along the skin, by the heat method: over the back, down the legs, out to the tail's tip.
 """
@@ -312,6 +312,12 @@ def main(args: argparse.Namespace) -> None:
             w = g.ease(q[3], 0.6 * q[3], np.linalg.norm(P - q[:3], axis=1)) * g.ease(0.3, 0.05, wet)
             C += (broad(P, C, 15.0) - C) * w[:, None]
             fine = 1 + (fine - 1) * (1 - 0.8 * w)
+        for q in marks.get('plain', []):                                                # pale specks on a dark coat: the coat's own colour, but for its tan marks
+            sat = 1 - C.min(axis=1) / np.maximum(C.max(axis=1), 1e-4)
+            w = g.ease(q[3], 0.55 * q[3], np.linalg.norm(P - q[:3], axis=1)) * g.ease(0.3, 0.05, wet)
+            w = w * (1 - broad(P, (g.ease(0.64, 0.74, sat) * g.ease(0.06, 0.09, lum(C)) * (P[:, 1] > eyed[0]['c'][1] + 6))[:, None], 3.0)[:, 0])
+            C += (base * np.clip(lum(C) / lum(base), 0.7, 1.35)[:, None] ** 0.6 - C) * w[:, None]
+            fine = 1 + (fine - 1) * (1 - 0.7 * w)
         C = C * fine[:, None] ** 0.8
         wet_too = wet
         for c in marks.get('corners', []):                                              # the lips end where the mouth's hollow was
@@ -367,7 +373,7 @@ def main(args: argparse.Namespace) -> None:
         d = np.linalg.norm((P - q[:3]) * [1.0, 1.35, 1.0] + [0, 0.35, 0] * np.abs(P[:, :1] - q[0]), axis=1) + 9 * g.noise(P, 17.0, 91) + 4 * g.noise(P, 6.0, 92)
         up = light(written_map(getattr(args, 'as')).reshape(-1, 3))
         bright = up[(up[:, 2] < 0.35 * up[:, 0]) & (up @ [0.3, 0.6, 0.1] > 0.12)]
-        C = dye(C, (np.median(C[paws], axis=0) + np.median(bright, axis=0)) / 2, 0.68 * g.ease(q[3] + 10, q[3] - 22, d))
+        C = dye(C, 0.35 * np.median(C[paws], axis=0) + 0.65 * np.median(bright, axis=0), 0.80 * g.ease(q[3] + 10, q[3] - 22, d))
     if args.stands:                                                                     # its head has the colours of the standing one, laid on it by the eyes and the nose
         (up, ux), I = opened(args.stands), written_map(getattr(args, 'as'))
         a, F_ = up['skin']
