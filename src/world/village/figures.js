@@ -338,16 +338,16 @@ const FOUR = `uniform highp sampler2D fgBook; attribute float fgWho; flat varyin
 mat4 fgFour(int at) { int row = int(fgWho + 0.5); return mat4(texelFetch(fgBook, ivec2(at, row), 0), texelFetch(fgBook, ivec2(at + 1, row), 0), texelFetch(fgBook, ivec2(at + 2, row), 0), texelFetch(fgBook, ivec2(at + 3, row), 0)); }`;
 // The skirt of a short tunic gives way to the legs under it: what a thigh or a calf would come through goes out over it, with the cloth beside, and the hem rises a little.
 // In the hips' own axes, before they are turned. fgLeg: a knee and how thick the leg is there (0: nothing gives), the other knee and how high the hip joints are, and how far
-// each shin goes forward for a metre down (walk() has them).
+// each shin goes forward for a metre down, with the room between leg and cloth (walk() has them).
 const GIVE = `
-vec3 fgGive(vec3 p, vec4 a, vec4 b, vec2 shin) {
+vec3 fgGive(vec3 p, vec4 a, vec4 b, vec3 shin) {
   vec2 sum = vec2(0.0); float low = 0.0;
   for (int i = 0; i < 2; i++) {
     vec3 knee = i == 0 ? a.xyz : b.xyz;
     float up = clamp((p.y - knee.y) / max(b.w - knee.y, 0.05), 0.0, 1.0);
     float r = a.w * (1.0 + 0.10 * up); float z = knee.z * (1.0 - up) + (i == 0 ? shin.x : shin.y) * clamp(knee.y - p.y, 0.0, 1.6 * a.w);
     float beside = max(0.0, abs(p.x - knee.x) / r - 0.9);
-    vec2 in_ = vec2(z - p.z, p.z - z) + r + 0.80 * a.w;                 // how deep in the leg the cloth is that lies before it, and that behind it
+    vec2 in_ = vec2(z - p.z, p.z - z) + r + shin.z;                 // how deep in the leg the cloth is that lies before it, and that behind it
     in_ = 0.5 * (in_ + sqrt(in_ * in_ + 0.07 * a.w * a.w)) * exp(-0.45 * beside * beside);
     sum += in_ * in_; low = max(low, 1.0 - up);
   }
@@ -369,10 +369,12 @@ function dress(material, { rig, mode }, face, head, book = null) {
     shader.vertexShader = need(need(need(shader.vertexShader, 'void main() {', (book ? 'vec4 fgLeg(int i) { return texelFetch(fgBook, ivec2(VL_PARTS * 4 + i, int(fgWho + 0.5)), 0); }' : 'uniform vec4 fgLegs[3];\nvec4 fgLeg(int i) { return fgLegs[i]; }') + GIVE + '\nvoid main() {'),
       'objectNormal = mat3(vlTurn) * objectNormal;', `vec3 fgGiven = vec3(0.0); float fgCloth = floor(vlAux.z + 0.5); vec4 fgA = vlPart < 0.5 && (fgCloth == 56.0 || fgCloth == 57.0 || fgCloth == 63.0) ? fgLeg(0) : vec4(0.0);
 if (fgA.w > 0.0) {
-  vec4 b = fgLeg(1); vec2 shin = fgLeg(2).xy; fgGiven = fgGive(position, fgA, b, shin);
+  vec4 b = fgLeg(1); vec3 shin = fgLeg(2).xyz; fgGiven = fgGive(position, fgA, b, shin);
   float e = 0.004; vec3 dx = fgGive(position + vec3(e, 0.0, 0.0), fgA, b, shin) - fgGiven; vec3 dy = fgGive(position + vec3(0.0, e, 0.0), fgA, b, shin) - fgGiven; vec3 dz = fgGive(position + vec3(0.0, 0.0, e), fgA, b, shin) - fgGiven;
+  float over = smoothstep(0.0, 0.02, abs(fgGiven.z));                 // pressed together its layers still lie as they did: the outside over the lining, an apron over all
   dx = dx / e + vec3(1.0, 0.0, 0.0); dy = dy / e + vec3(0.0, 1.0, 0.0); dz = dz / e + vec3(0.0, 0.0, 1.0);
   objectNormal = normalize(cross(dy, dz) * objectNormal.x + cross(dz, dx) * objectNormal.y + cross(dx, dy) * objectNormal.z);
+  fgGiven.z += over * (0.005 * normal.z + (fgCloth == 57.0 ? 0.005 * sign(fgGiven.z) : 0.0));
 }
 objectNormal = mat3(vlTurn) * objectNormal;`), 'transformed = (vlTurn * vec4(transformed, 1.0)).xyz;', 'transformed = (vlTurn * vec4(transformed + fgGiven, 1.0)).xyz;');
     let f = need(shader.fragmentShader, 'uniform highp sampler2DShadow vlShadow;', (book ? need(GRAIN, FACE_OF, 'uniform highp sampler2D fgBook; flat varying float vFgWho; ' + FACE_OF.replaceAll('uniform ', '')) : GRAIN) + '\nuniform highp sampler2DShadow vlShadow;');
@@ -1639,6 +1641,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       to[8 + i] = clamp(-v.z / Math.min(v.y, -0.02), -1.4, 1.4);
     });
     to[3] = calf;
+    to[10] = calf * (ran ? 0.8 : 0.3);                               // a child's few corners need more room
     to[7] = limb[0].hip.y;
   }
   function tread() {
