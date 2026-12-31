@@ -599,12 +599,12 @@ export function createWalk(engine) {
   let town = null;
   let townJob = null;
   let hint = '';                                                      // the actor under the centre: its verb is asked again as it moves
-  const heightOf = (level, x, z) => (level === 'path' ? pathY(unwrap(bearingOf(x, z))) : level === 'town' ? town.ground.height(x, z) : 0);
-  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : st.level === 'town' ? town.ground.height(st.x, st.z) : 0);
-  const gridOf = (level) => (level === 'path' ? plan.path : level === 'town' ? town.ground : plan.floor);
+  const heightOf = (level, x, z) => (level === 'path' ? pathY(unwrap(bearingOf(x, z))) : level === 'town' ? made.ground.height(x, z) : 0);
+  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : st.level === 'town' ? made.ground.height(st.x, st.z) : 0);
+  const gridOf = (level) => (level === 'path' ? plan.path : level === 'town' ? made.ground : plan.floor);
   // Fetched and built on the first entry, or before it (prepare()), and into any register built between two walks. The room is
   // walked meanwhile, and into the doorway (ROPE); without it (a chunk or a build that failed) there is no way on.
-  let made = null;                                                    // the village once made; town only while it stands in the register on screen
+  let made = null;                                                    // the village once made; town only while it stands in the register on screen. Nobody is outdoors before it is made, and its ground and its names stay: they are asked of this
   function openTown(ahead = false) {
     if (town && engine.inspect().annex) {
       if (!ahead) town.again().then((built) => built && on && town.start(visitor));
@@ -847,7 +847,7 @@ export function createWalk(engine) {
   function track() {
     doorSign();
     // Outdoors, what the part of the town the visitor is in is called: the HUD shows it for the station's name.
-    const here = st.level === 'town' ? town.placeAt(st.x, st.z, place) : '';
+    const here = st.level === 'town' ? made.placeAt(st.x, st.z, place) : '';
     if (here !== place) {
       place = here;
       if (place) html().setAttribute('data-walk-place', place);
@@ -938,7 +938,7 @@ export function createWalk(engine) {
   function route(to, from = st) {
     if (from.level === 'town') {                                      // in by the door first
       const [x, z] = DOOR_LEG;
-      const out = town.ground.path([from.x, from.z], [0, DOOR_HAND]) ?? [[from.x, from.z], [0, DOOR_HAND]];
+      const out = made.ground.path([from.x, from.z], [0, DOOR_HAND]) ?? [[from.x, from.z], [0, DOOR_HAND]];
       return [...out.map(([px, pz]) => new THREE.Vector3(px, heightOf('town', px, pz) + EYE, pz)), ...route(to, { x, z, level: 'floor' })];
     }
     const nodes = plan.nodes;
@@ -998,6 +998,7 @@ export function createWalk(engine) {
     euler.set(st.pitch, st.yaw, 0, 'YXZ');
     view.quat.setFromEuler(euler);
     view.fov = st.fov + mo.widen;
+    view.out = st.level === 'town';
   }
   function commit() {
     aim();
@@ -1219,7 +1220,7 @@ export function createWalk(engine) {
   // The share of the stride a climb outdoors leaves the visitor (CLIMB), eased. Ground nobody can stand on is no climb: the walk on a wall one runs along the foot of.
   function climbing(dt) {
     if (st.level !== 'town') return (mo.hold = 1);
-    const { height, still } = town.ground;
+    const { height, still } = made.ground;
     const h = height(st.x, st.z);
     const unit = Math.hypot(mo.dx, mo.dz) || 1;
     let steep = 0;
@@ -1529,7 +1530,7 @@ export function createWalk(engine) {
   // Asked outdoors: the post its figure or thing offers, open as the room's own broadside opens one. The mouse is
   // let go for as long as it is open; shut, the visitor stands where they stood and the mouse looks again.
   async function ask(id) {
-    const slug = town.press(id);
+    const slug = town?.press(id);
     if (!slug) return;
     keys.clear();
     free();

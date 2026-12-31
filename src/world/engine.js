@@ -18,7 +18,7 @@
 //   engine.setState(station, state)     one station's page state, as the bridge (bridge.js) emits it
 //   engine.setSnapshot(all)             every station's state at once (bridge.js snapshot())
 //   engine.setInput(pointer)            the pointer in -1..1 on both axes (unused since walk mode reads its own)
-//   engine.setView(view, ms)            walk mode's camera { pos, quat, fov, lamp } over the rail, eased in over ms; null
+//   engine.setView(view, ms)            walk mode's camera { pos, quat, fov, lamp, out } over the rail, eased in over ms; null
 //                                       eases back to the rail over ms
 //   engine.annex(make, { ahead })       what stands outside the door (src/world/village/, walk mode's alone): make(ctx)
 //                                       builds it for a register, now for those in memory and with every one built after;
@@ -424,7 +424,7 @@ function describeLight(light) {
 // Walking, the lights of the side of the door the visitor stands on come first: the annex's outdoors, the
 // room's inside. The other side's, seen only through the door, take the slots that are left.
 const DOOR_Z = 15.3;                                                 // in the door's reveal (shell.js ROOM.door)
-const TOWN_FROM = 9;                                                 // a visitor farther than this toward the south door may be through it by the time a switch is done
+const TOWN_FROM = 9;                                                 // a visitor in the room and farther than this toward the south door may be through it by the time a switch is done
 const OTHER_SIDE = 0.05;
 const DUSK = 'brightness(0.34) sepia(1) hue-rotate(215deg) saturate(2.6)';   // the daylit picture held while the night comes up, so the lights go down with the click
 const DUSK_MS = 420;
@@ -1648,7 +1648,8 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
 
   // A register for a switch waits for its town only where the visitor would miss it: outdoors, or on the way to the door. From anywhere else in the
   // room it is shown as soon as it is ready, and the town is built into it behind the shut door (walk.js, on 'mode').
-  const nearTown = () => freeTo === 1 && !!free && free.pos.z > TOWN_FROM;
+  // Outdoors is what walk mode says it is (out): the town lies all round the rotunda, and the gallery is over the room.
+  const nearTown = () => freeTo === 1 && !!free && (free.out || free.pos.z > TOWN_FROM);
   const building = {};
   function roomFor(m, { warm: ready = false, ahead = false, first = false, town = nearTown() } = {}) {
     if (town && rooms[m] && annexOf && !rooms[m].annex) return furnish(rooms[m], pacer(!ahead)).then(() => rooms[m] ?? null);
@@ -2020,6 +2021,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         free.quat.copy(next.quat);
         free.fov = next.fov ?? free.fov;
         free.lamp = next.lamp ?? 1;
+        free.out = !!next.out;
         freeScores = null;
       }
       const to = next ? 1 : 0;
