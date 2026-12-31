@@ -255,6 +255,10 @@ def worn(col, high, x, y, s, k):
             col[r] = col[r] * (1 - box[..., None]) + rgb('#66523e') * (0.80 + 0.20 * nd.gaussian_filter(over, 0.6))[..., None] * box[..., None]
             high[r] += box * (0.0006 + 0.0005 * nd.gaussian_filter(over, 0.8))
             high[r] -= 0.0008 * np.exp(-((np.maximum(np.abs(u) / 0.017, np.abs(v) / 0.013) - 1.25) / 0.16) ** 2)
+        if side:                                             # the thread that draws the slit together behind
+            run = np.exp(-((b - 0.0175) / 0.0011) ** 2) * (np.abs(a) < cut['slit']) * smooth(np.abs((a / 0.0120) % 1 - 0.5), 0.12, 0.20)
+            col[r] = col[r] * (1 - 0.85 * run[..., None]) + rgb('#33241a') * 0.85 * run[..., None]
+            high[r] -= 0.0006 * run
         low = cut['long'] - b                                 # its hem is going
         gone = smooth(grain(a.shape, (2, 9), seed=99 + side) + 0.5 * slow, 1.1, 1.9) * smooth(low, 0.016, 0.004)
         col[r] = col[r] * (1 - 0.55 * gone[..., None]) + rgb('#3a2b20') * 0.55 * gone[..., None]
