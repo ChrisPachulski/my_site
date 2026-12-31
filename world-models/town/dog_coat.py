@@ -1,6 +1,7 @@
 """The coat of a low skin from the painting on the sculpt it was made of: broad colours from there, drawn out along the hair.
 Lying: blender -b --factory-startup --python dog_coat.py -- --skin LYING-skin.glb --sculpt LYING-rodin.glb --marks dog_marks/DOG-lying.json --as STANDING-colour.png --much 1 --out DIR/DOG-lying
 Standing: the same with --over DIR/DOG, the maps groom.py made, and --eyed EYED.glb of dog_lids.py; only their colour is made anew, and keeps its fine hairs, its rims, its nose and lips.
+A lying dog that is awake: --eyed as above, and --stands STANDING-eyed.glb --nose X Y Z (its nose, mm), so that the head has the standing one's colours.
 Marks, mm in the skin's own frame (y up): nose, leather (how far round it the bare nose may reach), lids (a line of spots for each shut eye), toes, strap (its colour, which is no coat), like (the dog in groom.py).
 --as: a colour map whose middle tone this one takes, --much of the way, so that a dog does not change colour as she gets up.
 A lying dog's hair lies away from the nose along the skin, by the heat method: over the back, down the legs, out to the tail's tip.
@@ -42,8 +43,47 @@ def sculpted(path: str) -> dict:
     return {'V': np.stack([P[:, 0], P[:, 2], -P[:, 1]], axis=1), 'T': np.array([t.vertices for t in me.loop_triangles]), 'uv': uv[np.array([t.loops for t in me.loop_triangles])], 'I': A.reshape(I.size[1], I.size[0], 4)[..., :3].astype(float)}
 
 
-def laid(V: np.ndarray, T: np.ndarray, R: np.ndarray, F: np.ndarray) -> tuple:
-    """R brought onto V by size, turn and shift, tried from twelve sides; and how far V lies from it, mm: middle, 99 of 100, most."""
+def turned(x: np.ndarray, y: np.ndarray) -> tuple:
+    """The size, turn and shift that bring spots x nearest to their fellows y: A, t."""
+    a, b = x - x.mean(axis=0), y - y.mean(axis=0)
+    U, S, W = np.linalg.svd(b.T @ a)
+    E = np.array([1, 1, np.sign(np.linalg.det(U @ W))])
+    A = (S * E).sum() / (a * a).sum() * (U * E) @ W
+    return A, y.mean(axis=0) - A @ x.mean(axis=0)
+
+
+def closer(some: np.ndarray, tree: BVHTree, A: np.ndarray, t: np.ndarray, keep: float, times: int) -> tuple:
+    """A and t bettered step by step, keep of a hundred spots counting; and how far off the spots then are: middle, 99 of 100, most."""
+    for _ in range(times):
+        hit = [tree.find_nearest(Vector(q)) for q in some @ A.T + t]
+        to, d = np.array([h[0] for h in hit]), np.array([h[3] for h in hit])
+        ok = d <= np.percentile(d, keep)
+        A, t = turned(some[ok], to[ok])
+    return A, t, np.percentile(d, [50, 99, 100]) / np.cbrt(np.linalg.det(A))
+
+
+def seen_on(P: np.ndarray, N: np.ndarray, tree: BVHTree, S: dict) -> tuple:
+    """The painting of S at the spot of it nearest to each P, and how far that is."""
+    C, far = np.zeros((len(P), 3)), np.zeros(len(P))
+    h, wide = S['I'].shape[:2]
+    for i, (p, n) in enumerate(zip(P, N)):
+        q, f, j, d = tree.find_nearest(Vector(p))
+        if f.dot(Vector(n)) < -0.2:                                                     # the other side of an ear
+            hit = tree.ray_cast(Vector(p + n * 3), Vector(-n), 8)
+            if hit[0] is not None and hit[1].dot(Vector(n)) > 0:
+                q, f, j, d = hit
+        A = S['V'][S['T'][j]]
+        e, k, r = A[1] - A[0], A[2] - A[0], np.array(q) - A[0]
+        ee, ek, kk, re, rk = e @ e, e @ k, k @ k, r @ e, r @ k
+        det = max(ee * kk - ek * ek, 1e-12)
+        b, c = np.clip((kk * re - ek * rk) / det, 0.02, 0.96), np.clip((ee * rk - ek * re) / det, 0.02, 0.96)
+        x = S['uv'][j][0] * max(1 - b - c, 0) + S['uv'][j][1] * b + S['uv'][j][2] * c
+        C[i], far[i] = S['I'][min(int(x[1] * h), h - 1), min(int(x[0] * wide), wide - 1)], np.linalg.norm(np.array(q) - p)
+    return C, far
+
+
+def laid(V: np.ndarray, T: np.ndarray, R: np.ndarray, F: np.ndarray, ahead: np.ndarray, hinge: np.ndarray) -> tuple:
+    """R brought onto V by size, turn and shift, tried from twelve sides; once for the body, and once for the head (ahead: which corners of V are ahead of the strap) if its neck was bent since; and how far V lies from them, mm: middle, 99 of 100, most."""
     volume = lambda V, T: abs(np.einsum('ij,ij->i', V[T[:, 0]], np.cross(V[T[:, 1]], V[T[:, 2]])).sum() / 6)      # noqa: E731
     tree, some = BVHTree.FromPolygons(R.tolist(), F.tolist()), V[np.random.default_rng(1).choice(len(V), 700, False)]
     best = None
@@ -51,21 +91,30 @@ def laid(V: np.ndarray, T: np.ndarray, R: np.ndarray, F: np.ndarray) -> tuple:
         c, s = math.cos(yaw), math.sin(yaw)
         A = (volume(R, F) / volume(V, T)) ** (1 / 3) * np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
         t = R.mean(axis=0) - A @ V.mean(axis=0)
-        for _ in range(40):
-            hit = [tree.find_nearest(Vector(q)) for q in some @ A.T + t]
-            to, d = np.array([h[0] for h in hit]), np.array([h[3] for h in hit])
-            ok = d <= np.percentile(d, 90)
-            x, y = some[ok] - some[ok].mean(axis=0), to[ok] - to[ok].mean(axis=0)
-            U, S, W = np.linalg.svd(y.T @ x)
-            E = np.array([1, 1, np.sign(np.linalg.det(U @ W))])
-            A = (S * E).sum() / (x * x).sum() * (U * E) @ W
-            t = to[ok].mean(axis=0) - A @ some[ok].mean(axis=0)
-        k = np.cbrt(np.linalg.det(A))
-        off = np.percentile(d, [50, 99, 100]) / k
+        A, t, off = closer(some, tree, A, t, 90, 40)
         if best is None or off[0] < best[0][0]:
             best = (off, A, t)
     off, A, t = best
-    return (R - t) @ np.linalg.inv(A).T, off.round(2).tolist()
+    if off[0] < 0.5:
+        R = (R - t) @ np.linalg.inv(A).T
+        return R, R, [off.round(2).tolist()]
+    out, told, rng = [], [], np.random.default_rng(2)
+    for part in (~ahead, ahead):                                                        # the body first, and the head from where the body then lies
+        own, tries = V[np.nonzero(part)[0]], []
+        own = own[rng.choice(len(own), min(len(own), 700), False)]
+        for tilt in np.radians([0] if part is not ahead else np.arange(-50, 51, 10)):
+            c, s = math.cos(tilt), math.sin(tilt)
+            Q = np.array([[1, 0, 0], [0, c, -s], [0, s, c]])                            # the head nods about the neck's own end
+            a, b = A @ Q, A @ (hinge - Q @ hinge) + t
+            for keep in (50, 75):
+                a, b, o = closer(own, tree, a, b, keep, 40)
+            tries.append((o[0], a, b, o))
+        _, a, b, o = min(tries, key=lambda x: x[0])
+        if part is not ahead:
+            A, t = a, b
+        out.append((R - b) @ np.linalg.inv(a).T)
+        told.append(o.round(2).tolist())
+    return out[0], out[1], told
 
 
 ###############  the way the hair lies  ###############
@@ -153,7 +202,9 @@ def main(args: argparse.Namespace) -> None:
     V, uv = a['POSITION'].astype(float) * 1000, a['TEXCOORD_0'].astype(float)
     low = {'V': V, 'T': T, 'uv': np.stack([uv[T][..., 0], 1 - uv[T][..., 1]], axis=-1), 'N': g.one(a['NORMAL'].astype(float))}
     S = sculpted(args.sculpt)
-    S['V'], off = laid(V, T, S['V'], S['T'])
+    ex = opened(args.skin)[1]
+    ahead = lambda P: ((P - np.array(ex['collar']['at']) * 1000) @ np.array(ex['collar']['way']) > 0) & (P[:, 1] > marks['nose'][1] - 70)      # noqa: E731
+    S['V'], over_head, off = laid(V, T, S['V'], S['T'], ahead(V), np.array(ex['collar']['at']) * 1000)
     W, inv, F, near, _ = welded(V, T)
     way_, far_ = away(W, F, np.array(marks['nose']), [sorted(j) for j in near])
 
@@ -176,27 +227,16 @@ def main(args: argparse.Namespace) -> None:
     mm = m['mm'][t]
     over = g.crossed(P, way, dirs, on, mm)
 
-    tree = BVHTree.FromPolygons(S['V'].tolist(), S['T'].tolist())
+    front = ahead(P)
     C = np.zeros((len(P), 3))
-    h, wide = S['I'].shape[:2]
-    for i, (p, n) in enumerate(zip(P, N)):
-        q, f, j, d = tree.find_nearest(Vector(p))
-        if f.dot(Vector(n)) < -0.2:                                                     # the other side of an ear
-            hit = tree.ray_cast(Vector(p + n * 3), Vector(-n), 8)
-            if hit[0] is not None and hit[1].dot(Vector(n)) > 0:
-                q, f, j, d = hit
-        A = S['V'][S['T'][j]]
-        e, k, r = A[1] - A[0], A[2] - A[0], np.array(q) - A[0]
-        ee, ek, kk, re, rk = e @ e, e @ k, k @ k, r @ e, r @ k
-        det = max(ee * kk - ek * ek, 1e-12)
-        b, c = np.clip((kk * re - ek * rk) / det, 0.02, 0.96), np.clip((ee * rk - ek * re) / det, 0.02, 0.96)
-        x = S['uv'][j][0] * max(1 - b - c, 0) + S['uv'][j][1] * b + S['uv'][j][2] * c
-        C[i] = S['I'][min(int(x[1] * h), h - 1), min(int(x[0] * wide), wide - 1)]
+    for part, R in ((~front, S['V']), (front, over_head)):
+        C[part] = seen_on(P[part], N[part], BVHTree.FromPolygons(R.tolist(), S['T'].tolist()), {**S, 'V': R})[0]
     C = light(C)
 
     blue = g.linear(marks['strap'])                                                     # what is strap, or has its colour cast on it, is filled from the coat beside it
+    hide = np.array([0.35, 0.13, 0.05]) if 'coat' not in dog else g.linear(dog['coat'][0])
     of = lambda A: A / np.maximum(A.sum(axis=-1, keepdims=True), 1e-6)                  # noqa: E731
-    lean = ((of(C) - of(np.array([0.35, 0.13, 0.05]))) @ (of(blue) - of(np.array([0.35, 0.13, 0.05])))) / ((of(blue) - of(np.array([0.35, 0.13, 0.05]))) ** 2).sum()
+    lean = ((of(C) - of(hide)) @ (of(blue) - of(hide))) / ((of(blue) - of(hide)) ** 2).sum()
     tip = np.linalg.norm(P - marks['nose'], axis=1)
     toe = np.min([np.linalg.norm(P - q, axis=1) for q in marks['toes']], axis=0)
     ring = opened(args.skin)[0].get('collar')
@@ -208,7 +248,7 @@ def main(args: argparse.Namespace) -> None:
             kd.insert(q, i)
         kd.balance()
         by = np.array([kd.find(p)[2] for p in P])
-    under = (by < 9) | ((lean > 0.35) & (by < 24))
+    under = (by < (9 if 'coat' not in dog else 14)) | ((lean > 0.35) & (by < 24))
     grid = np.zeros((SHEET, SHEET), dtype=bool)
     grid[on] = under
     good = np.nonzero(~under & (by < 34))[0]
@@ -294,7 +334,40 @@ def main(args: argparse.Namespace) -> None:
         return
     dye = lambda C, to, w: C + (to - C) * np.clip(w, 0, 1)[:, None]                      # noqa: E731
 
-    rim = np.zeros(len(P))
+    rim, own, wet_ = np.zeros(len(P)), np.zeros(len(P)), np.zeros(len(P))
+    if 'coat' in dog:                                                                   # painted shine is no colour of a dark coat
+        base, lo, hi, _ = dog['coat']
+        lum, base, sat = C @ [0.3, 0.6, 0.1], g.linear(base), 1 - C.min(axis=1) / np.maximum(C.max(axis=1), 1e-4)
+        dull = np.maximum(g.ease(hi, lo, sat) * g.ease(0.30, 0.10, lum), g.ease(0.06, 0.03, lum) * 0.8)
+        C = dye(C, base * np.clip(0.80 + 0.30 * np.log(np.maximum(lum, 1e-3) / np.median(lum)), 0.6, 1.3)[:, None], 0.9 * dull)
+    if args.stands:                                                                     # its head has the colours of the standing one, laid on it by the eyes and the nose
+        (up, ux), I = opened(args.stands), written_map(getattr(args, 'as'))
+        a, F_ = up['skin']
+        U = a['POSITION'].astype(float) * 1000
+        uv_ = a['TEXCOORD_0'].astype(float)[F_]
+        A, b = turned(*[np.array([*[np.array(e['at']) * 1000 for e in sorted(x['eyes'], key=lambda e: e['at'][0])], q]) for x, q in ((ex, marks['nose']), (ux, args.nose))])
+        tree_ = BVHTree.FromPolygons(U.tolist(), F_.tolist())
+        face = np.nonzero(ahead(V) & (np.linalg.norm(V - marks['nose'], axis=1) < 135))[0]
+        A, b, o = closer(V[face], tree_, A, b, 65, 40)
+        off = off + [{'the standing head': o.round(2).tolist()}]
+        k = np.cbrt(np.linalg.det(A))
+        some = np.nonzero(front)[0]
+        Q, M_ = P[some] @ A.T + b, g.one(N[some] @ A.T)
+        T_ = {'V': U, 'T': F_, 'uv': np.stack([uv_[..., 0], 1 - uv_[..., 1]], axis=-1)}
+        head, gap = seen_on(Q, M_, tree_, {**T_, 'I': I})
+        n_, _ = seen_on(Q, M_, tree_, {**T_, 'I': written_map(getattr(args, 'as').replace('-colour', '-normal'))})
+        share = g.ease(9.0, 4.0, gap / k)
+        own[some] = np.clip(broad(P[some], share[:, None], 7.0)[:, 0] * 1.6 - 0.5, 0, 1)
+        own *= g.ease(12, 24, by)
+        C[some] += (light(head) - C[some]) * own[some][:, None]
+        wet_[some] = (1 - n_[:, 2]) * own[some]
+    if args.eyed:
+        now, ex_ = opened(args.eyed)
+        eyed = [{'c': np.array(e['at']) * 1000, 'r': e['r'] * 1000, 'look': g.one(np.array(e['look'])), 'rim': np.array(r) * 1000, 'clean': 9.0} for e, r in zip(ex_['eyes'], ex_['rims'])]
+        near_eye = np.min([np.linalg.norm(P - e['c'], axis=1) - e['r'] for e in eyed], axis=0)
+        wet_ *= g.ease(4, 9, near_eye)
+        C, rim = g.lidded(C, at(now['skin'][0]['POSITION'].astype(float) * 1000), eyed, dog)
+        leather = leather * (1 - own)
     for line in marks['lids']:
         d = beside(P, np.array(line))
         out = np.nonzero((d > 6.5) & (d < 11))[0][::4]
@@ -309,17 +382,17 @@ def main(args: argparse.Namespace) -> None:
     grain[on] = g.noise(P, 0.9, 51) * 0.6 + g.noise(P, 1.7, 52) * 0.4
     lock = g.drawn(grain, dirs, on, np.clip(4.5 / mm, 3, 20), over)
     lock = np.clip((lock - lock.mean()) / lock.std(), -2.5, 2.5)
-    bare = np.maximum(leather, rim)
+    bare = np.maximum.reduce([leather, rim, g.ease(0.15, 0.5, wet_)])
     long = np.interp(far, *LONG)
     long = np.where(toe < 22, np.minimum(long, 2.2 + 0.15 * toe), long) * (1 - bare)
     furry = g.ease(0.8, 3.5, long) * (1 - bare)
-    C = C * (1 + 0.045 * lock * furry)[:, None]
+    C = C * (1 + 0.045 * lock * furry * (1 - own))[:, None]
     C = dye(dye(C, g.linear(dog['nose']), 0.93 * leather), g.linear(dog['rim']), rim)
     high = np.zeros((SHEET, SHEET))
     high[on] = lock * furry
     gy, gx = np.gradient(g.grown(high, on, 3)[0])
     normal = g.one(np.stack([-gx[on] * 0.085 / mm, -gy[on] * 0.085 / mm, np.ones(len(P))], axis=1))
-    wet = np.maximum(0.8 * rim, 0.7 * leather)
+    wet = np.maximum.reduce([0.8 * rim, 0.7 * leather, wet_])
     maps = {'colour': g.written(np.clip(C, 0.001, 1)), 'normal': np.column_stack([normal[:, :2] * 0.5 + 0.5, 1 - wet]), 'comb': np.column_stack([flat * 0.5 + 0.5, np.clip(long * (by > 7) / g.FULL, 0, 1)])}
     for name, v in maps.items():
         I = np.zeros((SHEET, SHEET, 3))
@@ -337,6 +410,8 @@ def asked() -> argparse.Namespace:
         p.add_argument('--' + k, required=True)
     p.add_argument('--over', default='')
     p.add_argument('--eyed', default='')
+    p.add_argument('--stands', default='')
+    p.add_argument('--nose', type=float, nargs=3)
     p.add_argument('--much', type=float, default=0.45)
     p.add_argument('--fine', type=float, default=5.0)
     return p.parse_args(sys.argv[sys.argv.index('--') + 1:])

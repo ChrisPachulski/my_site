@@ -1,7 +1,7 @@
 """Eyes seated in a low skin by its own corners: the socket's three rings of corners moved to a level almond with a thin rim on the ball, and one more shape in which the upper rim has come down to the lower.
 blender -b --factory-startup --python dog_lids.py -- --skin SKIN.glb --out EYED.glb [--open 0.0] [--marks dog_marks/DOG-standing.json]
 SKIN.glb: node "skin", open sockets, scene extras eyes: at, r, look. EYED.glb: the same corners in the same order and UVs, with POSITION and NORMAL as they are to be, _SHUT and _SHUTN (an offset in metres, and the normals with it), and in its extras moved (which corners), rims (the edge of each eye, metres), back (metres the balls go in when shut).
---open: how much of the eye is left open in that shape. --marks: pad (x, y and half its width, mm), thin (what is left of its width), corners (hollows at the mouth's ends to fill).
+--open: how much of the eye is left open in that shape. --marks: pad (x, y and half its width, mm), thin (what is left of its width), corners (hollows or spikes to even out: x, y, z, and how far round, 12 if not said).
 """
 ###############  what is asked  ###############
 import argparse
@@ -157,7 +157,8 @@ def mended(W: np.ndarray, near: list, marks: dict) -> np.ndarray:
         w = ease(2.0, 1.1, far) * ease(marks['nose'][2] - 40, marks['nose'][2] - 18, W[:, 2])
         W[:, :2] = np.array([x, y]) + (W[:, :2] - [x, y]) * (1 - (1 - marks['thin']) * w)[:, None]
     for c in marks.get('corners', []):
-        w = 0.7 * ease(12.0, 4.0, np.linalg.norm(W - c, axis=1))
+        r = c[3] if len(c) > 3 else 12.0
+        w = 0.7 * ease(r, r / 3, np.linalg.norm(W - c[:3], axis=1))
         some = np.nonzero(w > 0)[0]
         for _ in range(10):
             W[some] += (np.array([W[list(near[i])].mean(axis=0) for i in some]) - W[some]) * w[some, None]
@@ -191,7 +192,7 @@ def main(args: argparse.Namespace) -> None:
     out['NORMAL'] = N
     out['_SHUT'] = np.where(shut[inv][:, None], (B - A)[inv] / 1000, 0)
     out['_SHUTN'] = np.where(touched[:, None], NB[inv], N)
-    closed(args.out, {'skin': (out, T)}, {**ex, 'moved': np.nonzero(moved[inv])[0].tolist(), 'rims': [(A[r] / 1000).round(5).tolist() for r in rims], 'back': BACK, 'open': args.open})
+    closed(args.out, {**parts, 'skin': (out, T)}, {**ex, 'moved': np.nonzero(moved[inv])[0].tolist(), 'rims': [(A[r] / 1000).round(5).tolist() for r in rims], 'back': BACK, 'open': args.open})
     print('EYES ' + os.path.basename(args.skin) + ' ' + json.dumps(told), flush=True)
 
 
