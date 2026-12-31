@@ -9,6 +9,7 @@
 //   - every thing in it can be stood before and aimed at, says what it does, does it (something moves or lights), and opens its post if it has one
 //   - nothing in it is asked through its walls, from in or out
 //   - inside with no opening in the view, nothing of the town is drawn; through the door it is
+//   - a jog straight at a door of the street finds it open and never stops, and a run through the piazza asks for nothing of the houses it passes
 //   - its files are inside their budget, and the phone's page asks for none of this
 //
 //   node scripts/check-interior.mjs [--url http://localhost:5261/] [--mode day|night] [--id smithy]
@@ -304,6 +305,51 @@ try {
       say('nothing was logged as an error', !errors.length, errors.slice(0, 3).join(' | '));
       await page.close();
     }
+  }
+  // A jog that never stops for a door, by the walker's own frames and the doors' (sixty a second, however few this machine draws).
+  if (!flag('id')) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    await page.addInitScript((theme) => localStorage.setItem('display-mode', theme), MODES[0] === 'day' ? 'office-hours' : 'after-hours');
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('html[data-world="live"]', { timeout: 240000 });
+    await page.locator('.walk-enter').click();
+    await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 240000 });
+    await page.evaluate(() => window.__village.settled());
+    const straight = (from, to, keys, speed, id) => page.evaluate(({ from: a, to: b, keys: held, speed: pace, id: of_ }) => {
+      const { indoors } = window.__world.inspect().annex.village;
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const way = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+      let at = { x: a[0], z: a[1], level: 'town', stair: false, pitch: 0 };
+      let speed_ = pace;
+      let stopped = 0;
+      let open = null;
+      let gone = 0;
+      for (let k = 0; k < 400 && gone < l; k += 1) {
+        speed_ = window.__walk.debug().run({ from: at, yaw: Math.atan2(-way[0], -way[1]), held, speed: speed_, dt: 1 / 60, frames: 1 }).speeds[0];
+        const { x, z } = window.__walk.state();
+        if (Math.hypot(x - at.x, z - at.z) * 60 < 2) stopped += 1;
+        at = { ...at, x, z };
+        indoors.update(performance.now() / 1000, 1 / 60, { x, z, out: true });
+        const r = indoors.probe()[of_];
+        if (r && open === null && r.far < 0.6) open = r.open;
+        gone = (x - a[0]) * way[0] + (z - a[1]) * way[1];
+      }
+      return { stopped, open, there: gone >= l, asked: Object.entries(indoors.probe()).filter(([, r]) => r.state !== 'far').map(([k]) => k) };
+    }, { from, to, keys, speed, id });
+    await page.evaluate(PUT, { at: [0, 34], look: [0, 60] });
+    await page.waitForTimeout(600);
+    const { asked } = await straight([0, 36], [-1.5, 80], ['KeyW', 'ShiftLeft'], 30);
+    const across = INTERIORS.filter((r) => asked.includes(r.id) && Math.abs(r.door.front) === 26.6).map((r) => r.id);
+    check('a run down the middle of the piazza asks for none of the houses along it', across.length === 0, across.join(' ') || 'on the way: ' + (asked.join(' ') || 'none'));
+    for (const [id, by, from, to] of [['domus', [-3.5, 110.5], [2.4, 92], [-5.2, 110.7]], ['tenement', [3.5, 110.3], [-2.4, 92], [5.2, 110.5]]]) {
+      await page.evaluate(PUT, { at: by, look: to });
+      const ready = await page.waitForFunction((k) => window.__village.probe().interiors[k].open === 1, id, { timeout: 90000 }).then(() => true, () => false);
+      await page.evaluate(PUT, { at: [0, 60], look: [0, 40] });
+      const shut = await page.waitForFunction((k) => window.__village.probe().interiors[k].open === 0, id, { timeout: 30000 }).then(() => true, () => false);
+      const r = await straight(from, to, ['KeyW'], 18, id);
+      check('a jog straight at the door of ' + id + ' finds it open and goes in without a stop', ready && shut && r.there && r.stopped === 0 && r.open > 0.5, r.stopped + ' frames stopped, ' + ((r.open ?? 0) * 100).toFixed(0) + ' percent open');
+    }
+    await page.close();
   }
   // A phone.
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });

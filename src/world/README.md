@@ -791,7 +791,7 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `standins.js` | Plain things of the right size for a file that does not load, and for a district that is not in yet. |
 
 **The insides.** The smithy, the tavern, the assay room, the shrine and the counting house are walked into: `interiors/` has them, and `world-models/town/interiors/README.md` is how another is made.
-`interiors/index.js` is the one file of it that comes with the town, a gate that knows where the doors are. Within 14 m of one (the middle of the piazza is
+`interiors/index.js` is the one file of it that comes with the town, a gate that knows where the doors are. Whoever comes straight at one at a jog or a run finds it open: its leaves start 0.6 s before they are there and its room is fetched 1.6 s before, up to 24 m off (`STRAIGHT`). Else, within 14 m of one (the middle of the piazza is
 26.6 m off; at a walk of 9 m/s that is 1.6 s) it imports `inside.js` and fetches the room's one file for the register on screen; the leaves swing at 12 m, once the room is there, and shut
 behind a visitor 15 m off. Someone who stays further away pays for the gate and two door leaves. The light is baked into the file in three parts, one a source, which the site turns up
 and down; there is one material and no lamp. Inside, with no door or window in the view, the town is not drawn, and with one it is cut to what shows through it.
