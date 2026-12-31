@@ -1824,10 +1824,10 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       }
     }
     const r = await roomFor(next, { warm: true });
-    while (r && annexOf && !r.annex && nearTown() && !disposed && !lost && wanted === next) await furnish(r, pacer(true));      // they went out while it was built
+    while (r && !r.freed && annexOf && !r.annex && nearTown() && !disposed && !lost && wanted === next) await furnish(r, pacer(true));      // they went out while it was built
     // Drawn on the page's next frame, the first of its own transition, not in the task of the click.
     if (r && !disposed && !lost && wanted === next && document.visibilityState === 'visible') await new Promise((go) => requestAnimationFrame(go));
-    if (!r || disposed || lost || wanted !== next) {
+    if (!r || r.freed || disposed || lost || wanted !== next) {         // freed: switched away and back meanwhile, and a later switch brings the one that took its place
       if (!disposed && !lost) trim();
       if (lost) {
         held = false;

@@ -1873,9 +1873,21 @@ export function createWalk(engine) {
     if (engine.inspect().groups?.card?.userData.turning?.()) reshadow();
     return false;
   });
+  // The engine holds the old picture for a visitor outdoors until the coming register has its town. If that one could not be built there is nothing
+  // left to stand on: they are back in the room, before the shut door, which says so.
+  function homeAgain() {
+    glide = null;
+    keys.clear();
+    mo.speed = 0;
+    lift = 0;
+    grounded();
+    Object.assign(st, { x: 0, z: SIGN.z + 0.5, level: 'floor', stair: false, yaw: Math.PI, pitch: 0 });
+    commit();
+  }
   const offMode = engine.on('mode', () => {
     if (!on) return;
     if (!engine.inspect().annex) {                                     // the room came up at once, its town still to be built: the door is shut until it stands
+      if (st.level === 'town') homeAgain();
       if (town) {
         town.stop();
         town = null;
