@@ -130,9 +130,40 @@ def fitted(V, body, rig, spot, weights, town, young=0.0):
     return V
 
 
-# How the fingers bend: degrees at each joint from the palm on; the thumb's three; and how far each finger is spread.
+# How the fingers bend: degrees at each joint from the palm on; finger1 is the thumb. These are the old man's, a fist round his roll and a hand that talks, and whoever says nothing has them.
 HAND = {'L': {'finger1': (18, 26, 34), 'finger2': (58, 74, 46), 'finger3': (62, 78, 48), 'finger4': (66, 78, 48), 'finger5': (70, 76, 46)},
         'R': {'finger1': (4, 14, 18), 'finger2': (6, 14, 8), 'finger3': (24, 34, 20), 'finger4': (36, 44, 26), 'finger5': (42, 46, 28)}}
+# "hands" in person.json, for either side or both: {"L": "flat", "R": {"grip": 0.034, "finger1": [10, 20, 20]}}.
+#   a name      fist and talk (the old man's left and right), loose (hanging, or laid on a hip), flat (laid against something)
+#   "grip"      closed round a handle so many metres thick, the thumb over it     "like"   one of the names, for the fingers that are not said
+#   "fingerN"   its three joints, and if there is a fourth number, how many degrees it is spread toward the thumb's side (below 0: away from it)
+HANDS = {'fist': HAND['L'], 'talk': HAND['R'],
+         'loose': {'finger1': (6, 14, 14), 'finger2': (14, 22, 12), 'finger3': (18, 26, 14), 'finger4': (22, 30, 16), 'finger5': (26, 32, 18)},
+         'flat': {'finger1': (0, 4, 6), 'finger2': (3, 5, 3, 3), 'finger3': (3, 5, 3), 'finger4': (4, 6, 3, -2), 'finger5': (5, 7, 4, -5)}}
+
+
+def fingers(who, s, H, E):
+    """{finger: its joints' degrees, and its spread} for their hand s; a thumb that closes over something has for each bone where it points instead: toward the fingers, out of the palm, to the thumb's side.
+    H, E: where each bone begins and ends, at rest."""
+    said = who.get('hands', {}).get(s)
+    if said is None:
+        return HAND[s]
+    if isinstance(said, str):
+        return HANDS[said]
+    out = dict(HANDS[said['like']] if 'like' in said else HAND[s])
+    if 'grip' in said:                                        # a finger's bones lie as chords about the handle, half a finger off it
+        long = lambda b: float(np.linalg.norm(E[f'{b}.{s}'] - H[f'{b}.{s}']))      # noqa: E731
+        for f in ('finger2', 'finger3', 'finger4', 'finger5'):
+            a, b, c = [long(f'{f}-{j}') for j in (1, 2, 3)]
+            half = [math.atan(k / 2 / (said['grip'] / 2 + 0.20 * a)) / RAD for k in (a, b, c)]
+            out[f] = (min(88.0, half[0] + 22), min(105.0, half[0] + half[1]), min(75.0, half[1] + half[2]))
+        far = 0.4 + 0.6 * said['grip'] / 0.034 * 0.045 / long('finger2-1')
+        out['finger1'] = [(0.55, 0.50 * far, 0.45), (0.50, 0.70 * far, -0.30), (0.45, 0.02, -0.90)]
+    known = {'grip', 'like', *HAND[s]}
+    if set(said) - known:
+        raise SystemExit(f'hands {s}: {sorted(set(said) - known)} is not one of {sorted(known)}')
+    out.update({f: tuple(v) for f, v in said.items() if f in HAND[s]})
+    return out
 
 
 def posed(data, fig, act=0.0, clear=0.0, share=1.0):
@@ -219,9 +250,22 @@ def posed(data, fig, act=0.0, clear=0.0, share=1.0):
         across = unit(H['finger2-1.' + s] - H['finger5-1.' + s])
         for n in range(1, 5):
             M['metacarpal%d.%s' % (n, s)], own['metacarpal%d.%s' % (n, s)] = hand, 'hand.' + s
-        for f, joints in HAND[s].items():
+        for f, joints in fingers(who, s, H, E).items():
             G = hand
-            for j, deg in enumerate(joints):
+            if np.ndim(joints) == 2:
+                out_ = unit(np.cross(along, across))
+                out_, turn = -out_ if out_[1] > 0 else out_, np.eye(3)
+                for j, d in enumerate(joints):
+                    b_ = '%s-%d.%s' % (f, j + 1, s)
+                    step = between(turn @ (E[b_] - H[b_]), np.array(d) @ [along, out_, across])
+                    G = G @ at(turn.T @ step @ turn, H[b_])
+                    turn = step @ turn
+                    M[b_], own[b_] = G, 'hand.' + s
+                continue
+            if len(joints) > 3:                                # spread, in the palm's own plane, before it bends
+                flat = unit(np.cross(along, across))
+                G = G @ at(about(flat, -joints[3] * RAD), H[f'{f}-1.{s}'])
+            for j, deg in enumerate(joints[:3]):
                 b_ = '%s-%d.%s' % (f, j + 1, s)
                 if f == 'finger1':
                     way = unit(E[b_] - H[b_])
