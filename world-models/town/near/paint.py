@@ -160,7 +160,7 @@ def used(base, a, b, long, side, slit, stripe, cloud, fine, his=True, seed=0):
         up += own * (0.0006 + 0.0007 * weft)
         pull = np.exp(-(v / 0.004) ** 2) * smooth(np.abs(u), 0.045, 0.014) * smooth(np.abs(u), 0.010, 0.016)
         up += 0.0010 * pull
-    foot = (long if his else ends) - b + 0.012 * cloud + 0.008 * fine
+    foot = ends - b + 0.012 * cloud + 0.008 * fine
     soil = 0.42 * smooth(foot, 0.105, 0.0) + 0.22 * smooth(foot, 0.022, 0.004)
     base = base * (1 - (soil * (1 - 0.65 * stripe))[..., None]) + rgb('#7d6a50') * (soil * (1 - 0.65 * stripe))[..., None]
     return base, up
