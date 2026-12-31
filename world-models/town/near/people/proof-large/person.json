@@ -19,6 +19,8 @@
     "style": "short",
     "colour": "#2a1d14"
   },
+  "hands": {"R": {"grip": 0.032}},
+  "clothes": {"belt": false, "stripes": false, "wool": "#a99d84"},
   "plain": {
     "cloth": "#b9ab8d",
     "hem": 0.3

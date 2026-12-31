@@ -1,6 +1,15 @@
 # All of him as light shapes with their places on two sheets, kept in one file for paint.py and pack.py.
-#   blender --background --factory-startup --python shape.py -- FIGURE.json BODY.npz TUNIC.npz MANTLE.npz OUT.npz [LOOK.png]
+#   blender --background --factory-startup --python shape.py -- FIGURE.json BODY.npz TUNIC.npz MANTLE.npz OUT.npz [LOOK.png]      MANTLE.npz: - for whoever wears none
+# "clothes" in person.json may say: "belt": false; "roll": true (a book roll in the left fist, the old man's if it is not said); "wool": "#b9ae92", the tunic's; "stripes": false, or their colour.
+# Things of their own come from people/WHO/own.py, if there is one (people/proof-large/own.py is the least of them):
+#   pieces(b, J, share, X, Q, folder, size) -> {name: wear.Piece}      b: BODY.npz; J: {joint: place}; share('hand.R', ...): how much each corner goes with those bones; X, Q: the fallen tunic and its
+#       squares; folder: where BODY.npz lies; size: 1 for one as tall as the old man. Each piece is light already, with V, T, uv (metres of the sheet, as they are to stand there), N, W and kind; how open
+#       it lies is worked out here
+#   paint(s, col, high, x, y, k) -> col, high[, blue]      paint.py's sheet after everything of the clothes is on it: x, y: metres of the sheet, k: texels to a metre, high: relief in metres; blue: the
+#       second picture's third colour, how open it lies or, for kind 7, how it shines
+# With no mantle its place on the sheet is free: 0 to 2.07 across and 0 to 1.32 down.
 # The cloths' sheet is SHEET metres: the mantle as it lies flat, under it the tunic's front and back, and beside them the leather, the papyrus and the bronze.
+import importlib.util
 import json
 import math
 import os
@@ -25,6 +34,18 @@ SIDE = 2.075                                 # where the small things' column be
 DROP = 0.22                                  # and how much lower than they are written here, since the mantle is deeper
 SKIN, TABBY, TWILL, HIDE, BRONZE, ROLL, EYE = range(7)
 MANY = {'mantle': int(os.environ.get('MANTLE_TRIS', 17000)), 'tunic': int(os.environ.get('TUNIC_TRIS', 10800))}
+
+
+def own(who):
+    """people/WHO/own.py, or None."""
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'people', who or '')
+    if not who or not os.path.exists(folder + '/own.py'):
+        return None
+    sys.path.insert(0, folder)
+    spec = importlib.util.spec_from_file_location('own_of_' + who.replace('-', '_'), folder + '/own.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def lent(P, N, body, W, allowed, spread=6):
@@ -358,20 +379,24 @@ def belt(X, mid, at):
     return joined([leather, metal])
 
 
-def roll(J):
-    """The book roll in his left fist: papyrus round a rod with two knobs, its last turn standing off a little, and the strip that says what it is."""
-    a = unit(J['finger2-2.L'] - J['finger5-2.L'])
-    # the hollow of the fist: the round through a finger's three joints, less the finger
-    middle, wide = [], []
+def held(J, side):
+    """Where a hand that is closed round something has it: its middle, which way it lies (toward the thumb), and how far it is from there to the middle of each finger."""
+    a = unit(J['finger2-2.' + side] - J['finger5-2.' + side])
+    middle, wide = [], []                                     # the round through a finger's three joints
     for f in ('finger2', 'finger3', 'finger4', 'finger5'):
-        p, q, s = [J['%s-%d.L' % (f, i)] - a * (J['%s-%d.L' % (f, i)] @ a) for i in (1, 2, 3)]
+        p, q, s = [J['%s-%d.%s' % (f, i, side)] - a * (J['%s-%d.%s' % (f, i, side)] @ a) for i in (1, 2, 3)]
         u, v = q - p, s - p
         n = np.cross(u, v)
         o = p + (np.cross(n, u) * (v @ v) + np.cross(v, n) * (u @ u)) / (2 * n @ n)
         middle.append(o)
         wide.append(np.linalg.norm(o - p))
     o = np.mean(middle, axis=0)
-    c = o + a * (sum(J['finger%d-1.L' % i] @ a for i in (2, 3, 4, 5)) / 4)
+    return o + a * (sum(J['finger%d-1.%s' % (i, side)] @ a for i in (2, 3, 4, 5)) / 4), a, wide
+
+
+def roll(J):
+    """The book roll in his left fist: papyrus round a rod with two knobs, its last turn standing off a little, and the strip that says what it is."""
+    c, a, wide = held(J, 'L')
     r, half = float(np.clip(np.mean(wide) - 0.0095, 0.010, 0.016)), 0.135
     print('ROLL', np.round(wide, 4).tolist(), r)
     c = c + a * 0.035
@@ -415,31 +440,37 @@ def roll(J):
 
 
 def main(figure, body_, tunic_, mantle_, out, look=None):
-    b, t, m = [np.load(f) for f in (body_, tunic_, mantle_)]
+    b, t, m = [np.load(f) if f != '-' else None for f in (body_, tunic_, mantle_)]
+    fig = json.load(open(figure))
+    who, mine = fig['person'], own(fig.get('who'))
+    has = {'belt': True, 'roll': 'targets' in who, **who.get('clothes', {})}
     names, W, V, F = list(b['names']), b['W'].astype(float), b['V'], b['F']
     J = dict(zip(b['jnames'], b['J']))
-    size, broad, made, _ = measures(json.load(open(figure))['person'], J)      # the heights and breadths below are the old man's, at their size
+    size, broad, made, _ = measures(who, J)      # the heights and breadths below are the old man's, at their size
     share = lambda *who: W[:, [names.index(w) for w in who]].sum(1)      # noqa: E731
     skin = np.arange(len(V)) < 13380
     X = wear.eased(t['X'], wear.edges(t['quads']), 10)
-    M = wear.eased(m['X'], wear.edges(m['quads']))
-    # the two were let fall one after the other: where the tunic still stands out through the mantle it is pressed in under it
-    N_ = wear.normals(M, tris(m['quads']))
-    middle = np.array([0, 0, float(X[:, 2].mean())])
-    N_ *= np.where((N_ * ((M - middle) * [1, 0, 1])).sum(1) < 0, -1, 1)[:, None]
     in_ = np.zeros_like(X)
-    for _ in range(4):
-        far, i = cKDTree(M).query(X + in_)
-        out_ = ((X + in_ - M[i]) * N_[i]).sum(1)
-        go = np.where((far < 0.016) & (X[:, 1] < 1.18 * size), np.maximum(out_ + 0.007, 0), 0)
-        in_ = wear.eased(in_ - N_[i] * go[:, None], wear.edges(t['quads']))
-    X = X + in_
-    print('PRESSED', int((np.linalg.norm(in_, axis=1) > 0.001).sum()), 'at most', np.linalg.norm(in_, axis=1).max().round(4))
-    NB, NX, NM = wear.normals(V, tris(F)), wear.normals(X, tris(t['quads'])), wear.normals(M, tris(m['quads']))
-    all_ = wear.tree((V, F), (X, t['quads']), (M, m['quads']))
+    if m is not None:                                         # the two were let fall one after the other: where the tunic still stands out through the mantle it is pressed in under it
+        M = wear.eased(m['X'], wear.edges(m['quads']))
+        N_ = wear.normals(M, tris(m['quads']))
+        middle = np.array([0, 0, float(X[:, 2].mean())])
+        N_ *= np.where((N_ * ((M - middle) * [1, 0, 1])).sum(1) < 0, -1, 1)[:, None]
+        for _ in range(4):
+            far, i = cKDTree(M).query(X + in_)
+            out_ = ((X + in_ - M[i]) * N_[i]).sum(1)
+            go = np.where((far < 0.016) & (X[:, 1] < 1.18 * size), np.maximum(out_ + 0.007, 0), 0)
+            in_ = wear.eased(in_ - N_[i] * go[:, None], wear.edges(t['quads']))
+        X = X + in_
+        print('PRESSED', int((np.linalg.norm(in_, axis=1) > 0.001).sum()), 'at most', np.linalg.norm(in_, axis=1).max().round(4))
+        NM = wear.normals(M, tris(m['quads']))
+    NB, NX = wear.normals(V, tris(F)), wear.normals(X, tris(t['quads']))
+    theirs = mine.pieces(b, J, share, X, t['quads'], os.path.dirname(os.path.abspath(body_)), size) if hasattr(mine, 'pieces') else {}
+    all_ = wear.tree((V, F), (X, t['quads']), *([] if m is None else [(M, m['quads'])]), *[(p.V, p.T) for p in theirs.values()])
     print('sky ...', flush=True)
-    sm, sx, sb = wear.sky(all_, M, NM), wear.sky(all_, X, NX), np.ones(len(V))
-    im, ix = wear.sky(all_, M, -NM, 32), wear.sky(all_, X, -NX, 32)
+    if m is not None:
+        sm, im = wear.sky(all_, M, NM), wear.sky(all_, M, -NM, 32)
+    sx, ix, sb = wear.sky(all_, X, NX), wear.sky(all_, X, -NX, 32), np.ones(len(V))
     sb[skin] = wear.sky(all_, V[skin], NB[skin])
 
     # the bones they go with: the nearest skin's, evened along the cloth
@@ -447,9 +478,8 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     left, right = skin & (V[:, 0] > -0.02), skin & (V[:, 0] < 0.02)
     WX = lent(X, NX, V, W, skin & (arms < 0.05), 8)
     WX = evened(WX, wear.edges(t['quads']), 24)
-    WM = lent(M, NM, V, W, skin & (arms + share('upperarm.R') < 0.05), 8)
-    WM = evened(WM, wear.edges(m['quads']), 90)
-    for w in (WX, WM):                                        # a hem hangs from the hips, whatever a leg does
+    WM = None if m is None else evened(lent(M, NM, V, W, skin & (arms + share('upperarm.R') < 0.05), 8), wear.edges(m['quads']), 90)
+    for w in (WX,) if m is None else (WX, WM):                                        # a hem hangs from the hips, whatever a leg does
         legs = [names.index(n + s) for n in ('thigh', 'shin', 'foot') for s in ('.L', '.R')]
         w[:, names.index('pelvis')] += w[:, legs].sum(1)
         w[:, legs] = 0
@@ -474,10 +504,10 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         q = Piece(p, T, uv, N, (w[i] * a[..., None]).sum(1), kind, (so[i] * a).sum(1))
         return wear.rimmed(q, on, kind)
 
-    h, hm = float(t['h']), float(m['h'])
+    h = float(t['h'])
     of, rest = t['of'], t['rest']
     at = np.array(TUNIC_AT)
-    wide, long, ends = np.abs(rest[:, 0]).max(), -rest[:, 1].min(), m['rest'][:, :2].max(0)
+    wide, long, ends = np.abs(rest[:, 0]).max(), -rest[:, 1].min(), np.zeros(2) if m is None else m['rest'][:, :2].max(0)
     # the sheet was laid out for the old man's cloths: larger ones lie on it smaller, so many metres of cloth to a metre of sheet
     room = float(max(1.0, wide / 0.516, long / 1.401, ends[0] / 2.80, ends[1] / 1.305))
     print('ROOM', round(room, 3))
@@ -489,8 +519,9 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         return (y > long - 0.004) | (x > wide - 0.004) | ((y < 0.003) & (x < made['slit'] + 0.002))
     ends = ends / room
     small = lambda uv: (uv[:, 0] < 0.004 + 0.01) | (uv[:, 0] > ends[0] + 0.01 - 0.004) | (uv[:, 1] < 0.014) | (uv[:, 1] > ends[1] + 0.006)      # noqa: E731
-    um = m['rest'][m['quads']][..., :2] / room + 0.01
-    pieces = {'tunic': cloth(X, t['quads'], flat, sx, ix, 0.8 * ((X[:, 1] < 0.45 * size) | (np.abs(rest[:, 0]) > 0.40 * broad)), WX, MANY['tunic'], TABBY, hem), 'mantle': cloth(M, m['quads'], um, sm, im, 0.8, WM, MANY['mantle'], TWILL, small)}
+    pieces = {'tunic': cloth(X, t['quads'], flat, sx, ix, 0.8 * ((X[:, 1] < 0.45 * size) | (np.abs(rest[:, 0]) > 0.40 * broad)), WX, MANY['tunic'], TABBY, hem)}
+    if m is not None:
+        pieces['mantle'] = cloth(M, m['quads'], m['rest'][m['quads']][..., :2] / room + 0.01, sm, im, 0.8, WM, MANY['mantle'], TWILL, small)
 
     # leather, bronze, papyrus
     bvh = wear.tree((V[:13380], F))
@@ -505,15 +536,21 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         print('FOOT', s, round(math.degrees(yaw), 1))
         pieces['sandal' + s] = sandal(bvh, foot, yaw, row('foot.' + s))
     mid = np.array([0.0, float(X[np.abs(X[:, 1] - made['at']) < 0.02][:, 2].mean())])
-    pieces['belt'] = belt(X, mid, made['at'])
+    if has['belt']:
+        pieces['belt'] = belt(X, mid, made['at'])
+        pieces['belt'].W = lent(pieces['belt'].V, None, V, W, skin & (share('pelvis', 'spine', 'chest') > 0.95), 12)
     spun = cords(t, X, NX, WX, pieces['tunic'], made['slit'])
     pieces['cord'] = joined(spun)
     pieces['cord'].kind[:] = TABBY
-    pieces['fringe'], tassels = fringe(m, M, WM)
-    pieces['belt'].W = lent(pieces['belt'].V, None, V, W, skin & (share('pelvis', 'spine', 'chest') > 0.95), 12)
-    pieces['roll'] = roll(J)
-    pieces['roll'].W = np.tile(row('hand.L'), (len(pieces['roll'].V), 1))
+    tassels = []
+    if m is not None:
+        pieces['fringe'], tassels = fringe(m, M, WM)
+    if has['roll']:
+        pieces['roll'] = roll(J)
+        pieces['roll'].W = np.tile(row('hand.L'), (len(pieces['roll'].V), 1))
     for n in ('sandalL', 'sandalR', 'belt', 'roll', 'cord', 'fringe'):
+        if n not in pieces:
+            continue
         p = pieces[n]
         p.uv[:, 1] += DROP
         p.open = wear.sky(all_, p.V, p.N, 40, 0.4, 0.006)
@@ -524,6 +561,9 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
             print(n, len(p.T), int(keep.sum()))
             p.T = p.T[keep]
             p.open = np.maximum(p.open, 0.32)                 # white wool all round it gives light back
+    for n, p in theirs.items():
+        p.open = np.maximum(wear.sky(all_, p.V, p.N, 40, 0.4, 0.006), 0.05)
+        pieces[n] = p
 
     # his skin where it shows
     see = share('head', 'neck') > 0.02
@@ -550,7 +590,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         for n, p in pieces.items():
             things.append(dict(V=p.V, F=p.T, color=colours.get(n, (0.16, 0.07, 0.03)), rough=0.8))
         show.shots(things, look, [(20, 2.6, 0.95, 45), (-65, 2.6, 0.95, 45), (110, 2.6, 0.95, 45), (200, 2.6, 0.95, 45), (-10, 0.75, 1.08, 50), (10, 0.8, 0.10, 50), (100, 0.8, 0.10, 50), (30, 0.7, 1.12, 50, 0.16, 0.15)])
-    G = given(json.load(open(figure)), WX, X, wear.eased(t['act'], wear.edges(t['quads']), 10) + in_)
+    G = given(fig, WX, X, wear.eased(t['act'], wear.edges(t['quads']), 10) + in_)
     G *= smooth(np.linalg.norm(G, axis=1), 0.0008, 0.003)[:, None]
     far, i = cKDTree(X).query(np.concatenate([pieces['tunic'].V, pieces['cord'].V]), k=3)
     a = 1 / (far + 1e-4)
@@ -558,11 +598,13 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     print('GIVES at most', np.linalg.norm(give, axis=1).max().round(3))
     for n, p in pieces.items():
         print(n, len(p.V), 'corners', len(p.T), 'triangles')
-    both = [pieces['cord'], pieces['fringe']]
-    gone = np.concatenate([give[len(pieces['tunic'].V):], np.zeros((len(both[1].V), 3))])
+    both = [pieces[n] for n in ('cord', 'fringe') if n in pieces]
+    gone = np.concatenate([give[len(pieces['tunic'].V):], *[np.zeros((len(q.V), 3)) for q in both[1:]]])
     spun = lines([q.line for q in spun] + tassels, np.concatenate([q.V for q in both]), np.concatenate([q.open for q in both]), gone)
     rows = {f'{n}.{k}': getattr(p, k) for n, p in pieces.items() for k in ('V', 'T', 'uv', 'N', 'W', 'kind', 'open')}
-    np.savez_compressed(out, sink=sink, give=give, names=names, skin=F[keep], skinT=b['FT'][keep], sb=sb, NB=NB, X=X, NX=NX, M=M, NM=NM, sx=sx, sm=sm, ids=t['ids'], idm=m['ids'], cut=json.dumps(made), room=room, h=h, hm=hm, nx=t['nx'], **rows, **spun)
+    if m is not None:
+        rows.update(M=M, NM=NM, sm=sm, idm=m['ids'], hm=float(m['h']))
+    np.savez_compressed(out, person=json.dumps(who), who=fig.get('who', ''), sink=sink, give=give, names=names, skin=F[keep], skinT=b['FT'][keep], sb=sb, NB=NB, X=X, NX=NX, sx=sx, ids=t['ids'], cut=json.dumps(made), room=room, h=h, nx=t['nx'], **rows, **spun)
 
 
 if __name__ == '__main__':
