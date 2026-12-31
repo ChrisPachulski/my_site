@@ -409,7 +409,7 @@ const CLOTH = `
     nfRough = 0.94;
   } else if (kind < 3.5) { float g = dot(c.rgb, vec3(0.33)); nfRough = clamp(0.70 - 1.0 * g, 0.40, 0.75); lean += (texture2D(nfFine, m / 0.021 + 0.37).xy * 2.0 - 1.0) * 0.10 * near; }
   else if (kind < 4.5) nfRough = 0.34;
-  else nfRough = 0.82;
+  else nfRough = kind < 6.5 ? 0.82 : clamp(1.0 - l.b, 0.08, 0.95);      // 7: fired clay and whatever else is dry here and wet there, its gloss in the blue of the second picture
   if (!gl_FrontFacing) { nfOpen = 0.42; lean = -lean; c.rgb *= 0.86; }
   nfFineN.xy = clamp(lean, -0.9, 0.9); diffuseColor.rgb = c.rgb; nfDeep = kind;
 }`;
