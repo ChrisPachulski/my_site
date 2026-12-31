@@ -107,8 +107,8 @@ def strap(X, at):
     mid = np.array([0.0, (near[:, 2].max() + near[:, 2].min()) / 2])
     deg = np.linspace(0, 360, 97)[:-1]
     a, r = np.degrees(np.arctan2(near[:, 0], near[:, 2] - mid[1])) % 360, np.hypot(near[:, 0], near[:, 2] - mid[1])
-    out = np.array([np.percentile(r[np.abs((a - d + 180) % 360 - 180) < 6], 82) for d in deg])
-    out = nd.gaussian_filter1d(np.maximum(out, nd.gaussian_filter1d(out, 3, mode='wrap')), 2.2, mode='wrap') + 0.0012
+    out = np.array([np.percentile(r[np.abs((a - d + 180) % 360 - 180) < 6], 95) for d in deg])
+    out = nd.gaussian_filter1d(np.maximum(out, nd.gaussian_filter1d(out, 3, mode='wrap')), 2.2, mode='wrap') + 0.0022
 
     def on(d, off=0.0, dy=0.0):
         far, t = np.interp(d % 360, deg, out, period=360) + off, np.radians(d)
@@ -202,7 +202,7 @@ def paint(s, col, high, x, y, k):
             d = np.maximum(np.abs(u) - hx, np.abs(v) - hy)      # nought at its edge, less inside
             on = smooth(d, 0.0008, -0.0008)
             bar = nd.gaussian_filter1d(np.random.default_rng(95).standard_normal(a.shape[1]), 1.4)[None] / 0.45      # its own threads run the other way
-            rag = rgb('#a08f74') * (1 + 0.035 * bar + 0.03 * cloud + 0.03 * fine)[..., None]
+            rag = rgb('#8f7d62') * (1 + 0.045 * bar + 0.03 * cloud + 0.03 * fine)[..., None]
             base = base * (1 - on[..., None]) + rag * on[..., None]
             up = up + 0.0011 * on
             along = np.where(np.abs(u) - hx > np.abs(v) - hy, v, u)
@@ -215,7 +215,7 @@ def paint(s, col, high, x, y, k):
             up = up + 0.0006 * stitch - 0.0005 * hole + 0.0004 * pull
         # wet: the right sleeve's end, and in front the breast he lies on the stone with, and splashes; darker and flatter, with a rim where it dries
         sleeve = (-a - (cut['sleeve'] - 0.060) + 0.010 * cloud + 0.005 * fine) / 0.030
-        much = smooth(sleeve, 0.0, 0.7)
+        much = smooth(sleeve, 0.0, 0.7) * (b < cut['deep'] + 0.004)
         rim = np.exp(-((sleeve + 0.10) / 0.16) ** 2) * (b < cut['deep'])
         if front:
             lain = 1 - np.hypot((a + 0.02) / 0.115, (b - 0.215) / 0.085) + 0.13 * cloud + 0.06 * fine
@@ -223,8 +223,8 @@ def paint(s, col, high, x, y, k):
             q = np.random.default_rng(97)
             for _ in range(46):
                 sx, sy, big = q.normal(-0.06, 0.09), q.uniform(0.08, 0.62), q.uniform(0.0025, 0.0095)
-                drop = 1 - np.hypot(a - sx, (b - sy) * 0.85) / big + 0.10 * fine
-                much = np.maximum(much, 0.8 * smooth(drop, 0.0, 0.35))
+                drop = 1 - np.hypot(a - sx, (b - sy) * 0.85) / big + 0.22 * fine + 0.12 * cloud
+                much = np.maximum(much, q.uniform(0.18, 0.5) * smooth(drop, -0.1, 0.7))
         base = base * (1 - 0.46 * much)[..., None] * (1 - 0.10 * rim * (1 - much))[..., None]
         col[r], high[r] = base, up * (1 - 0.35 * much)
     return col, high
