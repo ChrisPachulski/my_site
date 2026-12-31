@@ -1,0 +1,123 @@
+{
+  "years": 36,
+  "sex": "male",
+  "muscle": 0.7,
+  "weight": 0.52,
+  "fair": 0.3,
+  "kin": {
+    "african": 1
+  },
+  "features": {
+    "head/head-rectangular": 0.3,
+    "head/head-fat-incr": 0.12,
+    "neck/neck-scale-horiz-incr": 0.35,
+    "forehead/forehead-scale-vert-incr": 0.1,
+    "cheek/l-cheek-bones-incr": 0.35,
+    "cheek/r-cheek-bones-incr": 0.35,
+    "chin/chin-width-incr": 0.35,
+    "chin/chin-prominent-incr": 0.15,
+    "nose/nose-hump-incr": 0.1,
+    "mouth/mouth-laugh-lines-in": 0.3,
+    "ears/l-ear-scale-decr": 0.15,
+    "ears/r-ear-scale-decr": 0.15,
+    "legs/l-lowerleg-muscle-incr": 0.55,
+    "legs/r-lowerleg-muscle-incr": 0.55,
+    "legs/l-lowerleg-scale-horiz-incr": 0.2,
+    "legs/r-lowerleg-scale-horiz-incr": 0.2
+  },
+  "face": {
+    "mouth-corner-puller": 0.34,
+    "eyebrows-{}-inner-up": -0.75,
+    "eyebrows-left-extern-up": 0.2,
+    "eye-{}-slit": 0.1
+  },
+  "skin": [
+    [
+      "young_african_male",
+      0.45
+    ],
+    [
+      "middleage_african_male",
+      0.55
+    ]
+  ],
+  "eyes": "#2c180d",
+  "sun": 0.15,
+  "hair": {
+    "style": "curly",
+    "colour": "#1d1512",
+    "grey": 0.02,
+    "beard": "stubble",
+    "brows": 1.15,
+    "arms": 0.15,
+    "curl": 0.0165,
+    "lock": 0.0076,
+    "line": 0.003,
+    "bulk": 0.9
+  },
+  "clothes": {
+    "tunic": {
+      "half": 0.45,
+      "sleeve": 0.48,
+      "deep": 0.25,
+      "long": 1.06,
+      "belt": 0.51,
+      "slit": 0.174,
+      "throat": 1.34
+    },
+    "stripes": false,
+    "wool": "#5b4435",
+    "belt": false
+  },
+  "hands": {
+    "L": {
+      "like": "flat",
+      "finger2": [
+        0,
+        8,
+        8,
+        3
+      ],
+      "finger3": [
+        0,
+        8,
+        8
+      ],
+      "finger4": [
+        2,
+        10,
+        8,
+        -2
+      ],
+      "finger5": [
+        4,
+        12,
+        10,
+        -6
+      ]
+    },
+    "R": {
+      "like": "loose",
+      "finger2": [
+        8,
+        14,
+        8
+      ],
+      "finger3": [
+        12,
+        18,
+        10
+      ],
+      "finger4": [
+        16,
+        22,
+        12
+      ],
+      "finger5": [
+        20,
+        26,
+        14
+      ]
+    }
+  }
+}
