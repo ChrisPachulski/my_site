@@ -127,9 +127,15 @@ const STAIR_CLEAR = 0.24;                              // the body on the stair,
 // The floor before the foot, in the path's grid as well, so the lane starts on it: from the wall to
 // a metre inside the flight's open edge, room for the lane's funnel to open into.
 const APRON = STAIR.edge - 1.0;
-// A jump is herdr-world's (walker.js): JUMP m/s up, GRAVITY back down. 1.2 m, 0.7 s.
+// A jump is herdr-world's (walker.js), JUMP m/s up against GRAVITY, but it comes down faster than it went up: 1.2 m, 0.64 s.
+// Space pressed within EARLY seconds of the ground jumps again on landing; the eye dips DIP metres as the knees
+// take the landing, DIP_AT seconds after it, and is level again within 0.3 s.
 const JUMP = 7;
 const GRAVITY = 20;
+const FALL = 30;
+const EARLY = 0.1;
+const DIP = 0.04;
+const DIP_AT = 0.055;
 // The lane: its bearings (from the apron to landing 1) and the step between its rows; the funnels'
 // slope at each end, metres aside per metre along; how far outside its span it still catches; and
 // the cosine of the widest heading off its line that it catches (75 degrees); and the jog in its
@@ -575,6 +581,8 @@ export function createWalk(engine) {
   let lift = 0;                                                       // the eye over where it should stand, easing out (a glide stopped on the stair)
   let hop = 0;                                                        // the feet over the ground, in a jump
   let vy = 0;                                                         // and how fast they rise
+  let again = 0;                                                      // a Space pressed in the air: for how many seconds yet it counts
+  let landed = Infinity;                                              // seconds since the last landing
   let look = 'free';                                                  // the mouse: 'mouse' (it looks, captured or not), 'free' (the visitor has the cursor)
   let handed = false;                                                 // the visitor asked for the cursor (Escape): no looking until a click or a step
   let lastAt = null;                                                  // where the mouse last was, not captured: its next movement is measured from here
@@ -983,8 +991,10 @@ export function createWalk(engine) {
 
   // ---- the camera ----
 
+  const dip = () => (landed < 0.4 ? DIP * (landed / DIP_AT) * Math.exp(1 - landed / DIP_AT) : 0);
+  const grounded = () => { [hop, vy, again, landed] = [0, 0, 0, Infinity]; };      // no jump, nor anything left of one
   function aim() {
-    view.pos.set(st.x, glide?.eyeY ?? (seated ? st.eye : feet() + EYE + lift + hop), st.z);
+    view.pos.set(st.x, glide?.eyeY ?? (seated ? st.eye : feet() + EYE + lift + hop - dip()), st.z);
     euler.set(st.pitch, st.yaw, 0, 'YXZ');
     view.quat.setFromEuler(euler);
     view.fov = st.fov + mo.widen;
@@ -1273,22 +1283,46 @@ export function createWalk(engine) {
     mo.widen = Math.abs(next - target) < 0.01 ? target : next;
     return go > 0 || mo.widen !== was || lift !== 0;
   }
-  // A frame of a jump: up at JUMP, down at GRAVITY, exact for any frame length, over whatever the
-  // feet stand on as they move. Under the stair the head stops short of its soffit. True in the air.
+  // A Space: off the ground, or, in the air, kept for the landing.
+  function leap() {
+    if (vy || hop) again = EARLY;
+    else vy = JUMP;
+  }
+  // A frame of a jump: up against GRAVITY, down by FALL, cut at the top and at the landing so that it is exact for any
+  // frame length, over whatever the feet stand on as they move. Under the stair the head stops short of its soffit.
+  // True in the air, and while the eye dips after it.
   function fly(dt) {
-    if (!vy && !hop) return false;
-    hop += vy * dt - (GRAVITY * dt * dt) / 2;
-    vy -= GRAVITY * dt;
+    const dipped = landed < 0.4;
+    if (dipped) landed += dt;
+    if (!vy && !hop) return dipped;
+    for (let left = dt; left > 0;) {
+      if (vy > 0) {
+        const t = Math.min(left, vy / GRAVITY);
+        hop += vy * t - (GRAVITY * t * t) / 2;
+        vy = t < left ? 0 : vy - GRAVITY * t;
+        left -= t;
+        again -= t;
+        continue;
+      }
+      const down = (vy + Math.sqrt(vy * vy + 2 * FALL * hop)) / FALL;   // till the ground
+      const t = Math.min(left, down);
+      hop += vy * t - (FALL * t * t) / 2;
+      vy -= FALL * t;
+      left -= t;
+      again -= t;
+      if (t < down) break;
+      hop = 0;
+      vy = again > 0 ? JUMP : 0;
+      again = 0;
+      landed = left;
+      if (!vy) break;
+    }
     const u = unwrap(bearingOf(st.x, st.z));
     const under = st.level === 'floor' && u > STAIR.from && u < STAIR.to && Math.hypot(st.x, st.z) > STAIR.edge - RADIUS;
     const over = under ? Math.max(0, stairSoffit(u) - 0.2 - EYE) : Infinity;
     if (hop > over) {
       hop = over;
       vy = Math.min(vy, 0);
-    }
-    if (hop <= 0 && vy <= 0) {                                        // down again (a first frame of no length is still on the way up)
-      hop = 0;
-      vy = 0;
     }
     return true;
   }
@@ -1297,8 +1331,7 @@ export function createWalk(engine) {
     const dt = last ? clamp((now - last) / 1000, 0, 0.1) : 1 / 60;    // a stalled tab is not a long stride
     last = now;
     if (glide) {
-      hop = 0;
-      vy = 0;
+      grounded();
       stepGlide(now);
       spin.at = Math.max(spin.at, now);                               // a glide steers the view itself
       commit();
@@ -1670,8 +1703,8 @@ export function createWalk(engine) {
       if (!aimed()) return;
       e.preventDefault();
       jumped = true;
-      if (e.repeat || seated || glide || vy || hop) return;
-      vy = JUMP;
+      if (e.repeat || seated || glide) return;
+      leap();
       if (!last) last = e.timeStamp;
       engine.wake();
     } else if (e.code === 'KeyF' && !e.repeat) {
@@ -1926,8 +1959,7 @@ export function createWalk(engine) {
     keys.clear();
     mo.speed = 0;
     mo.widen = 0;
-    hop = 0;
-    vy = 0;
+    grounded();
     free();
     freeing = false;
     handed = false;
@@ -1969,14 +2001,14 @@ export function createWalk(engine) {
     goTo,
     state: () => ({ on, ...st, hop, eyeY: view.pos.y, fovSeen: view.fov, near, panel: panel(), seated: !!seated, gliding: !!glide, glideMs: glide?.dur ?? null, speed: mo.speed, look, captured: captured(), follows: follows(), hover: hovered?.station ?? null, moving: [...keys].some((k) => !SHIFT.has(k)) || mo.speed > 0, plan: plan && { tris: plan.tris, ms: Math.round(plan.ms), nodes: plan.nodes.length } }),
     debug: () => plan && {
-      N, CELL, HALF, CLEAR, STAIR_CLEAR, WALK, JOG, RUN, JUMP, GRAVITY, STAIR: { ...STAIR }, APRON, floor: plan.floor, path: plan.path, nodes: plan.nodes, lane: { ...LANE, ...plan.lane }, scene: engine.inspect().scene,
+      N, CELL, HALF, CLEAR, STAIR_CLEAR, WALK, JOG, RUN, JUMP, GRAVITY, FALL, STAIR: { ...STAIR }, APRON, floor: plan.floor, path: plan.path, nodes: plan.nodes, lane: { ...LANE, ...plan.lane }, scene: engine.inspect().scene,
       room: (level, x, z) => room(gridOf(level), x, z),
       span: laneAt,
       // The collision probe: from `from` (x, z, level, stair) facing `yaw`, `frames` frames of `dt` s
       // with the keys `held` (or what `held` says are, frame by frame), come up at `speed`; the feet after every sub-step,
       // and after each frame the speed, the feet, the eye's height and how far the lens is open.
-      // The walker is left at rest where it ends.
-      run({ from, yaw, held: codes, dt, frames, speed = 0 }) {
+      // The walker is left at rest where it ends. jumps: the frames before which Space is pressed.
+      run({ from, yaw, held: codes, dt, frames, speed = 0, jumps = [] }) {
         if (from) Object.assign(st, from);
         if (from) lift = 0;
         if (yaw !== undefined) st.yaw = yaw;
@@ -1998,7 +2030,9 @@ export function createWalk(engine) {
             keys.clear();
             press(codes(k));
           }
+          if (jumps.includes(k)) leap();
           walkFor(dt);
+          if (jumps.length) fly(dt);
           aim();
           speeds.push(mo.speed);
           ends.push([st.x, st.z]);
@@ -2010,6 +2044,7 @@ export function createWalk(engine) {
         keys.clear();
         mo.speed = 0;
         mo.widen = 0;
+        if (jumps.length) grounded();
         commit();
         return { steps, speeds, ends, eyes, lens };
       },

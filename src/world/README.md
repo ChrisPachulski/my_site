@@ -374,8 +374,9 @@ card (see [The checks](#the-checks)).
   `WALK` and builds from there once clear, as they do off the top of the indoor stair, and the lens
   opens by the way really covered. Sliding along a wall keeps the pace.
 - Space jumps (SPEC.md, "Phase 12"; the owner asked for it here and in herdr-world, and the
-  figures are the ones given to its walker): `JUMP` 7 m/s up against `GRAVITY` 20 m/s2, so 1.2 m
-  and 0.7 s, integrated exactly for any frame length (`fly`). One jump a press, and only while the
+  figures are the ones given to its walker): `JUMP` 7 m/s up against `GRAVITY` 20 m/s2, so 1.2 m,
+  and down by `FALL` 30, 0.64 s in all, integrated exactly for any frame length (`fly`). A Space in the last 0.1 s of the
+  fall (`EARLY`) jumps again on landing, and the eye dips 4 cm as it lands. One jump a press, and only while the
   mouse looks: with the cursor handed back, a panel open or a field focused, Space is the page's
   key. Walking carries on in the air; the jump is the eye over wherever the feet stand, and
   opens no new places. Under the stair the head stops short of the soffit.

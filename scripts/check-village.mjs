@@ -172,6 +172,17 @@ async function run(browser, mode) {
   await page.keyboard.press('Space');
   const top = await page.evaluate(async () => { let y = 0; for (let i = 0; i < 40; i += 1) { y = Math.max(y, window.__walk.state().eyeY); await new Promise((r) => setTimeout(r, 25)); } return y; });
   check('Space jumps outdoors', top - over > 0.4, f2(top - over) + ' m');
+  // The jump itself, by the walker's own frames: as high and as long at any rate, and a Space pressed just before the ground is another.
+  const hops = await page.evaluate(() => [30, 60, 144].map((fps) => {
+    const jump = (...at) => window.__walk.debug().run({ from: { x: 5, z: 40, level: 'town', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 1 / fps, frames: Math.round(1.5 * fps), jumps: at.map((t) => Math.round(t * fps)) }).eyes;
+    const rest = window.__village.ground.height(5, 40) + 1.6;
+    const one = jump(0);
+    const later = (list) => Math.max(...list.slice(Math.round(0.75 * fps))) - rest;
+    return { fps, high: Math.max(...one) - rest, down: (one.findIndex((y, i) => i > 2 && y <= rest) + 1) / fps, dip: rest - Math.min(...one), left: Math.abs(one[Math.round(0.96 * fps)] - rest), early: later(jump(0, 0.556)), tooEarly: later(jump(0, 0.436)) };
+  }));
+  check('a jump is 1.22 m high and 0.64 s long at 30, 60 and 144 frames a second', hops.every((h) => Math.abs(h.high - 1.225) < 0.01 && h.down - 0.636 > -1e-3 && h.down - 0.636 < 1 / h.fps + 1e-3), hops.map((h) => f2(h.high) + ' m, ' + h.down.toFixed(3) + ' s').join('; '));
+  check('the landing dips the eye 4 cm at most, and is over in a third of a second', hops.every((h) => h.dip > 0.03 && h.dip < 0.0405 && h.left < 0.004), hops.map((h) => (h.dip * 100).toFixed(1) + ' cm').join(', '));
+  check('Space 80 ms before the ground jumps again on landing, 200 ms before it does not', hops.every((h) => h.early > 1 && h.tooEarly < 0.01), hops.map((h) => f2(h.early) + ' and ' + f2(h.tooEarly) + ' m').join('; '));
 
   // Frames at rest: outdoors the figures idle, inside with the door behind only the halo breathes.
   const rate = (ms) => page.evaluate(async (t) => { const a = window.__world.stats().frames; const t0 = performance.now(); await new Promise((r) => setTimeout(r, t)); return ((window.__world.stats().frames - a) * 1000) / (performance.now() - t0); }, ms);
