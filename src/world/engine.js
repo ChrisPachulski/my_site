@@ -1505,6 +1505,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   let aheadMake = null;                                               // annexOf stays null meanwhile, so that a switch of the page's register does not wait for a town
   const furnishing = new Set();                                       // the paces of the annexes on their way
   let keen = false;                                                   // hurry() was called for the one being built ahead, perhaps before it began
+  let come = false;                                                   // and the visitor walks: a town whose chunk comes after them is theirs from the first, or a switch out there would bring a register without one
   function furnish(r, pace, ahead = null) {
     const make = ahead ?? annexOf;
     if (!make || r.annex) return Promise.resolve();
@@ -2035,8 +2036,8 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     },
     async annex(make, { ahead = false } = {}) {
       aheadMake = ahead ? make : null;
-      if (!ahead) annexOf = make;
-      if (!make) keen = false;
+      if (!make) keen = come = false;
+      if (!ahead || come) annexOf = make;
       const ours = () => !disposed && (ahead ? aheadMake : annexOf) === make;
       // Asked for while the room is on its way back after a loss: there is nothing to build it into yet.
       if (make && !room && generation && (!(await standsAgain()) || !ours())) return !!room?.annex;
@@ -2062,7 +2063,10 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     // The visitor has come while it was being built ahead; or, walks false, is reaching for the button.
     hurry(walks = true) {
       keen = true;
-      if (walks) annexOf ??= aheadMake;
+      if (walks) {
+        come = true;
+        annexOf ??= aheadMake;
+      }
       for (const pace of furnishing) pace.want();
     },
     drive(fn) {
