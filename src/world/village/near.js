@@ -354,11 +354,11 @@ void main() {
 const SHARED = `
 varying vec2 vNf; varying vec2 vNfSort; varying vec3 vNfRest; varying vec3 vVlPos; varying vec3 vVlNormal; varying vec2 vNfTown;
 uniform sampler2D nfColour; uniform sampler2D nfLean; uniform sampler2D nfFine; uniform sampler2D nfTwill; uniform sampler2D nfStreaks; uniform sampler2D nfNap; uniform vec2 nfSheet;
-float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0);
+float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; float nfOff = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0);
 ${LIGHT}
 ${'' /* his own shadow on himself */}
 float nfOwn(vec3 n) {
-  vec3 s = (nfShadeM * vec4(vVlPos + n * (0.005 + 0.013 * (1.0 - clamp(dot(n, vlSunDir), 0.0, 1.0))), 1.0)).xyz;
+  vec3 s = (nfShadeM * vec4(vVlPos + n * (nfOff * (0.005 + 0.013 * (1.0 - clamp(dot(n, vlSunDir), 0.0, 1.0)))), 1.0)).xyz;
   if (any(lessThan(s, vec3(0.002))) || any(greaterThan(s, vec3(0.998)))) return 1.0;
   float sum = 0.0; float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec2 way = vec2(cos(a), sin(a)) * (4.6 / ${SHADE}.0);
   const vec2 LOOKS[5] = vec2[5](${Array.from({ length: 5 }, (_, i) => 'vec2(' + [Math.cos, Math.sin].map((f) => (f(i * 2.39996) * Math.sqrt((i + 0.5) / 5)).toFixed(4)).join(', ') + ')').join(', ')});
@@ -422,6 +422,8 @@ const SKIN = `
     lean += (f.xy * 2.0 - 1.0) * (0.42 * near); c.rgb *= 1.0 + 0.30 * near * (f.z - 0.72); nfRough = clamp(1.0 - l.b + 0.12 * (0.75 - f.z) * near, 0.34, 0.95);
   } else { nfRough = 0.08; }
   if (!gl_FrontFacing && vNfRest.y > 1.5) { c.rgb = vec3(0.05, 0.018, 0.012); lean *= 0.0; nfOpen = 0.1; nfRough = 0.9; }      // between his lips
+  // where skin turns in a few millimetres, at the edge of a lid, it is looked up at the spot itself: a finger's breadth out from there the sun shone already, and the lid had a white edge
+  nfOff = 1.0 - smoothstep(200.0, 450.0, length(fwidth(vVlNormal)) / max(length(fwidth(vVlPos)), 1e-6));
   nfFineN.xy = clamp(lean, -0.9, 0.9); diffuseColor.rgb = c.rgb;
 }`;
 const HAIR = `
