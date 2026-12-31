@@ -12,7 +12,9 @@
 //   - a jog straight at a door of the street finds it open and never stops, and a run through the piazza asks for nothing of the houses it passes
 //   - its files are inside their budget, and the phone's page asks for none of this
 //
-//   node scripts/check-interior.mjs [--url http://localhost:5261/] [--mode day|night] [--id smithy]
+//   node scripts/check-interior.mjs [--url http://localhost:5261/] [--mode day|night] [--id smithy | --jog]
+//
+// --jog: the jog at the doors alone.
 //
 // Prints a line a check, and exits 1 when one fails. CHROMIUM_PATH names the browser; without it Playwright's own is used.
 import { chromium } from '@playwright/test';
@@ -95,7 +97,7 @@ check('paints.js and paints.py name the same paints in the same order', JSON.str
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: GPU });
 try {
   for (const mode of MODES) {
-    for (const plan of INTERIORS.filter((r) => !flag('id') || r.id === flag('id'))) {
+    for (const plan of INTERIORS.filter((r) => (flag('id') ? r.id === flag('id') : !args.includes('--jog')))) {
       const say = (name, ok, detail) => check(mode + ' ' + plan.id + ': ' + name, ok, detail);
       const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
       const asked = [];
@@ -327,10 +329,11 @@ try {
       for (let k = 0; k < 400 && gone < l; k += 1) {
         speed_ = window.__walk.debug().run({ from: at, yaw: Math.atan2(-way[0], -way[1]), held, speed: speed_, dt: 1 / 60, frames: 1 }).speeds[0];
         const { x, z } = window.__walk.state();
-        if (Math.hypot(x - at.x, z - at.z) * 60 < 2) stopped += 1;
+        const went = Math.hypot(x - at.x, z - at.z) * 60;
         at = { ...at, x, z };
         indoors.update(performance.now() / 1000, 1 / 60, { x, z, out: true });
         const r = indoors.probe()[of_];
+        if (went < 2 && r?.far < 2) stopped += 1;                     // at the door, that is: a barrow on the way there may graze them
         if (r && open === null && r.far < 0.6) open = r.open;
         gone = (x - a[0]) * way[0] + (z - a[1]) * way[1];
       }
