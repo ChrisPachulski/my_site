@@ -150,7 +150,7 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
     ARM = {n: poses[0]['W'][:, [names.index(b + n) for b in ('upperarm.', 'forearm.', 'hand.')]].sum(axis=1) > 0.5 for n in 'RL'}
     for n, g in (('R', -1), ('L', 1)):
         ARM[n][13380:] = False
-        A = low[ARM[n] & (low[:, 0] * g > 0.19 * broad) & (poses[0]['W'][:, names.index('upperarm.' + n)] > 0.5)]
+        A = low[ARM[n] & (low[:, 0] * g > 0.19 * broad)]     # the forearm too: by the elbow the upper arm has only its underside, and the hem began within the arm
         xs = np.arange(0.20 * broad, SLEEVE + 0.03, 0.015)
         near = [A[np.abs(A[:, 0] * g - x) < 0.02] for x in xs]
         mid, tall, half = np.array([[(a[:, 2].max() + a[:, 2].min()) / 2, a[:, 1].max(), (a[:, 2].max() - a[:, 2].min()) / 2] for a in near if len(a)]).T
@@ -161,23 +161,6 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
         full = smooth(-rest[:, 1], 0, 0.035) * np.where(ax > HALF, smooth(DEEP + rest[:, 1], 0, 0.05), 1)
         X[:, 2] = X[:, 2] * (1 - k) + k * (np.interp(ax, xs, mid) + np.sign(rest[:, 2]) * (np.interp(ax, xs, half) + 0.014) * full)
         print('SLEEVE', n, 'arm at', xs[[0, -1]].round(2), 'middle', mid[[0, -1]].round(3), 'top', tall[[0, -1]].round(3), 'elbow', (poses[0]['bones']['lowerarm01.' + n] @ [*poses[0]['head']['lowerarm01.' + n], 1])[:3].round(3), 'pierced', pierced(low, F, ARM[n], X, quads))
-    # where a sleeve still begins within an arm it is put outside it, or it hangs there ever after
-    tri = low[F]
-    face = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-    out_ = np.zeros_like(low)
-    for c_ in range(3):
-        np.add.at(out_, F[:, c_], face)
-    out_ /= np.maximum(np.linalg.norm(out_, axis=1, keepdims=True), 1e-12)
-    for n, g in (('R', -1), ('L', 1)):
-        flesh = np.flatnonzero(ARM[n])
-        web = cKDTree(low[flesh])
-        for _ in range(12):
-            far, i = web.query(X)
-            i = flesh[i]
-            clear = ((X - low[i]) * out_[i]).sum(1)
-            go = np.where((far < 0.07 * fine) & (X[:, 0] * g > 0.12 * broad), np.maximum(0.010 * fine - clear, 0), 0)
-            X += 0.6 * go[:, None] * out_[i]
-        print('CLEARED', n, 'pierced', pierced(low, F, ARM[n], X, quads))
     print('TUNIC', len(X), 'corners', len(quads), 'squares')
     s = cloth.Sheet(X, rest, links, runs, across, h, weight=0.24, bend=float(os.environ.get('BEND', 1.2e-5)), skew=9e-3)
     # the belt: three threads round him drawn in to his waist, their slack in small pleats, no two alike
@@ -193,7 +176,7 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
     deep = 0.0030 + 0.0170 * (0.5 + 0.5 * np.sin(2 * math.pi * (5 * u + 0.3))) * (0.65 + 0.6 * np.interp(u, np.linspace(0, 1, 34), q.random(34)))
     turn = 2 * math.pi * (u + drift) - 2 * math.pi * HALF / (4 * HALF)      # from his right side over the front to his left and round
     # the ends of the slit, and a hand's breadth of the seam beyond each, drawn in to his neck before he moves
-    reach = [round(SLIT / h) + k for k in range(round(0.10 / h) + 1)]
+    reach = [round(SLIT / h) + k for k in range(round(0.10 * broad / h) + 1)]
     ends = np.array([ids[0, 0, nx + g * i] for g in (-1, 1) for i in reach])
     skin = np.flatnonzero(trunk | (poses[0]['W'][:, names.index('neck')] > 0.3))
     skin = skin[skin < 13380]
@@ -204,9 +187,9 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
             aim.append(near[low[near, 1].argmax()])
     pin = np.concatenate([*ring, ends])
     # and the middle of its edge led to the pit of his throat, behind to his nape, and let go there
-    SIDE = range(-round(0.032 / h), round(0.032 / h) + 1, 2)      # noqa: N806
-    NAPES = range(-round(0.056 / h), round(0.056 / h) + 1, 2)      # noqa: N806
-    downs = [round(d / h) for d in (0, 0.055, 0.11, 0.165, 0.22)]
+    SIDE = range(-round(0.032 * broad / h), round(0.032 * broad / h) + 1, 2)      # noqa: N806
+    NAPES = range(-round(0.056 * broad / h), round(0.056 * broad / h) + 1, 2)      # noqa: N806
+    downs = [round(d * size / h) for d in (0, 0.055, 0.11, 0.165, 0.22)]
     mid = np.array([ids[0, j, nx + i] for j in downs for i in SIDE] + [ids[1, 0, nx + i] for i in NAPES])
     behind = skin[(np.abs(low[skin, 0]) < 0.075 * broad) & (low[skin, 2] < 0)]
     front, back = [skin[(np.abs(low[skin, 0]) < 0.012) & ((low[skin, 2] > 0.02) if side == 0 else (low[skin, 2] < 0))] for side in (0, 1)]
