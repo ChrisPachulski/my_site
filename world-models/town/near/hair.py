@@ -1,11 +1,12 @@
 # Hair that is not the old man's: each head of it by a style, as guides that near.js grows the single hairs round. All of it is worked out on a grown head at rest (skin.py scales).
 #   person.json: "hair": {"style": "short", "colour": "#3a2618", "grey": 0, "beard": "stubble", "arms": 1, "line": 0}
 #   style  short, tied (long, drawn back into a knot), curly, covered (what a veil or a hood leaves to be seen), none
+#   curl   of curly hair, how wide a curl is, in metres, 0.017 if it is not said; long: how often it goes round, 1 as most (of short hair: how long it was cut); lock: how wide the band of hairs is, in metres
 #   part   where the parting is, in metres to their left of the middle, or null for none           bulk   how far it stands off the skull, 1 as most
 #   A lock of short or tied hair is followed over a surface that stands off the skull, and sent as several guides one after another; each has a level, how deep in the hair it lies (1 to 3), and the last
 #   of a lock says so, for it ends in a point.
 #   brows  how thick they are, 1 as most           tilt   how much higher their outer ends are than most, in metres
-#   beard  none, stubble; "old" for a full one is the old man's own, in skin.py          line   how much higher the brow is than most, in metres
+#   beard  none, stubble, full (short, with its moustache); the old man's is his own, in skin.py; beard_long: how long a full one is at the chin, in metres, 0.022 if it is not said          line   how much higher the brow is than most, in metres
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -16,13 +17,17 @@ from wear import smooth, unit
 LASHES = dict(flat=0, hairs=2, steps=3, wide=1.0, long=[0.70, 1.10], fat=0.07, wave=0.0, tone=[0.03, 0.22], odd=0)
 ARMS = dict(flat=0, hairs=3, steps=2, wide=1.6, long=[0.55, 1.15], fat=0.045, wave=0.050, tone=[0.25, 0.65], odd=0)
 STUBBLE = dict(flat=0, hairs=7, steps=1, wide=2.6, long=[0.5, 1.2], fat=0.09, wave=0.0, tone=[0.10, 0.55], odd=0)
+# A short full beard: dark at its roots, thin hairs over them that bend, and its moustache.
+BEARD = dict(flat=1, hairs=8, steps=3, wide=1.75, long=[0.60, 1.25], fat=0.085, wave=0.070, tone=[0.22, 0.85], odd=0, stray=0.60)
+LIP = dict(flat=1, hairs=8, steps=3, wide=1.50, long=[0.70, 1.15], fat=0.080, wave=0.035, tone=[0.20, 0.75], odd=0, stray=0.40)
 LOOSE = dict(flat=0, hairs=2, steps=5, wide=1.0, long=[0.75, 1.10], fat=0.050, wave=0.030, tone=[0.35, 0.95], odd=0, stray=0.5)      # single hairs that have got away
 HEADS = {
     'short': dict(flat=1, hairs=11, steps=3, wide=1.25, long=[0.85, 1.12], fat=0.075, wave=0.020, tone=[0.22, 0.85], odd=0, stray=0.30),
     'tied': dict(flat=1, hairs=10, steps=4, wide=1.20, long=[1.0, 1.12], fat=0.070, wave=0.010, tone=[0.20, 0.90], odd=0, stray=0.14),
-    'curly': dict(flat=1, hairs=9, steps=6, wide=1.8, long=[0.70, 1.25], fat=0.080, wave=0.210, tone=[0.22, 0.75], odd=0, stray=0.45),
+    'curly': dict(flat=1, hairs=6, steps=5, wide=1.05, long=[0.97, 1.08], fat=0.080, wave=0.012, tone=[0.25, 1.0], odd=0, stray=0.10),
 }
 HEADS['covered'] = HEADS['tied']
+UNDER = dict(flat=1, hairs=0, steps=1, wide=1.0, long=[1, 1], fat=0.08, wave=0.0, tone=[0.2, 0.5], odd=0)      # what is dark between curls
 
 
 def table(who):
@@ -31,7 +36,8 @@ def table(who):
     head = dict(HEADS.get(how.get('style', 'short'), HEADS['short']))
     head['odd'] = grey
     brow = dict(flat=0, hairs=8, steps=2, wide=1.9, long=[0.55, 1.05], fat=0.055, wave=0.020, tone=[0.12, 0.50], odd=grey, stray=0.5)
-    return [STUBBLE, STUBBLE, head, brow, LASHES, ARMS, dict(LOOSE, odd=grey)]
+    own = [dict(BEARD, odd=grey * 2.5), dict(LIP, odd=grey)] if how.get('beard') == 'full' else [STUBBLE, STUBBLE]      # it greys before the head does
+    return [*own, head, brow, LASHES, ARMS, dict(LOOSE, odd=grey), UNDER]
 
 
 def dyes(who):
@@ -55,10 +61,10 @@ def scalp(x, y, z, m, line=0.0):
 
 
 def browed(x, y, z, m, thickly=1.0, tilt=0.0):
-    """The brows, 0 to 1."""
+    """The brows, 0 to 1: on the edge of the bone, wherever this face has it (skin.py, ridge), a little above it in their outer half."""
     eye, ax = m['eye'], np.abs(x)
     t = np.clip((ax - 0.012) / 0.036, 0, 1)
-    arch = eye[1] + 0.0172 + t * (0.0098 + t * (0.0046 - 0.0116 * t) + 0.0012 + tilt)      # lowest at its inner end, highest two thirds out
+    arch = eye[1] + np.interp(ax, *m['brow']) + 0.0012 + t * (0.0075 - 0.0068 * t ** 2 + tilt)      # lowest at its inner end, highest two thirds out
     return np.exp(-((y - arch) / (0.0022 + 0.0010 * thickly) / (1.1 - 0.45 * t)) ** 2) * smooth(ax, 0.009, 0.014) * smooth(ax, 0.050, 0.045) * (z > eye[2] - 0.02)
 
 
@@ -272,7 +278,7 @@ def combed(P, D, m, how, q, put):
             a = ph[j] + 3.4 * t * 2.5 + 0.12 * np.sin(5 * th + j)
             e = ring * np.cos(a)[:, None] + np.outer(np.sin(a), out_)
             path[j], ups[j] = core + e * (fat * (0.93 + 0.12 * q.random()))[:, None], e
-            lies[j] = np.select([np.sin(a) > 0.35, np.sin(a) > -0.15], [3, 2], 1)      # dark where one turn goes down beside the next
+            lies[j] = np.select([t > 0.84, np.sin(a) > 0.35, np.sin(a) > -0.15], [1, 3, 2], 1)      # dark where one turn goes down beside the next, and at its end in the middle
         many['knot'] = told(path, ups, np.full(k, 88), q.uniform(0.0070, 0.0105, k), lies, 9, lap=0.4, coil=True)
         turn = np.arange(14) / 14 * np.pi
         way = np.outer(np.cos(turn), u) + np.outer(np.sin(turn), v)      # and dark hair under its middle, or the head shows through
@@ -282,6 +288,123 @@ def combed(P, D, m, how, q, put):
         i = q.integers(4, 78, 26)
         loose(path[c, i], unit(np.gradient(core, axis=0)[i] * 60 + ups[c, i] * 0.7 + 0.5 * q.standard_normal((26, 3))), ups[c, i], q.uniform(0.012, 0.032, 26), q.uniform(0.1, 0.5, 26))
     print('COMBED', style, many)
+
+
+def kept(x, y, z, m):
+    """Where a beard that is kept short grows: not down the neck, but to a finger under the jaw, thinning out."""
+    chin, ear, mouth = m['chin'], m['ear'], m['mouth']
+    under = chin[1] - 0.013 + 0.043 * smooth(z, mouth[2] - 0.022, ear[2] + 0.012)
+    return jaw(x, y, z, m) * smooth(y, under - 0.011, under + 0.009)
+
+
+def bearded(P, D, m, how, q, put):
+    """A short full beard: down and back on the cheek, down and forward at the chin, longest there, thin and short along its edges; the moustache out from under the nose and down into it."""
+    x, y, z = P.T
+    ear, mouth, nose, chin = m['ear'], m['mouth'], m['nose'], m['chin']
+    ax, much = np.abs(x), kept(x, y, z, m)
+    lip = (y > mouth[1] + 0.002) & (ax < 0.036) & (z > mouth[2] - 0.035)
+    longest = how.get('beard_long', 0.022)
+    tangent = lambda v, n: unit(v - n * (v * n).sum(1, keepdims=True))      # noqa: E731
+    d = much * ~lip
+    c = np.concatenate([even(P, np.where(d > 0.45, 1.0, 0), 245, q), even(P, d * (d < 0.75), 65, q)])
+    p, n, k = P[c], D[c], len(c)
+    # thick: thin and short where it begins; fore: 0 on the cheek's back, 1 at the chin
+    thick = 0.30 + 0.70 * smooth(d[c], 0.25, 0.95)
+    fore = smooth(p[:, 2], ear[2] + 0.030, mouth[2] - 0.012)
+    low = smooth(p[:, 1], mouth[1] + 0.004, chin[1] + 0.006)
+    long = longest * (0.54 + 0.46 * low * fore) * thick * q.uniform(0.78, 1.22, k)
+    way = np.stack([0.30 * np.sign(p[:, 0]) * (1 - fore) - 0.25 * p[:, 0] / 0.05 * fore, np.full(k, -1.0), -0.45 * (1 - fore) + 0.40 * fore], 1)
+    way = way + 0.30 * q.standard_normal((k, 3))
+    way = unit(way - n * np.minimum((way * n).sum(1, keepdims=True), 0))      # along the skin, or straight off it where that looks down
+    side = unit(np.cross(n, way) + [1e-4, 0, 0])
+    lift, bend, long = (0.30 + 0.35 * fore * low)[:, None] * q.uniform(0.7, 1.3, (k, 1)), q.uniform(-0.55, 0.55, (k, 1)), long[:, None]
+    root = p - n * 0.0009
+    mid = root + unit(way + n * lift) * long * 0.52 + n * long * 0.08 + side * bend * long * 0.30
+    tip = root + unit(way + n * lift * 0.35 + [0, -0.20, 0]) * long * 0.96 - side * bend * long * 0.12
+    put(root, mid, tip, unit(n + 0.25 * way), side, np.where(low * fore * thick > 0.42, 0.0105 * thick, 0.0054), 0)      # where it is short, single hairs only: a dark lock under them stood there as a dab
+    d = much * lip
+    c = even(P, np.where(d > 0.22, 1.0, 0), 94, q)
+    p, n, k = P[c], D[c], len(c)
+    out_ = smooth(np.abs(p[:, 0]), 0.001, 0.024)
+    way = tangent(np.stack([np.sign(p[:, 0]) * (0.45 + 0.85 * out_ - 0.75 * smooth(np.abs(p[:, 0]), 0.022, 0.034)), np.full(k, -0.95), 0.1 - 0.3 * out_], 1) + 0.16 * q.standard_normal((k, 3)), n)
+    long = (q.uniform(0.0085, 0.0125, k) * (0.72 + 0.45 * out_))[:, None]
+    root = p - n * 0.0008
+    put(root, root + unit(way + 0.34 * n) * long * 0.54, root + unit(way + 0.10 * n) * long, n, unit(np.cross(n, way)), 0.0062, 1)
+    # single hairs beyond its edge, on the cheek and on the neck
+    c = even(P, np.exp(-((much - 0.18) / 0.16) ** 2) * (much > 0.015) * ~lip, 50, q)
+    p, n = P[c], D[c]
+    way = tangent(np.array([[0, -1.0, -0.15]]) + 0.40 * q.standard_normal((len(c), 3)), n)
+    long = q.uniform(0.0035, 0.0080, len(c))[:, None]
+    put(p - n * 0.0003, p + unit(way + 0.45 * n) * long * 0.55, p + unit(way + 0.15 * n) * long, n, unit(np.cross(n, way)), 0.0040, 6)
+    print('BEARDED, at the chin', longest)
+
+
+def curled(P, D, m, how, q, put):
+    """Hair that curls: each lock a coil from its root, lying on the head at a tilt of its own, sent as three guides one after another."""
+    line, bulk, curl = how.get('line', 0.0), how.get('bulk', 1.0), how.get('curl', 0.017)
+    ear, eye, crown = m['ear'], m['eye'], m['crown']
+    d = scalp(*P.T, m, line)
+    d = d * ~((np.abs(P[:, 0]) > ear[0] - 0.017) & (((P[:, 1] - ear[1]) / 0.043) ** 2 + ((P[:, 2] - ear[2]) / 0.032) ** 2 < 1))      # none that would lie on the ear
+    skull = cKDTree(P)
+    many = int(np.clip(265 * (0.017 / curl) ** 1.4, 150, 340))
+    front = d * (1 - scalp(P[:, 0], P[:, 1] - 0.011, P[:, 2], m, line))      # along its line, before and behind, they stand closer
+    c = np.concatenate([even(P, np.where(d > 0.8, 1.0, 0), many, q), even(P, np.where((front > 0.05) & (d > 0.55), 1.0, 0), many // 4, q)])
+    k, rim = len(c), np.r_[np.zeros(many), np.ones(len(c) - many)]
+    p, n = P[c], D[c]
+    flat = lambda v, n_: unit(v - n_ * (v * n_).sum(1, keepdims=True))      # noqa: E731
+    r = lambda lo, hi: q.uniform(lo, hi, k)[:, None]      # noqa: E731
+    whorl = crown + [-0.014, 0, -0.050]
+    way = flat(unit(p - whorl) + [0, -0.5, 0] + 0.9 * q.standard_normal((k, 3)) * (1 - 0.6 * rim[:, None]), n)      # away from the whorl and down, but no two alike
+    side = np.cross(n, way) * np.where(q.random(k) < 0.5, 1, -1)[:, None]
+    tilt = np.radians(np.where(rim[:, None] > 0, r(40, 78), r(12, 62)))      # at the line one sees them from the side, as hooks
+    up_ = side * np.cos(tilt) + n * np.sin(tilt)
+    small = 0.62 + 0.38 * smooth(p[:, 1], ear[1] - 0.030, ear[1] + 0.035)[:, None]      # smaller toward the ears and the nape
+    big = curl / 2 * r(0.72, 1.22) * small
+    deep = q.random(k) < 0.30                                 # these lie under the others
+    high = np.where(deep[:, None], r(0.0015, 0.0045), r(0.0045, 0.0125)) * bulk * small
+    steps = 41
+    t = np.linspace(0, 1, steps)
+    turn = 2 * np.pi * how.get('long', 1.0) * r(0.84, 1.20)
+    a = np.pi + turn * t                                      # it begins at the root's side
+    small_ = 1 - 0.18 * rim[:, None]
+    big = big * small_
+    middle = p + way * big * np.where(rim[:, None] > 0, 0.35, 0.8) + n * high
+    rr = big * (1 - 0.34 * t)
+    path = middle[:, None] + rr[..., None] * (np.cos(a)[..., None] * way[:, None] + np.sin(a)[..., None] * up_[:, None])
+    path += (t * 0.0035)[None, :, None] * way[:, None] + (t * 0.0030)[None, :, None] * n[:, None]
+    path = p[:, None] + (path - p[:, None]) * smooth(t, -0.02, 0.24)[None, :, None]
+    flat_ = path.reshape(-1, 3)                               # and nowhere through the skull
+    far, i = skull.query(flat_, k=4)
+    s, ns = P[i].mean(1), unit(D[i].mean(1))
+    over = ((flat_ - s) * ns).sum(1, keepdims=True)
+    path = (flat_ + ns * np.maximum(0.0012 + 0.002 * np.tile(t, k)[:, None] - over, 0)).reshape(k, steps, 3)
+    ns = ns.reshape(k, steps, 3)
+    band = how.get('lock', 0.0076) * q.uniform(0.92, 1.15, k)
+    parts = 3
+    for g in range(parts):
+        i0, i2 = round(g * (steps - 1) / parts) - (2 if g else 0), min(steps - 1, round((g + 1.22) * (steps - 1) / parts))
+        i1 = (i0 + i2) // 2
+        A, B, C = path[:, i0], path[:, i1], path[:, i2]
+        out_ = unit(ns[:, i1] + 0.75 * unit(B - middle))      # its light goes round with it
+        level = np.where(deep, 1, 1 if g == 0 else 3)
+        level = np.where(~deep & (g > 0) & (((B - middle) * n).sum(1) < -0.0005), 2, level)
+        put(A, 2 * B - (A + C) / 2, C, out_, unit(np.cross(out_, C - A) + 1e-6), band, 2 + 8 * level + 32)      # each runs out to points over the beginning of the next
+    c = even(P, np.where((d > 0.9) & (scalp(P[:, 0], P[:, 1] - 0.007, P[:, 2], m, line) > 0.9), 1.0, 0), 260, q)      # dark hair under it all, or the head shows between the curls
+    p, n = P[c], D[c]
+    w = flat(q.standard_normal((len(c), 3)), n)
+    put(p - w * 0.021 + n * 0.0006, p + n * 0.0044, p + w * 0.021 + n * 0.0010, n, unit(np.cross(n, w)), 0.0254, 7 + 8 + 32)
+    # fine short hairs before its line, and bent ones that have got away
+    c = even(P, np.exp(-((d - 0.30) / 0.25) ** 2) * (d > 0.02) * (P[:, 2] > ear[2] - 0.03), 50, q)
+    p, n = P[c], D[c]
+    w = flat(np.stack([0.5 * np.sign(p[:, 0]), np.full(len(c), -0.4), 0 * p[:, 0]], 1) + 0.8 * q.standard_normal((len(c), 3)), n)
+    long = q.uniform(0.004, 0.009, len(c))[:, None]
+    put(p - n * 0.0003, p + unit(w + 0.6 * n) * long * 0.6, p + unit(w + 0.1 * n) * long, n, unit(np.cross(n, w)), 0.0030, 6)
+    c = q.integers(0, k, 30)
+    i = q.integers(14, steps - 12, 30)
+    A, n = path[c, i], ns[c, i]
+    w, x = unit(path[c, i + 3] - path[c, i - 3]), q.uniform(0.006, 0.011, 30)[:, None]
+    put(A, A + w * x * 0.9 + n * x * 0.55, A + w * x * 0.9 + n * x * 0.1 + unit(np.cross(n, w)) * x * 0.9, n, unit(np.cross(n, w)), 0.0026, 6)
+    print('CURLED', k, 'curls of', curl)
 
 
 def guides(R, F, M, m, who):
@@ -313,21 +436,7 @@ def guides(R, F, M, m, who):
         out['sort'].append(np.full(len(root), sort))
     tangent = lambda v, n: unit(v - n * (v * n).sum(1, keepdims=True))      # noqa: E731
     if style == 'curly':
-        d = scalp(x, y, z, m, line)
-        rim = d * (1 - scalp(x, y - 0.016, z, m, line)) * (y > ear[1] + 0.01)      # along the brow they stand closer, or the first finger's breadth is bare
-        c = np.concatenate([even(P, d, 1050, q), even(P, rim, 300, q)])
-        p, n, k = P[c], D[c], len(c)
-        r = lambda lo, hi: q.uniform(lo, hi, k)[:, None]      # noqa: E731
-        edge = 0.35 + 0.65 * smooth(d[c], 0.3, 1.0)[:, None]
-        high = smooth(p[:, 1], eye[1] + 0.03, crown[1] - 0.01)[:, None]
-        way = tangent(tangent(q.standard_normal((k, 3)) + [0, -0.35, 0], n), n)
-        long, lift, height, wide = (0.024 + 0.014 * high) * r(0.7, 1.25) * edge, r(0.7, 1.5), 0.004, q.uniform(0.011, 0.016, k)
-        most = r(0.014, 0.026)
-        root = p - n * 0.0010
-        bend = np.cross(n, way) * r(-0.12, 0.12)
-        mid, _ = outside(root + unit(way + lift * n) * long * 0.52 + bend * long, height * edge, most)
-        tip, up = outside(root + unit(way + 0.45 * lift * n) * long, height * edge, most)
-        put(root, mid, tip, unit(n + up), unit(np.cross(n, way)), wide * (0.6 + 0.4 * edge[:, 0]), 2)
+        curled(P, D, m, how, q, put)
     elif style != 'none':
         combed(P, D, m, how, q, put)
     thickly = how.get('brows', 1.0)
@@ -337,6 +446,8 @@ def guides(R, F, M, m, who):
     way = tangent(np.stack([np.sign(p[:, 0]) * (0.55 + 0.6 * tt), 0.80 - 1.10 * tt, 0.2 + 0 * tt], 1) + 0.12 * q.standard_normal((k, 3)), n)
     long = q.uniform(0.0060, 0.0090, k)[:, None] * (1 - 0.35 * tt[:, None])
     put(p - n * 0.0004, p + unit(way + 0.16 * n) * long * 0.5, p + unit(way + 0.03 * n) * long, n, unit(np.cross(n, way)), 0.0024, 3)
+    if how.get('beard') == 'full':
+        bearded(P, D, m, how, q, put)
     if how.get('beard') == 'stubble':
         d = jaw(x, y, z, m)
         c = even(P, d, 620, q)

@@ -7,6 +7,7 @@ import os
 
 import numpy as np
 from scipy import ndimage as nd
+from scipy.interpolate import LinearNDInterpolator
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
@@ -107,6 +108,35 @@ def unturned(V, F, near):
     return V
 
 
+BROW_AT = np.linspace(0.010, 0.050, 9)
+
+
+def ridge(b, eye):
+    """How high the edge of the brow's bone is over the middle of the eye, at BROW_AT from the middle of the face out (both, one under the other): where the face, seen from the side, turns in toward the
+    eye, under what stands out furthest between the lid and the forehead. Both sides' mean, drawn as one even bow."""
+    k = eye[0] / 0.032                                       # a child's face is smaller
+    out = []
+    for sg in (-1, 1):
+        on = b[(b[:, 0] * sg > -0.012 * k) & (b[:, 0] * sg < 0.064 * k) & (b[:, 1] > eye[1] - 0.006 * k) & (b[:, 1] < eye[1] + 0.062 * k) & (b[:, 2] > eye[2] - 0.030 * k)]
+        face = LinearNDInterpolator(np.stack([on[:, 0] * sg, on[:, 1]], 1), on[:, 2])
+        up = np.linspace(0.009, 0.044, 71) * k
+        for x_ in BROW_AT * k:
+            z_ = face(np.full(71, x_), eye[1] + up)
+            ok = np.isfinite(z_)
+            if ok.sum() < 40:
+                out.append(np.nan)
+                continue
+            u, v = up[ok], nd.gaussian_filter1d(z_[ok], 3)
+            far = (v - v[0]) * (u[-1] - u[0]) - (u - u[0]) * (v[-1] - v[0])      # how far it stands out before the line from the lid to the forehead
+            i = far.argmax()
+            under = np.gradient(v, u)[:i + 1].argmax()       # where it goes in to the eye most steeply
+            out.append(0.40 * u[i] + 0.60 * u[under])
+    high = np.nanmean(np.array(out).reshape(2, -1), 0)
+    good = np.isfinite(high)
+    bow = np.polyval(np.polyfit(BROW_AT[good], high[good], 2), BROW_AT)
+    return np.stack([BROW_AT, bow.mean() + 0.45 * (bow - bow.mean())])      # the socket is rounder than what grows over it
+
+
 def landmarks(R):
     b = R[:13380]
     e = R[14598:14670]
@@ -120,7 +150,7 @@ def landmarks(R):
     head = b[b[:, 1] > mouth[1]]
     ear = head[head[:, 0] > head[:, 0].max() - 0.010].mean(0)
     crown = head[head[:, 1].argmax()]
-    return dict(eye=eye, r=float((e.max(0) - e.min(0)).max() / 2), nose=nose, mouth=mouth, chin=chin, ear=ear, crown=crown)
+    return dict(brow=ridge(b, eye), eye=eye, r=float((e.max(0) - e.min(0)).max() / 2), nose=nose, mouth=mouth, chin=chin, ear=ear, crown=crown)
 
 
 def mixed(skins, who):
@@ -383,7 +413,7 @@ def main(data, image, b, s, out, who=None):
     # lashes and the lids' edge; and the shade of hair not yet grown out on the lip, the cheeks and round the back
     lid = np.exp(-(((np.abs(x) - eye[0]) / 0.0165) ** 2 + ((y - eye[1]) / 0.0075) ** 2) ** 2) * smooth(z, eye[2] - 0.004, eye[2] + 0.004)
     col *= 1 - 0.16 * lid[:, None] * [0.7, 1.0, 1.0]
-    grey = np.maximum(beard(x, y, z, m), 0.85 * fringe(x, y, z, m)) if his else np.max([0.45 * beard(x, y, z, m) * (style.get('beard') == 'stubble'), 1.35 * crop(x, y, z), 0.85 * hairs.browed(x, y, z, m, style.get('brows', 1.0), style.get('tilt', 0.0))], axis=0) * smooth(ish, 0.3, 0.7)
+    grey = np.maximum(beard(x, y, z, m), 0.85 * fringe(x, y, z, m)) if his else np.max([0.45 * beard(x, y, z, m) * (style.get('beard') == 'stubble'), 1.1 * hairs.kept(x, y, z, m) * (style.get('beard') == 'full'), 1.35 * crop(x, y, z), 0.85 * hairs.browed(x, y, z, m, style.get('brows', 1.0), style.get('tilt', 0.0))], axis=0) * smooth(ish, 0.3, 0.7)
     root = rgb('#85796b') if his else 0.55 * rgb(style.get('colour', '#3a2618')) + 0.10 * tone      # under hair one sees its roots
     dots = smooth(tiny + 0.4 * fine, -0.4, 1.0)
     dark = (0.62 * grey * ((0.5 + 0.5 * dots) if his else (0.88 + 0.12 * dots))).clip(0, 0.90)[:, None]
