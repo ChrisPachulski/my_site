@@ -37,7 +37,10 @@ def main(figure, body_, tunic_, out, mm):
     hip, shoulder = [(J[k + '.L'][1] + J[k + '.R'][1]) / 2 for k in ('upperleg01', 'upperarm01')]
     on = lambda y: hip + (y - 0.973) * (shoulder - hip) / (1.4615 - 0.973)      # noqa: E731    a height on the old man, on him
     edge, hem, deep = [np.array(q, float).T for q in (EDGE, HEM, DEEP)]
-    edge[1], deep, hem[1] = on(edge[1]), deep * [[1], [size]], hem[1] * size
+    edge[1], hem[1] = on(edge[1]), hem[1] * size
+    fine = np.arange(-0.5, 3.4, 0.01)                        # its round edge is one curve
+    k = np.exp(-0.5 * (np.arange(-45, 46) / 18.0) ** 2)
+    deep = np.stack([fine[45:-45], np.convolve(np.interp(fine, *deep), k / k.sum(), 'valid') * size])
     F = cloth.tris(b['F'])
     share = lambda *who: W[:, [names.index(w) for w in who]].sum(1)      # noqa: E731
     X, FX = (t['X'], cloth.tris(t['quads'])) if 'quads' in t.files else (t['tunic.V'], t['tunic.T'])
@@ -138,7 +141,7 @@ def main(figure, body_, tunic_, out, mm):
     for _ in range(8):
         path[1:-1] = (path[:-2] + 2 * path[1:-1] + path[2:]) / 4
     along = np.concatenate([np.zeros((1, nv + 1)), np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=2), axis=0)])
-    long = along[-1] * 1.035                                 # how far it is to the ridge, row by row: they come to it one after another
+    long = along[-1] * (1.03 + 0.085 * np.sin(math.pi * share_v ** 0.8))      # how far it is to the ridge, row by row: they come to it one after another; with some to spare over the belly, which hangs in long folds
     long = np.convolve(np.pad(long, 12, 'edge'), np.ones(25) / 25, 'valid')
     print('ROUND', round(n0 * h, 3), 'ACROSS', long[[0, nv // 2, -1]].round(3), 'RIDGE', round(gone[-1], 3))
     end = float(os.environ.get('END', 2.95)) * size
@@ -226,7 +229,9 @@ def main(figure, body_, tunic_, out, mm):
     ridge = n0 + np.round(long / h).astype(int)
     held.append(np.array([ids[min(ridge[j] + i, nu), j] for j in range(nv + 1) for i in range(max(2, round(0.03 / h)))]))
     firm.append(0.05)
-    for d in np.arange(150, FAN + 1, 14):
+    held.append(ids[np.flatnonzero(deg_ > 112)][:, 0])       # its straight edge is drawn tight from the shoulder round to his right side: left to itself it fell outward and bared his back
+    firm.append(0.045)
+    for d in np.arange(196, FAN + 1, 14):                    # not above: held there, a point of it stood up behind his shoulder
         i = int(np.abs(deg_ - d).argmin())
         w = np.interp(i * h, *deep)
         l_ = np.linalg.norm(column(d, w)[1], axis=1)
