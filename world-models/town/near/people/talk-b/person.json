@@ -77,5 +77,14 @@
     "cloth": "#b9ab8d",
     "hem": 0.05,
     "sleeve": 0.7
+  },
+  "clothes": {
+    "tunic": {
+      "half": 0.395,
+      "sleeve": 0.42,
+      "deep": 0.25,
+      "long": 1.04,
+      "belt": 0.5
+    }
   }
 }
