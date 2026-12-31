@@ -2,7 +2,7 @@
   "years": 44,
   "sex": "male",
   "muscle": 0.86,
-  "weight": 0.7,
+  "weight": 0.84,
   "fair": 0.25,
   "kin": {
     "caucasian": 0.8,
@@ -19,8 +19,8 @@
     "forehead/forehead-scale-vert-decr": 0.25,
     "arms/l-lowerarm-muscle-incr": 0.5,
     "arms/r-lowerarm-muscle-incr": 0.5,
-    "arms/l-upperarm-muscle-incr": 0.2,
-    "arms/r-upperarm-muscle-incr": 0.2,
+    "arms/l-upperarm-muscle-incr": 0.4,
+    "arms/r-upperarm-muscle-incr": 0.4,
     "hands/l-hand-scale-incr": 0.25,
     "hands/r-hand-scale-incr": 0.25,
     "hands/l-hand-fingers-diameter-incr": 0.5,
@@ -38,7 +38,11 @@
     "cheek/r-cheek-volume-incr": 0.15,
     "cheek/l-cheek-trans-down": 0.3,
     "cheek/r-cheek-trans-down": 0.3,
-    "mouth/mouth-angles-up": 0.15
+    "mouth/mouth-angles-up": 0.15,
+    "torso/torso-scale-depth-incr": 0.35,
+    "torso/torso-scale-horiz-incr": 0.3,
+    "torso/torso-muscle-dorsi-incr": 0.3,
+    "stomach/stomach-tone-decr": 0.4
   },
   "face": {
     "mouth-corner-puller": 0.18,
@@ -49,15 +53,15 @@
   "skin": [
     [
       "middleage_caucasian_male",
-      0.4
+      0.32
     ],
     [
       "old_caucasian_male",
-      0.38
+      0.32
     ],
     [
       "middleage_african_male",
-      0.22
+      0.36
     ]
   ],
   "eyes": "#4d3018",
@@ -71,7 +75,7 @@
     "brows": 1.35,
     "tilt": 0.001,
     "line": -0.004,
-    "curl": 0.0185
+    "curl": 0.0198
   },
   "plain": {
     "cloth": "#b9ab8d",
@@ -80,13 +84,13 @@
   },
   "clothes": {
     "tunic": {
-      "half": 0.43,
-      "sleeve": 0.485,
+      "half": 0.455,
+      "sleeve": 0.5,
       "deep": 0.26,
       "long": 1.05,
       "belt": 0.5,
-      "slit": 0.135,
-      "neck": 0.076
+      "slit": 0.115,
+      "neck": 0.06
     },
     "belt": false,
     "stripes": false,
