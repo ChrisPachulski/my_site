@@ -11,11 +11,11 @@
   "skin": [
     [
       "middleage_caucasian_female",
-      0.65
+      0.88
     ],
     [
       "old_caucasian_female",
-      0.35
+      0.12
     ]
   ],
   "eyes": "#4d4030",
@@ -31,5 +31,6 @@
     "hem": 0.8,
     "sleeve": 0.95,
     "veil": "#b7a688"
-  }
+  },
+  "face": "smile"
 }

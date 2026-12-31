@@ -59,7 +59,7 @@ try {
     scene.traverse((o) => {
       if (o.name !== 'near-cloth') return;
       kept += 1;
-      if (!o.parent.visible) return;
+      if (!o.parent.visible || o.material.uniforms.nfShown.value < 1) return;
       const { x, z } = o.parent.parent.position;
       list.push(['talk-a', id].map((q) => ({ q, f: all.find((f) => f.id === q) })).sort((p, r) => Math.hypot(p.f.x - x, p.f.z - z) - Math.hypot(r.f.x - x, r.f.z - z))[0].q);
     });
@@ -68,19 +68,35 @@ try {
   await stand(0.5);
   await page.waitForFunction(() => { let n = 0; window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-cloth' ? 1 : 0; }); return n === 2; }, null, { timeout: 60000 });
   say(true, 'both are ready');
+  // every frame: how long two are drawn at once, and how long each is in coming or going
+  await page.evaluate(() => {
+    window.__both = { now: 0, most: 0, last: 0 };
+    const look = (at) => {
+      const b = window.__both;
+      let n = 0;
+      window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-cloth' && o.parent.visible ? 1 : 0; });
+      b.now = n > 1 ? b.now + Math.min(200, at - b.last) : 0;
+      b.most = Math.max(b.most, b.now);
+      b.last = at;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   const steps = Array.from({ length: 21 }, (_, i) => i / 20);
   let last = null;
   let changes = 0;
   let most = 0;
   for (const t of [...steps, ...steps.toReversed()]) {
     const far = await stand(t);
-    await page.waitForTimeout(160);
+    await page.waitForTimeout(450);
     const { list } = await seen();
     most = Math.max(most, list.length);
     if (list[0] !== last) { changes += 1; console.log('    at', t.toFixed(2), 'metres to him', far.a.toFixed(2), 'to the other', far.b.toFixed(2), '->', list.join(' and ') || 'nobody'); }
     [last] = list;
   }
-  say(most === 1, 'never more than one drawn close up: at most ' + most);
+  const both = await page.evaluate(() => Math.round(window.__both.most));
+  say(most === 1, 'never more than one wholly drawn close up: at most ' + most);
+  say(both > 100 && both < 480, 'while they change places both are drawn for ' + both + ' ms at most');
   say(changes === 3, 'they change places once on the way there and once on the way back: ' + (changes - 1));
   for (const [t, name] of [[0, 'at-him'], [1, 'at-the-other']]) {
     await stand(t, 2.2);
@@ -100,6 +116,28 @@ try {
   await page.waitForTimeout(4000);
   const back = await seen();
   say(back.list.length === 1 && back.list[0] === 'talk-a', 'and he is there again on coming back: ' + back.list);
+  await page.close();
+  // the change itself, forty times slower, to be looked at
+  page = await browser.newPage({ viewport: { width: 1200, height: 900 }, deviceScaleFactor: 2 });
+  await page.route('**/src/world/village/index.js*', async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, body: (await res.text()).replace(/const NEAR = new Set\([^;]*\);/, () => 'const NEAR = new Set(' + JSON.stringify(['talk-a', other.id]) + ');') });
+  });
+  await page.route('**/world/near/' + other.id + '*', async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace('/near/' + other.id, '/near/talk-a') }) }));
+  await page.route('**/src/world/village/one.js*', async (route) => {
+    const res = await route.fetch();
+    const was = await res.text();
+    const body = was.replace(/FADE = 0?\.3/, 'FADE = 12');
+    say(body !== was, 'and once more slowly');
+    await route.fulfill({ response: res, body });
+  });
+  await entered(page);
+  await stand(0, 1.9);
+  await page.waitForFunction(() => { let n = 0; window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-cloth' && o.material.uniforms.nfShown.value > 0 ? 1 : 0; }); return n > 0; }, null, { timeout: 60000 });
+  for (const part of [0.15, 0.5, 0.85, 1]) {
+    await page.waitForFunction((p) => { let n = 0; window.__world.inspect().scene.traverse((o) => { if (o.name === 'near-cloth') n = Math.max(n, o.material.uniforms.nfShown.value); }); return n >= p; }, part, { timeout: 60000 });
+    await page.screenshot({ path: out + '/coming-' + Math.round(part * 100) + '.png' });
+  }
 } finally { await browser.close(); }
 console.log(failed ? failed + ' FAILED' : 'ALL OK');
 process.exitCode = failed ? 1 : 0;

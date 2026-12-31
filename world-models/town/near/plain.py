@@ -1,8 +1,8 @@
 # Somebody in a plain tunic, and a veil if they have one, sandals on their feet: what a body, a skin or a head of hair is looked at in before anybody has made its clothes. Nobody is
 # drawn without: there is no way through this file to a body on its own.
-#   blender --background --factory-startup --python plain.py -- MAKEHUMAN SKINS FIGURE.json BODY.npz OUT
+#   blender --background --factory-startup --python plain.py -- MAKEHUMAN SKINS FIGURE.json BODY.npz OUT      OUT/veil.npz: veil.py's, for one who has a veil
 # Writes OUT/shape.npz, OUT/sheets/ (cloth, cloth-n, skin, skin-n, dressed.npz) for pack.py, as shape.py and paint.py do for the ones whose clothes are their own.
-#   person.json: "plain": {"cloth": "#b9ab8d", "hem": 0.5, "sleeve": 0.8, "veil": "#7d6a55"}     hem: how far from knee to ankle; sleeve: how far from shoulder to elbow
+#   person.json: "plain": {"cloth": "#b9ab8d", "hem": 0.5, "sleeve": 0.8, "veil": "#7d6a55"}     veil: its colour, with "wide", "long" and "back", how far behind the hair's line, in a grown one's metres; hem: how far from knee to ankle; sleeve: how far from shoulder to elbow
 import json
 import math
 import os
@@ -142,7 +142,7 @@ def tunic(b, share, J, size, how):
         xz = c + (xz - c) * (1 - 0.26 * float(smooth(y, pit - 0.005 * size, pit + 0.055 * size)))      # and goes in under the shoulders' piece without a ledge
         rings.append(np.stack([xz[:, 0], np.full(72, y), xz[:, 1]], 1))
     inside = smooth(V[:, 1], pit + 0.05 * size, pit - 0.01 * size) * (arms < 0.35)      # below that only the cloth is seen, never what is in it
-    form = V + N * (size * (0.013 - 0.003 * arms - 0.050 * inside))[:, None]
+    form = V + N * (size * (0.009 - 0.050 * inside))[:, None]
     for s in 'LR':                                            # forearms and hands go in at the elbow: one held before the belly was cut out of the cloth there
         E = J['lowerarm01.' + s]
         far = smooth(share('forearm.' + s, 'hand.' + s)[:13380], 0.35, 0.65)[:, None]
@@ -152,7 +152,7 @@ def tunic(b, share, J, size, how):
     for s in 'LR':
         S, E = J['upperarm01.' + s], J['lowerarm01.' + s]
         ends[s] = (S, E, how.get('sleeve', 0.8))
-        parts.append(tube(S + (E - S) * 0.32, S + (E - S) * 1.0, 0.050 * size, 0.064 * size))
+        parts.append(tube(S + (E - S) * 0.32, S + (E - S) * 1.0, 0.044 * size, 0.064 * size))
     P, Q = solid(parts, 0.0075 * size, 16)
     i, j = Q.ravel(), np.roll(Q, -1, 1).ravel()
     A = coo_matrix((np.ones(2 * len(i)), (np.r_[i, j], np.r_[j, i])), shape=(len(P), len(P))).tocsr()
@@ -177,36 +177,6 @@ def tunic(b, share, J, size, how):
     return P, Q
 
 
-def veil(b, share, J, size, m):
-    """A cloth over the head and down on the shoulders, open for the face."""
-    V, F = b['V'][:13380], b['F']
-    N = wear.normals(V, wear.tris(F))
-    eye = m['eye']
-    c = J['head'][2] - 0.01 * size
-    on = share('head', 'neck')[:13380] > 0.3
-    levels = np.arange(eye + 0.055 * size, J['neck01'][1] - 0.055 * size, -0.010 * size)
-    rings = []
-    for y, (c_, xz, U) in zip(levels, hung(V, on, levels, size, 0.020 * size, 0.0)):
-        t = float(smooth(y, eye, levels[-1]))
-        th = np.linspace(0, TAU, 73)[:-1]
-        xz = xz + U * (size * t * (0.030 + 0.007 * np.sin(9 * th + 1) + 0.005 * np.sin(14 * th)))[:, None]
-        rings.append(np.stack([xz[:, 0], np.full(72, y), xz[:, 1]], 1))
-    P, Q = solid([(V + N * (0.023 * size), F), loft(rings)], 0.0065 * size, 16)
-    mid = P[Q].mean(1)
-    A = b['JM'][list(b['jnames']).index('head')][:3, :3]
-    A = A / np.linalg.norm(A[:, 0])
-    world, mid = mid, (mid - J['head']) @ A + J['head'] * [0, 1, 1]      # the face may look another way than the breast
-    aside = np.linalg.norm((world - J['neck01'])[:, [0, 2]], axis=1)
-    front = mid[:, 2] > c + 0.020 * size
-    wide = 0.068 * size + 0.10 * np.maximum(0, m['chin'] - mid[:, 1])
-    top = eye + 0.052 * size - 7.0 * mid[:, 0] ** 2 / size
-    face = front & (np.abs(mid[:, 0]) < wide) & (mid[:, 1] < top)
-    low = J['neck01'][1] - 0.040 * size - 0.18 * np.abs(world[:, 0]) - 0.03 * size * (world[:, 2] < c)
-    P, Q = trimmed(*largest(P, Q[~(face | (world[:, 1] < low) | (aside > 0.150 * size))]), 20)
-    print('VEIL', len(Q), 'squares')
-    return P, Q
-
-
 def sewn(P, Q, many, uv, b, share, allowed, spread=8):
     """It in light triangles with its places on the sheet, its bones and its rims."""
     k, n = np.unique(np.sort(np.concatenate([Q[:, [0, 1]], Q[:, [1, 2]], Q[:, [2, 3]], Q[:, [3, 0]]]), 1), axis=0, return_counts=True)
@@ -217,7 +187,8 @@ def sewn(P, Q, many, uv, b, share, allowed, spread=8):
     _, spot = np.unique(np.round(p / 1e-5).astype(np.int64), axis=0, return_inverse=True)
     e = np.sort(np.concatenate([spot.ravel()[t[:, [0, 1]]], spot.ravel()[t[:, [1, 2]]], spot.ravel()[t[:, [2, 0]]]]), 1)
     k, n = np.unique(e, axis=0, return_counts=True)
-    rim = np.isin(spot.ravel(), k[n == 1])                    # its real edges, not where front and back meet on the sheet
+    twice = np.bincount(spot.ravel()) > 1                          # where a seam comes to an edge there is no hem, or it stands up in a tooth
+    rim = np.isin(spot.ravel(), k[n == 1]) & ~twice[spot.ravel()]  # its real edges, not where front and back meet on the sheet
     return wear.rimmed(piece, lambda _: rim, TABBY)
 
 
@@ -237,18 +208,19 @@ def main(data, skins, figure, body_, out):
     lift = lambda p: (M[:3, :3] @ p + M[:3, 3])[1]            # noqa: E731
     m = {k: lift(np.asarray(m0[k])) for k in ('eye', 'chin', 'crown')}
     P, Q = tunic(b, share, J, size, how)
-    n = wear.normals(P, wear.tris(Q))[Q].mean(1)[:, 2] >= 0
+    n = wear.normals(P, wear.tris(Q))[Q].mean(1)
+    n = np.where(np.abs(n[:, 1]) > 0.55, P[Q].mean(1)[:, 2] >= J['upperarm01.L'][2], n[:, 2] >= 0)      # over the shoulder the seam runs along its top
     flat = np.where(n[:, None, None], np.stack([FRONT + P[Q][..., 0], 1.72 - P[Q][..., 1]], -1), np.stack([BACK - P[Q][..., 0], 1.72 - P[Q][..., 1]], -1))
     skin = np.arange(len(V)) < 13380
     pieces = {'tunic': sewn(P, Q, 9000, flat, b, share, skin)}
     if how.get('veil'):
-        P2, Q2 = veil(b, share, J, size, m)
-        n = wear.normals(P2, wear.tris(Q2))[Q2].mean(1)[:, 2] >= 0
-        top = P2[:, 1].max()
-        flat = np.where(n[:, None, None], np.stack([FRONT + P2[Q2][..., 0], VEIL + top - P2[Q2][..., 1]], -1), np.stack([BACK - P2[Q2][..., 0], VEIL + top - P2[Q2][..., 1]], -1))
-        pieces['mantle'] = sewn(P2, Q2, 5000, flat, b, share, skin & (share('head', 'neck', 'chest') > 0.9))
+        fell = np.load(out + '/veil.npz')                     # veil.py let it fall
+        P2, Q2 = fell['P'], fell['Q']
+        flat = (fell['on'] + [0.95, VEIL])[Q2]
+        pieces['mantle'] = sewn(P2, Q2, 9000, flat, b, share, skin & (share('head', 'neck', 'chest') > 0.9))
         p = pieces['mantle']                                  # round the face it goes with the head, wherever that turns; on the shoulders it lies still
-        t = smooth(p.V[:, 1], J['neck01'][1] + 0.01 * size, m['chin'] + 0.01 * size)[:, None]
+        off = cKDTree(V[:13380][share('head')[:13380] > 0.5]).query(p.V)[0]
+        t = (smooth(p.V[:, 1], J['neck01'][1] - 0.12 * size, m['eye'] + 0.03 * size) * smooth(off, 0.34 * size, 0.02 * size))[:, None]      # little by little, or it tears between the two
         p.W = p.W * (1 - t) + np.eye(len(names))[names.index('head')] * t
     bvh0 = [V[:13380], F]
     for s in 'LR':
@@ -270,7 +242,7 @@ def main(data, skins, figure, body_, out):
     under = np.array([cloth.ray_cast(wear.Vector(p + q * 0.001), wear.Vector(q), 0.10 * size)[0] is not None for p, q in zip(V[:13380], NB[:13380])])
     see = np.zeros(len(V), bool)
     see[:13380] = ~under
-    see |= (share('head') > 0.5) & (b['rest'][:, 2] > m0['ear'][2] - 0.01)      # and all of the face, which turns in its veil
+    see |= (share('head') > 0.5) & (b['rest'][:, 2] > m0['ear'][2] - 0.01) | (share('neck') > 0.4) & bool(how.get('veil'))      # and all of the face and the neck, which turn in their veil
     trunk = share('chest', 'spine', 'pelvis', 'thigh.L', 'thigh.R') > 0.5
     see &= ~trunk | (V[:, 1] > J['neck01'][1] - 0.05 * size)
     for _ in range(3):

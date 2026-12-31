@@ -11,7 +11,7 @@
 //   const near = makeNear(ctx, f, name)      f: the figure (makeFigure()), whose district's light it has
 //   near.update(eye)                         once a frame; eye { x, y, z } or null
 import { PARTS } from './material.js';
-import { amongFirst, oneAtATime, risen } from './one.js';
+import { amongFirst, comesAndGoes, oneAtATime, risen } from './one.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
 const FORGET = 28;                                                    // further off than which it is let go again
@@ -303,7 +303,7 @@ float nfGround(vec3 p, vec3 n) { float r = 0.9 + 0.62 * max(p.y + 0.45, 0.0); ve
   return 0.25 * (nfTownAt(m + vec3(r, 0.0, 0.2 * r)) + nfTownAt(m - vec3(r, 0.0, 0.2 * r)) + nfTownAt(m + vec3(-0.2 * r, 0.0, r)) + nfTownAt(m - vec3(-0.2 * r, 0.0, r))); }
 ${LIGHT}
 #endif
-invariant gl_Position;
+invariant gl_Position; uniform float nfShown;
 void main() {
   ${TURN}
   mat4 m = modelMatrix * vlTurn; vec3 at = position;
@@ -320,8 +320,10 @@ void main() {
   #endif
   #ifdef NF_HAIR
   vec3 way = normalize(mat3(m) * nfWay); vec3 to = normalize(cameraPosition - w.xyz);
-  bool one = nfSort.x > 1.5; float of = nfSort.x - 2.0; float t = nfAt.y; float tone = one ? nfSort.y : 0.72;
+  bool one = nfSort.x > 1.5; float of = nfSort.x - 2.0; float t = nfAt.y; float level = floor(nfSort.y * 0.5); float tone = one ? nfSort.y - 2.0 * level : 0.45 + 0.4 * fract(nfSort.y * 0.5);
+  if (!one && level < 0.5) tone = 0.72;
   float open_ = !one ? 0.55 * mix(0.20, 1.0, smoothstep(0.1, 0.9, t)) : of > 2.5 ? 0.9 : mix(0.13, 1.0, smoothstep(0.0, 0.75, t));
+  if (level > 0.5) open_ = (level < 1.5 ? 0.22 : level < 2.5 ? 0.58 : 0.95) * (one ? 1.0 : 0.62);      // lies so deep in the hair
   vec3 c = mix(mix(nfDye[0], nfDye[1], min(1.0, tone * 2.0)), nfDye[2], max(0.0, tone * 2.0 - 1.0)) * mix(0.58, 1.0, open_);
   float ndl = dot(n, vlSunDir); float sunny = town * smoothstep(-0.20, 0.08, ndl);
   vec3 s = (nfShadeM * vec4(w.xyz + n * (0.005 + 0.013 * (1.0 - clamp(ndl, 0.0, 1.0))), 1.0)).xyz;
@@ -340,6 +342,14 @@ void main() {
   }
   #endif
   gl_Position = projectionMatrix * mv;
+  if (nfShown < 1.0) { vec4 nearer = projectionMatrix * (mv + vec4(0.0, 0.0, 0.10, 0.0)); gl_Position.z = nearer.z / nearer.w * gl_Position.w; }      // while they come or go, before the plain figure in the same place
+}`;
+// Dot by dot: only the look at how far off they are leaves dots out, and what is drawn after it keeps to its depth.
+const DOTS = `
+uniform float nfShown;
+void main() {
+  if (nfShown < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= nfShown) discard;
+  gl_FragColor = vec4(1.0);
 }`;
 const SHARED = `
 varying vec2 vNf; varying vec2 vNfSort; varying vec3 vNfRest; varying vec3 vVlPos; varying vec3 vVlNormal; varying vec2 vNfTown;
@@ -415,7 +425,7 @@ const SKIN = `
   nfFineN.xy = clamp(lean, -0.9, 0.9); diffuseColor.rgb = c.rgb;
 }`;
 const HAIR = `
-uniform sampler2D nfFine; varying vec2 vNf; varying vec3 vNfLit; varying float vNfThin; varying float vNfOne;
+uniform sampler2D nfFine; uniform float nfShown; varying vec2 vNf; varying vec3 vNfLit; varying float vNfThin; varying float vNfOne;
 void main() {
   float a; vec3 c = vNfLit;
   if (vNfOne > 0.995) a = min(1.0, 1.7 * vNfThin) * (1.0 - smoothstep(0.35, 1.0, abs(vNf.x * 2.0 - 1.0)));
@@ -426,6 +436,7 @@ void main() {
     a *= 0.70 * smoothstep(0.02, 0.35, vNf.y) * (1.0 - smoothstep(0.50, 0.92, vNf.y)) * (1.0 - smoothstep(0.30, 0.50, abs(vNf.x - 0.5)));      // the flat ones have no edge
     c *= 0.70 + 0.60 * h.r;
   }
+  a *= nfShown;
   if (a < 0.04) discard;
   gl_FragColor = vec4(c, a);
   #include <tonemapping_fragment>
@@ -468,10 +479,11 @@ const ENDS = `
 function clad({ THREE }, uniforms, own, sort, first) {
   const m = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}) }, vertexShader: CORNERS,
-    fragmentShader: first ? 'void main() {}' : sort === 'hair' ? HAIR : SHARED + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
+    fragmentShader: first ? DOTS : sort === 'hair' ? HAIR : SHARED + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
   });
   m.name = 'village-near-' + sort + (first ? '-first' : '');
   if (first) m.colorWrite = false;      // how far off he is and no more
+  else if (sort !== 'hair') m.depthFunc = 4;      // EqualDepth
   // laid over what is behind it as fire and water are (material.js, 'soft'), but it keeps its depth
   if (sort === 'hair') Object.assign(m, { transparent: true, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   return m;
@@ -678,9 +690,13 @@ function grownHair(THREE, { doc, data }) {
   const { locks, grown: kinds = GROWN } = doc.hair;                    // whose hair is not the old man's brings its own table (near/hair.py)
   const ends = placed(rows(data, doc.hair.ends, locks, 9, 2), doc);
   const [side, up, sort, who] = [leaning(rows(data, doc.hair.side, locks, 2, 1)), leaning(rows(data, doc.hair.up, locks, 2, 1)), rows(data, doc.hair.sort, locks, 2, 1), rows(data, doc.hair.who, locks, 1, 1)];
-  const thick = (k) => sort[k * 2] > (sort[k * 2 + 1] === 2 ? 85 : 55);      // where hair begins it is thin, and only single
+  // a lock told in several guides: the rest of its second number says how deep in the hair each lies, 1 to 3, for such a one has no root of its own to be dark at; and 32 more, that it is the last of its lock
+  const deep = (k) => (sort[k * 2 + 1] >> 3) & 3;
+  const last = (k) => sort[k * 2 + 1] > 31;
+  const kind = (k) => sort[k * 2 + 1] & 7;
+  const thick = (k) => sort[k * 2] > (kind(k) === 2 ? (deep(k) ? 60 : 85) : 55);      // where hair begins it is thin, and only single
   let [corners, many] = [0, 0];
-  for (let k = 0; k < locks; k += 1) { const s = kinds[sort[k * 2 + 1]]; const flats = thick(k) ? s.flat : 0; corners += flats * 15 + s.hairs * (s.steps + 1) * 2; many += flats * 48 + s.hairs * s.steps * 6; }
+  for (let k = 0; k < locks; k += 1) { const s = kinds[kind(k)]; const flats = thick(k) ? s.flat : 0; corners += flats * 15 + s.hairs * (s.steps + 1) * 2; many += flats * 48 + s.hairs * s.steps * 6; }
   const [P, N, D] = [0, 1, 2].map(() => new Float32Array(corners * 3));
   const [A, S] = [0, 1].map(() => new Float32Array(corners * 2));
   const fat = new Float32Array(corners);
@@ -702,7 +718,8 @@ function grownHair(THREE, { doc, data }) {
   };
   const bow = (t) => { p.copy(a).multiplyScalar((1 - t) ** 2).addScaledVector(b, 2 * t * (1 - t)).addScaledVector(c, t * t); d.copy(b).sub(a).multiplyScalar(1 - t).addScaledVector(c, t).addScaledVector(b, -t).normalize(); };
   for (let k = 0; k < locks; k += 1) {
-    const how = kinds[sort[k * 2 + 1]];
+    const how = kinds[kind(k)];
+    const [level, end] = [deep(k), last(k)];
     const wide = sort[k * 2] / 10000;
     s.fromArray(side, k * 3);
     u.fromArray(up, k * 3);
@@ -717,7 +734,7 @@ function grownHair(THREE, { doc, data }) {
         p.addScaledVector(s, x * wide * 1.15).addScaledVector(u, -Math.abs(x) * wide * 0.45);
         e.copy(u).addScaledVector(s, x * 0.45).addScaledVector(d, 0.2).normalize().toArray(N, at * 3);
         if (i && j) flat.push(at - 4, at - 3, at - 1, at - 1, at - 3, at);
-        put(x + 0.5, t, lane, tone, 0, who[k]);
+        put(x + 0.5, level ? (end ? 0.12 + 0.86 * t : 0.06 + 0.5 * t) : t, lane, tone + 2 * level, 0, who[k]);
       }
     }
     for (let n = 0; n < how.hairs; n += 1) {
@@ -730,8 +747,8 @@ function grownHair(THREE, { doc, data }) {
       f.set(next() - 0.5, next() - 0.5, next() - 0.5).multiplyScalar(long * stray * 1.6);
       if (e.dot(u) < 0) e.addScaledVector(u, -e.dot(u));
       if (f.dot(u) < 0) f.addScaledVector(u, -f.dot(u));
-      b.copy(guide[1]).sub(guide[0]).multiplyScalar(more).addScaledVector(s, -x * 0.25).add(e).add(a);
-      c.copy(guide[2]).sub(guide[0]).multiplyScalar(more).addScaledVector(s, -x * 0.65).add(f).add(a);
+      b.copy(guide[1]).sub(guide[0]).multiplyScalar(more).addScaledVector(s, level ? 0 : -x * 0.25).add(e).add(a);
+      c.copy(guide[2]).sub(guide[0]).multiplyScalar(more).addScaledVector(s, level && !end ? -x * 0.08 : -x * 0.65).add(f).add(a);
       const [turn, over] = [next() * 6.283, 3 + 5 * next()];
       const tone = next() < how.odd ? 0.10 + 0.4 * next() : some(how.tone);
       const mine = [];
@@ -742,7 +759,7 @@ function grownHair(THREE, { doc, data }) {
         for (const j of [0, 1]) {
           e.copy(u).addScaledVector(s, 0.5 * Math.sin(turn)).normalize().toArray(N, at * 3);
           if (i && j) mine.push(at - 3, at - 2, at - 1, at - 1, at - 2, at);
-          put(j, t, 2 + sort[k * 2 + 1], tone, how.fat / 1000, who[k]);
+          put(j, level ? (end ? 0.3 + 0.7 * t : 0.15 + 0.3 * t) : t, 2 + kind(k), tone + 2 * level, how.fat / 1000, who[k]);
         }
       }
       hairs.push(mine);
@@ -798,13 +815,16 @@ let kit = null;
 function shared(ctx) {
   if (kit?.renderer === ctx.renderer) return kit;
   const { THREE, renderer } = ctx;
-  const map = new THREE.DepthTexture(SHADE, SHADE, THREE.UnsignedIntType);
-  map.compareFunction = 515;
-  map.minFilter = map.magFilter = THREE.LinearFilter;
+  // two maps for their shadow on themselves: while one goes and another comes both are drawn
+  const looks = [0, 1].map(() => {
+    const map = new THREE.DepthTexture(SHADE, SHADE, THREE.UnsignedIntType);
+    map.compareFunction = 515;
+    map.minFilter = map.magFilter = THREE.LinearFilter;
+    return { map, target: new THREE.WebGLRenderTarget(SHADE, SHADE, { format: THREE.RedFormat, depthTexture: map }), of: null };
+  });
   const tabby = weave(THREE, 32, 8, (i, j) => (i + j) % 2 === 0, 5);
   kit = {
-    renderer, map, tabby, twill: weave(THREE, 32, 8, (i, j) => (i + j) % 4 < 2, 17), broad: streaks(ctx, tabby), fluff: nap(THREE, 23), pores: pores(THREE, 3), hairs: hairs(THREE, 41), reliefs: new Map(),
-    target: new THREE.WebGLRenderTarget(SHADE, SHADE, { format: THREE.RedFormat, depthTexture: map }),
+    renderer, looks, tabby, twill: weave(THREE, 32, 8, (i, j) => (i + j) % 4 < 2, 17), broad: streaks(ctx, tabby), fluff: nap(THREE, 23), pores: pores(THREE, 3), hairs: hairs(THREE, 41), reliefs: new Map(),
   };
   return kit;
 }
@@ -816,10 +836,12 @@ function relief(ctx, age) {
   return reliefs.get(age);
 }
 
-export function makeNear(ctx, f, uniforms, name) {
+export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const { THREE, renderer } = ctx;
   let state = null;
   let coming = null;
+  const shown = { value: 0 };
+  const fade = comesAndGoes();
   const turns = new Float32Array(PARTS * 16);
   for (let i = 0; i < PARTS; i += 1) turns[i * 16 + 15] = 1;
 
@@ -829,13 +851,14 @@ export function makeNear(ctx, f, uniforms, name) {
     const [what, cloth, clothN, skin, skinN] = await Promise.all([told, picture(ctx, file('-cloth.avif'), true), picture(ctx, file('-cloth-n.avif')), picture(ctx, file('-skin.avif'), true), told.then(({ doc }) => (doc.relief ? relief(ctx, doc.relief) : picture(ctx, file('-skin-n.avif'))))]);
     const back = heldBack(THREE, what.doc);
     const geometry = shapes(THREE, what);
-    const { map, target, tabby, twill, broad, fluff, pores: pore, hairs: strands } = shared(ctx);
+    const { looks, tabby, twill, broad, fluff, pores: pore, hairs: strands } = shared(ctx);
     const shadeM = { value: new THREE.Matrix4() };
-    const own = (colour, lean, fine) => ({ nfStreaks: { value: broad }, nfNap: { value: fluff }, nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: { value: map }, nfShadeM: shadeM });
+    const look = { value: looks[0].map };
+    const own = (colour, lean, fine) => ({ nfStreaks: { value: broad }, nfNap: { value: fluff }, nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: look, nfShadeM: shadeM });
     // the town's sun is a lamp of the scene's: its colour is asked for each time, for it goes over into the evening's
     let sun = null;
     ctx.scene.traverse((o) => { if (o.isDirectionalLight) sun ??= o; });
-    const light = { ...uniforms, vlParts: { value: turns }, nfSunOf: { value: new THREE.Color() } };
+    const light = { ...uniforms, vlParts: { value: turns }, nfSunOf: { value: new THREE.Color() }, nfShown: shown };
     const group = new THREE.Group();
     const rise = { value: 0 };
     const [tall, more] = [{ value: 1000 }, { value: 1 }];               // pixels the picture is high; and how much thicker each hair is where fewer are drawn
@@ -866,6 +889,13 @@ export function makeNear(ctx, f, uniforms, name) {
     cast.overrideMaterial = depth;
     const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
     const mid = new THREE.Vector3();
+    // whichever map nobody who is still seen has; if there is none, that of whoever is most nearly gone
+    const mine = () => {
+      const one = looks.find((l) => l.of === me) ?? looks.find((l) => !l.of || l.of.shown.value === 0) ?? looks.reduce((a, b) => (a.of.shown.value < b.of.shown.value ? a : b));
+      one.of = me;
+      look.value = one.map;
+      return one.target;
+    };
     const shade = () => {
       mid.setFromMatrixPosition(f.mesh.matrixWorld).add({ x: 0, y: 0.92, z: 0 });
       camera.position.copy(mid).addScaledVector(uniforms.vlSunDir.value, 3);
@@ -878,7 +908,7 @@ export function makeNear(ctx, f, uniforms, name) {
       cast.children = [group.children[0], group.children[1]];          // lent, not moved
       cast.matrixWorldAutoUpdate = false;
       renderer.autoClear = true;
-      renderer.setRenderTarget(target);
+      renderer.setRenderTarget(mine());
       renderer.render(cast, camera);
       renderer.setRenderTarget(was);
       renderer.autoClear = auto;
@@ -912,7 +942,7 @@ export function makeNear(ctx, f, uniforms, name) {
     state = { group, follow, shade, thinned, free };
   }
 
-  const me = { leave() { if (state) state.group.visible = false; f.worn = false; } };
+  const me = { shown, leave() {} };                                    // another has the place: the next update() begins to let them go
 
   return {
     get ready() { return !!state; },
@@ -920,12 +950,14 @@ export function makeNear(ctx, f, uniforms, name) {
       const { x, y, z } = f.mesh.position;
       const far = eye ? Math.hypot(eye.x - x, Math.max(0, Math.abs((eye.y ?? y) - y) - 1.8), eye.z - z) : 99;      // along the ground: height counts from a wall down
       if (first.asks(me, far < FETCH ? far : Infinity)) coming ??= fetched().catch((e) => console.warn('world: nobody nearer', e));
-      if (state && far > FORGET) { me.leave(); state.free(); state = coming = null; }      // the files are still in the browser's own store
+      if (state && far > FORGET) { shown.value = 0; f.worn = false; state.free(); state = coming = null; }      // the files are still in the browser's own store
       const here = place.asks(me, state && far < SHOWN ? far : Infinity);
-      f.worn = here;                                                  // the throng leaves him out
       if (!state) return;
-      state.group.visible = here;
-      if (!here) return;
+      shown.value = fade.show(here, performance.now() / 1000);
+      if (fade.busy) wake();
+      f.worn = shown.value === 1;                                     // only then the throng leaves the plain figure out: until then it stands behind
+      state.group.visible = shown.value > 0;
+      if (!shown.value) return;
       state.follow();
       state.thinned(far);
       f.mesh.updateWorldMatrix(true, true);

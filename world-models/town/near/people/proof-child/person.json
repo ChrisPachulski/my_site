@@ -23,11 +23,13 @@
     "style": "short",
     "colour": "#6b4524",
     "arms": 0,
-    "brows": 0.8
+    "brows": 0.6,
+    "tilt": 0.0035
   },
   "plain": {
     "cloth": "#a8784f",
     "hem": 0.6,
     "sleeve": 0.85
-  }
+  },
+  "face": "smile"
 }

@@ -168,7 +168,7 @@ def main(data, image, b, s, out, who=None):
     m = landmarks(R)
     print('SCALE', round(less, 3), 'aged', round(aged, 2), {k: np.round(v, 3).tolist() for k, v in m.items()})
     style = who.get('hair', {})
-    crop = (lambda x_, y_, z_: hairs.scalp(x_, y_, z_, m, style.get('line', 0.0)) * (style.get('style') != 'none')) if not his else (lambda x_, y_, z_: fringe(x_, y_, z_, m))
+    crop = (lambda x_, y_, z_: hairs.scalp(x_, y_, z_, m, style.get('line', 0.0)) * (style.get('style') != 'none') * hairs.unparted(x_, y_, z_, m, style)) if not his else (lambda x_, y_, z_: fringe(x_, y_, z_, m))
     eye, nose, mouth, chin, ear, crown = (m[k] for k in ('eye', 'nose', 'mouth', 'chin', 'ear', 'crown'))
     T3, U3 = wear.tris(F), wear.tris(FT)
     head = W[:, names.index('head')]
@@ -205,7 +205,7 @@ def main(data, image, b, s, out, who=None):
     nape = smooth(z, ear[2] + 0.01, ear[2] - 0.03) * smooth(y, ear[1] - 0.03, ear[1] - 0.06) * smooth(ish + at(W[:, names.index('neck')]), 0.2, 0.6)
     col *= 1 - nape[:, None] * (0.25 * who.get('sun', 0.5) * (1 - aged) + aged) * [0.10, 0.24, 0.30] * (1 + 0.25 * np.clip(cloud, -1, 1))[:, None]      # burnt for sixty summers
     feet = at(W[:, [names.index(q) for q in ('foot.L', 'foot.R')]].sum(1))
-    red = np.clip(red + 0.22 * hands, 0, 1) * (0.55 + 0.45 * aged) * (0.75 + 0.25 * smooth(fine, -1, 1))
+    red = np.clip(red + 0.22 * hands, 0, 1) * ((0.55 + 0.45 * aged) if his else 0.55) * (0.75 + 0.25 * smooth(fine, -1, 1))
     col *= 1 - red[:, None] * np.array([0.02, 0.13, 0.13])
     veins = smooth(np.abs(grain((n, n), 5, seed=41)[on]), 0.10, 0.02) * (ball((0.034, nose[1] + 0.004, nose[2] - 0.028), (0.016, 0.014, 0.03)) + ball((0, nose[1], nose[2]), (0.014, 0.012, 0.02)))
     col *= 1 - 0.16 * aged * veins[:, None] * [0.3, 1.0, 0.9]
@@ -239,8 +239,9 @@ def main(data, image, b, s, out, who=None):
     for i, h in enumerate((0.036, 0.061, 0.090)):
         d = y - (chin[1] - h + 0.30 * (z - eye[2]) + 0.0016 * np.sin(x * 60 + i * 2) + 0.0010 * cloud)
         crease = np.maximum(crease, (0.45 * np.exp(-(d / 0.0013) ** 2) + 0.35 * np.exp(-(d / 0.0040) ** 2)) * (0.45 + 0.55 * smooth(cloud, -0.8, 0.8)) * neck * smooth(z, ear[2] - 0.03, ear[2] + 0.01))
-    high *= 0.55 + 0.45 * aged                                # a young skin's small dark places are no pits
-    crease *= aged
+    if not his:                                               # a picture's small dark places are no pits, in a child least of all; and what the old man frowned into his brow is his
+        high *= 0.20 - 0.12 * (1 - grown_)
+        crease *= aged * (1 - 0.65 * smooth(y, eye[1] + 0.004, eye[1] + 0.016) * before) * (0.75 if person.sex(who) < 0.5 else 1)
     high -= 0.00070 * crease
     lined = [np.exp(-(grain((n, n), s_, seed=43 + i_)[on] / 0.16) ** 2) for i_, s_ in enumerate(((1.4, 7.0), (7.0, 1.4), (2.2, 2.2)))]      # fine lines everywhere, as thin old skin has
     high -= 0.00010 * (0.15 + 0.85 * aged) * np.max(lined, axis=0) * smooth(ish, 0.3, 0.8)
@@ -250,7 +251,7 @@ def main(data, image, b, s, out, who=None):
     # lashes and the lids' edge; and the shade of hair not yet grown out on the lip, the cheeks and round the back
     lid = np.exp(-(((np.abs(x) - eye[0]) / 0.0165) ** 2 + ((y - eye[1]) / 0.0075) ** 2) ** 2) * smooth(z, eye[2] - 0.004, eye[2] + 0.004)
     col *= 1 - 0.16 * lid[:, None] * [0.7, 1.0, 1.0]
-    grey = np.maximum(beard(x, y, z, m), 0.85 * fringe(x, y, z, m)) if his else np.max([0.45 * beard(x, y, z, m) * (style.get('beard') == 'stubble'), 1.35 * crop(x, y, z), 0.85 * hairs.browed(x, y, z, m, style.get('brows', 1.0))], axis=0) * smooth(ish, 0.3, 0.7)
+    grey = np.maximum(beard(x, y, z, m), 0.85 * fringe(x, y, z, m)) if his else np.max([0.45 * beard(x, y, z, m) * (style.get('beard') == 'stubble'), 1.35 * crop(x, y, z), 0.85 * hairs.browed(x, y, z, m, style.get('brows', 1.0), style.get('tilt', 0.0))], axis=0) * smooth(ish, 0.3, 0.7)
     root = rgb('#85796b') if his else 0.55 * rgb(style.get('colour', '#3a2618')) + 0.10 * tone      # under hair one sees its roots
     dots = smooth(tiny + 0.4 * fine, -0.4, 1.0)
     dark = (0.62 * grey * ((0.5 + 0.5 * dots) if his else (0.88 + 0.12 * dots))).clip(0, 0.90)[:, None]

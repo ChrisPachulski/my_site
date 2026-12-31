@@ -34,5 +34,6 @@
     "hem": 0.25,
     "sleeve": 0.7
   },
-  "relief": "grown"
+  "relief": "grown",
+  "face": "amused"
 }

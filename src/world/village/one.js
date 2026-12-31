@@ -37,3 +37,22 @@ export function amongFirst(many) {
 // How far an arm has risen toward the end of what it does, for the cloth that follows it: 0 to 1.1. One that never moves has gone no part of the way: by dividing by nothing here
 // all of somebody's clothes once went undrawn.
 export const risen = (now, most) => (most > 0.02 ? Math.min(1.1, now / most) : 0);
+
+// One who comes or goes does it over FADE seconds, dot by dot over the plain figure, for it is in full view. at: seconds, any clock. show(here, at) gives how much of them is drawn,
+// 0 to 1; busy while that is changing.
+export const FADE = 0.3;
+export function comesAndGoes(long = FADE) {
+  let [much, last] = [0, null];
+  return {
+    get busy() { return last !== null; },
+    show(here, at) {
+      const to = here ? 1 : 0;
+      if (much === to) { last = null; return much; }
+      const step = last === null ? 0 : Math.min(0.1, Math.max(0, at - last)) / long;      // a frame that took long is not a jump
+      last = at;
+      much = here ? Math.min(1, much + step) : Math.max(0, much - step);
+      if (much === to) last = null;
+      return much;
+    },
+  };
+}

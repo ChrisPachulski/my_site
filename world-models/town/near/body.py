@@ -103,7 +103,8 @@ def grown(data, made):
 
 def fitted(V, body, rig, spot, weights, town):
     """The body in the size of its figure's bones: as large as puts its skull on the head's bone, and then its trunk let out or taken in so that hips and shoulders lie on theirs.
-    Limbs go to their bones' lengths by themselves when it is posed. V is changed in place, for spot() looks at it."""
+    Limbs go to their bones' lengths by themselves when it is posed.
+    The town's shoulders are 40 to 60 mm higher than a body's, for its plain figures have no neck to speak of: flesh laid on them stood square and high. It goes a third of the way. V is changed in place, for spot() looks at it."""
     of = lambda b: spot(rig[b]['head'], V)                    # noqa: E731
     sole = V[body, 1].min()
     V[:, 1] -= sole
@@ -115,12 +116,12 @@ def fitted(V, body, rig, spot, weights, town):
         if kind is not None and pairs:
             np.add.at(kind, [p[0] for p in pairs], [p[1] for p in pairs])
     hip, shoulder, head = of('upperleg01.L')[1], of('upperarm01.L'), of('head')[1]
-    at, to = [hip, shoulder[1], head, head + 1], [town['thigh.L'][1], town['upperarm.L'][1], town['head'][1], town['head'][1] + 1]
+    at, to = [hip, shoulder[1], head, head + 1], [town['thigh.L'][1], shoulder[1] + 0.33 * (town['upperarm.L'][1] - shoulder[1]), town['head'][1], town['head'][1] + 1]
     up = lambda y: np.interp(y, at, to) - np.clip(y, hip, None)      # noqa: E731
     dy = up(V[:, 1]) * (1 - legs - arms).clip(0, 1) + up(hip) * legs + up(shoulder[1]) * arms
     dy[V[:, 1] < hip] = up(hip)
     # and as broad at the shoulders, less so toward waist and neck, for a neck and a waist go by the body
-    wide = min(1.16, max(0.86, town['upperarm.L'][0] / shoulder[0]))
+    wide = 1 + 0.33 * (min(1.16, max(0.86, town['upperarm.L'][0] / shoulder[0])) - 1)
     s = np.interp(V[:, 1], [hip, hip + 0.45 * (shoulder[1] - hip), shoulder[1], shoulder[1] + 0.6 * (head - shoulder[1])], [0, 0.35, 1, 0]) * (1 - arms)
     dx = V[:, 0] * (wide - 1) * s + np.sign(V[:, 0]) * shoulder[0] * (wide - 1) * arms
     print('FITTED: hip', round(hip, 3), 'to', at[0] and round(to[0], 3), 'shoulder', round(shoulder[1], 3), 'to', round(to[1], 3), 'broad', round(wide, 2))
@@ -160,6 +161,9 @@ def posed(data, fig, act=0.0, clear=0.0, share=1.0):
     E = {b: spot(v['tail']) for b, v in rig.items()}
     W = json.load(open(os.path.join(data, 'rigs', 'standard', 'weights.default.json')))['weights']
     town, T = {b[0]: np.array(b[2], float) for b in fig['bones']}, town_bones(fig, act)
+    if who.get('fit', True):                                  # the arm hangs from where this body has its shoulder; it still turns about the town's
+        for s in 'LR':
+            town['upperarm.' + s] = np.array([*H['upperarm01.' + s][:2], town['upperarm.' + s][2]])
     M, own = {}, {}                                          # each of its bones: how it goes, and which of the town's it goes with
     V[:, 2] += town['pelvis'][2] - 0.0
 

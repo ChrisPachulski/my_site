@@ -1,7 +1,7 @@
 // Somebody who has no place in the town's files yet, seen from all round in the page itself, dressed as plain.py dresses them:
 //   DEV=<address> node world-models/town/near/shoot-turn.mjs WHO LIKE FOLDER OUTFOLDER
 // FOLDER holds WHO.near and its four pictures; LIKE is the figure of the town in whose place they stand. The page is told so on its way here: nothing of it is in the code.
-// Everything else is left undrawn. OUTFOLDER/grey-*.png: all of one grey; full-*.png: as they are.
+// Everything else is left undrawn. OUTFOLDER/grey-*.png: all of one grey; full-*.png: as they are. SHOTS=face,cheek MODES=full takes only those; SQUEEZED=1 the pictures as they are sent.
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
@@ -18,6 +18,8 @@ try {
   });
   await page.route('**/world/near/' + like + '*', (route) => {
     const file = folder + '/' + who + new URL(route.request().url()).pathname.split('/near/' + like)[1];
+    const raw = folder + '/../sheets/' + file.split(who + '-').pop().replace('.avif', '.png');      // not squeezed yet: as it was painted
+    if (!process.env.SQUEEZED && file.endsWith('.avif') && existsSync(raw)) return route.fulfill({ body: readFileSync(raw), contentType: 'image/png' });
     return existsSync(file) ? route.fulfill({ body: readFileSync(file), contentType: file.endsWith('.avif') ? 'image/avif' : 'application/octet-stream' }) : route.abort();
   });
   await page.route('**/world/near/relief-*', (route) => {
@@ -80,7 +82,8 @@ try {
   });
   const face = high - 0.115 * (high > 1.4 ? 1 : 0.95);
   const shots = [['front', 15, 3.0, high * 0.52, high * 0.62, 32 * (high / 1.75)], ['side', 100, 3.0, high * 0.52, high * 0.62, 32 * (high / 1.75)], ['back', 195, 3.0, high * 0.52, high * 0.62, 32 * (high / 1.75)], ['face', 12, 0.62, face, face + 0.02, 30], ['cheek', 62, 0.62, face, face + 0.03, 30], ['nape', 160, 0.68, face, face + 0.05, 30]];
-  for (const mode of ['full', 'grey']) {
+  let settled = false;
+  for (const mode of (process.env.MODES ?? 'full,grey').split(',')) {
     if (mode === 'grey') await page.evaluate(() => {
       const canvas = Object.assign(document.createElement('canvas'), { width: 4, height: 4 });
       const g = canvas.getContext('2d');
@@ -94,8 +97,9 @@ try {
         }
       });
     });
-    for (const [name, ...at] of shots) {
+    for (const [name, ...at] of shots.filter(([n]) => !process.env.SHOTS || process.env.SHOTS.split(',').includes(n))) {
       await view(...at);
+      if (name === shots[0][0] || !settled) { await page.waitForTimeout(2500); await view(...at); settled = true; }      // they may still be turning to whoever has come
       await page.waitForTimeout(500);
       await alone();
       await page.waitForTimeout(300);
