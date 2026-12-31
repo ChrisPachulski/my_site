@@ -22,8 +22,8 @@ FACES = {
 }
 # What makes a child's face one, beyond MakeHuman's own child, all of it at eight and nothing at sixteen. {}: l and r.
 YOUNG = {
-    'eyes/{}-eye-scale-incr': 1.0, 'cheek/{}-cheek-volume-incr': 0.28, 'eyes/{}-eye-trans-in': 0.30, 'cheek/{}-cheek-bones-decr': 0.45, 'nose/nose-scale-vert-decr': 0.40, 'nose/nose-point-up': 0.35, 'nose/nose-hump-decr': 0.45,
-    'nose/nose-scale-depth-decr': 0.25, 'nose/nose-width1-decr': 0.15, 'chin/chin-height-decr': 0.25, 'chin/chin-prominent-decr': 0.25, 'chin/chin-bones-decr': 0.50, 'chin/chin-width-decr': 0.20, 'head/head-round': 0.15,
+    'eyes/{}-eye-scale-incr': 1.0, 'cheek/{}-cheek-volume-incr': 0.08, 'eyes/{}-eye-trans-in': 0.45, 'cheek/{}-cheek-bones-decr': 0.45, 'nose/nose-scale-vert-decr': 0.40, 'nose/nose-point-up': 0.35, 'nose/nose-hump-decr': 0.45,
+    'nose/nose-scale-depth-decr': 0.25, 'nose/nose-width1-decr': 0.15, 'chin/chin-height-decr': 0.25, 'chin/chin-prominent-decr': 0.25, 'chin/chin-bones-decr': 0.50, 'chin/chin-width-decr': 0.50, 'head/head-oval': 0.25,
     'eyes/{}-eye-corner2-up': 0.35, 'head/head-age-decr': 0.50, 'mouth/mouth-scale-horiz-decr': 0.25, 'forehead/forehead-scale-vert-incr': 0.35, 'neck/neck-scale-horiz-decr': 0.45, 'neck/neck-scale-depth-decr': 0.35,
 }
 

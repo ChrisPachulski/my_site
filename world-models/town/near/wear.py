@@ -151,8 +151,8 @@ def rounded(V, F, uv, FT):
     return P, Q, U
 
 
-def rimmed(p, on, kind):
-    """The thickness of a cloth along its hems: on(uv) says which corners lie on one."""
+def rimmed(p, on, kind, spot=None):
+    """The thickness of a cloth along its hems: on(uv) says which corners lie on one. spot: which corners are one place, where two parts of the sheet are sewn together, so that the hem goes on over the seam."""
     E = np.concatenate([p.T[:, [0, 1]], p.T[:, [1, 2]], p.T[:, [2, 0]]])
     k = np.sort(E, axis=1)
     _, i, n = np.unique(k, axis=0, return_index=True, return_counts=True)
@@ -171,6 +171,10 @@ def rimmed(p, on, kind):
     O = np.zeros_like(p.V)
     np.add.at(O, E[:, 0], out)
     np.add.at(O, E[:, 1], out)
+    if spot is not None:
+        whole = np.zeros((spot.max() + 1, 3))
+        np.add.at(whole, spot, O)
+        O = whole[spot]
     O = unit(O)
     ids = np.unique(E)
     new = np.full(len(p.V), -1)

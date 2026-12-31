@@ -145,7 +145,7 @@ def combed(P, D, m, how, q, put):
         h = over * bulk * (0.55 if style == 'covered' else 1.0) * (0.10 + 0.90 * smooth(bare.query(f)[0], 0.0, 0.030)) if tied else over * bulk
         if tied:
             h = h * (1 - 0.35 * smooth(np.linalg.norm(f - knot, axis=1), 0.07, 0.03))
-        return h * (1 - much * (0.36 * smooth(np.abs(dx), 0.045, 0.004) + 0.50 * smooth(np.abs(dx), 0.009, 0.001)))
+        return h * (1 - much * (0.35 * smooth(np.abs(dx), 0.007, 0.001)))
 
     def flow(f, n, own):
         if tied:
@@ -166,11 +166,13 @@ def combed(P, D, m, how, q, put):
         k = len(f)
         b = of.query(f)[1]
         own = q.standard_normal((k, 3))
+        dx, much = beside(f)
+        risen = 0.80 * much * smooth(np.abs(dx), 0.030, 0.008) if tied else 0.0      # beside the parting it stands up at once, or there is a valley there
         most = int(long.max() / step) + 1
         path, ups, gone, count = np.zeros((k, most, 3)), np.zeros((k, most, 3)), np.zeros(k, bool), np.full(k, most)
         for i in range(most):
             s = i * step
-            up = stands(f) * share * tall[b] * smooth(s, -0.004, 0.022 if tied else 0.034) + 0.0008
+            up = stands(f) * share * tall[b] * np.maximum(smooth(s, -0.004, 0.022 if tied else 0.034), risen) + 0.0008
             way = flow(f, n, own)
             wave = how.get('wave', 1.0) * (0.0036 * np.sin(2 * np.pi * s / 0.075 + phase[b]) + 0.0014 * np.sin(2 * np.pi * s / 0.031 + own[:, 0] * 2)) * smooth(s, 0.0, 0.03) if tied else 0.0022 * np.sin(2 * np.pi * s / 0.045 + phase[b])
             path[:, i], ups[:, i] = f + n * up[:, None] + np.cross(n, way) * wave[:, None], n

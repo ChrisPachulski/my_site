@@ -240,7 +240,7 @@ def main(data, image, b, s, out, who=None):
         d = y - (chin[1] - h + 0.30 * (z - eye[2]) + 0.0016 * np.sin(x * 60 + i * 2) + 0.0010 * cloud)
         crease = np.maximum(crease, (0.45 * np.exp(-(d / 0.0013) ** 2) + 0.35 * np.exp(-(d / 0.0040) ** 2)) * (0.45 + 0.55 * smooth(cloud, -0.8, 0.8)) * neck * smooth(z, ear[2] - 0.03, ear[2] + 0.01))
     if not his:                                               # a picture's small dark places are no pits, in a child least of all; and what the old man frowned into his brow is his
-        high *= 0.20 - 0.12 * (1 - grown_)
+        high *= 0.12 - 0.05 * (1 - grown_)
         crease *= aged * (1 - 0.65 * smooth(y, eye[1] + 0.004, eye[1] + 0.016) * before) * (0.75 if person.sex(who) < 0.5 else 1)
     high -= 0.00070 * crease
     lined = [np.exp(-(grain((n, n), s_, seed=43 + i_)[on] / 0.16) ** 2) for i_, s_ in enumerate(((1.4, 7.0), (7.0, 1.4), (2.2, 2.2)))]      # fine lines everywhere, as thin old skin has

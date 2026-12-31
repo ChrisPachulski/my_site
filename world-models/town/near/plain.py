@@ -187,9 +187,12 @@ def sewn(P, Q, many, uv, b, share, allowed, spread=8):
     _, spot = np.unique(np.round(p / 1e-5).astype(np.int64), axis=0, return_inverse=True)
     e = np.sort(np.concatenate([spot.ravel()[t[:, [0, 1]]], spot.ravel()[t[:, [1, 2]]], spot.ravel()[t[:, [2, 0]]]]), 1)
     k, n = np.unique(e, axis=0, return_counts=True)
-    twice = np.bincount(spot.ravel()) > 1                          # where a seam comes to an edge there is no hem, or it stands up in a tooth
-    rim = np.isin(spot.ravel(), k[n == 1]) & ~twice[spot.ravel()]  # its real edges, not where front and back meet on the sheet
-    return wear.rimmed(piece, lambda _: rim, TABBY)
+    spot = spot.ravel()
+    rim = np.isin(spot, k[n == 1])                            # its real edges, not where front and back meet on the sheet
+    whole = np.zeros((spot.max() + 1, 3))
+    np.add.at(whole, spot, piece.N)
+    piece.N = unit(whole[spot])
+    return wear.rimmed(piece, lambda _: rim, TABBY, spot)
 
 
 def main(data, skins, figure, body_, out):
