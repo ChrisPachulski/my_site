@@ -757,8 +757,9 @@ replaces the first one's, and there is none under reduced motion. No section's c
 the crossing by its light: the flock is in the sun's shadow map (any tween by day redraws it), and its shadows run over the sun's disc on the floor; the
 dragon dims the pool, the shaft and the stone's fill, and its shadow goes over the seal. A visitor in walk mode can look up.
 
-**Checks**: `node scripts/check-switch.mjs --url <server>` (a switch by who is outdoors: at once, again while the first is on its way, and to a town that cannot be built; the town's chunk held back, as on a slow line). A register comes up
-outdoors with its town or not at all: the old picture is held till then. If it cannot be built the visitor is back in the room (`homeAgain()` in `walk.js`). `node scripts/check-door.mjs --url <server>` (requests, one flight a switch, no frames after it, the hand-over; against a build, only the
+A register comes up outdoors with its town or not at all, all round the rotunda (`out` in `engine.js`' `setView()`): the old picture is held till then. In the room it comes at once and its town after it. If a town cannot be built, whoever is outdoors is back in the room, before the shut door (`homeAgain()` in `walk.js`).
+
+**Checks**: `node scripts/check-door.mjs --url <server>` (requests, one flight a switch, no frames after it, the hand-over; against a build, only the
 requests), `tests/e2e/door.spec.js`, `tests/unit/door.test.mjs`; `node scripts/shoot-village.mjs <dir> --door` takes the frames to judge by eye.
 
 ## The village
@@ -1174,7 +1175,7 @@ a lay's matrices are whole numbers, and bytes of one kind lie together through t
 **Checks**, against a dev server (`npx vite --port 5191 --strictPort`), which has `window.__village` and `window.__walk`:
 - `node scripts/check-village.mjs`: both registers, 99 checks each: what a page load asks for, the walk out by keys and back,
   what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving;
-  how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
+  how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's, `--switch` the switches of the register alone, outdoors and in, with the town's chunk held back (`scripts/village/switch.mjs`).
 - `node scripts/check-sound.mjs`: the town's sound, both registers: nothing of it before a visitor asks, not while the town is made ahead either; then the button, the files, how it grows, moves and dulls, a hidden tab, a switch, leaving. It reads the smith's arm and the dragon's breath: run it when `figures.js` or `dragon.js` changes. How it sounds is for a person.
 - `node scripts/check-interior.mjs`: the insides, both registers: nothing fetched before a visitor is near, in and out by keys, the floor flooded from the door, every thing worked, its post opened, and the phone. `node scripts/measure-interior.mjs --id smithy`: what the walk in holds up, on a first visit. `node scripts/shoot-interior.mjs <dir>` photographs them.
 - `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's, `--forecourt` for every place of the forecourt from arm's reach) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and

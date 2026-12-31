@@ -5,9 +5,9 @@
 // it against what is drawn there (scripts/village/survey.mjs).
 // Each check prints ok or FAILED with what it measured; the exit code is 1 if any failed.
 //
-//   node scripts/check-village.mjs [--url http://127.0.0.1:5191/] [--mode day|night] [--town | --district id]
+//   node scripts/check-village.mjs [--url http://127.0.0.1:5191/] [--mode day|night] [--town | --district id | --switch]
 //
-// --town leaves out the forecourt's own checks; --district too, and every other district's.
+// --town leaves out the forecourt's own checks; --district too, and every other district's. --switch: the switches of the register alone (scripts/village/switch.mjs).
 //
 // It needs the dev server ('npx vite --port 5191 --strictPort'): window.__walk and window.__village are
 // not in a build. Headless Chromium grants no pointer lock, so the mouse looks by its own travel, and
@@ -21,6 +21,7 @@ import { DISTRICTS } from '../src/world/village/districts/index.js';
 import { INTERIORS } from '../src/world/village/interiors/plan.js';
 import { DISTRICT_CHECKS } from './village/index.mjs';
 import { survey } from './village/survey.mjs';
+import { switches } from './village/switch.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
@@ -653,7 +654,10 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
 
 const browser = await chromium.launch({ headless: true, executablePath: EXE, args: GPU });
 try {
-  for (const mode of flag('mode') ? [flag('mode')] : ['day', 'night']) await run(browser, mode);
+  for (const mode of flag('mode') ? [flag('mode')] : ['day', 'night']) {
+    if (!args.includes('--switch')) await run(browser, mode);
+    if (!TOWN_ONLY) await switches(browser, { url, mode, check });
+  }
 } finally {
   await browser.close();
 }
