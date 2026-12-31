@@ -1797,6 +1797,15 @@ export function createWalk(engine) {
   });
   const offMode = engine.on('mode', () => {
     if (!on) return;
+    if (!engine.inspect().annex) {                                     // the room came up at once, its town still to be built: the door is shut until it stands
+      if (town) {
+        town.stop();
+        town = null;
+        shutDoor();
+      }
+      openTown();
+      doorSign();
+    }
     reshadow();
     engine.wake();
   });
