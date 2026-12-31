@@ -96,8 +96,8 @@ def sky(bvh, P, N, rays=72, far=0.55, off=0.004):
     return out
 
 
-def thin(V, F, uv, many):
-    """A sheet in about that many triangles, its places on the cloth going with it. uv: a corner of a face each."""
+def thin(V, F, uv, many, dear=None):
+    """A sheet in about that many triangles, its places on the cloth going with it. uv: a corner of a face each. dear: corners that are to keep more of them."""
     me = bpy.data.meshes.new('thin')
     me.from_pydata([tuple(p) for p in V], [], [tuple(int(i) for i in f) for f in F])
     layer = me.uv_layers.new(name='uv')
@@ -108,6 +108,11 @@ def thin(V, F, uv, many):
     t.quad_method = 'SHORTEST_DIAGONAL'
     m = ob.modifiers.new('d', 'DECIMATE')
     m.ratio, m.use_collapse_triangulate = min(1.0, many / sum(len(f) - 2 for f in F)), True
+    if dear is not None:
+        g = ob.vertex_groups.new(name='dear')
+        g.add([int(i) for i in np.flatnonzero(~dear)], 1.0, 'REPLACE')
+        g.add([int(i) for i in np.flatnonzero(dear)], 0.0, 'REPLACE')
+        m.vertex_group, m.vertex_group_factor = 'dear', 6.0
     out = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
     P = np.zeros(len(out.vertices) * 3)
     out.vertices.foreach_get('co', P)

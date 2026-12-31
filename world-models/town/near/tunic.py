@@ -13,9 +13,14 @@ import numpy as np                                           # noqa: E402
 import body                                                  # noqa: E402
 import cloth                                                 # noqa: E402
 
-HALF, SLEEVE, DEEP, LONG, SLIT = 0.400, 0.430, 0.27, 1.30, 0.150  # half its width; to the sleeves' ends; how deep they are; how long it is; half the slit for the head
-BELT, AT = 0.505, 1.085                                           # the thread the belt lies on, down from the shoulder, and how high that is on him
+HALF, SLEEVE, DEEP, LONG, SLIT = 0.490, 0.515, 0.28, 1.40, 0.170  # half its width; to the sleeves' ends; how deep they are; how long it is; half the slit for the head
+BELT, AT = 0.600, 1.085                                           # the thread the belt lies on, down from the shoulder, and how high that is on him
 HEAD_AT = 1.50
+THROAT, NAPE = 1.372, 1.500
+NECK = 0.088                                                      # where the slit's ends come to lie, from his middle: what is over hangs before his chest
+
+
+GREY = [(20, 2.6, 0.95, 45), (-65, 2.6, 0.95, 45), (110, 2.6, 0.95, 45), (200, 2.6, 0.95, 45), (5, 0.75, 1.38, 40), (-50, 0.85, 1.20, 40)]      # all round, and from as near as one comes
 
 
 def smooth(x, a=0.0, b=1.0):
@@ -141,43 +146,70 @@ def main(data, figure, out, mm, look=None):      # mm 0: only say the way his ar
         X[:, 2] = X[:, 2] * (1 - k) + k * (np.interp(ax, xs, mid) + np.sign(rest[:, 2]) * (np.interp(ax, xs, half) + 0.014) * full)
         print('SLEEVE', n, 'arm at', xs[[0, -1]].round(2), 'middle', mid[[0, -1]].round(3), 'top', tall[[0, -1]].round(3), 'elbow', (poses[0]['bones']['lowerarm01.' + n] @ [*poses[0]['head']['lowerarm01.' + n], 1])[:3].round(3), 'pierced', pierced(low, F, ARM[n], X, quads))
     print('TUNIC', len(X), 'corners', len(quads), 'squares')
-    s = cloth.Sheet(X, rest, links, runs, across, h, weight=0.24, bend=2.6e-5, skew=9e-3)
+    s = cloth.Sheet(X, rest, links, runs, across, h, weight=0.24, bend=float(os.environ.get('BEND', 1.2e-5)), skew=9e-3)
     # the belt: three threads round him drawn in to his waist, their slack in small pleats, no two alike
     rows = [round(BELT / h) + k for k in range(-round(0.012 / h), round(0.012 / h) + 1)]
-    ring = [np.concatenate([ids[0, j, nx - round(HALF / h):nx + round(HALF / h) + 1], ids[1, j, nx - round(HALF / h) + 1:nx + round(HALF / h)][::-1]]) for j in rows]
+    less = lambda i: -round(0.035 / h * math.cos(math.pi * i * h / (2 * HALF)) ** 2)      # noqa: E731    how much nearer the shoulder it is tied in front
+    ring = [np.concatenate([[ids[0, j + less(i), nx + i] for i in range(-round(HALF / h), round(HALF / h) + 1)], ids[1, j, nx - round(HALF / h) + 1:nx + round(HALF / h)][::-1]]) for j in rows]
     m = len(ring[0])
     u = np.arange(m) / m
     q = np.random.default_rng(11)
-    drift = sum(q.uniform(0.4, 1) * np.sin(2 * math.pi * (k * u + q.random())) / k for k in (2, 3, 5, 7)) * 0.010
-    phase = 27 * (u + sum(q.uniform(0.5, 1) * np.sin(2 * math.pi * (k * u + q.random())) / k for k in (3, 4, 9)) * 0.016)
+    drift = sum(q.uniform(0.4, 1) * np.sin(2 * math.pi * (k * u + q.random())) / k for k in (2, 3, 5, 7)) * 0.022
+    phase = 40 * (u + sum(q.uniform(0.5, 1) * np.sin(2 * math.pi * (k * u + q.random())) / k for k in (3, 4, 9)) * 0.045)
     fold = 0.5 - 0.5 * np.cos(2 * math.pi * phase)
-    deep = 0.0045 + 0.0095 * (0.5 + 0.5 * np.sin(2 * math.pi * (5 * u + 0.3))) * q.uniform(0.7, 1.2, m)
+    deep = 0.0030 + 0.0170 * (0.5 + 0.5 * np.sin(2 * math.pi * (5 * u + 0.3))) * (0.65 + 0.6 * np.interp(u, np.linspace(0, 1, 34), q.random(34)))
     turn = 2 * math.pi * (u + drift) - 2 * math.pi * HALF / (4 * HALF)      # from his right side over the front to his left and round
-    pin = np.concatenate(ring)
-    start = {}
+    # the ends of the slit, and a hand's breadth of the seam beyond each, drawn in to his neck before he moves
+    reach = [round(SLIT / h) + k for k in range(round(0.10 / h) + 1)]
+    ends = np.array([ids[0, 0, nx + g * i] for g in (-1, 1) for i in reach])
+    skin = np.flatnonzero(trunk | (poses[0]['W'][:, names.index('neck')] > 0.3))
+    skin = skin[skin < 13380]
+    aim = []
+    for g in (-1, 1):
+        for k in range(len(reach)):
+            near = skin[np.abs(low[skin, 0] - g * (NECK + k * h * 0.6)) < 0.007]
+            aim.append(near[low[near, 1].argmax()])
+    pin = np.concatenate([*ring, ends])
+    # and the middle of its edge led to the pit of his throat, behind to his nape, and let go there
+    SIDE = range(-round(0.032 / h), round(0.032 / h) + 1, 2)      # noqa: N806
+    NAPES = range(-round(0.056 / h), round(0.056 / h) + 1, 2)      # noqa: N806
+    downs = [round(d / h) for d in (0, 0.055, 0.11, 0.165, 0.22)]
+    mid = np.array([ids[0, j, nx + i] for j in downs for i in SIDE] + [ids[1, 0, nx + i] for i in NAPES])
+    behind = skin[(np.abs(low[skin, 0]) < 0.075) & (low[skin, 2] < 0)]
+    front, back = [skin[(np.abs(low[skin, 0]) < 0.012) & ((low[skin, 2] > 0.02) if side == 0 else (low[skin, 2] < 0))] for side in (0, 1)]
+    lead = np.array([front[np.abs(low[front, 1] - THROAT + j * h * 0.70).argmin()] for j in downs for _ in SIDE] + [behind[np.hypot(low[behind, 0] - i * h, low[behind, 1] - NAPE - 0.020 * (i * h / NECK) ** 2).argmin()] for i in NAPES])
+    away = np.array([[i * h * 0.85, 0.40 * (i * h) ** 2 / 0.05, 0.008 - 0.9 * (i * h) ** 2 / 0.09] for _ in downs for i in SIDE] + [[0, 0, -0.008] for _ in NAPES])
+    print('LED', low[lead[::len(SIDE)]].round(3).tolist())
+    start = {'ends': s.X[ends].copy(), 'mid': s.X[mid].copy()}
 
     def belt(f):
         t = f - begin - long
         if f % 12 == 0 and f <= begin + long + cinch and f not in start:
             start[f] = [pierced(collider(f)[0], F, ARM[n], s.X, quads) for n in 'RL']
             print('ARMS', f, *start[f], flush=True)
-        if t < 0:
-            return pin, np.zeros((len(pin), 3)), np.zeros(len(pin))
-        if 'X' not in start:
-            start['X'] = s.X[pin].copy()
         V, _ = collider(f)
-        g, r, mid = round_(V, trunk, AT)
+        k = float(smooth(f / 22))
+        held = start['ends'] * (1 - k) + (V[aim] + np.array([[0, 0.006 + 0.007 * (i % 4 // 2) * (i > 2), 0.004] for _ in (-1, 1) for i in range(len(reach))])) * k
+        k = float(smooth(f / 40))
+        led = start['mid'] * (1 - k) + (V[lead] + away) * k
+        hold = 0.25 - 0.20 * float(smooth(t, cinch, cinch + 30))
+        if t < 0:
+            return np.concatenate([pin, mid]), np.concatenate([np.zeros((len(pin) - len(ends), 3)), held, led]), np.concatenate([np.zeros(len(pin) - len(ends)), np.full(len(ends), 0.6), np.full(len(mid), hold)])
+        if 'X' not in start:
+            start['X'] = s.X[pin[:-len(ends)]].copy()
+        g, r, axis = round_(V, trunk, AT)
         goal = []
         for j in rows:
             a = (turn + math.pi) % (2 * math.pi) - math.pi
             rr = np.interp(a, np.append(g, math.pi), np.append(r, r[0])) + 0.006 + deep * fold
-            goal.append(np.stack([mid[0] + np.sin(a) * rr, AT - (j - rows[len(rows) // 2]) * h * 0.95 - 0.012 * np.cos(a), mid[1] + np.cos(a) * rr], 1))
+            goal.append(np.stack([axis[0] + np.sin(a) * rr, AT - (j - rows[len(rows) // 2]) * h * 0.95 - 0.012 * np.cos(a), axis[1] + np.cos(a) * rr], 1))
         k = float(smooth(t / cinch))
-        return pin, start['X'] * (1 - k) + np.concatenate(goal) * k, np.full(len(pin), 0.35 if k < 1 else 1.0)
+        return np.concatenate([pin, mid]), np.concatenate([start['X'] * (1 - k) + np.concatenate(goal) * k, held, led]), np.concatenate([np.full(len(start['X']), 0.35 if k < 1 else 1.0), np.full(len(ends), 0.6), np.full(len(mid), hold)])
     # the parts of it that lie on his shoulders hold on, or it slides to one side as he lifts an arm
-    s.run(begin + long + cinch + 60, collider, belt, lift=0.0045, mu=0.55, say=15, steps=30)
-    after = begin + long + cinch + 60
-    s.run(60, lambda f: collider(f + after), lambda f: belt(f + after), lift=0.0045, mu=0.55, say=15, steps=30, damp=0.996)
+    grip = 0.08 + 0.47 * smooth(np.hypot(np.maximum(np.abs(rest[:, 0]) - SLIT, 0), rest[:, 1]), 0.05, 0.16)      # about the neck it slides
+    s.run(begin + long + cinch, collider, belt, lift=0.0045, mu=grip, say=15, steps=30)
+    after = begin + long + cinch
+    s.run(140, lambda f: collider(f + after), lambda f: belt(f + after), lift=0.0045, mu=0.55, say=15, steps=30, damp=0.994)
     # and as it hangs at the other end of what he does with his right hand as he talks: near.js goes between the two
     X = s.X.copy()
     told = body.posed(data, fig, act=1.0)['V']
@@ -190,8 +222,9 @@ def main(data, figure, out, mm, look=None):      # mm 0: only say the way his ar
     np.savez_compressed(out, act=done, X=s.X, rest=rest, quads=quads, of=of, ids=ids, nx=nx, h=h, pin=pin)
     if look:
         import show
+        import wear
         B = poses[-1]
-        show.shots([dict(V=B['V'], F=B['F'], color=(0.62, 0.42, 0.32)), dict(V=s.X, F=quads, color=(0.72, 0.66, 0.54), rough=0.95)], look)
+        show.shots([dict(V=B['V'], F=B['F'], color=(0.36, 0.36, 0.36)), dict(V=wear.eased(s.X, wear.edges(quads), 6), F=quads, color=(0.55, 0.55, 0.55), rough=0.95)], look, GREY)
 
 
 if __name__ == '__main__':

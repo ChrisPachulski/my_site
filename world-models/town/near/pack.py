@@ -18,7 +18,7 @@ import numpy as np                                           # noqa: E402
 from shape import SHEET                                      # noqa: E402
 from wear import unit                                        # noqa: E402
 
-NAMES = ('tunic', 'mantle', 'sandalL', 'sandalR', 'belt', 'roll')
+NAMES = ('tunic', 'cord', 'mantle', 'sandalL', 'sandalR', 'belt', 'roll')
 
 
 def packed(A, wide):
@@ -104,7 +104,7 @@ def main(figure, shape_, sheets, out):
         doc['meshes'].append(m)
         print(name, len(V), 'corners', len(T), 'triangles')
     off = np.cumsum([0] + [len(v) for v in get('V', *NAMES)[:-1]])
-    mesh('cloth', np.concatenate(get('V', *NAMES)), np.concatenate(get('N', *NAMES)), np.concatenate(get('uv', *NAMES)) / SHEET, np.concatenate(get('W', *NAMES)), np.concatenate(get('kind', *NAMES)), np.concatenate(get('open', *NAMES)), np.concatenate([t + o for t, o in zip(get('T', *NAMES), off)]), np.concatenate([s['give'], np.zeros((sum(len(v) for v in get('V', *NAMES[1:])), 3))]))
+    mesh('cloth', np.concatenate(get('V', *NAMES)), np.concatenate(get('N', *NAMES)), np.concatenate(get('uv', *NAMES)) / SHEET, np.concatenate(get('W', *NAMES)), np.concatenate(get('kind', *NAMES)), np.concatenate(get('open', *NAMES)), np.concatenate([t + o for t, o in zip(get('T', *NAMES), off)]), np.concatenate([s['give'], np.zeros((sum(len(v) for v in get('V', *NAMES[2:])), 3))]))
     mesh('skin', *[d['skin.' + q] for q in ('V', 'N', 'uv', 'W', 'kind', 'open', 'T')])
     sort = np.argsort(d['hair.sort'], kind='stable')
     h = {k[5:]: d[k][sort] for k in d.files if k.startswith('hair.')}

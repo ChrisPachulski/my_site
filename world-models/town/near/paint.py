@@ -15,6 +15,7 @@ from scipy import ndimage as nd                              # noqa: E402
 
 import wear                                                  # noqa: E402
 from shape import SHEET, SIDE, TUNIC_AT                      # noqa: E402
+from tunic import DEEP, HALF, SLEEVE, SLIT                   # noqa: E402
 from wear import smooth, unit                                # noqa: E402
 
 PX = 2048                                                    # the cloths' sheet across, and his skin's
@@ -113,6 +114,57 @@ def braid(shape, along, across, wide, cream, dark, gold):
     return c * (1 - 0.35 * cord[..., None]), 0.0007 * (d < 0.68) + 0.0005 * (0.5 + 0.5 * np.cos(2 * math.pi * p)) * (ring < 1)
 
 
+def used(base, a, b, side, slit, stripe, cloud, fine):
+    """What years have done to his tunic: base with it, and the relief of it. a, b: metres from the middle and down from the shoulder; side 0 is the front."""
+    q = np.random.default_rng(40 + side)
+    up = np.zeros(a.shape)
+    # small sharp creases lying every way over the big folds, more of them below the belt
+    for _ in range(230):
+        x, y = q.uniform(-0.48, 0.48), 1.38 * q.uniform(0, 1) ** 0.75
+        way, long, tall, bow = q.uniform(0, math.pi), q.uniform(0.03, 0.13), q.uniform(0.0008, 0.0024), q.uniform(-1.5, 1.5)
+        near = (np.abs(a - x) < long) & (np.abs(b - y) < long)
+        u, v = a[near] - x, b[near] - y
+        along, off = u * math.cos(way) + v * math.sin(way), v * math.cos(way) - u * math.sin(way)
+        off = off - bow * along ** 2
+        up[near] += tall * np.exp(-np.abs(off) / 0.0038) * smooth(np.abs(along) / long, 1.0, 0.35)
+    # the lines it was folded along in the chest
+    for d in (b - 0.36, b - 0.98, a + 0.012):
+        line = np.exp(-np.abs(d + 0.0012 * fine) / 0.0036) * smooth(cloud, -1.6, 0.2)
+        up += 0.0020 * line
+        base = base * (1 - 0.05 * line[..., None])
+    # what skin leaves: round the neck, under the arms, a little down the middle of the front
+    neck = np.exp(-(slit / 0.022) ** 2) * (0.7 + 0.3 * smooth(fine, -1, 1))
+    pit = np.hypot((np.abs(a) - 0.455) / 0.075, (b - 0.285) / 0.085) + 0.10 * cloud + 0.05 * fine
+    middle = np.exp(-(a / 0.10) ** 2) * smooth(b, 0.05, 0.20) * smooth(b, 0.62, 0.35) * (side == 0) * smooth(cloud, -0.8, 1.2)
+    grey = 0.17 * neck + 0.13 * smooth(pit, 1.0, 0.5) + 0.05 * middle
+    base = base * (1 - grey[..., None] * [0.75, 1.0, 1.45])
+    base = base * (1 - 0.10 * np.exp(-((pit - 1.0) / 0.07) ** 2)[..., None] * [0.6, 1.0, 1.7])
+    # one old stain nobody could wash out and two faint drips: clouds with a darker rim
+    for on, x, y, size, much in ((0, -0.085, 0.43, 0.031, 0.9), (0, -0.030, 0.475, 0.012, 0.8), (0, 0.235, 1.18, 0.034, 0.8), (1, 0.12, 1.10, 0.045, 0.7)):
+        if on == side:
+            d = np.hypot(a - x, (b - y) * 0.85) / size + 0.16 * cloud + 0.10 * fine
+            spot = 0.07 * smooth(d, 1.02, 0.80) + 0.13 * np.exp(-((d - 0.95) / 0.09) ** 2)
+            base = base * (1 - much * spot[..., None] * [0.6, 1.0, 1.7])
+    # where the dyed wool has gone from a stripe the bare threads show
+    gone = smooth(grain(a.shape, (0.9, 6), seed=50 + side) + 0.4 * cloud, 1.9, 2.6) * stripe * (0.25 + 0.75 * smooth(np.abs(b - 0.62), 0.16, 0.05) + 0.75 * smooth(b, 1.15, 1.36)).clip(0, 1)
+    base = base * (1 - 0.6 * gone[..., None]) + rgb('#85786a') * 0.6 * gone[..., None]
+    # a darn on the breast: somebody's careful small square, in wool that did not quite match
+    if side == 0:
+        u, v = a + 0.135, b - 0.335
+        u, v = u + 0.12 * v, v - 0.12 * u
+        rag = 0.0030 * np.sin(v * 2100) * np.sin(v * 700 + 1)      # each stitch goes as far into the good cloth as it likes
+        own = smooth(np.maximum((np.abs(u) + rag) / 0.014, np.abs(v) / 0.010) + 0.07 * fine, 1.15, 0.75)
+        weft = 0.5 + 0.5 * np.cos(2 * math.pi * v / 0.0040)
+        base = base * (1 - own[..., None]) + rgb('#b5ab95') * (0.80 + 0.22 * weft)[..., None] * own[..., None]
+        up += own * (0.0006 + 0.0007 * weft)
+        pull = np.exp(-(v / 0.004) ** 2) * smooth(np.abs(u), 0.045, 0.014) * smooth(np.abs(u), 0.010, 0.016)
+        up += 0.0010 * pull
+    foot = 1.40 - b + 0.012 * cloud + 0.008 * fine
+    soil = 0.42 * smooth(foot, 0.105, 0.0) + 0.22 * smooth(foot, 0.022, 0.004)
+    base = base * (1 - (soil * (1 - 0.65 * stripe))[..., None]) + rgb('#7d6a50') * (soil * (1 - 0.65 * stripe))[..., None]
+    return base, up
+
+
 def cloths(s):
     w, h = PX, round(PX * SHEET[1] / SHEET[0])
     k = PX / SHEET[0]                                         # texels a metre
@@ -167,7 +219,7 @@ def cloths(s):
     # -- the tunic: the wool's own cream, a narrow band at the hem, the sleeves and the neck
     ids, H = s['ids'], float(s['h'])
     XX, NX, SX = s['X'], s['NX'], s['sx']
-    half, nx = 0.40, int(s['nx'])
+    half, nx = HALF, int(s['nx'])
     for side in (0, 1):
         I = ids[side]                                        # noqa: E741
         ok = I >= 0
@@ -175,7 +227,7 @@ def cloths(s):
         J = I[far[0], far[1]]                                 # noqa: N806    past its edge, the edge's own
         P, N, S = XX[J], NX[J], SX[J]
         c, t = TUNIC_AT[side]
-        r = (slice(int((t - 0.008) * k), min(h, math.ceil((t + (len(I) - 1) * H + 0.012) * k))), slice(max(0, int((c - 0.512) * k)), math.ceil((c + 0.512) * k)))
+        r = (slice(int((t - 0.008) * k), min(h, math.ceil((t + (len(I) - 1) * H + 0.012) * k))), slice(max(0, int((c - SLEEVE - 0.002) * k)), math.ceil((c + SLEEVE + 0.002) * k)))
         g = 1 if side == 0 else -1
         a, b = (x[r] - c) * g, y[r] - t
         i, j = b / H, a / H + nx
@@ -184,39 +236,41 @@ def cloths(s):
         wide[r], down[r] = [np.stack([nd.map_coordinates(A[..., q], [i, j], order=1, mode='nearest') for q in range(3)], -1) for A in (dx, dy)]
         lean[r], sky[r], on[r] = unit(n), o, True
         long = (len(I) - 1) * H
-        base = np.broadcast_to(rgb('#bdb39c'), p.shape).copy()
-        base *= (1 + 0.045 * cloud[r] + 0.030 * fine[r] + 0.022 * pick[r] + 0.020 * end_[r])[..., None]
-        base *= 1 - 0.10 * smooth(cloud[r], 0.3, 1.7)[..., None] * [0.5, 0.9, 1.5]
-        sun = smooth(unit(n)[..., 1], 0.15, 0.9)[..., None]
-        base = base * (1 - 0.35 * sun) + rgb('#e0d6bf') * 0.35 * sun
-        end = np.where(b < 0.275, 0.430 - np.abs(a), 9)
+        # undyed wool, off-white, no two hanks quite alike: the bars of them run straight across
+        bar = nd.gaussian_filter1d(np.random.default_rng(5 + side).standard_normal(p.shape[0]), 1.6)[:, None] * (0.6 + 0.4 * smooth(cloud[r], -1.2, 0.6))
+        base = np.broadcast_to(rgb('#b9ae92'), p.shape).copy()
+        base *= (1 + 0.030 * cloud[r] + 0.020 * fine[r] + 0.013 * bar / 0.42 + 0.016 * pick[r] + 0.014 * end_[r])[..., None]
+        base *= 1 - 0.035 * smooth(cloud[r], 0.3, 1.7)[..., None] * [0.5, 0.9, 1.5]
+        end = np.where(b < DEEP + 0.005, SLEEVE - np.abs(a), 9)
         low = long - b
-        dark, pale, gold = rgb('#5e2a26'), rgb('#d8c49a'), rgb('#a8762f')
-        for d, l_, wd in ((low - 0.016, a, 0.026), (end - 0.012, b, 0.022)):
-            bd, up = braid(p.shape, l_, d, wd, pale, dark, gold)
-            on_ = (d > 0) & (d < wd)
-            base = np.where(on_[..., None], bd * (0.93 + 0.05 * cloud[r])[..., None], base)
-            high[r] += np.where(on_, up + 0.0004, 0)
-        # two stripes from the shoulders down, before and behind, woven in: a citizen's, and narrow
-        stripe = smooth(np.abs(np.abs(a) - 0.118), 0.0125, 0.0112) * (low > 0.05)
-        base = base * (1 - stripe[..., None]) + (dark * (1 + 0.10 * fine[r] + 0.08 * pick[r])[..., None] * 1.05) * stripe[..., None]
-        neck = np.hypot(np.maximum(np.abs(a) - 0.150, 0), b)
-        bind = smooth(neck, 0.0125, 0.0112)
-        base = base * (1 - bind[..., None]) + dark * 0.95 * bind[..., None]
-        high[r] += 0.0012 * bind
-        for d in (low, end):
-            high[r] += 0.0012 * smooth(d, 0.0145, 0.012)
-            st = np.abs(((a if d is low else b) / 0.0068) % 1 - 0.5) * 2
-            line = np.exp(-((d - 0.0115) / 0.0020) ** 2)
-            high[r] -= 0.0008 * line * (1 - 0.6 * smooth(st, 0.35, 0.6))
-            base *= 1 - 0.22 * (line * smooth(st, 0.65, 0.4))[..., None]
-        seam = np.where(b > 0.27, half - np.abs(a), 9)
+        # two stripes from the shoulders down, before and behind, woven in: the dyed wool beaten up until it hides the other thread, so it is ribbed across
+        off = np.abs(np.abs(a) - 0.187 - 0.0006 * np.sin(b * 31) - 0.0005 * fine[r])
+        stripe = smooth(off + 0.0003 * end_[r], 0.0137, 0.0122)      # its edge goes in steps of single threads
+        rib = 0.5 + 0.5 * np.cos(2 * math.pi * b / 0.0034)
+        dye = rgb('#3b2731') * (1 + 0.10 * fine[r] + 0.09 * bar / 0.42 + 0.16 * (rib - 0.5))[..., None]
+        base = base * (1 - stripe[..., None]) + dye * stripe[..., None]
+        high[r] += stripe * (0.00030 + 0.00016 * rib)
+        guide = np.exp(-((off - 0.0165) / 0.0011) ** 2) + 0.7 * np.exp(-((off - 0.0200) / 0.0011) ** 2)      # heavier ends beside it
+        high[r] += 0.00060 * guide
+        base *= (1 - 0.09 * guide)[..., None]
+        # every edge is a cord: the cloth's own threads twisted together over it
+        slit = np.hypot(np.maximum(np.abs(a) - SLIT, 0), b)
+        for d, wd in ((slit, 0.0045), (end, 0.0045), (low, 0.0060)):
+            t_ = (a if d is not end else b) / 0.0052 + d / 0.0045
+            rope = smooth(d, wd, wd * 0.75) * np.sqrt(np.clip(1 - ((d - wd / 2) / (wd / 2)) ** 2, 0, 1))
+            high[r] += rope * (0.0008 + 0.0003 * np.cos(2 * math.pi * t_))
+            base *= (1 + 0.03 * rope + 0.05 * rope * np.cos(2 * math.pi * t_) - 0.14 * np.exp(-((d - wd) / 0.0012) ** 2))[..., None]
+        # a tuck sewn across, and the seam at each side
+        tuck = b - 0.545 - 0.0012 * np.sin(a * 23)
+        high[r] += 0.0011 * smooth(tuck, 0.0, 0.0015) * smooth(tuck, 0.011, 0.0095)
+        base *= 1 - 0.13 * (np.exp(-((tuck - 0.0105) / 0.0013) ** 2) + 0.6 * np.exp(-(tuck / 0.0012) ** 2))[..., None]
+        seam = np.where(b > DEEP - 0.005, half - np.abs(a), 9)
         high[r] += 0.0010 * smooth(seam, 0.011, 0.008) * (1 + 0.5 * np.sin(b * 2 * math.pi / 0.021 + 2 * fine[r]))
-        base *= 1 - 0.20 * (np.exp(-((seam - 0.0095) / 0.0016) ** 2))[..., None]
+        base *= 1 - 0.16 * (np.exp(-((seam - 0.0095) / 0.0016) ** 2))[..., None]
         dust = smooth(p[..., 1], 0.60, 0.27) * (0.25 + 0.75 * smooth(fine[r] + 0.9 * cloud[r], -1.0, 1.4))
         base = base * (1 - 0.66 * dust[..., None]) + rgb('#8f7a5c') * 0.66 * dust[..., None]
-        sweat = np.exp(-((b - 0.05) / 0.05) ** 2) * smooth(np.abs(a), 0.17, 0.12)
-        base *= 1 - 0.10 * sweat[..., None] * [0.6, 1.0, 1.6]
+        base, up = used(base, a, b, side, slit, stripe, cloud[r], fine[r])
+        high[r] += up
         col[r] = base
     # the memory of old creases, and the small unevenness of wool that has been fulled
     m = grain((h, w), (6, 16), seed=6) * 0.5 + grain((h, w), (16, 6), seed=7) * 0.5
@@ -268,6 +322,10 @@ def cloths(s):
     for i in range(9):                                        # a title nobody can read from here
         q = np.hypot((a - 0.045 - 0.0065 * i) / 0.0018, (b - 0.025 - 0.003 * math.sin(i * 2.3)) / 0.0062)
         col[r] = np.where((np.abs(q - 0.8) < 0.22)[..., None], rgb('#24140f'), col[r])
+    r, a, b = patch(SIDE, 2.472, 2.88, 2.528)                 # the tunic's cords: two strands laid together, seen all round
+    t = 0.5 + 0.5 * np.cos(2 * math.pi * (a / 0.0120 + b / 0.030))
+    col[r] = rgb('#b9ae92') * (0.80 + 0.22 * np.sqrt(t) + 0.05 * grain(a.shape, 1.0, seed=31))[..., None]
+    high[r] = 0.0009 * np.sqrt(t)
     return col, high, sky, on, lean, wide, down, k
 
 
@@ -279,6 +337,7 @@ def relief(s, pieces, high, sky, on, lean, wide, down, k):
     small = lambda A: A[:h // 2 * 2, :w // 2 * 2].reshape(h // 2, 2, w // 2, 2, *A.shape[2:]).mean((1, 3))      # noqa: E731
     n, o, sx, sy, flat = small(n), small(sky), small(gx), small(gy), small(on.astype(float)) > 0.5
     out = np.dstack([0.5 - 0.5 * sx.clip(-0.8, 0.8), 0.5 - 0.5 * sy.clip(-0.8, 0.8), o])      # what is no cloth leans by its own relief alone
+    filled = np.zeros(flat.shape, bool)
     for name in ('tunic', 'mantle'):
         V, T, uv, N = (s[name + '.' + q] for q in ('V', 'T', 'uv', 'N'))
         own = s[name + '.kind'] == s[name + '.kind'][0]
@@ -298,10 +357,8 @@ def relief(s, pieces, high, sky, on, lean, wide, down, k):
         c = unit(c)
         c[:, :2] = np.clip(c[:, :2], -0.85, 0.85)
         out[at, 0], out[at, 1] = 0.5 + 0.5 * c[:, 0], 0.5 + 0.5 * c[:, 1]
-        filled = at
-        z = out[..., :2].copy()
-        z[~filled & flat] = 0.5
-        out[..., :2] = np.where((filled | ~flat)[..., None], out[..., :2], z)
+        filled |= at
+    out[..., :2][flat & ~filled] = 0.5                        # once, after both: done for each it wiped the one before
     return out
 
 
