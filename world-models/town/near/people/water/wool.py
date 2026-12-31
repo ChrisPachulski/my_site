@@ -92,6 +92,10 @@ def paint(s, col, high, x, y, k):
     high[r] = 0.0010 * smooth(edge, 0.0105, 0.0090) - 0.0007 * stitch + 0.0007 * np.exp(-(m / 0.35) ** 2) * smooth(cloud[r], -0.2, 1.2) + 0.00016 * grain(a.shape, 4, seed=108)
     for at in (0.255, 0.500):
         high[r] += 0.0010 * np.exp(-np.abs(b - at + 0.001 * fine[r]) / 0.0036)
+    # where the jar stands, day after day: clay rubbed into the wool
+    d = near(p, foot + [0, -0.03, 0.01], foot + [0, -0.03, -0.01]) / 0.075 + 0.16 * fine[r] + 0.10 * cloud[r]
+    clayey = (0.34 * smooth(d, 1.25, 0.55))[..., None]
+    base = base * (1 - clayey) + rgb('#9a5f40') * clayey
     wet, _ = wetted(p, r, False)
     col[r] = base * (1 - wet[..., None] * [0.33, 0.30, 0.30])
     # -- the girdle: madder, crushed into long soft folds where it is wound, rubbed at its edges; the ends' tips and the tassels undyed
@@ -99,9 +103,9 @@ def paint(s, col, high, x, y, k):
         r, a, b = patch(x, y, k, at)
         t = b / at[3]
         run = grain(a.shape, (2.6, 50), seed=120) if kind == 0 else 0.35 * grain(a.shape, (3, 30), seed=120 + kind)
-        base = rgb('#86301d') * (1 + 0.07 * run + 0.05 * fine[r] + 0.05 * cloud[r] + 0.04 * grain(a.shape, 1.0, seed=130 + kind))[..., None]
+        base = rgb('#7b3218') * (1 + 0.07 * run + 0.05 * fine[r] + 0.05 * cloud[r] + 0.04 * grain(a.shape, 1.0, seed=130 + kind))[..., None]
         rub = 0.30 * smooth(run, 0.5, 1.7) + 0.35 * smooth(np.minimum(t, 1 - t), 0.10, 0.0)
-        base = base * (1 - rub[..., None]) + rgb('#a9503a') * rub[..., None]
+        base = base * (1 - rub[..., None]) + rgb('#a2552f') * rub[..., None]
         if kind:
             pale = np.maximum(smooth(a + 0.0015 * fine[r], at[2] - 0.040, at[2] - 0.037), smooth(np.abs(a - at[2] + 0.056), 0.0050, 0.0036))[..., None]
             base = base * (1 - pale) + rgb('#c0a878') * (1 + 0.05 * fine[r])[..., None] * pale
@@ -119,3 +123,15 @@ def paint(s, col, high, x, y, k):
     r = (slice(y0, y0 + h + 2 * more), slice(x0, x0 + w + 2 * more))
     col[r], high[r], blue[r] = wrap(c), wrap(up) / k / float(np.mean(down)), wrap(gloss)
     return col, high, blue
+
+
+def skin(R, N, W, names, J, here):
+    """What a walk to the fountain leaves on her: dust on her feet, washed off in runs, and a left hand that is wet from the jar. As shape.py's first lines have it."""
+    share = lambda *q: W[:, [names.index(i) for i in q]].sum(1)      # noqa: E731
+    x, y, z = R.T
+    low = 0.5 + 0.5 * np.sin(x * 210 + 2.0 * np.sin(z * 90)) * np.sin(z * 170 + 1.7 * np.sin(x * 120)) * np.sin(y * 130 + 1)
+    foot = smooth(share('foot.L', 'foot.R'), 0.2, 0.7)
+    dust = foot * smooth(y, 0.11, 0.02) * (0.25 + 0.45 * low) * (0.45 + 0.55 * smooth(N[:, 1], 0.9, 0.1))
+    hand = smooth(share('hand.L'), 0.5, 0.95) * smooth(low, 0.30, 0.62)
+    tint = 1 - 0.10 * hand[:, None] * [0.8, 1.0, 1.1]
+    return np.zeros(len(R)), tint, np.broadcast_to(rgb('#8d7657'), R.shape), dust, 0.30 * dust - 0.22 * hand

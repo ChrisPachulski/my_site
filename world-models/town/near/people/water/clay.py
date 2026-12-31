@@ -97,11 +97,13 @@ def painted(w, h):
     wet = wet * (1 - 0.8 * isle)
     damp = np.clip(nd.gaussian_filter(wet, (0.004 * h * BODY / s[-1], 0.004 * k), mode=('nearest', 'wrap')) * 1.5, 0, 1)      # drawn on into the clay round it
     lime = smooth(np.abs(over - 1.17 - 0.06 * cloud), 0.055, 0.0) * smooth(y, 0.09, 0.15) * smooth(mm(2, 3, 45), -0.4, 1.4) * (1 - damp) * ~inside
-    col = col * (1 - 0.42 * lime[..., None]) + rgb('#dcc9ae') * 0.42 * lime[..., None]
+    dry = 1 - np.clip(1.6 * damp, 0, 1)                       # bone dry it is paler than one thinks, and that is what shows the wet, in its own shade too
+    col = col * (1 - 0.16 * dry[..., None]) + rgb('#dba67e') * 0.16 * dry[..., None]
+    col = col * (1 - 0.62 * lime[..., None]) + rgb('#dcc9ae') * 0.62 * lime[..., None]
     dim = np.maximum(wet, 0.55 * damp)[..., None]
-    col = col * (1 - dim * (1 - np.array([0.70, 0.62, 0.57])))
+    col = col * (1 - dim * (1 - np.array([0.60, 0.51, 0.46])))
     film = wet * smooth(mm(7, 5, 46) + 0.8 * (fall > 0.5) + 0.3, -0.5, 0.7)      # where it stands on the clay and has not gone in
-    gloss = 0.10 + 0.32 * damp + film * 0.27
+    gloss = 0.07 + 0.35 * damp + film * 0.27
     # drops that hang, and the two that are running
     g = np.random.default_rng(47)
     n = 0

@@ -1,4 +1,4 @@
-# What she has of her own: the jar on her shoulder, the head cloth it stands on, a red girdle; and their paint, with the water that has run out of the jar.
+# What she has of her own: the jar on her shoulder, the head cloth it stands on, a red girdle; and their paint, with the water that has run out of the jar. And the marks on her skin.
 import json
 
 import numpy as np
@@ -7,7 +7,7 @@ from scipy.spatial import cKDTree
 import girdle
 import jar
 import plain
-import skin
+import skin as skin_
 import wear
 import wool
 from shape import lent
@@ -26,7 +26,7 @@ def pieces(b, J, share, X, Q, folder, size):
     pot = wear.Piece(v @ M[:3, :3].T + M[:3, 3], t, np.array(wool.JAR[:2]) + uv * wool.JAR[2:], n @ M[:3, :3].T, np.tile(row('chest'), (len(v), 1)), CLAY)
     # the head cloth goes with the head round the face, and with the breast where the jar holds it
     A = b['JM'][list(b['jnames']).index('head')]
-    eye = (A[:3, :3] @ np.asarray(skin.landmarks(b['rest'])['eye']) + A[:3, 3])[1]
+    eye = (A[:3, :3] @ np.asarray(skin_.landmarks(b['rest'])['eye']) + A[:3, 3])[1]
     veil = plain.sewn(f['P'], f['Q'], 8000, (f['on'] + wool.VEIL)[f['Q']], b, share, body & (share('head', 'neck', 'chest', 'upperarm.R') > 0.9))
     off = cKDTree(V[body & (share('head') > 0.5)]).query(veil.V)[0]
     go = smooth(veil.V[:, 1], J['neck01'][1] - 0.12 * size, eye + 0.03 * size) * smooth(off, 0.34 * size, 0.02 * size) * smooth(np.linalg.norm(veil.V - M[:3, 3], axis=1), 0.05, 0.16)
@@ -51,4 +51,4 @@ def pieces(b, J, share, X, Q, folder, size):
     return {'veil': veil, 'girdle': tie, 'jar': pot}
 
 
-paint = wool.paint
+paint, skin = wool.paint, wool.skin

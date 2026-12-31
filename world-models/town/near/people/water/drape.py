@@ -86,8 +86,10 @@ def main(figure, body_, tunic, out):
     in_ = np.where(np.linalg.norm(in_, axis=1, keepdims=True) > 0.001, in_, wear.eased(in_, wear.edges(t['quads']), 4))
     for _ in range(8):
         far, i = cKDTree(P).query(X + in_)
-        go = np.where((X[:, 1] > 0.80 * size) & (far < 0.034), np.maximum(((X + in_ - P[i]) * N[i]).sum(1) + 0.006, 0), 0)
+        go = np.where((X[:, 1] > 0.80 * size) & (far < 0.050), np.maximum(((X + in_ - P[i]) * N[i]).sum(1) + 0.006, 0), 0)
         in_ = wear.eased(in_ - N[i] * go[:, None], wear.edges(t['quads']), 2)
+    low = P[P[:, 1] < 1.32 * size]                            # and behind her, down in the cloth's folds, by how far out it hangs
+    in_ = girdle.beneath(X + in_, low, mid, 0.014) - X
     print('PRESSED', int((np.linalg.norm(in_, axis=1) > 0.001).sum()), 'at most', np.linalg.norm(in_, axis=1).max().round(4))
     np.savez_compressed(tunic, **{**t, 'loose': X, 'X': X + in_, 'act': t['act'] + in_})
 
