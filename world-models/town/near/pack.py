@@ -212,6 +212,8 @@ def main(figure, shape_, sheets, out):
     doc['hair'] = dict(locks=len(sort), who=row(h['who'][:, None], 1), ends=row(np.round((np.concatenate([h['root'], h['mid'], h['tip']], 1) - np.tile(start, 3)) / step), 2), side=row(square(unit(h['side'])), 1), up=row(square(unit(h['up'])), 1), sort=row(np.stack([np.round(h['wide'] * 10000), h['sort']], 1), 1))
     if 'table' in d.files:                                    # hair that is not the old man's (hair.py)
         doc['hair'].update(json.loads(str(d['table'])))
+    if fig.get('person', {}).get('relief'):                   # one relief for all of an age (layout.json)
+        doc['relief'] = fig['person']['relief']
     head = json.dumps(doc, separators=(',', ':')).encode()
     head += b' ' * (-len(head) % 4)
     raw = len(head).to_bytes(4, 'little') + head + b''.join(blobs)

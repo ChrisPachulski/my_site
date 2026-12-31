@@ -3,7 +3,8 @@
 //
 //   public/world/near/<name>.near            made by world-models/town/near/ (pack.py says how it is written), gzipped as it stands
 //   public/world/near/<name>-cloth.avif      the cloths laid flat, the leather, the papyrus and the bronze; -cloth-n: which way each spot leans, and how open it lies
-//   public/world/near/<name>-skin.avif       his skin and an eye; -skin-n: which way it leans, and how it shines
+//   public/world/near/<name>-skin.avif       his skin and an eye; -skin-n: which way it leans, and how it shines; or, where the .near file names an age,
+//   public/world/near/relief-<age>.avif      that, one for all of the age
 //
 // What is finer than those is worked out here and not fetched: the thread of the two weaves, the skin's grain, and the hairs of a lock.
 //
@@ -802,10 +803,17 @@ function shared(ctx) {
   map.minFilter = map.magFilter = THREE.LinearFilter;
   const tabby = weave(THREE, 32, 8, (i, j) => (i + j) % 2 === 0, 5);
   kit = {
-    renderer, map, tabby, twill: weave(THREE, 32, 8, (i, j) => (i + j) % 4 < 2, 17), broad: streaks(ctx, tabby), fluff: nap(THREE, 23), pores: pores(THREE, 3), hairs: hairs(THREE, 41),
+    renderer, map, tabby, twill: weave(THREE, 32, 8, (i, j) => (i + j) % 4 < 2, 17), broad: streaks(ctx, tabby), fluff: nap(THREE, 23), pores: pores(THREE, 3), hairs: hairs(THREE, 41), reliefs: new Map(),
     target: new THREE.WebGLRenderTarget(SHADE, SHADE, { format: THREE.RedFormat, depthTexture: map }),
   };
   return kit;
+}
+
+// The skin's relief, where one does for all of an age: fetched once, kept for the next of them.
+function relief(ctx, age) {
+  const { reliefs } = shared(ctx);
+  if (!reliefs.has(age)) reliefs.set(age, picture(ctx, 'world/near/relief-' + age + '.avif').catch((e) => { reliefs.delete(age); throw e; }));
+  return reliefs.get(age);
 }
 
 export function makeNear(ctx, f, uniforms, name) {
@@ -817,7 +825,8 @@ export function makeNear(ctx, f, uniforms, name) {
 
   async function fetched() {
     const file = (part) => 'world/near/' + name + part;
-    const [what, cloth, clothN, skin, skinN] = await Promise.all([opened(file('.near')), picture(ctx, file('-cloth.avif'), true), picture(ctx, file('-cloth-n.avif')), picture(ctx, file('-skin.avif'), true), picture(ctx, file('-skin-n.avif'))]);
+    const told = opened(file('.near'));
+    const [what, cloth, clothN, skin, skinN] = await Promise.all([told, picture(ctx, file('-cloth.avif'), true), picture(ctx, file('-cloth-n.avif')), picture(ctx, file('-skin.avif'), true), told.then(({ doc }) => (doc.relief ? relief(ctx, doc.relief) : picture(ctx, file('-skin-n.avif'))))]);
     const back = heldBack(THREE, what.doc);
     const geometry = shapes(THREE, what);
     const { map, target, tabby, twill, broad, fluff, pores: pore, hairs: strands } = shared(ctx);
@@ -898,7 +907,7 @@ export function makeNear(ctx, f, uniforms, name) {
     const free = () => {
       f.mesh.remove(group);
       for (const mesh of group.children) { mesh.geometry.dispose(); for (const one of [mesh.material].flat()) one.dispose(); }
-      for (const one of [cloth, clothN, skin, skinN, depth]) one.dispose();
+      for (const one of [cloth, clothN, skin, depth, ...(what.doc.relief ? [] : [skinN])]) one.dispose();
     };
     state = { group, follow, shade, thinned, free };
   }

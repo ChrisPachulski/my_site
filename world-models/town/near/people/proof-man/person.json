@@ -33,5 +33,6 @@
     "cloth": "#b9ab8d",
     "hem": 0.25,
     "sleeve": 0.7
-  }
+  },
+  "relief": "grown"
 }

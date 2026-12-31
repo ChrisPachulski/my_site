@@ -20,6 +20,10 @@ try {
     const file = folder + '/' + who + new URL(route.request().url()).pathname.split('/near/' + like)[1];
     return existsSync(file) ? route.fulfill({ body: readFileSync(file), contentType: file.endsWith('.avif') ? 'image/avif' : 'application/octet-stream' }) : route.abort();
   });
+  await page.route('**/world/near/relief-*', (route) => {
+    const file = folder + '/' + new URL(route.request().url()).pathname.split('/').pop();
+    return existsSync(file) ? route.fulfill({ body: readFileSync(file), contentType: 'image/avif' }) : route.abort();
+  });
   await page.addInitScript(() => localStorage.setItem('display-mode', 'office-hours'));
   await page.goto(process.env.DEV, { waitUntil: 'domcontentloaded' });
   for (let go = 0; ; go += 1) {
