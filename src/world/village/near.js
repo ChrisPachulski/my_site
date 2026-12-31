@@ -10,9 +10,10 @@
 //   const near = makeNear(ctx, f, name)      f: the figure (makeFigure()), whose district's light it has
 //   near.update(eye)                         once a frame; eye { x, y, z } or null
 import { PARTS } from './material.js';
-import { oneAtATime } from './one.js';
+import { amongFirst, oneAtATime } from './one.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
+const FORGET = 28;                                                    // further off than which it is let go again
 const SHOWN = 9;                                                      // and nearer than which it stands there
 const SHADE = 1024;                                                   // a side of the map of its own shadow on itself
 const RAD = Math.PI / 180;
@@ -786,6 +787,24 @@ function shapes(THREE, { doc, data }) {
 }
 
 const place = oneAtATime();
+const first = amongFirst(3);
+
+// What all of them use and none has for their own: the weaves, the wool's nap, the pores, the hairs, and, as only one is drawn at a time, the map of their own shadow.
+let kit = null;
+function shared(ctx) {
+  if (kit?.renderer === ctx.renderer) return kit;
+  const { THREE, renderer } = ctx;
+  const map = new THREE.DepthTexture(SHADE, SHADE, THREE.UnsignedIntType);
+  map.compareFunction = 515;
+  map.minFilter = map.magFilter = THREE.LinearFilter;
+  const tabby = weave(THREE, 32, 8, (i, j) => (i + j) % 2 === 0, 5);
+  kit = {
+    renderer, map, tabby, twill: weave(THREE, 32, 8, (i, j) => (i + j) % 4 < 2, 17), broad: streaks(ctx, tabby), fluff: nap(THREE, 23), pores: pores(THREE, 3), hairs: hairs(THREE, 41),
+    target: new THREE.WebGLRenderTarget(SHADE, SHADE, { format: THREE.RedFormat, depthTexture: map }),
+  };
+  return kit;
+}
+
 export function makeNear(ctx, f, uniforms, name) {
   const { THREE, renderer } = ctx;
   let state = null;
@@ -798,15 +817,8 @@ export function makeNear(ctx, f, uniforms, name) {
     const [what, cloth, clothN, skin, skinN] = await Promise.all([opened(file('.near')), picture(ctx, file('-cloth.avif'), true), picture(ctx, file('-cloth-n.avif')), picture(ctx, file('-skin.avif'), true), picture(ctx, file('-skin-n.avif'))]);
     const back = heldBack(THREE, what.doc);
     const geometry = shapes(THREE, what);
-    const tabby = weave(THREE, 32, 8, (i, j) => (i + j) % 2 === 0, 5);
-    const twill = weave(THREE, 32, 8, (i, j) => (i + j) % 4 < 2, 17);
-    const map = new THREE.DepthTexture(SHADE, SHADE, THREE.UnsignedIntType);
-    map.compareFunction = 515;
-    map.minFilter = map.magFilter = THREE.LinearFilter;
-    const target = new THREE.WebGLRenderTarget(SHADE, SHADE, { format: THREE.RedFormat, depthTexture: map });
+    const { map, target, tabby, twill, broad, fluff, pores: pore, hairs: strands } = shared(ctx);
     const shadeM = { value: new THREE.Matrix4() };
-    const broad = streaks(ctx, tabby);
-    const fluff = nap(THREE, 23);
     const own = (colour, lean, fine) => ({ nfStreaks: { value: broad }, nfNap: { value: fluff }, nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: { value: map }, nfShadeM: shadeM });
     // the town's sun is a lamp of the scene's: its colour is asked for each time, for it goes over into the evening's
     let sun = null;
@@ -816,7 +828,7 @@ export function makeNear(ctx, f, uniforms, name) {
     const rise = { value: 0 };
     const [tall, more] = [{ value: 1000 }, { value: 1 }];               // pixels the picture is high; and how much thicker each hair is where fewer are drawn
     const size = new THREE.Vector2();
-    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: own(skin, skinN, pores(THREE, 3)), hair: { ...own(null, null, hairs(THREE, 41)), nfTall: tall, nfMore: more } };
+    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: own(skin, skinN, pore), hair: { ...own(null, null, strands), nfTall: tall, nfMore: more } };
     const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { vlParts: { value: turns } }, vertexShader: `attribute vec4 nfWho; attribute vec4 nfMuch; uniform mat4 vlParts[${PARTS}]; void main() { ${TURN} gl_Position = projectionMatrix * modelViewMatrix * vlTurn * vec4(position, 1.0); }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
     for (const [sort, maps] of Object.entries(parts)) {
       const material = clad(ctx, light, maps, sort);
@@ -880,7 +892,12 @@ export function makeNear(ctx, f, uniforms, name) {
       more.value = part ** -0.6;
       tall.value = renderer.getDrawingBufferSize(size).y;
     };
-    state = { group, follow, shade, thinned };
+    const free = () => {
+      f.mesh.remove(group);
+      for (const mesh of group.children) { mesh.geometry.dispose(); for (const one of [mesh.material].flat()) one.dispose(); }
+      for (const one of [cloth, clothN, skin, skinN, depth]) one.dispose();
+    };
+    state = { group, follow, shade, thinned, free };
   }
 
   const me = { leave() { if (state) state.group.visible = false; f.worn = false; } };
@@ -889,8 +906,9 @@ export function makeNear(ctx, f, uniforms, name) {
     get ready() { return !!state; },
     update(eye) {
       const { x, y, z } = f.mesh.position;
-      const far = eye ? Math.hypot(eye.x - x, (eye.y ?? y) - y, eye.z - z) : 99;
-      if (far < FETCH) coming ??= fetched().catch((e) => console.warn('world: nobody nearer', e));
+      const far = eye ? Math.hypot(eye.x - x, Math.max(0, Math.abs((eye.y ?? y) - y) - 1.8), eye.z - z) : 99;      // along the ground: height counts from a wall down
+      if (first.asks(me, far < FETCH ? far : Infinity)) coming ??= fetched().catch((e) => console.warn('world: nobody nearer', e));
+      if (state && far > FORGET) { me.leave(); state.free(); state = coming = null; }      // the files are still in the browser's own store
       const here = place.asks(me, state && far < SHOWN ? far : Infinity);
       f.worn = here;                                                  // the throng leaves him out
       if (!state) return;

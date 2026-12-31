@@ -1,6 +1,6 @@
 // Only one person at a time is drawn as they are at arm's reach (near.js): it is dear. The nearest of them has the place, and keeps it until another is nearer by a good
 // step, or two who stand together would change places at every breath of the visitor's.
-export const STEP = 0.6;      // metres
+export const STEP = 0.4;      // metres
 
 export function oneAtATime(step = STEP) {
   let held = null;
@@ -15,6 +15,21 @@ export function oneAtATime(step = STEP) {
         last?.who.leave();
       }
       return held.who === who;
+    },
+  };
+}
+
+// And only a few are kept ready: with everybody in the forum fetched at once a visitor would wait for people they never go up to.
+export function amongFirst(many) {
+  const all = new Map();
+  return {
+    // far: metres off, or Infinity. Gives whether fewer than many of the others are nearer.
+    asks(who, far) {
+      if (far === Infinity) { all.delete(who); return false; }
+      all.set(who, far);
+      let nearer = 0;
+      for (const [other, d] of all) if (other !== who && d < far) nearer += 1;
+      return nearer < many;
     },
   };
 }

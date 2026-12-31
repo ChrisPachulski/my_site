@@ -89,7 +89,7 @@ const UNSEEN = 1 << 6;                                                // the lay
 const FAR = ['backdrop'];                                            // what is behind the houses, painted by paint-<key>
 const COUNTRY = /^paint-(hill|grass)$/;                       // and what of that is past the wall: the rest stands in for the districts until they are here
 const files = (mode) => ['town-shell', 'town-' + mode, ...FAR];      // a visitor in one register fetches nothing of the other's dressing
-/* global __VILLAGE_MODELS__ */
+/* global __NEAR_PEOPLE__, __VILLAGE_MODELS__ */
 const rawOf = (name) => 'world/village/' + name + '.glb';
 // In a build only the models it found are fetched; in development any may turn up while the server runs.
 const pathOf = (name) => __VILLAGE_MODELS__[name] ?? (import.meta.env.DEV ? rawOf(name) : null);
@@ -696,13 +696,13 @@ async function build(ctx, world) {
   }
 
   // Who is met in a body of their own, close by (near.js; a trial): its code is asked for with the first of them a visitor comes to.
-  const NEAR = { 'talk-a': 'talk-a' };
+  const NEAR = new Set(__NEAR_PEOPLE__);      // public/world/near is the list (vite.config.js)
   const met = { list: null, asked: false };
   function near(v) {
     if (!v) return;
-    if (!met.asked && home.figures.some((f) => NEAR[f.id] && Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) < 16)) {
+    if (!met.asked && home.figures.some((f) => NEAR.has(f.id) && Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) < 16)) {
       met.asked = true;
-      import('./near.js').then(({ makeNear }) => { met.list = home.figures.filter((f) => NEAR[f.id]).map((f) => makeNear(ctx, f, home.uniforms, NEAR[f.id])); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
+      import('./near.js').then(({ makeNear }) => { met.list = home.figures.filter((f) => NEAR.has(f.id)).map((f) => makeNear(ctx, f, home.uniforms, f.id)); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
     }
     for (const one of met.list ?? []) one.update(v);
   }

@@ -30,6 +30,13 @@ const VILLAGE_MODELS = (existsSync(VILLAGE_DIR) ? readdirSync(VILLAGE_DIR) : [])
   .map((f) => f.slice(0, -'.glb'.length))
   .sort()
 
+// Who has a body of their own from close by (src/world/village/near.js): public/world/near is the one list, by the figure's own id.
+const NEAR_DIR = new URL('./public/world/near/', import.meta.url)
+const NEAR_PEOPLE = (existsSync(NEAR_DIR) ? readdirSync(NEAR_DIR) : [])
+  .filter((f) => f.endsWith('.near'))
+  .map((f) => f.slice(0, -'.near'.length))
+  .sort()
+
 // The models gzipped for a build: Netlify serves a .glb as application/octet-stream with no content
 // encoding (1.1 MB of them; gzip -9 makes about 0.23 MB). Each is named by a hash of its gzipped
 // bytes under assets/, which netlify.toml caches for a year as immutable. rig.js fetches these and
@@ -147,7 +154,7 @@ export default defineConfig(({ command }) => {
   const villageUrls = Object.fromEntries(VILLAGE_MODELS.map((name) => [name, gzVillage ? gzVillage[name].fileName : `world/village/${name}.glb`]))
   return {
     plugins: [react(), shadersBare(), splitGuess(modelUrls), ...(gz ? [worldModelsGz([gz, gzVillage]), buildStamp(buildSha())] : []), writingPrerender()],
-    define: { __WORLD_MODELS__: JSON.stringify(modelUrls), __VILLAGE_MODELS__: JSON.stringify(villageUrls) },
+    define: { __WORLD_MODELS__: JSON.stringify(modelUrls), __NEAR_PEOPLE__: JSON.stringify(NEAR_PEOPLE), __VILLAGE_MODELS__: JSON.stringify(villageUrls) },
     // A worktree may link node_modules from another checkout: the dev server may read the fonts' real
     // files there too (render-world-stills.mjs does the same).
     server: { fs: { allow: [ROOT, ...(existsSync(MODULES) ? [realpathSync(MODULES)] : [])] } },
