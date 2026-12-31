@@ -21,7 +21,9 @@ import numpy as np                                           # noqa: E402
 from shape import DROP, SHEET, TABBY, TWILL                                      # noqa: E402
 from wear import unit                                        # noqa: E402
 
+# NAMES come first, then what somebody has of their own; SPUN goes as lines
 NAMES = ('tunic', 'mantle', 'sandalL', 'sandalR', 'belt', 'roll')
+SPUN = ('cord', 'fringe')
 
 
 def packed(A, wide):
@@ -168,7 +170,8 @@ def spun(s, doc, row, few, sorted_, names, step, start):
 def main(figure, shape_, sheets, out):
     fig = json.load(open(figure))
     s, d = np.load(shape_), np.load(sheets + '/dressed.npz')
-    names, mine = list(s['names']), [n for n in NAMES if n + '.V' in s.files]      # not everybody has a mantle or a book roll
+    worn = [f[:-2] for f in s.files if f.endswith('.V')]
+    names, mine = list(s['names']), [n for n in NAMES if n in worn] + [n for n in worn if n not in NAMES + SPUN]      # not everybody has a mantle or a book roll
     get = lambda q, *ns: [s[n + '.' + q] for n in ns]        # noqa: E731
     step, start = 0.00016, np.array([-1.3, -0.05, -1.3])
     blobs, doc = [], dict(step=step, start=start.tolist(), bones=fig['bones'], pose=fig['pose'], act=fig['act'], meshes=[])

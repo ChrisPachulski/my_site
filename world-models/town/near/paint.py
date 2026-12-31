@@ -1,5 +1,5 @@
 # The two sheets he is painted on, and his hair.
-#   blender --background --factory-startup --python paint.py -- MAKEHUMAN SKIN.png BODY.npz SHAPE.npz OUT
+#   blender --background --factory-startup --python paint.py -- MAKEHUMAN SKIN.png BODY.npz SHAPE.npz OUT      for others than the old man SKIN.png is the folder of MakeHuman's skins
 # Writes OUT/cloth.png, cloth-n.png (where it leans: red and green; how open it lies: blue), skin.png, skin-n.png (the same, blue: how it shines), and OUT/dressed.npz for pack.py.
 # SKIN.png: MakeHuman's old_lightskinned_male_diffuse.png (CC0), on its own body's sheet.
 import json
@@ -15,7 +15,7 @@ import numpy as np                                           # noqa: E402
 from scipy import ndimage as nd                              # noqa: E402
 
 import wear                                                  # noqa: E402
-from shape import DROP, SHEET, SIDE, TUNIC_AT                      # noqa: E402
+from shape import DROP, SHEET, SIDE, TUNIC_AT, own           # noqa: E402
 from wear import smooth, unit                                # noqa: E402
 
 PX = 2048                                                    # the cloths' sheet across, and his skin's
@@ -114,9 +114,10 @@ def braid(shape, along, across, wide, cream, dark, gold):
     return c * (1 - 0.35 * cord[..., None]), 0.0007 * (d < 0.68) + 0.0005 * (0.5 + 0.5 * np.cos(2 * math.pi * p)) * (ring < 1)
 
 
-def used(base, a, b, long, side, slit, stripe, cloud, fine):
-    """What years have done to his tunic: base with it, and the relief of it. a, b: metres from the middle and down from the shoulder; side 0 is the front."""
-    q = np.random.default_rng(40 + side)
+def used(base, a, b, long, side, slit, stripe, cloud, fine, his=True, seed=0):
+    """What years have done to his tunic: base with it, and the relief of it. a, b: metres from the middle and down from the shoulder; side 0 is the front. his: with the stain and the darn that are the old
+    man's; seed: whose creases."""
+    q, ends = np.random.default_rng(40 + side + seed), long
     up = np.zeros(a.shape)
     # small sharp creases lying every way over the big folds, more of them below the belt
     for _ in range(230):
@@ -141,7 +142,7 @@ def used(base, a, b, long, side, slit, stripe, cloud, fine):
     base = base * (1 - 0.10 * np.exp(-((pit - 1.0) / 0.07) ** 2)[..., None] * [0.6, 1.0, 1.7])
     # one old stain nobody could wash out and two faint drips: clouds with a darker rim
     for on, x, y, size, much in ((0, -0.085, 0.43, 0.031, 0.9), (0, -0.030, 0.475, 0.012, 0.8), (0, 0.235, 1.18, 0.034, 0.8), (1, 0.12, 1.10, 0.045, 0.7)):
-        if on == side:
+        if on == side and his:
             d = np.hypot(a - x, (b - y) * 0.85) / size + 0.16 * cloud + 0.10 * fine
             spot = 0.07 * smooth(d, 1.02, 0.80) + 0.13 * np.exp(-((d - 0.95) / 0.09) ** 2)
             base = base * (1 - much * spot[..., None] * [0.6, 1.0, 1.7])
@@ -149,7 +150,7 @@ def used(base, a, b, long, side, slit, stripe, cloud, fine):
     gone = smooth(grain(a.shape, (0.9, 6), seed=50 + side) + 0.4 * cloud, 1.9, 2.6) * stripe * (0.25 + 0.75 * smooth(np.abs(b - 0.62), 0.16, 0.05) + 0.75 * smooth(b, 1.15, 1.36)).clip(0, 1)
     base = base * (1 - 0.6 * gone[..., None]) + rgb('#85786a') * 0.6 * gone[..., None]
     # a darn on the breast: somebody's careful small square, in wool that did not quite match
-    if side == 0:
+    if side == 0 and his:
         u, v = a + 0.135, b - 0.335
         u, v = u + 0.12 * v, v - 0.12 * u
         rag = 0.0030 * np.sin(v * 2100) * np.sin(v * 700 + 1)      # each stitch goes as far into the good cloth as it likes
@@ -159,7 +160,7 @@ def used(base, a, b, long, side, slit, stripe, cloud, fine):
         up += own * (0.0006 + 0.0007 * weft)
         pull = np.exp(-(v / 0.004) ** 2) * smooth(np.abs(u), 0.045, 0.014) * smooth(np.abs(u), 0.010, 0.016)
         up += 0.0010 * pull
-    foot = long - b + 0.012 * cloud + 0.008 * fine
+    foot = (long if his else ends) - b + 0.012 * cloud + 0.008 * fine
     soil = 0.42 * smooth(foot, 0.105, 0.0) + 0.22 * smooth(foot, 0.022, 0.004)
     base = base * (1 - (soil * (1 - 0.65 * stripe))[..., None]) + rgb('#7d6a50') * (soil * (1 - 0.65 * stripe))[..., None]
     return base, up
@@ -182,56 +183,62 @@ def cloths(s):
         at = [np.stack([nd.map_coordinates(A[..., c], [u, v], order=1, mode='nearest') for c in range(3)], -1) for A in (P, N)]
         return (*at, nd.map_coordinates(S, [u, v], order=1, mode='nearest'))
 
+    room = float(s['room'])                                   # metres of cloth to a metre of sheet
     # -- the mantle: rust, dyed in the piece, a band along both its long edges, the short ones turned over and sewn
-    P, N, S = s['M'][s['idm']], s['NM'][s['idm']], s['sm'][s['idm']]
-    hm = float(s['hm'])
-    nu, nv = np.array(P.shape[:2]) - 1
-    mx, my, room = nu * hm, nv * hm, float(s['room'])         # room: metres of cloth to a metre of sheet
-    r = (slice(0, math.ceil((my / room + 0.02) * k)), slice(0, math.ceil((mx / room + 0.02) * k)))
-    a, b = (x[r] - 0.01) * room, (y[r] - 0.01) * room                          # along it, across it
-    p, n, o = fields(P, N, S, a / hm, b / hm)
-    du, dv = np.gradient(P, hm, axis=0), np.gradient(P, hm, axis=1)
-    wide[r], down[r] = [np.stack([nd.map_coordinates(A[..., c], [a / hm, b / hm], order=1, mode='nearest') for c in range(3)], -1) for A in (du, dv)]
-    lean[r], sky[r], on[r] = unit(n), o, True
-    # madder on brown fleece: deep and uneven, in clouds and in bars across, redder where it is thin or rubbed
-    bar = nd.gaussian_filter1d(np.random.default_rng(15).standard_normal(p.shape[1]), 2.2)[None] * (0.5 + 0.5 * smooth(fine[r], -1, 1))
-    base = np.broadcast_to(rgb('#4c2b23'), p.shape).copy()
-    base *= (1 + 0.085 * cloud[r] + 0.045 * fine[r] + 0.050 * bar / 0.36 + 0.018 * pick[r])[..., None]
-    base = base * (1 - 0.10 * smooth(cloud[r], 0.2, 1.6)[..., None] * [0.4, 1.0, 1.3])
-    sun = smooth(unit(n)[..., 1], 0.10, 0.85) * smooth(p[..., 1], 0.95, 1.40)      # where the sun has lain on it for years
-    crest = smooth(o, 0.62, 0.98)
-    fade = np.clip(0.60 * sun + 0.30 * crest * smooth(fine[r] + 0.5 * cloud[r], -0.6, 1.4), 0, 1)[..., None]
-    base = base * (1 - fade) + (base * 0.62 + rgb('#7d4231') * 0.30) * fade
-    edge, e = np.minimum(b, my - b), np.minimum(a, mx - a)
-    # a raised line a few fingers inside its long edges, and across each short end two plain stripes
-    line = np.exp(-((edge - 0.045) / 0.0022) ** 2)
-    high[r] += 0.0009 * line
-    base *= 1 - 0.20 * line[..., None]
-    for at in (0.052, 0.070):
-        wool = smooth(np.abs(e - at) + 0.0004 * fine[r], 0.0036, 0.0024)
-        base = base * (1 - wool[..., None]) + rgb('#241517') * (1 + 0.10 * fine[r])[..., None] * wool[..., None]
-        high[r] += 0.0005 * wool
-    # all round it ends in a cord of its own threads
-    rim = np.minimum(edge, e)
-    turn = np.where(edge < e, a, b) / 0.0075 + rim / 0.006
-    rope = smooth(rim, 0.0062, 0.0050) * np.sqrt(np.clip(1 - ((rim - 0.0031) / 0.0031) ** 2, 0, 1))
-    high[r] += rope * (0.0016 + 0.0006 * np.cos(2 * math.pi * turn))
-    base *= (1 + 0.07 * rope * np.cos(2 * math.pi * turn) - 0.22 * np.exp(-((rim - 0.0070) / 0.0014) ** 2))[..., None]
-    # worn: its cords and the line inside them rubbed pale, thin places where it slides on his hip and his arm, and lint
-    rub = smooth(rim, 0.020, 0.002) * smooth(fine[r] + 0.6 * cloud[r], -0.4, 1.3) + 0.6 * smooth(rim, 0.075, 0.0) * smooth(fine[r], 0.9, 2.0)
-    thin_ = smooth(grain(p.shape[:2], (16, 26), seed=61) + 0.5 * crest, 1.35, 2.3)
-    pale = np.clip(0.75 * rub + 0.30 * thin_, 0, 0.75)[..., None]
-    base = base * (1 - pale) + rgb('#96593f') * pale
-    lint = nd.gaussian_filter(smooth(grain(p.shape[:2], (0.8, 1.6), seed=62), 3.1, 3.7), 0.9)
-    base = base * (1 - 0.55 * lint[..., None]) + rgb('#b09a80') * 0.55 * lint[..., None]
-    dust = smooth(p[..., 1], 0.62, 0.30) * (0.30 + 0.70 * smooth(fine[r] + 0.8 * cloud[r], -1.0, 1.4)) * (0.55 + 0.45 * crest)
-    base = base * (1 - 0.42 * dust[..., None]) + rgb('#8a6e54') * 0.42 * dust[..., None]
-    col[r] = base
+    if 'M' in s:
+        P, N, S = s['M'][s['idm']], s['NM'][s['idm']], s['sm'][s['idm']]
+        hm = float(s['hm'])
+        nu, nv = np.array(P.shape[:2]) - 1
+        mx, my = nu * hm, nv * hm
+        r = (slice(0, math.ceil((my / room + 0.02) * k)), slice(0, math.ceil((mx / room + 0.02) * k)))
+        a, b = (x[r] - 0.01) * room, (y[r] - 0.01) * room                          # along it, across it
+        p, n, o = fields(P, N, S, a / hm, b / hm)
+        du, dv = np.gradient(P, hm, axis=0), np.gradient(P, hm, axis=1)
+        wide[r], down[r] = [np.stack([nd.map_coordinates(A[..., c], [a / hm, b / hm], order=1, mode='nearest') for c in range(3)], -1) for A in (du, dv)]
+        lean[r], sky[r], on[r] = unit(n), o, True
+        # madder on brown fleece: deep and uneven, in clouds and in bars across, redder where it is thin or rubbed
+        bar = nd.gaussian_filter1d(np.random.default_rng(15).standard_normal(p.shape[1]), 2.2)[None] * (0.5 + 0.5 * smooth(fine[r], -1, 1))
+        base = np.broadcast_to(rgb('#4c2b23'), p.shape).copy()
+        base *= (1 + 0.085 * cloud[r] + 0.045 * fine[r] + 0.050 * bar / 0.36 + 0.018 * pick[r])[..., None]
+        base = base * (1 - 0.10 * smooth(cloud[r], 0.2, 1.6)[..., None] * [0.4, 1.0, 1.3])
+        sun = smooth(unit(n)[..., 1], 0.10, 0.85) * smooth(p[..., 1], 0.95, 1.40)      # where the sun has lain on it for years
+        crest = smooth(o, 0.62, 0.98)
+        fade = np.clip(0.60 * sun + 0.30 * crest * smooth(fine[r] + 0.5 * cloud[r], -0.6, 1.4), 0, 1)[..., None]
+        base = base * (1 - fade) + (base * 0.62 + rgb('#7d4231') * 0.30) * fade
+        edge, e = np.minimum(b, my - b), np.minimum(a, mx - a)
+        # a raised line a few fingers inside its long edges, and across each short end two plain stripes
+        line = np.exp(-((edge - 0.045) / 0.0022) ** 2)
+        high[r] += 0.0009 * line
+        base *= 1 - 0.20 * line[..., None]
+        for at in (0.052, 0.070):
+            wool = smooth(np.abs(e - at) + 0.0004 * fine[r], 0.0036, 0.0024)
+            base = base * (1 - wool[..., None]) + rgb('#241517') * (1 + 0.10 * fine[r])[..., None] * wool[..., None]
+            high[r] += 0.0005 * wool
+        # all round it ends in a cord of its own threads
+        rim = np.minimum(edge, e)
+        turn = np.where(edge < e, a, b) / 0.0075 + rim / 0.006
+        rope = smooth(rim, 0.0062, 0.0050) * np.sqrt(np.clip(1 - ((rim - 0.0031) / 0.0031) ** 2, 0, 1))
+        high[r] += rope * (0.0016 + 0.0006 * np.cos(2 * math.pi * turn))
+        base *= (1 + 0.07 * rope * np.cos(2 * math.pi * turn) - 0.22 * np.exp(-((rim - 0.0070) / 0.0014) ** 2))[..., None]
+        # worn: its cords and the line inside them rubbed pale, thin places where it slides on his hip and his arm, and lint
+        rub = smooth(rim, 0.020, 0.002) * smooth(fine[r] + 0.6 * cloud[r], -0.4, 1.3) + 0.6 * smooth(rim, 0.075, 0.0) * smooth(fine[r], 0.9, 2.0)
+        thin_ = smooth(grain(p.shape[:2], (16, 26), seed=61) + 0.5 * crest, 1.35, 2.3)
+        pale = np.clip(0.75 * rub + 0.30 * thin_, 0, 0.75)[..., None]
+        base = base * (1 - pale) + rgb('#96593f') * pale
+        lint = nd.gaussian_filter(smooth(grain(p.shape[:2], (0.8, 1.6), seed=62), 3.1, 3.7), 0.9)
+        base = base * (1 - 0.55 * lint[..., None]) + rgb('#b09a80') * 0.55 * lint[..., None]
+        dust = smooth(p[..., 1], 0.62, 0.30) * (0.30 + 0.70 * smooth(fine[r] + 0.8 * cloud[r], -1.0, 1.4)) * (0.55 + 0.45 * crest)
+        base = base * (1 - 0.42 * dust[..., None]) + rgb('#8a6e54') * 0.42 * dust[..., None]
+        col[r] = base
 
     # -- the tunic: the wool's own cream, a narrow band at the hem, the sleeves and the neck
     ids, H = s['ids'], float(s['h'])
     XX, NX, SX = s['X'], s['NX'], s['sx']
     cut, nx = json.loads(str(s['cut'])), int(s['nx'])
+    who = json.loads(str(s['person'])) if 'person' in s else {'targets': []}
+    his, says = 'targets' in who, who.get('clothes', {})
+    seed = 0 if his else 100 + sum(str(s['who']).encode())
+    wool, striped = rgb(says.get('wool', '#b9ae92')), says.get('stripes', True)
     HALF, SLEEVE, DEEP, SLIT = (cut[k] for k in ('half', 'sleeve', 'deep', 'slit'))      # noqa: N806
     for side in (0, 1):
         I = ids[side]                                        # noqa: E741
@@ -250,23 +257,24 @@ def cloths(s):
         lean[r], sky[r], on[r] = unit(n), o, True
         long = (len(I) - 1) * H
         # undyed wool, off-white, no two hanks quite alike: the bars of them run straight across
-        bar = nd.gaussian_filter1d(np.random.default_rng(5 + side).standard_normal(p.shape[0]), 1.6)[:, None] * (0.6 + 0.4 * smooth(cloud[r], -1.2, 0.6))
-        base = np.broadcast_to(rgb('#b9ae92'), p.shape).copy()
+        bar = nd.gaussian_filter1d(np.random.default_rng(5 + side + seed).standard_normal(p.shape[0]), 1.6)[:, None] * (0.6 + 0.4 * smooth(cloud[r], -1.2, 0.6))
+        base = np.broadcast_to(wool, p.shape).copy()
         base *= (1 + 0.030 * cloud[r] + 0.020 * fine[r] + 0.013 * bar / 0.42 + 0.016 * pick[r] + 0.014 * end_[r])[..., None]
         base *= 1 - 0.035 * smooth(cloud[r], 0.3, 1.7)[..., None] * [0.5, 0.9, 1.5]
         end = np.where(b < DEEP + 0.005, SLEEVE - np.abs(a), 9)
         low = long - b
         # two stripes from the shoulders down, before and behind, woven in: the dyed wool beaten up until it hides the other thread, so it is ribbed across
-        off = np.abs(np.abs(a) - 0.187 - 0.0006 * np.sin(b * 31) - 0.0005 * fine[r])
-        stripe = smooth(off + 0.0007 * end_[r] + 0.0003 * fine[r], 0.0146, 0.0112)      # its edge is lost over two threads, some reaching further than others
+        his_a, his_b = a / (HALF / 0.490), b / (cut['long'] / 1.40)      # where that is on the old man's
+        off = np.abs(np.abs(a) - 0.187 * (HALF / 0.490) - 0.0006 * np.sin(b * 31) - 0.0005 * fine[r])
+        stripe = smooth(off + 0.0007 * end_[r] + 0.0003 * fine[r], 0.0146, 0.0112) * bool(striped)      # its edge is lost over two threads, some reaching further than others
         rib = 0.5 + 0.5 * np.cos(2 * math.pi * b / 0.0034)
-        dye = rgb('#6b3d31') * (1 + 0.12 * fine[r] + 0.13 * cloud[r] + 0.12 * bar / 0.42 + 0.14 * (rib - 0.5))[..., None]
+        dye = rgb(striped if isinstance(striped, str) else '#6b3d31') * (1 + 0.12 * fine[r] + 0.13 * cloud[r] + 0.12 * bar / 0.42 + 0.14 * (rib - 0.5))[..., None]
         lit = smooth(unit(n)[..., 1], 0.10, 0.85) * smooth(p[..., 1], 0.95, 1.40)      # where the sun has lain on it for years
         worn_ = np.clip(0.10 + 0.24 * lit + 0.16 * smooth(o, 0.55, 0.95) + 0.10 * smooth(fine[r] + cloud[r], 0.2, 2.0), 0, 0.5)      # paler where the sun lies and where it is rubbed, and the white thread comes through
         dye = dye * (1 - worn_[..., None]) + base * [0.80, 0.66, 0.62] * worn_[..., None]
         base = base * (1 - stripe[..., None]) + dye * stripe[..., None]
         high[r] += stripe * (0.00012 + 0.00012 * rib)
-        guide = np.exp(-((off - 0.0165) / 0.0011) ** 2) + 0.7 * np.exp(-((off - 0.0200) / 0.0011) ** 2)      # heavier ends beside it
+        guide = (np.exp(-((off - 0.0165) / 0.0011) ** 2) + 0.7 * np.exp(-((off - 0.0200) / 0.0011) ** 2)) * bool(striped)      # heavier ends beside it
         high[r] += 0.00060 * guide
         base *= (1 - 0.09 * guide)[..., None]
         # every edge is a cord: the cloth's own threads twisted together over it
@@ -277,7 +285,7 @@ def cloths(s):
             high[r] += rope * (0.0008 + 0.0003 * np.cos(2 * math.pi * t_))
             base *= (1 + 0.03 * rope + 0.05 * rope * np.cos(2 * math.pi * t_) - 0.14 * np.exp(-((d - wd) / 0.0012) ** 2))[..., None]
         # a tuck sewn across, and the seam at each side
-        tuck = b - 0.545 - 0.0012 * np.sin(a * 23)
+        tuck = b - 0.545 * (cut['belt'] / 0.600) - 0.0012 * np.sin(a * 23)
         high[r] += 0.0011 * smooth(tuck, 0.0, 0.0015) * smooth(tuck, 0.011, 0.0095)
         base *= 1 - 0.13 * (np.exp(-((tuck - 0.0105) / 0.0013) ** 2) + 0.6 * np.exp(-(tuck / 0.0012) ** 2))[..., None]
         seam = np.where(b > DEEP - 0.005, HALF - np.abs(a), 9)
@@ -285,7 +293,7 @@ def cloths(s):
         base *= 1 - 0.16 * (np.exp(-((seam - 0.0095) / 0.0016) ** 2))[..., None]
         dust = smooth(p[..., 1], 0.60, 0.27) * (0.25 + 0.75 * smooth(fine[r] + 0.9 * cloud[r], -1.0, 1.4))
         base = base * (1 - 0.66 * dust[..., None]) + rgb('#8f7a5c') * 0.66 * dust[..., None]
-        base, up = used(base, a, b, cut['long'], side, slit, stripe, cloud[r], fine[r])
+        base, up = used(base, his_a, his_b, 1.40, side, slit, stripe, cloud[r], fine[r], his, seed)
         high[r] += up
         col[r] = base
     # the memory of old creases, and the small unevenness of wool that has been fulled
@@ -362,7 +370,7 @@ def cloths(s):
         col[r] = np.where((np.abs(q - 0.8) < 0.22)[..., None], rgb('#24140f'), col[r])
     r, a, b = patch(SIDE, 2.472, 2.88, 2.528)                 # the tunic's cords: two strands laid together, seen all round
     t = 0.5 + 0.5 * np.cos(2 * math.pi * (a / 0.0120 + b / 0.030))
-    col[r] = rgb('#b9ae92') * (0.80 + 0.22 * np.sqrt(t) + 0.05 * grain(a.shape, 1.0, seed=31))[..., None]
+    col[r] = wool * (0.80 + 0.22 * np.sqrt(t) + 0.05 * grain(a.shape, 1.0, seed=31))[..., None]
     high[r] = 0.0009 * np.sqrt(t)
     r, a, b = patch(SIDE, 2.530, 2.88, 2.558)                 # the mantle's fringe
     t = 0.5 + 0.5 * np.cos(2 * math.pi * (a / 0.0090 + b / 0.018))
@@ -381,6 +389,8 @@ def relief(s, pieces, high, sky, on, lean, wide, down, k):
     out = np.dstack([0.5 - 0.5 * sx.clip(-0.8, 0.8), 0.5 - 0.5 * sy.clip(-0.8, 0.8), o])      # what is no cloth leans by its own relief alone
     filled = np.zeros(flat.shape, bool)
     for name in ('tunic', 'mantle'):
+        if name + '.V' not in s:
+            continue
         V, T, uv, N = (s[name + '.' + q] for q in ('V', 'T', 'uv', 'N'))
         own = s[name + '.kind'] == s[name + '.kind'][0]
         G, B = laid(uv / SHEET, T, w // 2, h // 2, 1.5)
@@ -408,11 +418,18 @@ def main(data, skin, body_, shape_, out):
     os.makedirs(out, exist_ok=True)
     s = dict(np.load(shape_))
     col, high, sky, on, lean, wide, down, k = cloths(s)
+    who, mine = json.loads(str(s['person'])), own(str(s['who']))
+    if hasattr(mine, 'paint'):
+        y, x = (np.mgrid[0:col.shape[0], 0:PX] + 0.5) / k
+        col, high, *blue = mine.paint(s, col, high, x, y, k)
+        sky = blue[0] if blue else sky
+    if os.environ.get('GREY'):
+        col[:] = rgb('#a5a5a5')
     n = relief(s, None, high, sky, on, lean, wide, down, k)
     saved(col, out + '/cloth.png')
     saved(n, out + '/cloth-n.png')
     import skin as skin_
-    skin_.main(data, skin, dict(np.load(body_)), s, out)
+    skin_.main(data, skin, dict(np.load(body_)), s, out, None if 'targets' in who else who)
 
 
 if __name__ == '__main__':
