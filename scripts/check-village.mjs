@@ -175,7 +175,7 @@ async function run(browser, mode) {
     return { walks, still: !window.__walk.state().moving };
   });
   check('Command pressed over a held W stops the walk, for a Mac never says that the W was let go', command.walks && command.still);
-  const slant = await push(-Math.PI / 4, 24, 66, 110);
+  const slant = await push((3 * Math.PI) / 4, -26, 40, 110);
   check('along a wall at 45 degrees a jog is kept', slant.speed > 17.5, f2(slant.speed) + ' m/s');
   const over = await page.evaluate(() => { const d = window.__walk.debug(); d.run({ from: { x: 5, z: 40, level: 'town', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 }); return window.__walk.state().eyeY; });
   await page.waitForTimeout(300);
