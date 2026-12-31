@@ -353,7 +353,7 @@ void main() {
 }`;
 const SHARED = `
 varying vec2 vNf; varying vec2 vNfSort; varying vec3 vNfRest; varying vec3 vVlPos; varying vec3 vVlNormal; varying vec2 vNfTown;
-uniform sampler2D nfColour; uniform sampler2D nfLean; uniform sampler2D nfFine; uniform sampler2D nfTwill; uniform sampler2D nfStreaks; uniform sampler2D nfNap; uniform vec2 nfSheet;
+uniform float nfLips; uniform sampler2D nfColour; uniform sampler2D nfLean; uniform sampler2D nfFine; uniform sampler2D nfTwill; uniform sampler2D nfStreaks; uniform sampler2D nfNap; uniform vec2 nfSheet;
 float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0);
 ${LIGHT}
 ${'' /* his own shadow on himself */}
@@ -421,7 +421,7 @@ const SKIN = `
     vec3 f = n.z > max(n.x, n.y) ? texture2D(nfFine, p.xy).xyz : n.x > n.y ? texture2D(nfFine, p.zy).xyz : texture2D(nfFine, p.xz).xyz;
     lean += (f.xy * 2.0 - 1.0) * (0.42 * near); c.rgb *= 1.0 + 0.30 * near * (f.z - 0.72); nfRough = clamp(1.0 - l.b + 0.12 * (0.75 - f.z) * near, 0.34, 0.95);
   } else { nfRough = 0.08; }
-  if (!gl_FrontFacing && vNfRest.y > 1.5) { c.rgb = vec3(0.05, 0.018, 0.012); lean *= 0.0; nfOpen = 0.1; nfRough = 0.9; }      // between his lips
+  if (!gl_FrontFacing && vNfRest.y > nfLips) { c.rgb = vec3(0.05, 0.018, 0.012); lean *= 0.0; nfOpen = 0.1; nfRough = 0.9; }      // between his lips
   nfFineN.xy = clamp(lean, -0.9, 0.9); diffuseColor.rgb = c.rgb;
 }`;
 const HAIR = `
@@ -475,6 +475,13 @@ const ENDS = `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
+
+// How high they are, metres: what is seen from behind above their chin is the inside of their mouth.
+function topOf({ attributes: { position } }) {
+  let top = 0;
+  for (let i = 0; i < position.count; i += 1) top = Math.max(top, position.getY(i));
+  return top;
+}
 
 function clad({ THREE }, uniforms, own, sort, first, dots) {
   const m = new THREE.ShaderMaterial({
@@ -858,7 +865,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     // the town's sun is a lamp of the scene's: its colour is asked for each time, for it goes over into the evening's
     let sun = null;
     ctx.scene.traverse((o) => { if (o.isDirectionalLight) sun ??= o; });
-    const light = { ...uniforms, vlParts: { value: turns }, nfSunOf: { value: new THREE.Color() }, nfShown: shown };
+    const light = { ...uniforms, vlParts: { value: turns }, nfSunOf: { value: new THREE.Color() }, nfShown: shown, nfLips: { value: Math.min(1.5, 0.84 * topOf(geometry.skin)) } };
     const group = new THREE.Group();
     const rise = { value: 0 };
     const [tall, more] = [{ value: 1000 }, { value: 1 }];               // pixels the picture is high; and how much thicker each hair is where fewer are drawn

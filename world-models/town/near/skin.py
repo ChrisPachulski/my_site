@@ -8,8 +8,10 @@ import os
 import numpy as np
 from scipy import ndimage as nd
 from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components
+from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
+
+from mathutils import Vector
 
 import hair as hairs
 import person
@@ -133,6 +135,113 @@ def mixed(skins, who):
     return out
 
 
+def shut(R, F, m, uneven=0.0):
+    """MakeHuman's lips stand a little apart, and one saw a dark slit on the side away from the sun and a pale one on the other: everybody's mouth looked crooked. They are brought
+    together. (how far each corner goes, far(x, y, z): how far a spot of the face is from the line between them). uneven: metres that their left corner is higher than the right."""
+    n, mouth = 13380, m['mouth']
+    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 3]], F[:, [3, 0]]])
+    k, many = np.unique(np.sort(e, 1), axis=0, return_counts=True)
+    k, many = k[k[:, 0] != k[:, 1]], many[k[:, 0] != k[:, 1]]
+    rim = np.unique(k[many == 1])
+    rim = rim[(np.abs(R[rim, 0]) < 0.040) & (np.abs(R[rim, 1] - mouth[1]) < 0.016) & (R[rim, 2] > mouth[2] - 0.050)]
+    ends = R[rim[[R[rim, 0].argmin(), R[rim, 0].argmax()]]]
+    half = (ends[1, 0] - ends[0, 0]) / 2
+    inside = rim[np.abs(R[rim, 0]) < 0.75 * half]
+    mids = np.interp(R[inside, 0], ends[:, 0], ends[:, 1])
+    # the rim is one round: its two arcs between the corners are the two lips'
+    arcs = k[many == 1]
+    arcs = arcs[np.isin(arcs, inside).all(1)]
+    lab = connected(np.concatenate([arcs, arcs[:, :1], arcs[:, :1]], 1), n)
+    groups = [inside[lab[inside] == g] for g in np.unique(lab[inside])]
+    groups = sorted((g for g in groups if len(g) > 3), key=lambda g: R[g, 1].mean())
+    if len(groups) < 2:
+        raise SystemExit(f'Error: the lips were not found: {len(groups)} arcs, {len(rim)} corners, {np.round(mids[:3], 4)}')
+    web = coo_matrix((np.linalg.norm(R[k[:, 0]] - R[k[:, 1]], axis=1), (k[:, 0], k[:, 1])), shape=(len(R), len(R))).tocsr()
+    low, high = (dijkstra(web, directed=False, indices=g, min_only=True, limit=0.05)[:n] for g in (groups[0], groups[-1]))
+    lower, upper = (low < high) & (low < 0.020), (high < low) & (high < 0.020)
+    lower, upper = [q & (R[:n, 2] > mouth[2] - 0.050) for q in (lower, upper)]
+    xs, ys = np.linspace(-0.985 * half, 0.985 * half, 33), np.arange(-0.016, 0.0161, 0.0002)
+    go, x = np.zeros_like(R), R[:n, 0]
+    first = None
+    for turn in range(4):
+        seen = wear.tree(((R + go)[:n], F))
+        gap, line, face_ = np.zeros(len(xs)), np.zeros(len(xs)), np.zeros(len(xs))
+        for i, q in enumerate(xs):                            # how deep the face is from before it, down across the mouth: the lips are the two heights beside the slit
+            mid = np.interp(q, ends[:, 0], ends[:, 1])
+            deep = np.array([(lambda hit: hit.z if hit else -1.0)(seen.ray_cast(Vector((q, mid + y_, mouth[2] + 0.05)), Vector((0, 0, -1)))[0]) for y_ in ys])
+            pit = np.flatnonzero(np.abs(ys) < 0.008) if first is None else np.flatnonzero(np.abs(ys + mid - first[i]) < 0.0012)      # once shut the groove under them is the deeper
+            pit = pit[deep[pit].argmin()]
+            tall = min(deep[pit:pit + 40].max(), deep[max(0, pit - 40):pit + 1].max()) - 0.0022
+            face_[i] = tall + 0.0022
+            if deep[pit] >= tall:
+                line[i] = mid + ys[pit]
+                continue
+            up_, down = pit + np.argmax(deep[pit:] >= tall), pit - np.argmax(deep[pit::-1] >= tall)
+            gap[i], line[i] = ys[up_] - ys[down], mid + (ys[up_] + ys[down]) / 2
+        gap, line, face_ = (np.convolve(np.pad(q, 2, 'edge'), np.ones(5) / 5, 'valid') for q in (gap, line, face_))
+        if first is None:                                     # one even curve from corner to corner: at the ends the groove beside them may lie deeper
+            sure = np.r_[np.full(1, 8.0), smooth(np.abs(xs), 0.95 * half, 0.80 * half) + 0.02, np.full(1, 8.0)]
+            first = np.polyval(np.polyfit(np.r_[ends[0, 0], xs, ends[1, 0]], np.r_[ends[0, 1], nd.median_filter(line, 5, mode='nearest'), ends[1, 1]], 4, w=sure), xs)
+        line = first
+        print('LIPS apart', (gap * 1000).round(2)[::4].tolist(), 'mm; from corner to corner', round(2 * half * 1000, 1))
+        if turn == 3 or gap.max() < 0.0003:
+            break
+        y, z = (R + go)[:n, 1], R[:n, 2]
+        near = smooth(np.abs(y - np.interp(x, xs, line)), 0.013, 0.004) * smooth(z, mouth[2] - 0.050, mouth[2] - 0.030) * smooth(np.abs(x), 1.08 * half, 0.96 * half)
+        folded = smooth(z, np.interp(x, xs, face_) - 0.0025, np.interp(x, xs, face_) - 0.0060)      # what is folded in goes along and further in, or it comes out through the other lip
+        if turn == 0:
+            go[:n, 2] -= 0.0045 * near * folded * (lower | upper)
+        go[:n, 1] += near * (np.interp(x, xs, gap) / 2 + 0.0001) * (lower.astype(float) - upper)
+    y, z = R[:n, 1], R[:n, 2]
+    lean = smooth(np.hypot(x / (1.5 * half), (y - mouth[1]) / 0.022), 1.0, 0.5) * smooth(z, mouth[2] - 0.050, mouth[2] - 0.030) * np.clip(x / half, -1, 1) * uneven / 2
+    go[:n, 1] += lean
+
+    def far(x_, y_, z_):
+        """How far from the line between the lips, and how far within the mouth, 0 to 1."""
+        within = smooth(np.interp(x_, xs, face_) - z_, 0.0022, 0.0042) * smooth(np.abs(y_ - np.interp(x_, xs, line)), 0.0045, 0.0030) * smooth(np.abs(x_), 1.02 * half, 0.90 * half) * (z_ > mouth[2] - 0.045)
+        return np.hypot(y_ - np.interp(x_, xs, line + np.clip(xs / half, -1, 1) * uneven / 2), np.maximum(np.abs(x_) - 0.985 * half, 0)) + 9 * (z_ < mouth[2] - 0.045), within
+    return go, far
+
+
+def jawed(R, m, much):
+    """A child's jaw stands clear of its neck: what is under it goes up a little behind its edge, and the neck below the ears goes in. How far each corner goes."""
+    ear, chin = m['ear'], m['chin']
+    x, y, z = R[:13380].T
+    along = np.clip((chin[2] - 0.008 - z) / (chin[2] - 0.008 - ear[2]), 0, 1)
+    edge = chin[1] + (ear[1] - 0.034 - chin[1]) * along ** 1.4      # how high the jaw's edge is, from the chin back to under the ear
+    behind = smooth(edge - y, -0.004, 0.006) * smooth(edge - y, 0.050, 0.022) * smooth(z, chin[2] - 0.004, chin[2] - 0.016) * smooth(z, ear[2] - 0.045, ear[2] - 0.015)
+    go = np.zeros_like(R)
+    go[:13380, 1] = 0.0065 * much * behind * smooth(np.abs(x), 0.052, 0.034)
+    go[:13380, 0] = -0.11 * much * x * smooth(edge - y, 0.000, 0.016) * smooth(edge - y, 0.085, 0.040) * smooth(z, chin[2] - 0.010, chin[2] - 0.035)
+    return go
+
+
+def evened(col, on, much, good, fine, tiny):
+    """Skin without the blotches and folds of the photograph it is from: what is broad in its colour stays. much: how far, 0 to 1; good: the spots its colour is taken from."""
+    shape, a = on.shape, np.zeros(on.shape)
+    a[on] = good
+    out = np.empty_like(col)
+    weigh = np.maximum(nd.gaussian_filter(a, 40), 1e-4)
+    for c in range(3):
+        q = np.zeros(shape)
+        q[on] = col[:, c] * good
+        out[:, c] = (nd.gaussian_filter(q, 40) / weigh)[on]
+    much = (much * smooth(weigh[on], 0.02, 0.2))[:, None]
+    return col * (1 - much) + out * (1 + 0.018 * fine + 0.016 * tiny)[:, None] * much
+
+
+def smiled(x, y, z, m, cloud):
+    """The fold from the wing of the nose to past the corner of the mouth, and the short one under that."""
+    nose, mouth = m['nose'], m['mouth']
+    t = np.clip((nose[1] + 0.002 - y) / (nose[1] - mouth[1] + 0.010), 0, 1)
+    d = np.abs(x) - (0.019 + 0.017 * t ** 0.8)
+    fold = (0.55 * np.exp(-(d / 0.0012) ** 2) + 0.45 * np.exp(-(d / 0.0040) ** 2)) * smooth(y, nose[1] + 0.004, nose[1] - 0.004) * smooth(y, mouth[1] - 0.012, mouth[1] - 0.002)
+    t = np.clip((mouth[1] - 0.004 - y) / 0.020, 0, 1)
+    d = np.abs(x) - (0.029 + 0.004 * t)
+    fold = np.maximum(fold, 0.6 * np.exp(-(d / 0.0014) ** 2) * smooth(y, mouth[1] - 0.004, mouth[1] - 0.009) * smooth(y, mouth[1] - 0.026, mouth[1] - 0.016))
+    return fold * smooth(z, mouth[2] - 0.045, mouth[2] - 0.030) * (0.75 + 0.25 * smooth(cloud, -0.8, 0.8))
+
+
 def main(data, image, b, s, out, who=None):
     # aged: 0 for the young, 1 for the old man this was first made for; less: how much smaller than a grown one this head is, for all the measures below are a grown one's
     his = who is None or 'targets' in who
@@ -163,8 +272,14 @@ def main(data, image, b, s, out, who=None):
     V = np.where(bent[:, None] > 0, V + (unfolded(R, V, F) - V) * bent[:, None], V)
     if not his:
         V = unturned(V, F, bent > 0)
-    uv[:, 1] = 1 - uv[:, 1]
     names = list(b['names'])
+    if not his:
+        moved, parted = shut(R, F, landmarks(R), who.get('uneven', 0.0))
+        moved = moved + jawed(R, landmarks(R), 1 - grown_)
+        R = R + moved
+        V = V + moved @ b['JM'][[str(q) for q in b['jnames']].index('head')][:3, :3].T * less
+        N = np.where((np.abs(moved).max(1) > 1e-5)[:, None], wear.normals(V, wear.tris(F)), N)
+    uv[:, 1] = 1 - uv[:, 1]
     m = landmarks(R)
     print('SCALE', round(less, 3), 'aged', round(aged, 2), {k: np.round(v, 3).tolist() for k, v in m.items()})
     style = who.get('hair', {})
@@ -185,6 +300,12 @@ def main(data, image, b, s, out, who=None):
     x, y, z = P.T
     col = img[on].copy()
     cloud, fine, tiny = [grain((n, n), *q, seed=i)[on] for i, q in enumerate(((60, 30), (9, 4), (1.2,)), 31)]
+    if not his:                                               # what a photograph has of somebody's cheeks is not theirs
+        near_lip = np.hypot(np.abs(x) / 0.030, (y - mouth[1]) / 0.0125) * smooth(z, mouth[2] - 0.045, mouth[2] - 0.030) + 9 * (z < mouth[2] - 0.045)
+        cheek = np.exp(-(((np.abs(x) - 0.047) / 0.026) ** 2 + ((y - nose[1] + 0.012) / 0.034) ** 2) ** 2) * smooth(z, ear[2] + 0.005, ear[2] + 0.03) * smooth(eye[1] - y, 0.012, 0.022)
+        around = smooth(eye[1] - y, 0.016, 0.028) * smooth(y, chin[1] - 0.045, chin[1] - 0.015) * smooth(z, ear[2] - 0.01, ear[2] + 0.02) * (1 - np.exp(-((x / 0.017) ** 2 + ((y - nose[1]) / 0.014) ** 2) ** 2))
+        even_ = np.maximum(cheek * (0.35 + 0.62 * min(1.0, 2 * aged)), around * max(1 - grown_, 0.95 * min(1.0, 2 * aged))) * smooth(near_lip, 1.0, 1.5) * smooth(ish, 0.3, 0.7)
+        col = evened(col, on, even_, (near_lip > 1.15) & (np.hypot((np.abs(x) - eye[0]) / 0.024, (y - eye[1]) / 0.013) > 1), fine, tiny)
     # bald: what was shaven has the brow's skin
     brow = (np.abs(x) < 0.035) & (y > eye[1] + 0.028) & (y < eye[1] + 0.048) & (z > eye[2] - 0.02)
     tone = np.median(col[brow], axis=0)
@@ -241,12 +362,23 @@ def main(data, image, b, s, out, who=None):
         crease = np.maximum(crease, (0.45 * np.exp(-(d / 0.0013) ** 2) + 0.35 * np.exp(-(d / 0.0040) ** 2)) * (0.45 + 0.55 * smooth(cloud, -0.8, 0.8)) * neck * smooth(z, ear[2] - 0.03, ear[2] + 0.01))
     if not his:                                               # a picture's small dark places are no pits, in a child least of all; and what the old man frowned into his brow is his
         high *= 0.12 - 0.05 * (1 - grown_)
+        high *= 1 - even_
+        crease = np.maximum(crease, 0.8 * smiled(x, y, z, m, cloud))
         crease *= aged * (1 - 0.65 * smooth(y, eye[1] + 0.004, eye[1] + 0.016) * before) * (0.75 if person.sex(who) < 0.5 else 1)
     high -= 0.00070 * crease
     lined = [np.exp(-(grain((n, n), s_, seed=43 + i_)[on] / 0.16) ** 2) for i_, s_ in enumerate(((1.4, 7.0), (7.0, 1.4), (2.2, 2.2)))]      # fine lines everywhere, as thin old skin has
+    if not his:
+        lined = [q_ * (1 - even_) for q_ in lined]
+        off_, within = parted(x, y, z)
+        lipline = np.exp(-(off_ / 0.0032) ** 2)              # the upper lip's shade on the lower, too fine for the shadow's map: no light of its own there
+        red_ = (np.hypot(np.abs(x) / 0.016, (y - mouth[1]) / 0.008) < 1) & (off_ > 0.0020) & (off_ < 0.0060) & (within < 0.1)
+        pale = 0.85 * smooth(off_, 0.0042, 0.0022) * smooth(np.abs(x), 0.030, 0.024)      # the inner lip is paler in the photograph, and now it is the lip's edge
+        col = col * (1 - pale[:, None]) + 0.86 * np.median(col[red_], axis=0) * (1 + 0.02 * fine)[:, None] * pale[:, None]
+        high -= 0.00020 * np.exp(-(off_ / 0.0008) ** 2)
+        col *= (1 - 0.50 * np.exp(-(off_ / 0.0008) ** 2)[:, None] * [0.92, 1.0, 1.0]) * (1 - 0.86 * within[:, None])
     high -= 0.00010 * (0.15 + 0.85 * aged) * np.max(lined, axis=0) * smooth(ish, 0.3, 0.8)
     col *= 1 - 0.055 * aged * (np.max(lined, axis=0) * smooth(ish, 0.3, 0.8))[:, None]
-    high += 0.00012 * (0.35 + 0.65 * aged) * grain((n, n), (2.5, 6), (6, 2.5), seed=42)[on]
+    high += 0.00012 * (0.35 + 0.65 * aged) * grain((n, n), (2.5, 6), (6, 2.5), seed=42)[on] * (1 if his else 1 - 0.90 * even_)
     col *= (1 - 0.17 * crease)[:, None] ** [0.8, 1.0, 1.05]
     # lashes and the lids' edge; and the shade of hair not yet grown out on the lip, the cheeks and round the back
     lid = np.exp(-(((np.abs(x) - eye[0]) / 0.0165) ** 2 + ((y - eye[1]) / 0.0075) ** 2) ** 2) * smooth(z, eye[2] - 0.004, eye[2] + 0.004)
@@ -259,6 +391,8 @@ def main(data, image, b, s, out, who=None):
     shine = 0.36 + 0.24 * smooth(y, eye[1] + 0.02, crown[1] - 0.02) * smooth(ish, 0.4, 0.8) + 0.24 * ball((0, nose[1], nose[2]), (0.014, 0.016, 0.02)) - 0.18 * grey - 0.25 * dusty
     lips = ball((0, mouth[1], mouth[2]), (0.024, 0.0075, 0.02))
     shine += 0.10 * lips
+    if not his:
+        shine *= 1 - np.maximum(within, lipline)
     C, H, S = np.zeros((n, n, 3)), np.zeros((n, n)), np.zeros((n, n))
     C[on], H[on], S[on] = col, high, np.clip(shine, 0, 1)
     spread(C, on, 6)

@@ -18,8 +18,9 @@ if (!id) {
 } else {
   const one = all.get(id);
   if (!one) { console.error('nobody is called ' + id); process.exit(1); }
-  const { bones, pose, lift, at, yaw, act, like } = one;
+  const { pose, lift, at, yaw, act, like } = one;
   const person = JSON.parse(readFileSync(new URL(`people/${who}/person.json`, import.meta.url)));
+  const bones = person.taller ? one.bones.map(([b, of, p]) => [b, of, p.map((v) => v * person.taller)]) : one.bones;      // only to try the tools on a size the town has nobody of
   const text = JSON.stringify({ bones, pose, lift, at, yaw, act: act ?? {}, like, person });
   if (out) writeFileSync(out, text); else console.log(text);
 }

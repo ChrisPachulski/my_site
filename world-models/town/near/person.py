@@ -5,6 +5,7 @@
 #   tall      -1 to 1, the build of a short or a tall one, not the height, which the town's bones say
 #   fair      0 to 1, MakeHuman's "ideal" proportions   features  {"nose/nose-hump-incr": 0.5, ...}, anything in its targets folder
 #   face      how they look when at rest: calm (if nothing is said), smile, amused, stern, tired; or {"mouth-corner-puller": 0.3, ...}, MakeHuman's muscles of the face
+#   uneven    metres that the left corner of their mouth is higher than the right, 0 if it is not said: a thousandth or two is somebody's own
 #   targets   instead of all that: the whole list, [[name, weight], ...], as the old man by the fountain has it
 #   height    metres, and "fit": false, for him alone, who was made before bodies were fitted to their bones
 AGES = ((1, 'baby'), (10, 'child'), (25, 'young'), (90, 'old'))
@@ -23,8 +24,9 @@ FACES = {
 # What makes a child's face one, beyond MakeHuman's own child, all of it at eight and nothing at sixteen. {}: l and r.
 YOUNG = {
     'eyes/{}-eye-scale-incr': 1.0, 'cheek/{}-cheek-volume-incr': 0.08, 'eyes/{}-eye-trans-in': 0.45, 'cheek/{}-cheek-bones-decr': 0.45, 'nose/nose-scale-vert-decr': 0.40, 'nose/nose-point-up': 0.35, 'nose/nose-hump-decr': 0.45,
-    'nose/nose-scale-depth-decr': 0.25, 'nose/nose-width1-decr': 0.15, 'chin/chin-height-decr': 0.25, 'chin/chin-prominent-decr': 0.25, 'chin/chin-bones-decr': 0.50, 'chin/chin-width-decr': 0.50, 'head/head-oval': 0.25,
-    'eyes/{}-eye-corner2-up': 0.35, 'head/head-age-decr': 0.50, 'mouth/mouth-scale-horiz-decr': 0.25, 'forehead/forehead-scale-vert-incr': 0.35, 'neck/neck-scale-horiz-decr': 0.45, 'neck/neck-scale-depth-decr': 0.35,
+    'nose/nose-scale-depth-decr': 0.25, 'nose/nose-width1-decr': 0.15, 'chin/chin-height-decr': 0.25, 'chin/chin-prominent-decr': 0.05, 'chin/chin-bones-decr': 0.50, 'chin/chin-width-decr': 0.50, 'head/head-oval': 0.25,
+    'eyes/{}-eye-corner2-up': 0.35, 'head/head-age-decr': 0.50, 'mouth/mouth-scale-horiz-decr': 0.25, 'forehead/forehead-scale-vert-incr': 0.35, 'neck/neck-scale-horiz-decr': 1.0, 'neck/neck-scale-depth-decr': 0.80,
+    'neck/neck-double-decr': 0.60, 'torso/measure-shoulder-dist-decr': 1.0, 'arms/{}-upperarm-shoulder-muscle-decr': 0.80,
 }
 
 
