@@ -9,16 +9,13 @@
 //
 //   const near = makeNear(ctx, f, name)      f: the figure (makeFigure()), whose district's light it has
 //   near.update(eye)                         once a frame; eye { x, y, z } or null
-import { PARTS, villageMaterial } from './material.js';
+import { PARTS } from './material.js';
+import { oneAtATime } from './one.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
 const SHOWN = 9;                                                      // and nearer than which it stands there
 const SHADE = 1024;                                                   // a side of the map of its own shadow on itself
 const RAD = Math.PI / 180;
-const need = (source, find, put) => {
-  if (!source.includes(find)) throw new Error('village/near.js: the material no longer has ' + JSON.stringify(find));
-  return source.replace(find, () => put);
-};
 
 // ---- the file ----
 
@@ -128,7 +125,7 @@ const placed = (q, { step, start }) => Float32Array.from(q, (v, i) => v * step +
 async function picture({ THREE, renderer }, path, colour) {
   const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low' });
   const map = new THREE.CanvasTexture(await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
-  Object.assign(map, { flipY: false, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()), colorSpace: colour ? THREE.SRGBColorSpace : THREE.NoColorSpace });
+  Object.assign(map, { flipY: false, anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()), colorSpace: colour ? THREE.SRGBColorSpace : THREE.NoColorSpace });
   return map;
 }
 const chance = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -142,7 +139,7 @@ function tile(THREE, w, h, high, strong) {
     data.set([127.5 - 127.5 * (gx / l), 127.5 - 127.5 * (gy / l), Math.min(255, 255 * at(x, y)), 255], (y * w + x) * 4);
   }
   const map = new THREE.DataTexture(data, w, h);
-  Object.assign(map, { wrapS: 1000, wrapT: 1000, magFilter: 1006, minFilter: 1008, generateMipmaps: true, anisotropy: 8, needsUpdate: true });      // three's RepeatWrapping, LinearFilter, LinearMipmapLinearFilter
+  Object.assign(map, { wrapS: 1000, wrapT: 1000, magFilter: 1006, minFilter: 1008, generateMipmaps: true, anisotropy: 4, needsUpdate: true });      // three's RepeatWrapping, LinearFilter, LinearMipmapLinearFilter
   return map;
 }
 // A weave: over(i, j), whether the end i lies over the pick j. Threads are round, spun, thick and thin, and each goes under where another goes over.
@@ -272,38 +269,94 @@ function hairs(THREE, seed) {
 
 // ---- the shaders ----
 
-const HEAD = `
-attribute vec4 nfWho; attribute vec4 nfMuch; attribute vec2 nfSort; attribute vec2 nfAt;
+const TURN = `mat4 vlTurn = vlParts[int(nfWho.x + 0.5)] * nfMuch.x + vlParts[int(nfWho.y + 0.5)] * nfMuch.y + vlParts[int(nfWho.z + 0.5)] * nfMuch.z + vlParts[int(nfWho.w + 0.5)] * nfMuch.w;`;
+// The town's daylight (material.js), as much of it as falls on somebody who stands in the open: the sun, the sky and the warm paving, the shade of what stands round them, and
+// their own. No lamps, no shops, no room. How much of the town's sun a corner has, and how much sunlit ground lies before it, is worked out at the corners.
+const LIGHT = `
+uniform vec3 nfSunOf; uniform vec3 vlSun; uniform vec3 vlSunDir; uniform vec3 vlSky; uniform vec3 vlEarth; uniform vec3 vlShut;
+uniform highp sampler2DShadow nfShade; uniform mat4 nfShadeM;
+vec3 nfAir(vec3 n, float open_, float sunny, float ground) {
+  float seen = smoothstep(0.05, 0.75, open_);
+  vec3 sum = 0.92 * mix(vlEarth, vlSky, 0.5 + 0.5 * n.y) * mix(vlShut, vec3(1.0), smoothstep(0.0, 0.95, open_));
+  vec3 back = nfSunOf * vlSun * vec3(0.40, 0.335, 0.255) * ((0.5 - 0.5 * n.y) * (0.26 + 0.90 * ground) * mix(0.42, 1.0, seen));
+  back += mix(vlSky, vec3(dot(vlSky, vec3(0.3, 0.6, 0.1))), 0.42) * ((0.62 * max(n.y, 0.0) + 0.11 * (1.0 - abs(n.y))) * mix(0.16, 1.0, seen));
+  return sum + back * (1.0 - 0.85 * sunny);
+}`;
+const CORNERS = `
+attribute vec4 nfWho; attribute vec4 nfMuch; attribute vec2 nfSort; attribute vec2 nfAt; uniform mat4 vlParts[${PARTS}];
 #ifdef NF_CLOTH
 attribute vec3 nfGive; uniform float nfFar;
 #endif
-varying vec2 vNf; varying vec2 vNfSort; varying vec3 vNfRest;
+varying vec2 vNf;
 #ifdef NF_HAIR
-attribute vec3 nfWay; attribute float nfFat; varying vec3 vNfWay; varying float vNfThin; uniform float nfTall; uniform float nfMore;
-#endif`;
-const TURN = `mat4 vlTurn = vlParts[int(nfWho.x + 0.5)] * nfMuch.x + vlParts[int(nfWho.y + 0.5)] * nfMuch.y + vlParts[int(nfWho.z + 0.5)] * nfMuch.z + vlParts[int(nfWho.w + 0.5)] * nfMuch.w;`;
+attribute vec3 nfWay; attribute float nfFat; uniform float nfTall; uniform float nfMore; varying vec3 vNfLit; varying float vNfThin; varying float vNfOne;
+#else
+varying vec2 vNfSort; varying vec3 vNfRest; varying vec3 vVlPos; varying vec3 vVlNormal; varying vec2 vNfTown;
+#endif
+#ifndef NF_FIRST
+uniform highp sampler2DShadow vlShadow; uniform mat4 vlShadowM; uniform float vlTexel;
+float nfTownAt(vec3 p) { vec3 s = (vlShadowM * vec4(p, 1.0)).xyz; return all(greaterThan(s.xy, vec2(0.004))) && all(lessThan(s.xy, vec2(0.996))) && s.z < 1.0 ? textureLod(vlShadow, vec3(s.xy, s.z - 0.0006), 0.0) : 1.0; }
+float nfTownOn(vec3 p) { vec3 a = vec3(1.0, 0.0, 0.0) * 0.03, b = vec3(0.0, 0.0, 1.0) * 0.03; return 0.25 * (nfTownAt(p + a) + nfTownAt(p - a) + nfTownAt(p + b) + nfTownAt(p - b)); }
+float nfGround(vec3 p, vec3 n) { float r = 0.9 + 0.62 * max(p.y + 0.45, 0.0); vec3 m = vec3(p.x + n.x * r * 1.15, -0.20, p.z + n.z * r * 1.15); r *= 0.7;
+  return 0.25 * (nfTownAt(m + vec3(r, 0.0, 0.2 * r)) + nfTownAt(m - vec3(r, 0.0, 0.2 * r)) + nfTownAt(m + vec3(-0.2 * r, 0.0, r)) + nfTownAt(m - vec3(-0.2 * r, 0.0, r))); }
+${LIGHT}
+#endif
+invariant gl_Position;
+void main() {
+  ${TURN}
+  mat4 m = modelMatrix * vlTurn; vec3 at = position;
+  #ifdef NF_CLOTH
+  at += nfGive * nfFar;
+  #endif
+  vec4 w = m * vec4(at, 1.0); w /= w.w;      // the bones' shares are whole bytes and may come to 254: so far from the town's middle that is a hand's breadth
+  vec4 mv = viewMatrix * w; vNf = nfAt;
+  #if !defined(NF_FIRST)
+  vec3 n = mat3(m) * normal; n /= max(length(n), 0.001); float ground = nfGround(w.xyz, n); float town = nfTownOn(w.xyz + n * 0.07);
+  #ifndef NF_HAIR
+  vNfSort = nfSort; vNfRest = position; vVlPos = w.xyz; vVlNormal = n; vNfTown = vec2(town, ground);
+  #endif
+  #endif
+  #ifdef NF_HAIR
+  vec3 way = normalize(mat3(m) * nfWay); vec3 to = normalize(cameraPosition - w.xyz);
+  bool one = nfSort.x > 1.5; float of = nfSort.x - 2.0; float t = nfAt.y; float tone = one ? nfSort.y : 0.72;
+  float open_ = !one ? 0.55 * mix(0.20, 1.0, smoothstep(0.1, 0.9, t)) : of > 2.5 ? 0.9 : mix(0.13, 1.0, smoothstep(0.0, 0.75, t));
+  vec3 c = mix(mix(vec3(0.050, 0.034, 0.024), vec3(0.36, 0.30, 0.235), min(1.0, tone * 2.0)), vec3(1.0, 0.93, 0.80), max(0.0, tone * 2.0 - 1.0)) * mix(0.58, 1.0, open_);
+  float ndl = dot(n, vlSunDir); float sunny = town * smoothstep(-0.20, 0.08, ndl);
+  vec3 s = (nfShadeM * vec4(w.xyz + n * (0.005 + 0.013 * (1.0 - clamp(ndl, 0.0, 1.0))), 1.0)).xyz;
+  float own = all(greaterThan(s, vec3(0.002))) && all(lessThan(s, vec3(0.998))) ? textureLod(nfShade, vec3(s.xy, s.z - 0.0012), 0.0) : 1.0;
+  float sun = sunny * own * smoothstep(0.02, 0.30, open_ + 0.06); sunny *= mix(0.45, 1.0, sun) * smoothstep(0.05, 0.50, ndl);
+  vec3 ind = nfAir(n, 0.12 + 0.88 * open_, sunny, sunny > 0.97 || n.y > 0.97 ? 0.85 : ground) * c * 0.3183;
+  ind = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * vec3(1.12, 1.0, 0.86), ind, 0.18) * 1.38;
+  float g = sqrt(max(0.0, 1.0 - pow(dot(way, normalize(vlSunDir + to)), 2.0))); vec3 light = nfSunOf * vlSun;
+  vNfLit = ind + light * sun * (c * (0.3183 * 1.16 * max(ndl, 0.0)) + open_ * (one && of > 2.5 ? 0.12 : 1.0) * (0.055 * pow(g, 90.0) + c * (0.07 * pow(g, 14.0) + 0.10 * max(0.0, -ndl))));
+  // A hair is drawn at least a pixel and a half wide and as faint as it is thinner than that.
+  vNfThin = 1.0; vNfOne = one ? 1.0 : nfSort.x;
+  if (one) {
+    vec3 out_ = normalize(cross(mat3(viewMatrix) * way, mv.xyz) + 1e-7); float px = -mv.z * 2.0 / (projectionMatrix[1][1] * nfTall);
+    float fat = 0.5 * nfFat * nfMore * mix(1.0, 0.45, t * t); float half_ = max(fat, 0.75 * px); vNfThin = fat / half_;
+    mv.xyz += out_ * ((nfAt.x * 2.0 - 1.0) * half_);
+  }
+  #endif
+  gl_Position = projectionMatrix * mv;
+}`;
 const SHARED = `
-varying vec2 vNf; varying vec2 vNfSort; varying vec3 vNfRest;
+varying vec2 vNf; varying vec2 vNfSort; varying vec3 vNfRest; varying vec3 vVlPos; varying vec3 vVlNormal; varying vec2 vNfTown;
 uniform sampler2D nfColour; uniform sampler2D nfLean; uniform sampler2D nfFine; uniform sampler2D nfTwill; uniform sampler2D nfStreaks; uniform sampler2D nfNap; uniform vec2 nfSheet;
-uniform highp sampler2DShadow nfShade; uniform mat4 nfShadeM;
-float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; float nfSheen = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0);
+float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0);
+${LIGHT}
 ${'' /* his own shadow on himself */}
 float nfOwn(vec3 n) {
   vec3 s = (nfShadeM * vec4(vVlPos + n * (0.005 + 0.013 * (1.0 - clamp(dot(n, vlSunDir), 0.0, 1.0))), 1.0)).xyz;
   if (any(lessThan(s, vec3(0.002))) || any(greaterThan(s, vec3(0.998)))) return 1.0;
-  float sum = 0.0; float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec2 way = vec2(cos(a), sin(a));
-  for (int i = 0; i < NF_LOOKS; i++) {
-    float r = sqrt((float(i) + 0.5) / float(NF_LOOKS)) * 4.6 / ${SHADE}.0; float t = float(i) * 2.39996;
-    vec2 d = vec2(cos(t), sin(t)); d = vec2(d.x * way.x - d.y * way.y, d.x * way.y + d.y * way.x) * r;
-    sum += texture(nfShade, vec3(s.xy + d, s.z - 0.0012));
-  }
-  return sum / float(NF_LOOKS);
-}
-`;
+  float sum = 0.0; float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec2 way = vec2(cos(a), sin(a)) * (4.6 / ${SHADE}.0);
+  const vec2 LOOKS[5] = vec2[5](${Array.from({ length: 5 }, (_, i) => 'vec2(' + [Math.cos, Math.sin].map((f) => (f(i * 2.39996) * Math.sqrt((i + 0.5) / 5)).toFixed(4)).join(', ') + ')').join(', ')});
+  for (int i = 0; i < 5; i++) { vec2 d = LOOKS[i]; sum += textureLod(nfShade, vec3(s.xy + vec2(d.x * way.x - d.y * way.y, d.x * way.y + d.y * way.x), s.z - 0.0012), 0.0); }
+  return sum / 5.0;
+}`;
 // Along and down a sheet on the surface, as paint.py had them (frames()), from how the places on it change from pixel to pixel.
 const LEAN = `
 {
-  vec3 q0 = dFdx(-vViewPosition); vec3 q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vNf); vec2 s1 = dFdy(vNf);
+  vec3 q0 = dFdx(vVlPos); vec3 q1 = dFdy(vVlPos); vec2 s0 = dFdx(vNf); vec2 s1 = dFdy(vNf);
   vec3 a = cross(q1, normal); vec3 b = cross(normal, q0);
   vec3 t = a * s0.x + b * s1.x; vec3 d = a * s0.y + b * s1.y;
   float l = max(dot(t, t), dot(d, d)); float k = l == 0.0 ? 0.0 : inversesqrt(l);
@@ -360,88 +413,65 @@ const SKIN = `
   nfFineN.xy = clamp(lean, -0.9, 0.9); diffuseColor.rgb = c.rgb;
 }`;
 const HAIR = `
-{
-  float lane = floor(vNfSort.x * 4.0 + 0.01); vec2 at = vec2((lane + 0.02 + 0.96 * vNf.x) / 4.0, vNf.y); vec4 h = texture2D(nfFine, at);
-  float wide = length(fwidth(vNf * vec2(64.0, 256.0))); float a = h.g;
-  a = smoothstep(0.0, 1.0, (a - 0.42) / max(fwidth(a), 0.0001) + 0.5); a = mix(a, smoothstep(0.16, 0.40, h.g), smoothstep(2.0, 6.0, wide));      // a lock far off keeps its breadth
-  if (vNfSort.x > 1.5) { float x = abs(vNf.x * 2.0 - 1.0); a = min(1.0, 1.7 * vNfThin) * (1.0 - smoothstep(0.35, 1.0, x)); }      // a single hair
-  else a *= 0.70 * smoothstep(0.02, 0.35, vNf.y) * (1.0 - smoothstep(0.50, 0.92, vNf.y)) * (1.0 - smoothstep(0.30, 0.50, abs(vNf.x - 0.5)));      // the flat ones have no edge
+uniform sampler2D nfFine; varying vec2 vNf; varying vec3 vNfLit; varying float vNfThin; varying float vNfOne;
+void main() {
+  float a; vec3 c = vNfLit;
+  if (vNfOne > 0.995) a = min(1.0, 1.7 * vNfThin) * (1.0 - smoothstep(0.35, 1.0, abs(vNf.x * 2.0 - 1.0)));
+  else {
+    vec4 h = texture2D(nfFine, vec2((floor(vNfOne * 4.0 + 0.01) + 0.02 + 0.96 * vNf.x) / 4.0, vNf.y));
+    float wide = length(fwidth(vNf * vec2(64.0, 256.0)));
+    a = smoothstep(0.0, 1.0, (h.g - 0.42) / max(fwidth(h.g), 0.0001) + 0.5); a = mix(a, smoothstep(0.16, 0.40, h.g), smoothstep(2.0, 6.0, wide));
+    a *= 0.70 * smoothstep(0.02, 0.35, vNf.y) * (1.0 - smoothstep(0.50, 0.92, vNf.y)) * (1.0 - smoothstep(0.30, 0.50, abs(vNf.x - 0.5)));      // the flat ones have no edge
+    c *= 0.70 + 0.60 * h.r;
+  }
   if (a < 0.04) discard;
-  diffuseColor.a = a; bool one = vNfSort.x > 1.5; float of = vNfSort.x - 2.0; float tone = one ? vNfSort.y : 0.55 + 0.35 * h.r;
-  nfOpen = !one ? 0.55 * mix(0.20, 1.0, smoothstep(0.1, 0.9, vNf.y)) : of > 2.5 ? 0.9 : mix(0.22, 1.0, smoothstep(0.0, 0.65, vNf.y)); nfRough = 0.62;
-  diffuseColor.rgb = mix(mix(vec3(0.050, 0.034, 0.024), vec3(0.36, 0.30, 0.235), min(1.0, tone * 2.0)), vec3(1.0, 0.93, 0.80), max(0.0, tone * 2.0 - 1.0)) * mix(0.70, 1.0, nfOpen); nfSheen = one && of > 2.5 ? 0.12 : 1.0; nfDeep = 7.0;
+  gl_FragColor = vec4(c, a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+// What the light does on cloth and on skin. The surface has been worked out before it: diffuseColor, nfFineN, nfOpen, nfRough, nfDeep.
+const LIT = `
+  float side = gl_FrontFacing ? 1.0 : -1.0; vec3 face = normalize(vVlNormal) * side; vec3 normal = face;
+  ${LEAN}
+  vec3 to = normalize(cameraPosition - vVlPos); vec3 light = nfSunOf * vlSun; float ndl = dot(normal, vlSunDir); float edge = 1.0 - clamp(dot(normal, to), 0.0, 1.0);
+  float sunny = vNfTown.x * smoothstep(-0.20, 0.08, dot(face, vlSunDir)) ; nfSun = sunny > 0.01 ? sunny * nfOwn(face) * smoothstep(0.02, 0.30, nfOpen + 0.06) : 0.0;
+  sunny *= mix(0.45, 1.0, nfSun) * smoothstep(0.05, 0.50, dot(vVlNormal, vlSunDir));
+  float metal = abs(nfDeep - 4.0) < 0.5 ? 0.75 : 0.0; vec3 paint = diffuseColor.rgb; diffuseColor.rgb *= 1.0 - metal; vec3 glint = mix(vec3(0.04), paint, metal);
+  float open_ = 0.12 + 0.88 * nfOpen;
+  vec3 ind = nfAir(normal, open_, sunny, sunny > 0.97 || normal.y > 0.97 ? 0.85 : vNfTown.y) * diffuseColor.rgb * 0.3183;
+  vec3 sum = light * (1.16 * nfSun * max(ndl, 0.0)) * diffuseColor.rgb * 0.3183;
+  if (NF_GLINTS && nfSun * ndl > 0.0) {      // the sun's glint (GGX); wool has none to speak of
+    vec3 h = normalize(vlSunDir + to); float a = nfRough * nfRough; float a2 = a * a; float nh = clamp(dot(normal, h), 0.0, 1.0); float nv = clamp(dot(normal, to), 0.001, 1.0); float d = nh * nh * (a2 - 1.0) + 1.0;
+    float v = 0.5 / max(ndl * sqrt(a2 + (1.0 - a2) * nv * nv) + nv * sqrt(a2 + (1.0 - a2) * ndl * ndl), 1e-5); float f = exp2((-5.55473 * clamp(dot(to, h), 0.0, 1.0) - 6.98316) * clamp(dot(to, h), 0.0, 1.0));
+    sum += light * (1.16 * nfSun * ndl) * (glint * (1.0 - f) + f) * (v * 0.3183 * a2 / (d * d));
+  }
+  if (NF_GLINTS) { vec3 r = reflect(-to, normal); vec4 k = nfRough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float q = min(k.x * k.x, exp2(-9.28 * (1.0 - edge))) * k.x + k.y;      // and what of the sky and the paving it gives back
+    vec2 ab = vec2(-1.04, 1.04) * q + k.zw; sum += NF_BACK * mix(vlEarth, vlSky, smoothstep(-0.4, 0.6, r.y)) * (glint * ab.x + ab.y) * smoothstep(0.0, 0.8, nfOpen); }
+`;
+const CLOTH_LIT = `
+  // undyed wool in shade is grey: its folds light one another with their own colour, not the sky's; and dyed wool in shade is browner, not redder
+  if (nfDeep < 1.5) ind = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * mix(vec3(1.10, 1.0, 0.80), vec3(1.05, 1.0, 0.86), nfOpen) * mix(vec3(1.30, 0.94, 0.72), vec3(1.0), smoothstep(0.08, 0.26, diffuseColor.g)), ind, 0.18) * (1.0 + 0.25 * (1.0 - nfOpen));
+  else if (nfDeep < 2.5) ind = mix(vec3(dot(ind, vec3(0.45, 0.45, 0.10))) * vec3(1.25, 0.92, 0.80), ind, 0.62) * 1.12;
+  // wool has a down that catches what light there is along its edges
+  if (nfDeep < 2.5) sum += (light * nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0)) + vlSky * 0.45 * nfOpen * (nfDeep > 1.5 ? vec3(1.1, 0.85, 0.62) : vec3(1.0))) * (diffuseColor.rgb * 0.7 + 0.05) * (edge * edge * edge * (nfDeep > 1.5 ? 1.7 : 1.0));`;
+const SKIN_LIT = `
+  // blood under it: light that went in where the sun is comes out a little way round the corner, red
+  if (nfDeep < 0.5) sum += light * nfSun * diffuseColor.rgb * 0.3183 * (clamp((ndl + 0.35) / 1.35, 0.0, 1.0) - clamp(ndl, 0.0, 1.0)) * vec3(0.55, 0.17, 0.10);`;
+const ENDS = `
+  gl_FragColor = vec4(sum + ind, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
 }`;
 
-function clad(ctx, mode, uniforms, turns, own, sort, first) {
-  const { THREE } = ctx;
-  const m = villageMaterial(ctx, mode, uniforms, { parts: turns });
-  m.name = 'village-near-' + sort;
-  m.vertexColors = false;
-  
-  m.defines = { ...m.defines, ['NF_' + sort.toUpperCase()]: '', NF_LOOKS: sort === 'hair' ? 1 : 8 };
+function clad({ THREE }, uniforms, own, sort, first) {
+  const m = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}) }, vertexShader: CORNERS,
+    fragmentShader: first ? 'void main() {}' : sort === 'hair' ? HAIR : SHARED + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
+  });
+  m.name = 'village-near-' + sort + (first ? '-first' : '');
+  if (first) m.colorWrite = false;      // how far off he is and no more
   // laid over what is behind it as fire and water are (material.js, 'soft'), but it keeps its depth
   if (sort === 'hair') Object.assign(m, { transparent: true, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
-  const base = m.onBeforeCompile;
-  m.customProgramCacheKey = () => 'village-near-3-' + sort + (first ? '-first' : '');
-  if (first) m.colorWrite = false;
-  m.onBeforeCompile = (shader, renderer) => {
-    base(shader, renderer);
-    Object.assign(shader.uniforms, own);
-    let v = shader.vertexShader;
-    v = need(v, 'attribute float vlPart;', HEAD);
-    v = need(v, 'mat4 vlTurn = vlParts[int(vlPart + 0.5)];', TURN);
-    v = need(v, 'vVl = vlAux;', 'vVl = vec4(200.0, 0.0, 0.0, 255.0); vNf = nfAt; vNfSort = nfSort; vNfRest = position;' + (sort === 'hair' ? '\nvNfWay = mat3(modelMatrix) * mat3(vlTurn) * nfWay;' : ''));
-    v = need(v, 'attribute vec4 vlAux;', '');
-    // A hair is drawn at least a pixel and a half wide and as faint as it is thinner than that.
-    if (sort === 'hair') v = need(v, '#include <project_vertex>', `#include <project_vertex>
-vNfThin = 1.0;
-if (nfFat > 0.0) {
-  vec3 way = mat3(viewMatrix) * vNfWay; vec3 out_ = normalize(cross(way, mvPosition.xyz) + 1e-7); float px = -mvPosition.z * 2.0 / (projectionMatrix[1][1] * nfTall);
-  float fat = 0.5 * nfFat * nfMore * mix(1.0, 0.45, nfAt.y * nfAt.y); float half_ = max(fat, 0.75 * px); vNfThin = fat / half_;
-  mvPosition.xyz += out_ * ((nfAt.x * 2.0 - 1.0) * half_); gl_Position = projectionMatrix * mvPosition;
-}`);
-    if (sort === 'cloth') v = need(v, '#include <begin_vertex>', '#include <begin_vertex>\ntransformed += nfGive * nfFar;');
-    shader.vertexShader = 'invariant gl_Position;\n' + v;
-    if (first) { shader.fragmentShader = 'void main() {}'; return; }      // how far off he is and no more
-    let f = shader.fragmentShader;
-    f = need(f, '#include <color_fragment>', '#include <color_fragment>\n' + { cloth: CLOTH, skin: SKIN, hair: HAIR }[sort]);
-    f = need(f, 'float vlShade(vec3 n) {', SHARED + (sort === 'hair' ? '\nvarying vec3 vNfWay; varying float vNfThin;' : '') + '\nfloat vlShade(vec3 n) {');
-    f = need(f, 'float roughnessFactor = vVl.x / 255.0;', 'float roughnessFactor = nfRough;');
-    f = need(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (abs(nfDeep - 4.0) < 0.5) metalnessFactor = 0.75;');
-    if (sort !== 'hair') f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + LEAN);
-    f = need(f, 'float vlOpen = vVl.w / 255.0;', 'float vlOpen = 0.12 + 0.88 * nfOpen;');
-    if (mode === 'day') {
-      f = need(f, 'vlSunny = (dot(vVlNormal, vlSunDir) > -0.25 ? vlShade(normalize(vVlNormal)) : 0.0);', 'vec3 nfFace = normalize(vVlNormal) * (gl_FrontFacing ? 1.0 : -1.0); vlSunny = vlShade(nfFace) * smoothstep(-0.20, 0.08, dot(nfFace, vlSunDir));');
-      f = need(f, 'directLight.color *= vlSun * (1.16 * vlSunny);', `nfSun = vlSunny * nfOwn(nfFace) * smoothstep(0.02, 0.30, nfOpen + 0.06);
-  vec3 nfLight = directLight.color * vlSun * (1.16 * nfSun); directLight.color = nfLight; vlSunny *= mix(0.45, 1.0, nfSun);`);
-      f = need(f, '#include <aomap_fragment>', `#include <aomap_fragment>
-{
-  vec3 to = normalize(cameraPosition - vVlPos); vec3 n = inverseTransformDirection(normal, viewMatrix); float edge = 1.0 - clamp(dot(n, to), 0.0, 1.0);
-  #if NUM_DIR_LIGHTS > 0
-  vec3 sun_ = directionalLights[0].color * vlSun; float ndl = dot(n, vlSunDir);
-  #if defined(NF_SKIN)
-  ${'' /* blood under it: light that went in where the sun is comes out a little way round the corner, red */}
-  if (nfDeep < 0.5) reflectedLight.directDiffuse += sun_ * nfSun * diffuseColor.rgb * RECIPROCAL_PI * (clamp((ndl + 0.35) / 1.35, 0.0, 1.0) - clamp(ndl, 0.0, 1.0)) * vec3(0.55, 0.17, 0.10);
-  #elif defined(NF_CLOTH)
-  ${'' /* wool has a down that catches what light there is along its edges */}
-  ${'' /* undyed wool in shade is grey: its folds light one another with their own colour, not the sky's */}
-  if (nfDeep < 1.5) { vec3 ind = reflectedLight.indirectDiffuse; reflectedLight.indirectDiffuse = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * mix(vec3(1.10, 1.0, 0.80), vec3(1.05, 1.0, 0.86), nfOpen) * mix(vec3(1.30, 0.94, 0.72), vec3(1.0), smoothstep(0.08, 0.26, diffuseColor.g)), ind, 0.18) * (1.0 + 0.25 * (1.0 - nfOpen)); }
-  if (nfDeep > 1.5 && nfDeep < 2.5) { vec3 ind = reflectedLight.indirectDiffuse; float g = dot(ind, vec3(0.45, 0.45, 0.10)); reflectedLight.indirectDiffuse = mix(vec3(g) * vec3(1.25, 0.92, 0.80), ind, 0.62) * 1.12; }      ${'' /* and dyed wool in shade is browner, not redder */}
-  if (nfDeep < 2.5) { float down = edge * edge * edge * (nfDeep > 1.5 ? 1.7 : 1.0); reflectedLight.directDiffuse += (sun_ * nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0)) + vlSky * 0.45 * nfOpen * (nfDeep > 1.5 ? vec3(1.1, 0.85, 0.62) : vec3(1.0))) * (diffuseColor.rgb * 0.7 + 0.05) * down; }
-  #elif defined(NF_HAIR)
-  reflectedLight.indirectDiffuse = mix(vec3(dot(reflectedLight.indirectDiffuse, vec3(0.30, 0.55, 0.15))) * vec3(1.12, 1.0, 0.86), reflectedLight.indirectDiffuse, 0.18) * 1.55;      ${'' /* white hair takes the sky's blue; so many of them together do not */}
-  { vec3 w = normalize(vNfWay); vec3 h = normalize(vlSunDir + to); float s = sqrt(max(0.0, 1.0 - pow(dot(w, h), 2.0)));
-    reflectedLight.directSpecular *= 0.0; reflectedLight.directDiffuse += sun_ * nfSun * nfOpen * nfSheen * (0.055 * pow(s, 90.0) + diffuseColor.rgb * 0.07 * pow(s, 14.0) + diffuseColor.rgb * 0.10 * max(0.0, -ndl)); }
-  #endif
-  #endif
-  #if defined(NF_HAIR)
-  reflectedLight.indirectSpecular *= 0.25;
-  #endif
-  reflectedLight.indirectSpecular *= smoothstep(0.0, 0.8, nfOpen);
-}`);
-    }
-    shader.fragmentShader = f;
-  };
   return m;
 }
 
@@ -755,8 +785,9 @@ function shapes(THREE, { doc, data }) {
   return out;
 }
 
+const place = oneAtATime();
 export function makeNear(ctx, f, uniforms, name) {
-  const { THREE, mode, renderer } = ctx;
+  const { THREE, renderer } = ctx;
   let state = null;
   let coming = null;
   const turns = new Float32Array(PARTS * 16);
@@ -777,6 +808,10 @@ export function makeNear(ctx, f, uniforms, name) {
     const broad = streaks(ctx, tabby);
     const fluff = nap(THREE, 23);
     const own = (colour, lean, fine) => ({ nfStreaks: { value: broad }, nfNap: { value: fluff }, nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: { value: map }, nfShadeM: shadeM });
+    // the town's sun is a lamp of the scene's: its colour is asked for each time, for it goes over into the evening's
+    let sun = null;
+    ctx.scene.traverse((o) => { if (o.isDirectionalLight) sun ??= o; });
+    const light = { ...uniforms, vlParts: { value: turns }, nfSunOf: { value: new THREE.Color() } };
     const group = new THREE.Group();
     const rise = { value: 0 };
     const [tall, more] = [{ value: 1000 }, { value: 1 }];               // pixels the picture is high; and how much thicker each hair is where fewer are drawn
@@ -784,9 +819,9 @@ export function makeNear(ctx, f, uniforms, name) {
     const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: own(skin, skinN, pores(THREE, 3)), hair: { ...own(null, null, hairs(THREE, 41)), nfTall: tall, nfMore: more } };
     const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { vlParts: { value: turns } }, vertexShader: `attribute vec4 nfWho; attribute vec4 nfMuch; uniform mat4 vlParts[${PARTS}]; void main() { ${TURN} gl_Position = projectionMatrix * modelViewMatrix * vlTurn * vec4(position, 1.0); }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
     for (const [sort, maps] of Object.entries(parts)) {
-      const material = clad(ctx, mode, uniforms, turns, maps, sort);
+      const material = clad(ctx, light, maps, sort);
       // the flat locks keep no depth: a hair behind their thin ends is still to be seen
-      const mesh = new THREE.Mesh(geometry[sort], sort === 'hair' ? [Object.assign(clad(ctx, mode, uniforms, turns, maps, sort), { depthWrite: false }), material] : material);
+      const mesh = new THREE.Mesh(geometry[sort], sort === 'hair' ? [Object.assign(clad(ctx, light, maps, sort), { depthWrite: false }), material] : material);
       mesh.name = 'near-' + sort;
       mesh.renderOrder = -11;
       mesh.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.25);
@@ -794,7 +829,7 @@ export function makeNear(ctx, f, uniforms, name) {
     }
     // All of him but his hair is drawn first for its depth alone, so that no fold behind another is worked out only to be covered.
     for (const sort of ['cloth', 'skin']) {
-      const mesh = new THREE.Mesh(geometry[sort], clad(ctx, mode, uniforms, turns, parts[sort], sort, true));
+      const mesh = new THREE.Mesh(geometry[sort], clad(ctx, light, parts[sort], sort, true));
       mesh.name = 'near-first-' + sort;
       mesh.renderOrder = -11.5;
       group.add(mesh);
@@ -813,6 +848,7 @@ export function makeNear(ctx, f, uniforms, name) {
       camera.lookAt(mid);
       camera.updateMatrixWorld(true);
       shadeM.value.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
+      light.nfSunOf.value.copy(sun.color).multiplyScalar(sun.intensity);
       const was = renderer.getRenderTarget();
       const auto = renderer.autoClear;
       cast.children = [group.children[0], group.children[1]];          // lent, not moved
@@ -836,9 +872,9 @@ export function makeNear(ctx, f, uniforms, name) {
       back.forEach((b, i) => h.multiplyMatrices(m.fromArray(f.turns, i * 16), b).toArray(turns, i * 16));
       rise.value = Math.min(1.1, angle([a.fromArray(turns, arm * 16), c.fromArray(turns, chest * 16)]) / most);
     };
-    // Past two metres and a half fewer single hairs are drawn, and each a little thicker.
+    // Past a metre and a half fewer single hairs are drawn, and each a little thicker.
     const thinned = (far) => {
-      const part = Math.min(1, Math.max(0.22, (2.5 / Math.max(far, 0.1)) ** 1.5));
+      const part = Math.min(1, Math.max(0.22, (1.5 / Math.max(far, 0.1)) ** 1.5));
       const { flat, all } = geometry.hair.userData;
       geometry.hair.setDrawRange(0, flat + Math.floor(((all - flat) * part) / 36) * 36);
       more.value = part ** -0.6;
@@ -847,13 +883,15 @@ export function makeNear(ctx, f, uniforms, name) {
     state = { group, follow, shade, thinned };
   }
 
+  const me = { leave() { if (state) state.group.visible = false; f.worn = false; } };
+
   return {
     get ready() { return !!state; },
     update(eye) {
       const { x, y, z } = f.mesh.position;
       const far = eye ? Math.hypot(eye.x - x, (eye.y ?? y) - y, eye.z - z) : 99;
       if (far < FETCH) coming ??= fetched().catch((e) => console.warn('world: nobody nearer', e));
-      const here = !!state && far < SHOWN;
+      const here = place.asks(me, state && far < SHOWN ? far : Infinity);
       f.worn = here;                                                  // the throng leaves him out
       if (!state) return;
       state.group.visible = here;

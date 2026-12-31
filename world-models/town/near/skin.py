@@ -23,6 +23,29 @@ def connected(FT, n):
     return connected_components(link, directed=False)[1]
 
 
+def unfolded(R, V, F, times=40):
+    """The body as it stands, V, without the folds a bent joint makes in it: both it and the body at rest, R, are smoothed, and what the smoothing took from the one at rest is put
+    back on the other, each bit turned as its skin has turned (animators call it a delta mush)."""
+    on = np.unique(F)
+    to = np.full(len(R), -1)
+    to[on] = np.arange(len(on))
+    Q = to[F]
+    link, tri = wear.edges(Q), wear.tris(Q)
+    beside = np.zeros(len(on), int)
+    beside[link[:, 0]], beside[link[:, 1]] = link[:, 1], link[:, 0]
+
+    def frame(P):
+        n = wear.normals(P, tri)
+        t = P[beside] - P
+        t = unit(t - n * (t * n).sum(1, keepdims=True))
+        return np.stack([n, t, np.cross(n, t)], 1)
+    a, b = wear.eased(R[on], link, times), wear.eased(V[on], link, times)
+    own = np.einsum('kij,kj->ki', frame(a), R[on] - a)
+    out = V.copy()
+    out[on] = b + np.einsum('kij,ki->kj', frame(b), own)
+    return out
+
+
 def landmarks(R):
     b = R[:13380]
     e = R[14598:14670]
@@ -52,13 +75,9 @@ def main(data, image, b, s, out):
     bent = np.zeros(len(V))
     for name_, at_ in zip(b['jnames'], b['J']):
         if str(name_).startswith(('wrist', 'lowerarm01')):
-            r_ = (0.046, 0.022) if str(name_).startswith('wrist') else (0.060, 0.036)
+            r_ = (0.062, 0.036) if str(name_).startswith('wrist') else (0.075, 0.048)
             bent = np.maximum(bent, smooth(np.linalg.norm(V - at_, axis=1), *r_))
-    link = wear.edges(F)
-    for _ in range(3):
-        with np.errstate(invalid='ignore'):
-            soft_ = wear.eased(V, link, 8)
-        V = np.where(np.isfinite(soft_), V + (np.nan_to_num(soft_) - V) * bent[:, None], V)      # a corner of no side has no neighbours to go by
+    V = np.where(bent[:, None] > 0, V + (unfolded(R, V, F) - V) * bent[:, None], V)
     uv[:, 1] = 1 - uv[:, 1]
     names = list(b['names'])
     m = landmarks(R)
@@ -202,7 +221,11 @@ def main(data, image, b, s, out):
         c = c[:sheet[r].shape[0], :sheet[r].shape[1]]
         sheet[r], hs[r], ss[r], full[r] = c[..., :3], c[..., 3] * 1.0, c[..., 4], c[..., 5] > 0.02
     new /= px
-    spread(sheet, full, 8)
+    # past every edge the nearest skin goes on, for thinning lets a triangle lean out over it, and there it was black; far out one even tone, which weighs nothing
+    off, by = nd.distance_transform_edt(~full, return_indices=True)
+    even = sheet[full].mean(0)
+    past = smooth(off, 48, 90)[..., None]
+    sheet[:] = np.where(full[..., None], sheet, sheet[by[0], by[1]] * (1 - past) + even * past)
     # relief on the new sheet: how many metres a texel is, by the triangles
     tri, tt = wear.tris(F), wear.tris(FT)
     G, B = laid(new[tt].reshape(-1, 2), np.arange(len(tt) * 3).reshape(-1, 3), px, px, 2.0)

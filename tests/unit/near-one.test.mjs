@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { oneAtATime } from '../../src/world/village/one.js';
+
+const person = () => ({ left: 0, leave() { this.left += 1; } });
+
+test('only the nearest of two is drawn close up, and the last one is told to go', () => {
+  const place = oneAtATime(0.6);
+  const [a, b] = [person(), person()];
+  assert.equal(place.asks(a, 4), true);
+  assert.equal(place.asks(b, 2), true);
+  assert.equal(a.left, 1);
+  assert.equal(place.asks(a, 4), false);
+});
+
+test('two at nearly the same distance do not change places', () => {
+  const place = oneAtATime(0.6);
+  const [a, b] = [person(), person()];
+  place.asks(a, 2);
+  for (const far of [1.9, 2.1, 1.5, 1.45]) assert.equal(place.asks(b, far), false);
+  assert.equal(a.left, 0);
+  assert.equal(place.asks(b, 1.3), true);
+  assert.equal(place.asks(a, 1.0), false);
+});
+
+test('one who walks out of reach gives the place up at once', () => {
+  const place = oneAtATime(0.6);
+  const [a, b] = [person(), person()];
+  place.asks(a, 2);
+  assert.equal(place.asks(a, Infinity), false);
+  assert.equal(place.asks(b, 8), true);
+  assert.equal(a.left, 0);
+});

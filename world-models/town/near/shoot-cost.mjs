@@ -1,5 +1,7 @@
 // What the old man costs to draw, in milliseconds: DEV=<address> node world-models/town/near/shoot-cost.mjs
-// Each thing is drawn 2 and 6 times into a picture of 2880 x 2000, the difference divided by 4, the least of 30: other programs on the card can only add time.
+// Drawn in the town's own scene, with its sun and its surroundings, everything else out of sight; the same without him is taken off. (Drawn by himself he had no sun: a cheaper
+// shader, and numbers a good deal too low, up to 31 Dec 2026 02:30.) Each is drawn 2 and 18 times into a picture of 2880 x 2000, the difference divided by 16, the least of 24:
+// other programs on the card can only add time.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
@@ -19,6 +21,7 @@ try {
     const { renderer } = window.__world.inspect();
     const was = renderer.render.bind(renderer);
     renderer.render = (scene, camera) => {
+      if (scene.isScene && !window.__sun) scene.traverse((o) => { if (o.isDirectionalLight) (window.__sun ??= []).push([o.visible, o.intensity, o.color.getHexString(), o.parent?.name, o.parent?.type]); });
       if (camera.isOrthographicCamera && scene.children?.[0]?.name === 'near-cloth') window.__cast = { scene, camera, children: [...scene.children], target: renderer.getRenderTarget() };
       return was(scene, camera);
     };
@@ -29,7 +32,7 @@ try {
   await page.waitForFunction(() => window.__cast, null, { timeout: 60000 });
   await page.waitForTimeout(2000);
   const said = await page.evaluate(async () => {
-    const { renderer, camera } = window.__world.inspect();
+    const { renderer, camera, scene } = window.__world.inspect();
     const f = window.__him;
     const cast = window.__cast;
     const group = cast.children[0].parent;
@@ -51,12 +54,15 @@ try {
     };
     const least = (draw, target) => {
       let [few, many] = [1e9, 1e9];
-      for (let i = 0; i < 30; i += 1) { few = Math.min(few, timed(draw, target, 2)); many = Math.min(many, timed(draw, target, 6)); }
-      return +((many - few) / 4).toFixed(3);
+      for (let i = 0; i < 24; i += 1) { few = Math.min(few, timed(draw, target, 2)); many = Math.min(many, timed(draw, target, 18)); }
+      return +((many - few) / 16).toFixed(3);
     };
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     const out = { card: gl.getParameter(info.UNMASKED_RENDERER_WEBGL), triangles: group.children.map((m) => [m.name, m.geometry.index.count / 3]) };
     const children = [...group.children];
+    // out of sight: all that is drawn but him. Lights stay.
+    const hid = [];
+    scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !children.includes(o)) hid.push([o, o.layers.mask]); });
     out.shadow = least(() => { cast.scene.children = cast.children; renderer.render(cast.scene, cast.camera); cast.scene.children = []; }, cast.target);
     const cam = camera.clone();
     cam.clearViewOffset();
@@ -66,9 +72,16 @@ try {
       cam.position.set(f.x + Math.sin(a) * d, f.y + 1.6, f.z + Math.cos(a) * d);
       cam.lookAt(f.x, f.y + (d < 1 ? 1.3 : 1), f.z);
       cam.updateMatrixWorld(true);
-      const row = { all: least(() => renderer.render(group, cam), big) };
-      for (const m of children.filter((c) => !/first/.test(c.name))) { group.children = [...children.filter((c) => c.name === m.name.replace('near-', 'near-first-')), m]; row[m.name] = least(() => renderer.render(group, cam), big); }
+      for (const [o] of hid) o.layers.mask = 0;
+      const seen = [];
+      for (let o = group; o; o = o.parent) if (!o.visible) { seen.push(o); o.visible = true; }
+      const without = (() => { group.children = []; const t = least(() => renderer.render(scene, cam), big); group.children = children; return t; })();
+      const mine = () => +(least(() => renderer.render(scene, cam), big) - without).toFixed(3);
+      const row = { empty: without, all: mine() };
+      for (const m of children.filter((c) => !/first/.test(c.name))) { group.children = [...children.filter((c) => c.name === m.name.replace('near-', 'near-first-')), m]; row[m.name] = mine(); }
       group.children = children;
+      for (const [o, mask] of hid) o.layers.mask = mask;
+      for (const o of seen) o.visible = false;
       out[d] = row;
     }
     return out;
