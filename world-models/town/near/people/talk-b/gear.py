@@ -105,7 +105,20 @@ def taut(way, on, off, many=110, times=700):
     return P, O
 
 
-def straps(a, J, X, on, tie, back):
+def clear(P, O, on, wide, off):
+    """The strap P lifted, all of a piece, until neither its middle nor its edges lie in the cloth."""
+    side = unit(np.cross(np.gradient(P, axis=0), O)) * wide / 2
+    need = np.zeros(len(P))
+    for q in (P - side, P, P + side):
+        for i, p in enumerate(q):
+            c, n, _, far = on.find_nearest(Vector(p))
+            n = np.array(n) * np.sign(np.array(n) @ O[i] + 1e-9)
+            need[i] = max(need[i], off - (p - np.array(c)) @ n if far < 0.04 else 0)
+    need = nd.gaussian_filter1d(nd.maximum_filter1d(need, 7), 3.0, mode='nearest')
+    return P + O * need[:, None]
+
+
+def straps(a, J, X, on, tie, back, real):
     """One over each shoulder, sewn to the bib's corners, crossed between the shoulder blades and put under the belt behind."""
     out, ids = [], a['ids']
     N = wear.normals(a['X'], wear.tris(a['quads']))
@@ -116,6 +129,7 @@ def straps(a, J, X, on, tie, back):
         top = top[top[:, 1].argmax()] + [0, 0.012, 0]
         blade, low = np.array([0.0, tie + 0.215, back(0.0, tie + 0.215) - 0.012]), np.array([-g * 0.120, tie - 0.010, back(-g * 0.120, tie) - 0.0030])      # under the belt
         P, O = taut([begin + out_ * 0.004, top, blade, low], on, 0.0035 + 0.0034 * k)
+        P[2:-4] = clear(P, O, real, 0.030, 0.0022 + 0.0030 * k)[2:-4]
         P = np.concatenate([[foot + out_ * 0.0036], P])
         O = np.concatenate([[out_], O])
         near = smooth(np.linalg.norm(P - begin, axis=1), 0.05, 0.0)[:, None]
@@ -291,7 +305,7 @@ def pieces(b, J, share, X, Q, a, size):
     even += wear.normals(X, wear.tris(Q)) * 0.0020
     cloth = wear.tree((even, Q), (V[:13380], b['F'][(share('chest', 'spine', 'pelvis', 'neck')[b['F']] > 0.5).all(1)]))
     back = lambda x, y: X[(np.abs(X[:, 0] - x) < 0.03) & (np.abs(X[:, 1] - y) < 0.03)][:, 2].min()      # noqa: E731
-    out = {'apron': hide(a), 'pocket': pocket(a), 'straps': straps(a, J, X, cloth, tie, back)}
+    out = {'apron': hide(a), 'pocket': pocket(a), 'straps': straps(a, J, X, cloth, tie, back, wear.tree((X, Q)))}
     side = X[np.abs(X[:, 0]) < 0.235 * size]                  # no sleeve
     under = out['straps'].V[out['straps'].V[:, 2] < 0]
     out['belt'], on = belt(np.concatenate([side, a['X'], np.repeat(under, 6, 0)]), tie)

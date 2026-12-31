@@ -41,9 +41,9 @@ def sewn(c, up, d, along, at, seed=0, long=0.0050, gap=0.0032, much=1.0):
 def ground(shape, px, seed, used=0.0, tan=TAN):
     """Hide that has been worked in: tan where it is clean, brown where it is handled, never one tone. px: texels to a metre of it; used: how far gone it is, a number or for every texel."""
     mm = px / 1000
-    broad, cloud, hair = grain(shape, 38 * mm, seed=seed), grain(shape, 13 * mm, seed=seed + 1), grain(shape, 3.5 * mm, seed=seed + 2)
+    broad, cloud, hair = grain(shape, (74 * mm, 46 * mm), seed=seed) + 0.35 * grain(shape, 24 * mm, seed=seed + 5), grain(shape, 11 * mm, seed=seed + 1), grain(shape, 3.5 * mm, seed=seed + 2)
     pore = grain(shape, max(0.7, 0.8 * mm), seed=seed + 3)
-    dark = np.clip(0.34 + used + 0.21 * broad + 0.14 * cloud + 0.05 * hair, 0, 0.95)
+    dark = np.clip(0.34 + used + 0.17 * broad + 0.07 * cloud + 0.05 * hair, 0, 0.95)
     c = over(np.broadcast_to(tan, (*shape, 3)), dark, BROWN)
     c = c * (1 + 0.050 * pore + 0.045 * hair + 0.030 * broad)[..., None]
     return c, 0.00013 * pore + 0.00009 * hair, cloud
