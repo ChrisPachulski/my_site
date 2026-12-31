@@ -10,7 +10,7 @@
 //   const near = makeNear(ctx, f, name)      f: the figure (makeFigure()), whose district's light it has
 //   near.update(eye)                         once a frame; eye { x, y, z } or null
 import { PARTS } from './material.js';
-import { amongFirst, oneAtATime } from './one.js';
+import { amongFirst, oneAtATime, risen } from './one.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
 const FORGET = 28;                                                    // further off than which it is let go again
@@ -290,7 +290,7 @@ attribute vec3 nfGive; uniform float nfFar;
 #endif
 varying vec2 vNf;
 #ifdef NF_HAIR
-attribute vec3 nfWay; attribute float nfFat; uniform float nfTall; uniform float nfMore; varying vec3 vNfLit; varying float vNfThin; varying float vNfOne;
+attribute vec3 nfWay; attribute float nfFat; uniform vec3 nfDye[3]; uniform float nfHue; uniform float nfTall; uniform float nfMore; varying vec3 vNfLit; varying float vNfThin; varying float vNfOne;
 #else
 varying vec2 vNfSort; varying vec3 vNfRest; varying vec3 vVlPos; varying vec3 vVlNormal; varying vec2 vNfTown;
 #endif
@@ -321,13 +321,13 @@ void main() {
   vec3 way = normalize(mat3(m) * nfWay); vec3 to = normalize(cameraPosition - w.xyz);
   bool one = nfSort.x > 1.5; float of = nfSort.x - 2.0; float t = nfAt.y; float tone = one ? nfSort.y : 0.72;
   float open_ = !one ? 0.55 * mix(0.20, 1.0, smoothstep(0.1, 0.9, t)) : of > 2.5 ? 0.9 : mix(0.13, 1.0, smoothstep(0.0, 0.75, t));
-  vec3 c = mix(mix(vec3(0.050, 0.034, 0.024), vec3(0.36, 0.30, 0.235), min(1.0, tone * 2.0)), vec3(1.0, 0.93, 0.80), max(0.0, tone * 2.0 - 1.0)) * mix(0.58, 1.0, open_);
+  vec3 c = mix(mix(nfDye[0], nfDye[1], min(1.0, tone * 2.0)), nfDye[2], max(0.0, tone * 2.0 - 1.0)) * mix(0.58, 1.0, open_);
   float ndl = dot(n, vlSunDir); float sunny = town * smoothstep(-0.20, 0.08, ndl);
   vec3 s = (nfShadeM * vec4(w.xyz + n * (0.005 + 0.013 * (1.0 - clamp(ndl, 0.0, 1.0))), 1.0)).xyz;
   float own = all(greaterThan(s, vec3(0.002))) && all(lessThan(s, vec3(0.998))) ? textureLod(nfShade, vec3(s.xy, s.z - 0.0012), 0.0) : 1.0;
   float sun = sunny * own * smoothstep(0.02, 0.30, open_ + 0.06); sunny *= mix(0.45, 1.0, sun) * smoothstep(0.05, 0.50, ndl);
   vec3 ind = nfAir(n, 0.12 + 0.88 * open_, sunny, sunny > 0.97 || n.y > 0.97 ? 0.85 : ground) * c * 0.3183;
-  ind = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * vec3(1.12, 1.0, 0.86), ind, 0.18) * 1.38;
+  ind = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * vec3(1.12, 1.0, 0.86), ind, nfHue) * 1.38;
   float g = sqrt(max(0.0, 1.0 - pow(dot(way, normalize(vlSunDir + to)), 2.0))); vec3 light = nfSunOf * vlSun;
   vNfLit = ind + light * sun * (c * (0.3183 * 1.16 * max(ndl, 0.0)) + open_ * (one && of > 2.5 ? 0.12 : 1.0) * (0.055 * pow(g, 90.0) + c * (0.07 * pow(g, 14.0) + 0.10 * max(0.0, -ndl))));
   // A hair is drawn at least a pixel and a half wide and as faint as it is thinner than that.
@@ -610,6 +610,7 @@ function facing(P, face) {
 // The cords along the tunic's edges and the mantle's fringe, spun round the lines they were sent as, and put to the cloths they hang from.
 function spun(THREE, g, { doc, data }) {
   const L = doc.lines;
+  if (!L) return g;                                                    // no cords and no fringe
   const row = (at, n, wide) => rows(data, at, L.points, n, wide);
   const [P, fat, who, much, sort, give] = [placed(row(L.place, 3, 2), doc), row(L.fat, 1, 1), row(L.who, 4, 1), row(L.much, 4, 1), row(L.sort, 2, 1), row(L.give, 3, 2)];
   const more = { position: [], normal: [], nfAt: [], nfWho: [], nfMuch: [], nfSort: [], nfGive: [] };
@@ -670,13 +671,15 @@ const GROWN = [
   { flat: 0, hairs: 2, steps: 3, wide: 1.0, long: [0.70, 1.10], fat: 0.07, wave: 0.0, tone: [0.03, 0.22], odd: 0 },           // lashes
   { flat: 0, hairs: 3, steps: 2, wide: 1.6, long: [0.55, 1.15], fat: 0.055, wave: 0.050, tone: [0.18, 0.62], odd: 0.2 },      // arms
 ];
+// Its darkest, its middle and its lightest colour, where a file brings none: white hair with some dark in it, which in shade is grey.
+const DYES = [[0.050, 0.034, 0.024], [0.36, 0.30, 0.235], [1.0, 0.93, 0.80]];
 function grownHair(THREE, { doc, data }) {
-  const { locks } = doc.hair;
+  const { locks, grown: kinds = GROWN } = doc.hair;                    // whose hair is not the old man's brings its own table (near/hair.py)
   const ends = placed(rows(data, doc.hair.ends, locks, 9, 2), doc);
   const [side, up, sort, who] = [leaning(rows(data, doc.hair.side, locks, 2, 1)), leaning(rows(data, doc.hair.up, locks, 2, 1)), rows(data, doc.hair.sort, locks, 2, 1), rows(data, doc.hair.who, locks, 1, 1)];
   const thick = (k) => sort[k * 2] > (sort[k * 2 + 1] === 2 ? 85 : 55);      // where hair begins it is thin, and only single
   let [corners, many] = [0, 0];
-  for (let k = 0; k < locks; k += 1) { const s = GROWN[sort[k * 2 + 1]]; const flats = thick(k) ? s.flat : 0; corners += flats * 15 + s.hairs * (s.steps + 1) * 2; many += flats * 48 + s.hairs * s.steps * 6; }
+  for (let k = 0; k < locks; k += 1) { const s = kinds[sort[k * 2 + 1]]; const flats = thick(k) ? s.flat : 0; corners += flats * 15 + s.hairs * (s.steps + 1) * 2; many += flats * 48 + s.hairs * s.steps * 6; }
   const [P, N, D] = [0, 1, 2].map(() => new Float32Array(corners * 3));
   const [A, S] = [0, 1].map(() => new Float32Array(corners * 2));
   const fat = new Float32Array(corners);
@@ -698,7 +701,7 @@ function grownHair(THREE, { doc, data }) {
   };
   const bow = (t) => { p.copy(a).multiplyScalar((1 - t) ** 2).addScaledVector(b, 2 * t * (1 - t)).addScaledVector(c, t * t); d.copy(b).sub(a).multiplyScalar(1 - t).addScaledVector(c, t).addScaledVector(b, -t).normalize(); };
   for (let k = 0; k < locks; k += 1) {
-    const how = GROWN[sort[k * 2 + 1]];
+    const how = kinds[sort[k * 2 + 1]];
     const wide = sort[k * 2] / 10000;
     s.fromArray(side, k * 3);
     u.fromArray(up, k * 3);
@@ -718,7 +721,7 @@ function grownHair(THREE, { doc, data }) {
     }
     for (let n = 0; n < how.hairs; n += 1) {
       const [x, y, more] = [(next() - 0.5) * wide * how.wide, (next() - 0.5) * wide * 0.7, some(how.long)];
-      const stray = next() < 0.12 ? 0.55 : 0.16;                       // one in eight goes its own way
+      const stray = (next() < 0.12 ? 0.55 : 0.16) * (how.stray ?? 1);                       // one in eight goes its own way
       a.copy(guide[0]);
       d.copy(guide[1]).sub(guide[0]).normalize();
       a.addScaledVector(s, x).addScaledVector(d, y);
@@ -828,7 +831,7 @@ export function makeNear(ctx, f, uniforms, name) {
     const rise = { value: 0 };
     const [tall, more] = [{ value: 1000 }, { value: 1 }];               // pixels the picture is high; and how much thicker each hair is where fewer are drawn
     const size = new THREE.Vector2();
-    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: own(skin, skinN, pore), hair: { ...own(null, null, strands), nfTall: tall, nfMore: more } };
+    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: own(skin, skinN, pore), hair: { ...own(null, null, strands), nfTall: tall, nfMore: more, nfDye: { value: (what.doc.hair.dye ?? DYES).map((v) => new THREE.Vector3(...v)) }, nfHue: { value: what.doc.hair.dye ? 0.45 : 0.18 } } };
     const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { vlParts: { value: turns } }, vertexShader: `attribute vec4 nfWho; attribute vec4 nfMuch; uniform mat4 vlParts[${PARTS}]; void main() { ${TURN} gl_Position = projectionMatrix * modelViewMatrix * vlTurn * vec4(position, 1.0); }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
     for (const [sort, maps] of Object.entries(parts)) {
       const material = clad(ctx, light, maps, sort);
@@ -882,7 +885,7 @@ export function makeNear(ctx, f, uniforms, name) {
     const [a, c] = [new THREE.Matrix4(), new THREE.Matrix4()];
     const follow = () => {
       back.forEach((b, i) => h.multiplyMatrices(m.fromArray(f.turns, i * 16), b).toArray(turns, i * 16));
-      rise.value = Math.min(1.1, angle([a.fromArray(turns, arm * 16), c.fromArray(turns, chest * 16)]) / most);
+      rise.value = risen(angle([a.fromArray(turns, arm * 16), c.fromArray(turns, chest * 16)]), most);
     };
     // Past a metre and a half fewer single hairs are drawn, and each a little thicker.
     const thinned = (far) => {

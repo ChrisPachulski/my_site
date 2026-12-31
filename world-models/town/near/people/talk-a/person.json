@@ -1,0 +1,32 @@
+{
+  "years": 72,
+  "sex": "male",
+  "height": 1.80,
+  "fit": false,
+  "targets": [
+    ["macrodetails/caucasian-male-old", 1],
+    ["macrodetails/universal-male-old-averagemuscle-averageweight", 0.45],
+    ["macrodetails/universal-male-old-averagemuscle-minweight", 0.55],
+    ["macrodetails/height/male-old-averagemuscle-averageweight-maxheight", 0.25],
+    ["macrodetails/proportions/male-old-averagemuscle-averageweight-idealproportions", 0.35],
+    ["head/head-age-incr", 0.9],
+    ["head/head-rectangular", 0.25],
+    ["nose/nose-hump-incr", 0.55],
+    ["nose/nose-scale-vert-incr", 0.25],
+    ["nose/nose-point-down", 0.35],
+    ["cheek/l-cheek-bones-incr", 0.5],
+    ["cheek/r-cheek-bones-incr", 0.5],
+    ["cheek/l-cheek-volume-decr", 0.55],
+    ["cheek/r-cheek-volume-decr", 0.55],
+    ["eyes/l-eye-bag-incr", 0.55],
+    ["eyes/r-eye-bag-incr", 0.55],
+    ["eyes/l-eye-eyefold-down", 0.45],
+    ["eyes/r-eye-eyefold-down", 0.45],
+    ["mouth/mouth-upperlip-volume-decr", 0.4],
+    ["mouth/mouth-lowerlip-volume-decr", 0.2],
+    ["forehead/forehead-temple-decr", 0.35],
+    ["mouth/mouth-laugh-lines-in", 0.4],
+    ["ears/l-ear-scale-incr", 0.35],
+    ["ears/r-ear-scale-incr", 0.35]
+  ]
+}

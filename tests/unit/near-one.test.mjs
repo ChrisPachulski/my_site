@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amongFirst, oneAtATime } from '../../src/world/village/one.js';
+import { amongFirst, oneAtATime, risen } from '../../src/world/village/one.js';
 
 const person = () => ({ left: 0, leave() { this.left += 1; } });
 
@@ -40,4 +40,10 @@ test('only the nearest few are made ready, and one who goes makes room', () => {
   assert.equal(first.asks(c, 7), false);
   assert.equal(first.asks(a, Infinity), false);
   assert.equal(first.asks(c, 7), true);
+});
+
+test('cloth follows an arm part of the way, and stays put for an arm that never moves', () => {
+  assert.equal(risen(0.5, 1), 0.5);
+  assert.equal(risen(3, 1), 1.1);
+  for (const now of [0, 0.001, 1]) assert.equal(risen(now, 0), 0);
 });

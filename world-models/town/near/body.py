@@ -1,5 +1,4 @@
-# The body under the clothes of one who is drawn from close by (talk-a, the old man by the fountain): MakeHuman's base body (CC0) made old and lean,
-# turned by the town's own bones into the pose he holds, and saved for wear.py to dress.
+# The body under the clothes of one who is drawn from close by: MakeHuman's base body (CC0) made what person.py says they are, turned by the town's own bones into the pose he holds, and saved for wear.py to dress.
 #   blender --background --factory-startup --python body.py -- MAKEHUMAN FIGURE.json OUT.npz [LOOK.png]
 # MAKEHUMAN: mpfb's src/mpfb/data folder; FIGURE.json: his bones, pose and act, as town-day.glb has them.
 # All of it in the town's axes: metres, y up, z the way he faces, x his left.
@@ -13,6 +12,8 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np                                           # noqa: E402
+
+import person                                                # noqa: E402
 
 RAD = math.pi / 180
 
@@ -75,8 +76,8 @@ def target(data, path):
 
 
 @functools.lru_cache
-def grown(data):
-    """MakeHuman's base in his shape: V in metres, faces, the sheet's corners (uv by face corner)."""
+def grown(data, made):
+    """MakeHuman's base in their shape, made: person.targets(): V in metres, faces, the sheet's corners (uv by face corner)."""
     V, uv, F, FT, on = [], [], [], [], False
     for line in open(os.path.join(data, '3dobjs', 'base.obj')):
         p = line.split()
@@ -93,16 +94,39 @@ def grown(data):
             F.append([int(c[0]) - 1 for c in q])
             FT.append([int(c[1]) - 1 for c in q])
     V = np.array(V)
-    lean = [('macrodetails/caucasian-male-old', 1.0), ('macrodetails/universal-male-old-averagemuscle-averageweight', 0.45), ('macrodetails/universal-male-old-averagemuscle-minweight', 0.55),
-            ('macrodetails/height/male-old-averagemuscle-averageweight-maxheight', 0.25), ('macrodetails/proportions/male-old-averagemuscle-averageweight-idealproportions', 0.35),
-            ('head/head-age-incr', 0.9), ('head/head-rectangular', 0.25), ('nose/nose-hump-incr', 0.55), ('nose/nose-scale-vert-incr', 0.25), ('nose/nose-point-down', 0.35), ('cheek/l-cheek-bones-incr', 0.5), ('cheek/r-cheek-bones-incr', 0.5),
-            ('cheek/l-cheek-volume-decr', 0.55), ('cheek/r-cheek-volume-decr', 0.55), ('eyes/l-eye-bag-incr', 0.55), ('eyes/r-eye-bag-incr', 0.55), ('eyes/l-eye-eyefold-down', 0.45), ('eyes/r-eye-eyefold-down', 0.45),
-            ('mouth/mouth-upperlip-volume-decr', 0.4), ('mouth/mouth-lowerlip-volume-decr', 0.2), ('forehead/forehead-temple-decr', 0.35), ('mouth/mouth-laugh-lines-in', 0.4), ('ears/l-ear-scale-incr', 0.35), ('ears/r-ear-scale-incr', 0.35)]
-    for name, w in lean:
+    for name, w in made:
         V = V + target(data, name) * w
     body = np.unique(np.concatenate(F))
     V *= 0.1
     return V, np.array(uv), F, FT, body
+
+
+def fitted(V, body, rig, spot, weights, town):
+    """The body in the size of its figure's bones: as large as puts its skull on the head's bone, and then its trunk let out or taken in so that hips and shoulders lie on theirs.
+    Limbs go to their bones' lengths by themselves when it is posed. V is changed in place, for spot() looks at it."""
+    of = lambda b: spot(rig[b]['head'], V)                    # noqa: E731
+    sole = V[body, 1].min()
+    V[:, 1] -= sole
+    V *= (town['head'][1] - 0.010) / of('head')[1]
+    V[:, 1] += 0.010
+    legs, arms = np.zeros(len(V)), np.zeros(len(V))
+    for b, pairs in weights.items():
+        kind = legs if b.startswith(('upperleg', 'lowerleg', 'foot', 'toe')) else arms if b.startswith(('upperarm', 'lowerarm', 'wrist', 'metacarpal', 'finger')) else None
+        if kind is not None and pairs:
+            np.add.at(kind, [p[0] for p in pairs], [p[1] for p in pairs])
+    hip, shoulder, head = of('upperleg01.L')[1], of('upperarm01.L'), of('head')[1]
+    at, to = [hip, shoulder[1], head, head + 1], [town['thigh.L'][1], town['upperarm.L'][1], town['head'][1], town['head'][1] + 1]
+    up = lambda y: np.interp(y, at, to) - np.clip(y, hip, None)      # noqa: E731
+    dy = up(V[:, 1]) * (1 - legs - arms).clip(0, 1) + up(hip) * legs + up(shoulder[1]) * arms
+    dy[V[:, 1] < hip] = up(hip)
+    # and as broad at the shoulders, less so toward waist and neck, for a neck and a waist go by the body
+    wide = min(1.16, max(0.86, town['upperarm.L'][0] / shoulder[0]))
+    s = np.interp(V[:, 1], [hip, hip + 0.45 * (shoulder[1] - hip), shoulder[1], shoulder[1] + 0.6 * (head - shoulder[1])], [0, 0.35, 1, 0]) * (1 - arms)
+    dx = V[:, 0] * (wide - 1) * s + np.sign(V[:, 0]) * shoulder[0] * (wide - 1) * arms
+    print('FITTED: hip', round(hip, 3), 'to', at[0] and round(to[0], 3), 'shoulder', round(shoulder[1], 3), 'to', round(to[1], 3), 'broad', round(wide, 2))
+    V[:, 1] += dy
+    V[:, 0] += dx
+    return V
 
 
 # How the fingers bend: degrees at each joint from the palm on; the thumb's three; and how far each finger is spread.
@@ -114,20 +138,24 @@ def posed(data, fig, act=0.0, clear=0.0, share=1.0):
     """His body in his pose: (V, corners' own bones' weights over the town's bones, parts' 4x4). clear: how far his arms are held from his sides besides, in degrees, for the clothes to be let down over him; share: how much of
     the pose he has, 0 for one who stands straight."""
     fig = {**fig, 'pose': {b: [v * share for v in a] for b, a in fig['pose'].items()}}
-    V, uv, F, FT, body = grown(data)
+    who = fig['person']
+    V, uv, F, FT, body = grown(data, tuple(person.targets(who)))
     V = V.copy()
     high = V[body, 1].max() - V[body, 1].min()
-    k = 1.80 / high
-    V = V * k
+    V = V * (who.get('height', 1.80) / high)
     V[:, 1] += 0.010 - V[body, 1].min()                        # on a sandal's sole
     rig = json.load(open(os.path.join(data, 'rigs', 'standard', 'rig.default.json')))
     cubes = json.load(open(os.path.join(data, 'mesh_metadata', 'basemesh_vertex_groups.json')))
 
-    def spot(e):
+    def spot(e, A=None):
+        A = V if A is None else A
         if e['strategy'] == 'CUBE':
             a, b = cubes[e['cube_name']][0]
-            return V[a:b + 1].mean(axis=0)
-        return V[e['vertex_index']] if e['strategy'] == 'VERTEX' else V[e['vertex_indices']].mean(axis=0)
+            return A[a:b + 1].mean(axis=0)
+        return A[e['vertex_index']] if e['strategy'] == 'VERTEX' else A[e['vertex_indices']].mean(axis=0)
+    if who.get('fit', True):
+        V = fitted(V, body, rig, spot, json.load(open(os.path.join(data, 'rigs', 'standard', 'weights.default.json')))['weights'], {b[0]: np.array(b[2], float) for b in fig['bones']})
+    sole = V[body, 1].min()
     H = {b: spot(v['head']) for b, v in rig.items()}
     E = {b: spot(v['tail']) for b, v in rig.items()}
     W = json.load(open(os.path.join(data, 'rigs', 'standard', 'weights.default.json')))['weights']
@@ -215,7 +243,7 @@ def posed(data, fig, act=0.0, clear=0.0, share=1.0):
         for n in ('01.', '02.'):
             M['upperleg' + n + s], own['upperleg' + n + s] = leg(S, K, a, b, 'thigh.' + s), 'thigh.' + s
             M['lowerleg' + n + s], own['lowerleg' + n + s] = leg(K, A_, b, c, 'shin.' + s), 'shin.' + s
-        low = np.array([c[0], A_[1], c[2]])                 # a man's ankle is where his foot has it
+        low = np.array([c[0], A_[1] - sole + 0.010, c[2]])   # an ankle is where the foot has it, over a sandal's sole
         foot = T['foot.' + s] @ at(np.eye(3), A_, low)
         for b_ in rig:
             if b_ == 'foot.' + s or (b_.startswith('toe') and b_.endswith('.' + s)):

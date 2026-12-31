@@ -5,10 +5,8 @@
 cd world-models/town/near; I=$ROOM_WORK/in; O=$ROOM_WORK/out; export NEAR_LIBS=$ROOM_WORK/py311 NUMBA_CACHE_DIR=$ROOM_WORK/nbc PATH=$HOME/opt/node/bin:/usr/local/bin:$PATH
 mkdir -p $O/sheets $NUMBA_CACHE_DIR
 N=../../../public/world/near; S=$O/sheets
-# Blender 4.5 may abort as it quits, after all is written: a step is good when its log has no error and its file is new
-step() { name=$1; made=$2; shift 2; touch $O/$name.begun
-  /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python $name.py -- "$@" > $O/$name.log 2>&1
-  if grep -q "Traceback\|Error" $O/$name.log || [ ! $made -nt $O/$name.begun ]; then tail -30 $O/$name.log; echo "FAILED $name"; exit 3; fi; }
+. ./step.sh
+node figure.mjs talk-a $I/fig.json || exit 3
 [ -n "$SKIPSHAPE" ] || step shape $O/shape.npz $I/fig.json $I/body.npz $I/tF.npz $I/mG.npz $O/shape.npz
 step paint $S/cloth.png $I $I/skin.png $I/body.npz $O/shape.npz $S
 step pack $N/talk-a.near $I/fig.json $O/shape.npz $S $N/talk-a.near

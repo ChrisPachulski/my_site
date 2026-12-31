@@ -155,10 +155,20 @@ def few(W, bones):
     return np.take_along_axis(i, k, 1), np.take_along_axis(q, k, 1)
 
 
+def spun(s, doc, row, few, sorted_, names, step, start):
+    """The cords and the fringe."""
+    i, w = few(s['line.W'], names)
+    P, each = s['line.P'], s['line.each']
+    across = {k: np.round([(v + DROP) / SHEET[1], w_ / SHEET[1]], 5).tolist() for k, v, w_ in ((TABBY, 2.485, 0.030), (TWILL, 2.534, 0.018))}
+    print('FAT', s['line.r'].max())
+    doc['lines'] = dict(points=len(P), across=across, each=[[int(a), int(b), int(c), *np.round([u0 / SHEET[0], u1 / SHEET[0]], 4).tolist()] for a, b, c, u0, u1 in each], place=row(np.round((P - start) / step), 2), fat=row(np.round(s['line.r'][:, None] / 0.00002), 1), who=row(i, 1), much=row(w, 1), sort=row(sorted_(np.repeat(each[:, 2], each[:, 0].astype(int)), s['line.open']), 1), give=row(np.round(s['line.give'] / 0.0005) + 32768, 2))
+    print('lines', len(each), 'of', len(P), 'points')
+
+
 def main(figure, shape_, sheets, out):
     fig = json.load(open(figure))
     s, d = np.load(shape_), np.load(sheets + '/dressed.npz')
-    names = list(s['names'])
+    names, mine = list(s['names']), [n for n in NAMES if n + '.V' in s.files]      # not everybody has a mantle or a book roll
     get = lambda q, *ns: [s[n + '.' + q] for n in ns]        # noqa: E731
     step, start = 0.00016, np.array([-1.3, -0.05, -1.3])
     blobs, doc = [], dict(step=step, start=start.tolist(), bones=fig['bones'], pose=fig['pose'], act=fig['act'], meshes=[])
@@ -191,18 +201,17 @@ def main(figure, shape_, sheets, out):
             print('GIVES', len(at))
         doc['meshes'].append(m)
         print(name, len(V), 'corners', faces, 'triangles, told in', len(steps), 'steps and', len(older), 'older corners')
-    off = np.cumsum([0] + [len(v) for v in get('V', *NAMES)[:-1]])
-    mesh('cloth', np.concatenate(get('V', *NAMES)), np.concatenate(get('N', *NAMES)), np.concatenate(get('uv', *NAMES)) / SHEET, np.concatenate(get('W', *NAMES)), np.concatenate(get('kind', *NAMES)), np.concatenate(get('open', *NAMES)), np.concatenate([t + o for t, o in zip(get('T', *NAMES), off)]), np.concatenate([s['give'][:len(s['tunic.V'])], np.zeros((sum(len(v) for v in get('V', *NAMES[1:])), 3))]))
-    i, w = few(s['line.W'], names)
-    P, each = s['line.P'], s['line.each']
-    across = {k: np.round([(v + DROP) / SHEET[1], w_ / SHEET[1]], 5).tolist() for k, v, w_ in ((TABBY, 2.485, 0.030), (TWILL, 2.534, 0.018))}
-    print('FAT', s['line.r'].max())
-    doc['lines'] = dict(points=len(P), across=across, each=[[int(a), int(b), int(c), *np.round([u0 / SHEET[0], u1 / SHEET[0]], 4).tolist()] for a, b, c, u0, u1 in each], place=row(np.round((P - start) / step), 2), fat=row(np.round(s['line.r'][:, None] / 0.00002), 1), who=row(i, 1), much=row(w, 1), sort=row(sorted_(np.repeat(each[:, 2], each[:, 0].astype(int)), s['line.open']), 1), give=row(np.round(s['line.give'] / 0.0005) + 32768, 2))
-    print('lines', len(each), 'of', len(P), 'points')
+    off = np.cumsum([0] + [len(v) for v in get('V', *mine)[:-1]])
+    give = np.concatenate([s['give'][:len(s['tunic.V'])], np.zeros((sum(len(v) for v in get('V', *mine[1:])), 3))]) if 'give' in s.files else None
+    mesh('cloth', np.concatenate(get('V', *mine)), np.concatenate(get('N', *mine)), np.concatenate(get('uv', *mine)) / SHEET, np.concatenate(get('W', *mine)), np.concatenate(get('kind', *mine)), np.concatenate(get('open', *mine)), np.concatenate([t + o for t, o in zip(get('T', *mine), off)]), give)
+    if 'line.P' in s.files:
+        spun(s, doc, row, few, sorted_, names, step, start)
     mesh('skin', *[d['skin.' + q] for q in ('V', 'N', 'uv', 'W', 'kind', 'open', 'T')])
     sort = np.argsort(d['hair.sort'], kind='stable')
     h = {k[5:]: d[k][sort] for k in d.files if k.startswith('hair.')}
     doc['hair'] = dict(locks=len(sort), who=row(h['who'][:, None], 1), ends=row(np.round((np.concatenate([h['root'], h['mid'], h['tip']], 1) - np.tile(start, 3)) / step), 2), side=row(square(unit(h['side'])), 1), up=row(square(unit(h['up'])), 1), sort=row(np.stack([np.round(h['wide'] * 10000), h['sort']], 1), 1))
+    if 'table' in d.files:                                    # hair that is not the old man's (hair.py)
+        doc['hair'].update(json.loads(str(d['table'])))
     head = json.dumps(doc, separators=(',', ':')).encode()
     head += b' ' * (-len(head) % 4)
     raw = len(head).to_bytes(4, 'little') + head + b''.join(blobs)

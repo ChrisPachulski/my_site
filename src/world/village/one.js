@@ -33,3 +33,7 @@ export function amongFirst(many) {
     },
   };
 }
+
+// How far an arm has risen toward the end of what it does, for the cloth that follows it: 0 to 1.1. One that never moves has gone no part of the way: by dividing by nothing here
+// all of somebody's clothes once went undrawn.
+export const risen = (now, most) => (most > 0.02 ? Math.min(1.1, now / most) : 0);

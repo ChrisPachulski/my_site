@@ -1,0 +1,35 @@
+{
+  "years": 55,
+  "sex": "female",
+  "muscle": 0.4,
+  "weight": 0.62,
+  "fair": 0.4,
+  "kin": {
+    "caucasian": 0.6,
+    "asian": 0.4
+  },
+  "skin": [
+    [
+      "middleage_caucasian_female",
+      0.65
+    ],
+    [
+      "old_caucasian_female",
+      0.35
+    ]
+  ],
+  "eyes": "#4d4030",
+  "sun": 0.7,
+  "hair": {
+    "style": "covered",
+    "colour": "#5a4a3c",
+    "grey": 0.35,
+    "arms": 0.1
+  },
+  "plain": {
+    "cloth": "#6f7f8a",
+    "hem": 0.8,
+    "sleeve": 0.95,
+    "veil": "#b7a688"
+  }
+}

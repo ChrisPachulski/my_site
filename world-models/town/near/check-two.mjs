@@ -13,7 +13,9 @@ try {
   const entered = async (page) => {
     await page.addInitScript(() => localStorage.setItem('display-mode', 'office-hours'));
     await page.goto(process.env.DEV, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('html[data-world="live"]', { timeout: 120000 });
+    for (let go = 0; ; go += 1) {
+      try { await page.waitForSelector('html[data-world="live"]', { timeout: 50000 }); break; } catch (e) { if (go > 3) throw e; await page.reload({ waitUntil: 'domcontentloaded' }); }
+    }
     await page.locator('.walk-enter').click({ timeout: 60000 });
     await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 180000 });
     await page.evaluate(() => window.__village.settled());

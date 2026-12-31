@@ -1,0 +1,37 @@
+{
+  "years": 30,
+  "sex": "female",
+  "muscle": 0.45,
+  "weight": 0.5,
+  "fair": 0.7,
+  "kin": {
+    "caucasian": 0.7,
+    "asian": 0.15,
+    "african": 0.15
+  },
+  "features": {
+    "nose/nose-hump-incr": 0.25
+  },
+  "skin": [
+    [
+      "young_caucasian_female",
+      0.72
+    ],
+    [
+      "young_african_female",
+      0.28
+    ]
+  ],
+  "eyes": "#6b4a2c",
+  "sun": 0.4,
+  "hair": {
+    "style": "tied",
+    "colour": "#4a2c18",
+    "arms": 0.1
+  },
+  "plain": {
+    "cloth": "#9aa58c",
+    "hem": 0.75,
+    "sleeve": 0.8
+  }
+}
