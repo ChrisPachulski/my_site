@@ -198,6 +198,40 @@ test('after a run it comes to who called and stands by them before it leads them
   }
 });
 
+test('once called it never turns but on its feet: walking, or stepping where it stands', () => {
+  for (const fps of [30, 60, 144]) {
+    const pet = makeCompanion(makeGround());
+    pet.press();
+    let v = { x: 0, z: 36, speed: 0, out: true };
+    const seen = { slid: 0, stepped: 0, squared: 0 };
+    const step = () => {
+      const was = pet.at.yaw;
+      pet.update(1 / fps, v);
+      const by = Math.abs(Math.atan2(Math.sin(pet.at.yaw - was), Math.cos(pet.at.yaw - was)));
+      if (by < 1e-9) return;
+      if (pet.at.speed > 0) return;
+      if (pet.at.turn > 0) seen.stepped += 1;
+      else seen.slid += 1;
+    };
+    const stay = (s) => { for (let t = 0; t < s; t += 1 / fps) step(); };
+    stay(2);
+    // Out, about, back and into the room, stopping at each for less than it takes to lead off.
+    for (const [x, z] of [[-12, 46], [-12, 60], [10, 64], [14, 50], [2, 40], [0, 30]]) {
+      const [ax, az] = [v.x, v.z];
+      const n = Math.ceil((Math.hypot(x - ax, z - az) / 9) * fps);
+      for (let i = 1; i <= n; i += 1) { v = { x: ax + ((x - ax) * i) / n, z: az + ((z - az) * i) / n, speed: 9, out: true }; step(); }
+      v = { ...v, speed: 0 };
+      stay(1.9);
+      if (!pet.at.speed && !pet.at.turn && Math.cos(pet.at.yaw - Math.atan2(v.x - pet.at.x, v.z - pet.at.z)) > Math.cos(1.31)) seen.squared += 1;
+    }
+    v = { x: 0, z: 8, speed: 0, out: false };
+    stay(5);
+    assert.equal(seen.slid, 0, 'it slid round on ' + seen.slid + ' frames at ' + fps);
+    assert.ok(seen.stepped > 5 && seen.squared >= 5, JSON.stringify(seen));
+    assert.ok(!pet.at.speed && !pet.at.turn, 'it steps on for ever at the porch');
+  }
+});
+
 test('till they are called the dachshunds lie and keep still, and the wyrmling stands and turns to who comes', () => {
   for (const [mode, rest, turned] of [['day', 'lie', false], ['night', null, true]]) {
     const g = makeGround();
