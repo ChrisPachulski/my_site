@@ -360,16 +360,23 @@ card (see [The checks](#the-checks)).
   camera is placed). The document's room and the stills are as they were; by day both are off.
 - The pace is herdr-world's, figure for figure (owner, 2026-12-03, "Fix the found": the open
   question was scaled or literal): rest to `WALK` (9 m/s) in 0.15 s, then a build to `JOG` (18)
-  over 1.6 s while a move key stays held; Shift runs at `RUN` (30). Until then the three were
+  over 1.6 s while a move key stays held; Shift runs at `RUN` (30), reached at 200 m/s2 (0.15 s from
+  rest). A change of move keys underway is eased over 0.05 s (`SWAY`), before the view turns it, so the mouse never lags. Until then the three were
   scaled by eye height (1.6 / 2.3, so 6.26, 12.52 and 20.87) to pass the floor at herdr-world's
   rate on screen; its eye is higher, so here the same figures look faster. A release brakes with
   a 0.02 s time constant, so a run stops in 0.6 m. The lens opens by up to 8 degrees with speed
   over `WALK`, eased over 0.12 s, and closes at rest. A stride starts at the key's press, not the
   next frame, and is walked in sub-steps of about 8 cm, so a run's 50 cm a frame never steps over
   a wall, the card's disc, the parapet or a step's edge.
+- Outdoors a stair is taken at no more than `CLIMB` (3.5) m/s of height at any pace, up or down
+  (`climbing`), so the eye, which trails the feet by 0.09 s, stays over its steps. A slope under 0.3 holds nobody.
+- Pushing at something saves up no pace: whoever covers under 35% of a stride (`STUCK`) falls to
+  `WALK` and builds from there once clear, as they do off the top of the indoor stair, and the lens
+  opens by the way really covered. Sliding along a wall keeps the pace.
 - Space jumps (SPEC.md, "Phase 12"; the owner asked for it here and in herdr-world, and the
-  figures are the ones given to its walker): `JUMP` 7 m/s up against `GRAVITY` 20 m/s2, so 1.2 m
-  and 0.7 s, integrated exactly for any frame length (`fly`). One jump a press, and only while the
+  figures are the ones given to its walker): `JUMP` 7 m/s up against `GRAVITY` 20 m/s2, so 1.2 m,
+  and down by `FALL` 30, 0.64 s in all, integrated exactly for any frame length (`fly`). A Space in the last 0.1 s of the
+  fall (`EARLY`) jumps again on landing, and the eye dips 4 cm as it lands. One jump a press, and only while the
   mouse looks: with the cursor handed back, a panel open or a field focused, Space is the page's
   key. Walking carries on in the air; the jump is the eye over wherever the feet stand, and
   opens no new places. Under the stair the head stops short of the soffit.
@@ -749,6 +756,8 @@ replaces the first one's, and there is none under reduced motion. No section's c
 the crossing by its light: the flock is in the sun's shadow map (any tween by day redraws it), and its shadows run over the sun's disc on the floor; the
 dragon dims the pool, the shaft and the stone's fill, and its shadow goes over the seal. A visitor in walk mode can look up.
 
+A register comes up outdoors with its town or not at all, all round the rotunda (`out` in `engine.js`' `setView()`): the old picture is held till then. In the room it comes at once and its town after it. If a town cannot be built, whoever is outdoors is back in the room, before the shut door (`homeAgain()` in `walk.js`).
+
 **Checks**: `node scripts/check-door.mjs --url <server>` (requests, one flight a switch, no frames after it, the hand-over; against a build, only the
 requests), `tests/e2e/door.spec.js`, `tests/unit/door.test.mjs`; `node scripts/shoot-village.mjs <dir> --door` takes the frames to judge by eye.
 
@@ -783,7 +792,7 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `standins.js` | Plain things of the right size for a file that does not load, and for a district that is not in yet. |
 
 **The insides.** The smithy, the tavern, the assay room, the shrine and the counting house are walked into: `interiors/` has them, and `world-models/town/interiors/README.md` is how another is made.
-`interiors/index.js` is the one file of it that comes with the town, a gate that knows where the doors are. Within 14 m of one (the middle of the piazza is
+`interiors/index.js` is the one file of it that comes with the town, a gate that knows where the doors are. Whoever comes straight at one at a jog or a run finds it open: its leaves start 0.6 s before they are there and its room is fetched 1.6 s before, up to 24 m off (`STRAIGHT`). Else, within 14 m of one (the middle of the piazza is
 26.6 m off; at a walk of 9 m/s that is 1.6 s) it imports `inside.js` and fetches the room's one file for the register on screen; the leaves swing at 12 m, once the room is there, and shut
 behind a visitor 15 m off. Someone who stays further away pays for the gate and two door leaves. The light is baked into the file in three parts, one a source, which the site turns up
 and down; there is one material and no lamp. Inside, with no door or window in the view, the town is not drawn, and with one it is cut to what shows through it.
@@ -1114,9 +1123,17 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **Shadows.** The shader has room for six in a district (`BODIES`): the six nearest the visitor, each in a slot of their own (`nearest()` in `index.js`). One who comes 1.2 m nearer than another takes the
   slot when that one's shadow has shrunk away, about half a second later, so none jumps. `shade` gives everybody a soft spot underfoot and, by day, a long one away from the sun,
   that dark (`shaded()`), which fades as the shader's comes (`cede()`). Whoever has no `shade` has a shadow only if they are among a district's first ten. Those of a district who stand share one draw call for it, which hangs on whoever of them walks: a district with nobody who walks shows none.
-- **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress, or the register in which it is one: shorter steps). They stop for a visitor who is before them and give way to each other. Nobody
+- **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress, or the register in which it is one: shorter steps, and no faster than such steps go). They give way to each other and stop for a visitor who is before them. Nobody
   can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already. They step up on to what is higher; what rolls goes round it, so the children's hoop
   passes between the street's crossing stones (`ROUND` in `districts/south.js`, `CROSSING` in `plan.js`).
+- **Their feet stay where they are put.** `strider()` puts a foot down at a place in the town and leaves it there till it is lifted; the hips ride on the leg that stands, knee and ankle are worked out from hip and foot, and the round of
+  steps is as long as the leg's reach asks for. So nobody's steps are set: a change of `pace` or of a leg changes how many they take. The shoulders turn against the hips and the neck gives it back, half as much for who holds something up.
+  `rover()` says where they are: the path with its corners rounded (`wayOf()`), and after 1.2 s in front of a visitor who stands still a way round them, on the side with room by `ground.js`; the children only wait. They give way to each other only if they would come within arm's length, and only where there is level room for it.
+  They go slower into a sharp bend, and a foot that would pull the hips down there is let go. Of two on one path the one with `behind` keeps so many metres back, closes up when the first is stopped and lets it come past at the turn; the first waits when it is eight ahead.
+  `tests/unit/village-walkers.test.mjs` holds the feet, the hips, the steps a minute, the paths, the way round a visitor and the two children's distance, without a browser.
+- **Skirts and legs.** The figures come without thighs. Under a robe the shin ends just over the hem (`tuck()`), or it came through; who walks in a short tunic is given thighs (`thigh()`), and the cloth gives way to them in
+  the vertex shader (`GIVE`, by the knees `walk()` writes in the figure's row of the book). A child's tunic is cut into smaller pieces for that (`finer()`). Judge a change from the front, at every part of a step.
+- **Who looks.** Heads turn to a visitor one after another, each from as far, as late and as much as is their own (`heeds()`). The two nearest go on looking, and so does whoever can be asked or stroked; the rest glance and go back to what they do.
 - **The cart's beast** (`world-models/town/districts/south_beasts.py`), a donkey by day and a beetle after hours, stands in the shafts, which hang in its harness: `SHAFT` there is the line the cart has them on (`polish/market.py`), so move both.
   The foot it has up is at `HELD`, and the carter's hands (`south_people.py`, `mending()`) are set by that. Ears and feelers are the bones `ear.L` and `ear.R`, which `people()` twitches; the kite of the child who runs behind is a bone at the fist, `kite`, swung in `walk()`.
 - **A hand on a beast.** Who has `touch` in the cast takes one: within 2.7 m the dot says Stroke, and F calls `touch()` in `figures.js`. It leans into the hand, turns head and ears to the visitor,
@@ -1129,6 +1146,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   Keepers move until sixty. The piazza's frame
   is held by this: whoever adds people measures it (`shoot-village.mjs --cost`).
 - **After hours** their cloth is a little paler and warmer than its dye, and along the edges turned from the eye they take the aurora and the lamps behind them (`dress()` in `figures.js`).
+  From three metres off to seven and a half a dark coat gets grey in it and its pale marks get paler, on a face the most (`fgOff`, `fgFar`), or a badger was headless at eight metres; from close by it is black. `likeness()` has the same sum for who stands far off: change both.
 - **Room round them.** A group leaves a visitor a way round every pair, and nobody stands before a door, a stall or where a caption is read. `check-village.mjs` sets a spot aside as somebody's only if
   they are seen there and it is within their radius and the visitor's: a solid with nobody in it still fails.
 - **The pigeons**, by day: `flock()`, three birds to a mesh, one bird in the file in four coats. They walk, peck, and go up for the next of their `roosts` when a visitor comes within two metres.
@@ -1156,7 +1174,7 @@ a lay's matrices are whole numbers, and bytes of one kind lie together through t
 **Checks**, against a dev server (`npx vite --port 5191 --strictPort`), which has `window.__village` and `window.__walk`:
 - `node scripts/check-village.mjs`: both registers, 99 checks each: what a page load asks for, the walk out by keys and back,
   what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving;
-  how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
+  how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's, `--switch` the switches of the register alone, outdoors and in, with the town's chunk held back (`scripts/village/switch.mjs`).
 - `node scripts/check-sound.mjs`: the town's sound, both registers: nothing of it before a visitor asks, not while the town is made ahead either; then the button, the files, how it grows, moves and dulls, a hidden tab, a switch, leaving. It reads the smith's arm and the dragon's breath: run it when `figures.js` or `dragon.js` changes. How it sounds is for a person.
 - `node scripts/check-interior.mjs`: the insides, both registers: nothing fetched before a visitor is near, in and out by keys, the floor flooded from the door, every thing worked, its post opened, and the phone. `node scripts/measure-interior.mjs --id smithy`: what the walk in holds up, on a first visit. `node scripts/shoot-interior.mjs <dir>` photographs them.
 - `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's, `--forecourt` for every place of the forecourt from arm's reach) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and
