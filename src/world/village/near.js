@@ -296,6 +296,9 @@ vec4 nfDyed(float kind, vec3 c) {
 }
 #endif
 varying vec2 vNf;
+#ifdef NF_SKIN
+varying vec3 vNfFace;
+#endif
 #ifdef NF_HAIR
 attribute vec3 nfWay; attribute float nfFat; uniform vec3 nfDye[3]; uniform float nfHue; uniform float nfTall; uniform float nfMore; varying vec3 vNfLit; varying float vNfThin; varying float vNfOne;
 #else
@@ -322,6 +325,9 @@ void main() {
   vec3 n = mat3(m) * normal; n /= max(length(n), 0.001); float ground = nfGround(w.xyz, n); float town = nfTownOn(w.xyz + n * 0.07);
   #ifndef NF_HAIR
   vNfSort = nfSort; vNfRest = position; vVlPos = w.xyz; vVlNormal = n; vNfTown = vec2(town, ground);
+  #ifdef NF_SKIN
+  vNfFace = normal;
+  #endif
   #ifdef NF_CLOTH
   vNfDye = nfDyed(nfSort.x, textureLod(nfColour, nfAt, 3.0).rgb);
   #endif
@@ -431,7 +437,7 @@ const CLOTH = `
 const SKIN = `
 {
   vec4 c = texture2D(nfColour, vNf); vec4 l = texture2D(nfLean, vNf); float kind = floor(vNfSort.x + 0.5); nfDeep = kind; nfOpen = vNfSort.y; vec2 lean = l.rg * 2.0 - 1.0;
-  vec3 p = vNfRest / 0.022; vec3 n = abs(normalize(vVlNormal)); float px = length(fwidth(vNfRest)); float near = 1.0 - smoothstep(0.0004, 0.0018, px);
+  vec3 p = vNfRest / 0.022; vec3 n = abs(vNfFace); float px = length(fwidth(vNfRest)); float near = 1.0 - smoothstep(0.0004, 0.0018, px);
   if (kind < 0.5) {
     vec3 f = n.z > max(n.x, n.y) ? texture2D(nfFine, p.xy).xyz : n.x > n.y ? texture2D(nfFine, p.zy).xyz : texture2D(nfFine, p.xz).xyz;
     lean += (f.xy * 2.0 - 1.0) * (0.42 * near); c.rgb *= 1.0 + 0.30 * near * (f.z - 0.72); nfRough = clamp(1.0 - l.b + 0.12 * (0.75 - f.z) * near, 0.34, 0.95);
@@ -503,7 +509,7 @@ function topOf({ attributes: { position } }) {
 function clad({ THREE }, uniforms, own, sort, first, dots) {
   const m = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}) }, vertexShader: CORNERS,
-    fragmentShader: first ? (dots ? DOTS : 'void main() {}') : sort === 'hair' ? HAIR : SHARED + (sort === 'cloth' ? '\nvarying vec4 vNfDye;' : '') + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
+    fragmentShader: first ? (dots ? DOTS : 'void main() {}') : sort === 'hair' ? HAIR : SHARED + (sort === 'cloth' ? '\nvarying vec4 vNfDye;' : '\nvarying vec3 vNfFace;') + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
   });
   m.name = 'village-near-' + sort + (first ? '-first' : '');
   if (first) m.colorWrite = false;      // how far off he is and no more

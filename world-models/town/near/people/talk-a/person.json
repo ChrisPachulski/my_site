@@ -3,6 +3,7 @@
   "sex": "male",
   "height": 1.80,
   "fit": false,
+  "feet": "down",
   "clothes": {
     "size": 1,
     "broad": 1,
