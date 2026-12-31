@@ -1,5 +1,5 @@
 # A tunic: two lengths of wool sewn at the shoulders and the sides, let down over him with his arms out, belted, and left to hang as he takes up his pose.
-#   python3.11 tunic.py -- MAKEHUMAN FIGURE.json OUT.npz MESH_MM      not in Blender; make-cloths.sh runs it, look.py draws it;     its measures: measures.py and person.json's "clothes"
+#   python3.11 tunic.py -- MAKEHUMAN FIGURE.json OUT.npz MESH_MM      not in Blender; make-cloths.sh runs it, look.py draws it;     its measures: measures.py and person.json's "clothes"; what they lean on: solid.py
 import json
 import math
 import os
@@ -14,6 +14,7 @@ from scipy.spatial import cKDTree                            # noqa: E402
 import body                                                  # noqa: E402
 import cloth                                                 # noqa: E402
 from measures import measures                                # noqa: E402
+from solid import rests                                      # noqa: E402
 
 
 def smooth(x, a=0.0, b=1.0):
@@ -123,8 +124,10 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
     spot = lambda p, b: (p['bones'][b] @ [*p['head'][b], 1])[:3].round(2).tolist()      # noqa: E731
     for i, p in enumerate(poses):
         print('PATH', i, *[spot(p, b) for b in ('upperarm01.R', 'lowerarm01.R', 'wrist.R', 'lowerarm01.L', 'wrist.L')])
-    J = {b: (poses[-1]['bones'][b] @ [*poses[-1]['head'][b], 1])[:3] for b in ('upperarm01.L', 'upperarm01.R', 'upperleg01.L', 'upperleg01.R', 'lowerarm01.L', 'neck01')}
-    size, broad, c, _ = measures(fig['person'], J)
+    J, straight = [{b: (p['bones'][b] @ [*p['head'][b], 1])[:3] for b in ('upperarm01.L', 'upperarm01.R', 'upperleg01.L', 'upperleg01.R', 'lowerarm01.L', 'neck01')} for p in (poses[-1], body.posed(data, fig, share=0))]
+    size, broad, c, _ = measures(fig['person'], J, straight)
+    stone, faces, off = rests(fig['person'])
+    round_him = np.concatenate([F, faces + len(at[0])])       # he and what he leans on
     print('MEASURES', round(size, 4), round(broad, 4), {k: round(v, 4) for k, v in c.items()})
     HALF, SLEEVE, DEEP, SLIT, AT, NECK = (c[k] for k in ('half', 'sleeve', 'deep', 'slit', 'at', 'neck'))      # noqa: N806
     fine = min(1.0, size)                                     # a child's cloth is woven finer by as much as they are smaller, or an arm goes between two threads
@@ -136,7 +139,7 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
     def collider(f):
         k = np.clip((f - begin) / long, 0, 1) * (keys - 1)
         i = min(int(k), keys - 2)
-        return at[i] + (at[i + 1] - at[i]) * (k - i), F
+        return np.concatenate([at[i] + (at[i + 1] - at[i]) * (k - i), stone + off * (1 - float(smooth(f / begin)))]), round_him
     rest, ids, nx, ny = cut(h, c)
     links, runs, across, quads, of = sewn(ids)
     low = at[0]
@@ -213,7 +216,7 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
             return np.concatenate([pin, mid]), np.concatenate([np.zeros((len(pin) - len(ends), 3)), held, led]), np.concatenate([np.zeros(len(pin) - len(ends)), np.full(len(ends), 0.6), np.full(len(mid), hold)])
         if 'X' not in start:
             start['X'] = s.X[pin[:-len(ends)]].copy()
-        g, r, axis = round_(V, trunk, AT)
+        g, r, axis = round_(V[:len(trunk)], trunk, AT)
         goal = []
         for j in rows:
             a = (turn + math.pi) % (2 * math.pi) - math.pi
@@ -231,11 +234,11 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
     told = body.posed(data, fig, act=1.0)['V']
     rise = lambda f: at[-1] + (told - at[-1]) * float(smooth(f / 45))      # noqa: E731
     pinned = belt(9999)
-    s.run(110, lambda f: (rise(f), F), lambda f: pinned, lift=0.0045 * fine, mu=0.45, say=15, steps=30, damp=0.998)
+    s.run(110, lambda f: (np.concatenate([rise(f), stone]), round_him), lambda f: pinned, lift=0.0045 * fine, mu=0.45, say=15, steps=30, damp=0.998)
     done, s.X = s.X, X
     for n in 'RL':
         print('PIERCED', n, pierced(at[-1], F, ARM[n], X, quads), 'and as he talks', pierced(told, F, ARM[n], done, quads))
-    np.savez_compressed(out, act=done, X=s.X, rest=rest, quads=quads, of=of, ids=ids, nx=nx, h=h, pin=pin, cut=json.dumps(c))
+    np.savez_compressed(out, act=done, X=s.X, rest=rest, quads=quads, of=of, ids=ids, nx=nx, h=h, pin=pin, cut=json.dumps(c), stone=stone, faces=faces)
 
 
 if __name__ == '__main__':
