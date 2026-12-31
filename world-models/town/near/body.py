@@ -293,6 +293,23 @@ def posed(data, fig, act=0.0, clear=0.0, share=1.0):
             M['lowerleg' + n + s], own['lowerleg' + n + s] = leg(K, A_, b, c, 'shin.' + s), 'shin.' + s
         low = np.array([c[0], A_[1] - sole + 0.010, c[2]])   # an ankle is where the foot has it, over a sandal's sole
         foot = T['foot.' + s] @ at(np.eye(3), A_, low)
+        # where the pose leaves it: the lowest of its sole over the ground, and how far its toes are turned up
+        tread = [p[0] for p in W['foot.' + s] if p[1] > 0.9]
+        off, tip = (V[tread] @ foot[:3, :3].T + foot[:3, 3])[:, 1].min() - 0.010, math.degrees(math.asin(-foot[1, 2]))
+        if who.get('feet', 'down' if who.get('fit', True) else 'posed') == 'down' and share == 1 and abs(off) < 0.06 and abs(tip) < 15:
+            ankle = (foot @ [*A_, 1])[:3]
+            foot = at(between(foot[:3, :3] @ [0, 0, 1], foot[:3, :3] @ [0, 0, 1] * [1, 0, 1]) @ foot[:3, :3], A_, ankle)      # flat, whatever a bent knee did to it
+            down = np.array([0, (V[tread] @ foot[:3, :3].T + foot[:3, 3])[:, 1].min() - 0.010 + 0.006 * min(1.0, H['head'][1] / 1.6), 0])      # flesh gives: a foot that only touches has light under it
+            foot[:3, 3] -= down
+            knee = (T['shin.' + s] @ [*b, 1])[:3]
+            d_, g_ = unit(ankle - knee), np.linalg.norm(ankle - down - knee) / np.linalg.norm(ankle - knee)
+            sl = np.eye(4)
+            sl[:3, :3] = np.eye(3) + (g_ - 1) * np.outer(d_, d_)
+            sl[:3, 3] = knee - sl[:3, :3] @ knee
+            for n in ('01.', '02.'):                          # the shin reaches after it from the knee
+                M['lowerleg' + n + s] = at(between(ankle - knee, ankle - down - knee), knee) @ sl @ M['lowerleg' + n + s]
+        if share == 1 and not act and not clear:
+            print('FOOT', s, 'posed', round(off * 1000, 1), 'mm over the ground, toes up', round(tip, 1), 'degrees; now', round(((V[tread] @ foot[:3, :3].T + foot[:3, 3])[:, 1].min() - 0.010) * 1000, 1))
         for b_ in rig:
             if b_ == 'foot.' + s or (b_.startswith('toe') and b_.endswith('.' + s)):
                 M[b_], own[b_] = foot, 'foot.' + s
