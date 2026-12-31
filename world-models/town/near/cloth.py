@@ -8,21 +8,23 @@ G = -9.81
 
 
 @njit(cache=True, fastmath=True)
-def _near(p, a, b, c):
-    """The spot of the triangle nearest p: its two weights."""
-    ab, ac, ap = b - a, c - a, p - a
-    d1, d2 = (ab * ap).sum(), (ac * ap).sum()
+def _near(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz):
+    """The spot of the triangle a b c nearest p: its two weights. In plain numbers, as all of these loops are: a small array made for every corner at every step was most of their time, and made by many threads
+    at once it broke the memory (31 December 2026)."""
+    ux, uy, uz, vx, vy, vz = bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az
+    qx, qy, qz = px - ax, py - ay, pz - az
+    d1, d2 = ux * qx + uy * qy + uz * qz, vx * qx + vy * qy + vz * qz
     if d1 <= 0 and d2 <= 0:
         return 0.0, 0.0
-    bp = p - b
-    d3, d4 = (ab * bp).sum(), (ac * bp).sum()
+    qx, qy, qz = px - bx, py - by, pz - bz
+    d3, d4 = ux * qx + uy * qy + uz * qz, vx * qx + vy * qy + vz * qz
     if d3 >= 0 and d4 <= d3:
         return 1.0, 0.0
     vc = d1 * d4 - d3 * d2
     if vc <= 0 and d1 >= 0 and d3 <= 0:
         return d1 / (d1 - d3 + 1e-18), 0.0
-    cp = p - c
-    d5, d6 = (ab * cp).sum(), (ac * cp).sum()
+    qx, qy, qz = px - cx, py - cy, pz - cz
+    d5, d6 = ux * qx + uy * qy + uz * qz, vx * qx + vy * qy + vz * qz
     if d6 >= 0 and d5 <= d6:
         return 0.0, 1.0
     vb = d5 * d2 - d1 * d6
@@ -70,22 +72,20 @@ def _cells(V0, V1, T, lo, n, size, r):
 def _touch(P, V, N, T, lo, n, size, r, first, lists, hit, wts):
     """Each corner's nearest triangle within r, or -1."""
     for i in prange(len(P)):
-        c = np.zeros(3, np.int64)
-        ok = True
-        for k in range(3):
-            c[k] = int((P[i, k] - lo[k]) / size)
-            ok = ok and 0 <= c[k] < n[k] and P[i, k] >= lo[k]
+        px, py, pz = P[i, 0], P[i, 1], P[i, 2]
         hit[i] = -1
-        if not ok:
+        x, y, z = int((px - lo[0]) / size), int((py - lo[1]) / size), int((pz - lo[2]) / size)
+        if not (px >= lo[0] and py >= lo[1] and pz >= lo[2] and 0 <= x < n[0] and 0 <= y < n[1] and 0 <= z < n[2]):
             continue
-        cell = (c[0] * n[1] + c[1]) * n[2] + c[2]
+        cell = (x * n[1] + y) * n[2] + z
         best = r * r
         for q in range(first[cell], first[cell + 1]):
             t = lists[q]
-            a, b, d = V[T[t, 0]], V[T[t, 1]], V[T[t, 2]]
-            u, v = _near(P[i], a, b, d)
-            e = P[i] - (a * (1 - u - v) + b * u + d * v)
-            far = (e * e).sum()
+            a, b, d = T[t, 0], T[t, 1], T[t, 2]
+            u, v = _near(px, py, pz, V[a, 0], V[a, 1], V[a, 2], V[b, 0], V[b, 1], V[b, 2], V[d, 0], V[d, 1], V[d, 2])
+            k = 1 - u - v
+            ex, ey, ez = px - (V[a, 0] * k + V[b, 0] * u + V[d, 0] * v), py - (V[a, 1] * k + V[b, 1] * u + V[d, 1] * v), pz - (V[a, 2] * k + V[b, 2] * u + V[d, 2] * v)
+            far = ex * ex + ey * ey + ez * ez
             if far < best:
                 best, hit[i], wts[i, 0], wts[i, 1] = far, t, u, v
 
@@ -113,10 +113,8 @@ def _pairs(P, near, rest, h, most):
                     j = head[c]
                     while j >= 0:
                         if key[j, 0] == key[i, 0] + x and key[j, 1] == key[i, 1] + y and key[j, 2] == key[i, 2] + z:
-                            d = P[i] - P[j]
-                            if (d * d).sum() < near * near:
-                                e = rest[i] - rest[j]
-                                if (e * e).sum() > h * h and m < most:
+                            if (P[i, 0] - P[j, 0]) ** 2 + (P[i, 1] - P[j, 1]) ** 2 + (P[i, 2] - P[j, 2]) ** 2 < near * near:
+                                if (rest[i, 0] - rest[j, 0]) ** 2 + (rest[i, 1] - rest[j, 1]) ** 2 + (rest[i, 2] - rest[j, 2]) ** 2 > h * h and m < most:
                                     out[m, 0], out[m, 1] = i, j
                                     m += 1
                         j = nxt[j]
@@ -157,18 +155,21 @@ def _steps(X, U, w, dt, steps, S, L, aS, B, aB, pin, to0, to1, hold, C0, C1, CN,
                 P[b, e] += 2 * w[b] * f
         for q in range(len(pairs)):
             i, j = pairs[q, 0], pairs[q, 1]
-            d = P[i] - P[j]
-            l2 = (d * d).sum()
+            d0, d1, d2 = P[i, 0] - P[j, 0], P[i, 1] - P[j, 1], P[i, 2] - P[j, 2]
+            l2 = d0 * d0 + d1 * d1 + d2 * d2
             if l2 < thick * thick:
                 l = l2 ** 0.5 + 1e-9
                 f = (thick - l) / l / (w[i] + w[j] + 1e-12)
-                P[i] += w[i] * f * d
-                P[j] -= w[j] * f * d
-                slip = (P[i] - X[i]) - (P[j] - X[j])
-                slip = slip - d * ((slip * d).sum() / (l * l))
+                gi, gj = w[i] * f, w[j] * f
+                P[i, 0] += gi * d0; P[i, 1] += gi * d1; P[i, 2] += gi * d2      # noqa: E702
+                P[j, 0] -= gj * d0; P[j, 1] -= gj * d1; P[j, 2] -= gj * d2      # noqa: E702
+                s0, s1, s2 = (P[i, 0] - X[i, 0]) - (P[j, 0] - X[j, 0]), (P[i, 1] - X[i, 1]) - (P[j, 1] - X[j, 1]), (P[i, 2] - X[i, 2]) - (P[j, 2] - X[j, 2])
+                f = (s0 * d0 + s1 * d1 + s2 * d2) / (l * l)
+                s0, s1, s2 = s0 - d0 * f, s1 - d1 * f, s2 - d2 * f
                 g = muS / (w[i] + w[j] + 1e-12)
-                P[i] -= w[i] * g * slip
-                P[j] += w[j] * g * slip
+                gi, gj = w[i] * g, w[j] * g
+                P[i, 0] -= gi * s0; P[i, 1] -= gi * s1; P[i, 2] -= gi * s2      # noqa: E702
+                P[j, 0] += gj * s0; P[j, 1] += gj * s1; P[j, 2] += gj * s2      # noqa: E702
         for q in range(len(pin)):
             i = pin[q]
             if hold[q] > 0:
@@ -181,31 +182,39 @@ def _steps(X, U, w, dt, steps, S, L, aS, B, aB, pin, to0, to1, hold, C0, C1, CN,
                 continue
             u, v = wts[i, 0], wts[i, 1]
             A, B_, D = T[t, 0], T[t, 1], T[t, 2]
-            base = (1 - u - v) * (C0[A] + (C1[A] - C0[A]) * k) + u * (C0[B_] + (C1[B_] - C0[B_]) * k) + v * (C0[D] + (C1[D] - C0[D]) * k)
-            nn = (1 - u - v) * CN[A] + u * CN[B_] + v * CN[D]
-            nn = nn / ((nn * nn).sum() ** 0.5 + 1e-12)
-            far = ((P[i] - base) * nn).sum()
+            a, c = 1 - u - v, 1 - k
+            b0 = a * (C0[A, 0] * c + C1[A, 0] * k) + u * (C0[B_, 0] * c + C1[B_, 0] * k) + v * (C0[D, 0] * c + C1[D, 0] * k)
+            b1 = a * (C0[A, 1] * c + C1[A, 1] * k) + u * (C0[B_, 1] * c + C1[B_, 1] * k) + v * (C0[D, 1] * c + C1[D, 1] * k)
+            b2 = a * (C0[A, 2] * c + C1[A, 2] * k) + u * (C0[B_, 2] * c + C1[B_, 2] * k) + v * (C0[D, 2] * c + C1[D, 2] * k)
+            n0, n1, n2 = a * CN[A, 0] + u * CN[B_, 0] + v * CN[D, 0], a * CN[A, 1] + u * CN[B_, 1] + v * CN[D, 1], a * CN[A, 2] + u * CN[B_, 2] + v * CN[D, 2]
+            l = (n0 * n0 + n1 * n1 + n2 * n2) ** 0.5 + 1e-12
+            n0, n1, n2 = n0 / l, n1 / l, n2 / l
+            far = (P[i, 0] - b0) * n0 + (P[i, 1] - b1) * n1 + (P[i, 2] - b2) * n2
             if far < lift[i]:
                 push = min(lift[i] - far, 0.002)
-                P[i] += nn * push
-                was = (1 - u - v) * (C0[A] + (C1[A] - C0[A]) * k0) + u * (C0[B_] + (C1[B_] - C0[B_]) * k0) + v * (C0[D] + (C1[D] - C0[D]) * k0)
-                slip = (P[i] - X[i]) - (base - was)
-                slip = slip - nn * (slip * nn).sum()
-                l = (slip * slip).sum() ** 0.5
+                P[i, 0] += n0 * push; P[i, 1] += n1 * push; P[i, 2] += n2 * push      # noqa: E702
+                g = k - k0                                   # how far what it lies on has moved in this step
+                m0 = (a * (C1[A, 0] - C0[A, 0]) + u * (C1[B_, 0] - C0[B_, 0]) + v * (C1[D, 0] - C0[D, 0])) * g
+                m1 = (a * (C1[A, 1] - C0[A, 1]) + u * (C1[B_, 1] - C0[B_, 1]) + v * (C1[D, 1] - C0[D, 1])) * g
+                m2 = (a * (C1[A, 2] - C0[A, 2]) + u * (C1[B_, 2] - C0[B_, 2]) + v * (C1[D, 2] - C0[D, 2])) * g
+                s0, s1, s2 = P[i, 0] - X[i, 0] - m0, P[i, 1] - X[i, 1] - m1, P[i, 2] - X[i, 2] - m2
+                f = s0 * n0 + s1 * n1 + s2 * n2
+                s0, s1, s2 = s0 - n0 * f, s1 - n1 * f, s2 - n2 * f
+                l = (s0 * s0 + s1 * s1 + s2 * s2) ** 0.5
                 if l > 0:
-                    P[i] -= slip * min(1.0, mu[i] * max(push, tack) / l)
+                    f = min(1.0, mu[i] * max(push, tack) / l)
+                    P[i, 0] -= s0 * f; P[i, 1] -= s1 * f; P[i, 2] -= s2 * f      # noqa: E702
             if P[i, 1] < 0.012:
                 P[i, 1] = 0.012
         most = 4.0 * dt
         for i in range(n):
-            d = P[i] - X[i]
-            l = (d * d).sum() ** 0.5
-            if l > most:
-                d = d * (most / l)
-            for c in range(3):
-                U[i, c] = d[c] / dt
-                X[i, c] += d[c]
-                P[i, c] = X[i, c]
+            d0, d1, d2 = P[i, 0] - X[i, 0], P[i, 1] - X[i, 1], P[i, 2] - X[i, 2]
+            l = (d0 * d0 + d1 * d1 + d2 * d2) ** 0.5
+            f = most / l if l > most else 1.0
+            d0, d1, d2 = d0 * f, d1 * f, d2 * f
+            U[i, 0], U[i, 1], U[i, 2] = d0 / dt, d1 / dt, d2 / dt
+            X[i, 0] += d0; X[i, 1] += d1; X[i, 2] += d2      # noqa: E702
+            P[i, 0], P[i, 1], P[i, 2] = X[i, 0], X[i, 1], X[i, 2]
 
 
 def normals(V, T):

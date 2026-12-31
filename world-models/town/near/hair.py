@@ -1,6 +1,7 @@
 # Hair that is not the old man's: each head of it by a style, as guides that near.js grows the single hairs round. All of it is worked out on a grown head at rest (skin.py scales).
 #   person.json: "hair": {"style": "short", "colour": "#3a2618", "grey": 0, "beard": "stubble", "arms": 1, "line": 0}
-#   style  short, tied (long, drawn back into a knot), curly, covered (what a veil or a hood leaves to be seen), none
+#   style  short, tied (long, drawn back into a knot), curly, covered (what a veil or a hood leaves to be seen), bald (short from ear to ear round the back, nothing over it), none
+#   ring   of a bald one: how much higher his hair reaches than most, in metres; colour and grey as for all: "#cfc8bb" is white, and grey then says how many hairs are dark still
 #   curl   of curly hair, how wide a curl is, in metres, 0.017 if it is not said; long: how often it goes round, 1 as most (of short hair: how long it was cut); lock: how wide the band of hairs is, in metres
 #   part   where the parting is, in metres to their left of the middle, or null for none           bulk   how far it stands off the skull, 1 as most
 #   A lock of short or tied hair is followed over a surface that stands off the skull, and sent as several guides one after another; each has a level, how deep in the hair it lies (1 to 3), and the last
@@ -23,7 +24,8 @@ LIP = dict(flat=1, hairs=8, steps=3, wide=1.50, long=[0.70, 1.15], fat=0.080, wa
 LOOSE = dict(flat=0, hairs=2, steps=5, wide=1.0, long=[0.75, 1.10], fat=0.050, wave=0.030, tone=[0.35, 0.95], odd=0, stray=0.5)      # single hairs that have got away
 HEADS = {
     'short': dict(flat=1, hairs=11, steps=3, wide=1.25, long=[0.85, 1.12], fat=0.075, wave=0.020, tone=[0.22, 0.85], odd=0, stray=0.30),
-    'tied': dict(flat=1, hairs=10, steps=4, wide=1.20, long=[1.0, 1.12], fat=0.070, wave=0.010, tone=[0.20, 0.90], odd=0, stray=0.14),
+    'tied': dict(flat=1, hairs=6, steps=3, wide=1.20, long=[1.0, 1.12], fat=0.088, wave=0.010, tone=[0.20, 0.90], odd=0, stray=0.14),
+    'bald': dict(flat=1, hairs=10, steps=3, wide=1.65, long=[0.60, 1.35], fat=0.070, wave=0.055, tone=[0.50, 1.0], odd=0, stray=0.65),
     'curly': dict(flat=1, hairs=6, steps=5, wide=1.05, long=[0.97, 1.08], fat=0.080, wave=0.012, tone=[0.25, 1.0], odd=0, stray=0.10),
 }
 HEADS['covered'] = HEADS['tied']
@@ -73,8 +75,18 @@ def parting(z, m, at=0.0):
     return at + 0.0035 * np.sin((z - m['crown'][2]) * 55), smooth(z, m['crown'][2] - 0.030, m['crown'][2] - 0.010)
 
 
+def ringed(x, y, z, m, how):
+    """What a bald man still has, 0 to 1: a ring from before one ear round the back to the other, its upper edge lost little by little, higher behind, no two sides alike."""
+    ear, eye = m['ear'], m['eye']
+    top = eye[1] + 0.029 + how.get('ring', 0.0) + 0.013 * smooth(z, ear[2] - 0.020, ear[2] - 0.090) + 0.0045 * np.sin(z * 95 + np.sign(x) * 1.3) + 0.0030 * np.sin(x * 140 + 2)
+    top = top + 0.0050 * np.sin(z * 310 + x * 90) * np.sin(x * 260 + 1)
+    return smooth(y, top + 0.024, top - 0.020) * smooth(z, ear[2] + 0.046, ear[2] + 0.018)
+
+
 def unparted(x, y, z, m, how):
-    """1 where the skin has hair over it, less along the parting, where it is seen."""
+    """1 where the skin has hair over it, less along the parting, where it is seen, and nothing on a bald crown."""
+    if how.get('style') == 'bald':
+        return ringed(x, y, z, m, how)
     if how.get('style') not in ('tied', 'covered') and how.get('part') is None:
         return 1.0
     at, much = parting(z, m, how.get('part', 0.004))
@@ -407,6 +419,36 @@ def curled(P, D, m, how, q, put):
     print('CURLED', k, 'curls of', curl)
 
 
+def ring(P, D, m, how, q, put):
+    """The hair of a bald man: fine and short, lying down and back over the ears, down behind, thin where it begins; and a few hairs left on the crown."""
+    x, y, z = P.T
+    ear, bulk, cut = m['ear'], how.get('bulk', 1.0), how.get('long', 1.0)
+    d = scalp(x, y, z, m) * ringed(x, y, z, m, how)
+    tangent = lambda v, n: unit(v - n * (v * n).sum(1, keepdims=True))      # noqa: E731
+    c = np.concatenate([even(P, np.where(d > 0.5, 1.0, 0), 270, q), even(P, d * (d < 0.8), 90, q)])
+    p, n, k = P[c], D[c], len(c)
+    thick = 0.40 + 0.60 * smooth(d[c], 0.15, 0.85)
+    behind = smooth(p[:, 2], ear[2] - 0.020, ear[2] - 0.075)
+    way = np.stack([-0.30 * np.sign(p[:, 0]) * behind, np.full(k, -1.0), -0.95 * (1 - behind)], 1)
+    way = tangent(way + 0.22 * q.standard_normal((k, 3)), n)
+    long = (cut * q.uniform(0.022, 0.036, k) * (0.55 + 0.45 * thick))[:, None]
+    lift, bend, side = bulk * q.uniform(0.10, 0.36, (k, 1)), q.uniform(-0.45, 0.45, (k, 1)), unit(np.cross(n, way))
+    root = p - n * 0.0008
+    mid = root + unit(way + n * lift) * long * 0.52 + n * long * 0.09 + side * bend * long * 0.22
+    put(root, mid, root + unit(way + n * lift * 0.45) * long + side * bend * long * 0.10, unit(n + 0.15 * way), side, np.where(thick > 0.8, 0.0115, 0.0070) * q.uniform(0.9, 1.15, k), 2)
+    c = even(P, np.exp(-((d - 0.16) / 0.15) ** 2) * (d > 0.01) * (scalp(x, y, z, m) > 0.5), 80, q)      # single ones past its upper edge
+    p, n, k = P[c], D[c], len(c)
+    way = tangent(np.stack([0 * p[:, 0], np.full(k, -0.5), np.full(k, -0.8)], 1) + 0.40 * q.standard_normal((k, 3)), n)
+    long = cut * q.uniform(0.010, 0.022, (k, 1))
+    put(p - n * 0.0004, p + unit(way + 0.40 * n) * long * 0.55, p + unit(way + 0.12 * n) * long, n, unit(np.cross(n, way)), 0.0034, 6)
+    c = even(P, scalp(x, y, z, m) * (1 - ringed(x, y, z, m, how)), 34, q)      # and on the crown a down, combed back
+    p, n, k = P[c], D[c], len(c)
+    way = tangent(np.tile([0.0, 0.0, -1.0], (k, 1)) + 0.45 * q.standard_normal((k, 3)), n)
+    long = cut * q.uniform(0.008, 0.020, (k, 1))
+    put(p - n * 0.0004, p + unit(way + 0.28 * n) * long * 0.55, p + unit(way + 0.05 * n) * long, n, unit(np.cross(n, way)), 0.0030, 6)
+    print('RING of', len(P[d > 0.5]))
+
+
 def guides(R, F, M, m, who):
     """Head, brows and stubble: three points each, and what locks() in skin.py gives besides."""
     how = who.get('hair', {})
@@ -437,6 +479,8 @@ def guides(R, F, M, m, who):
     tangent = lambda v, n: unit(v - n * (v * n).sum(1, keepdims=True))      # noqa: E731
     if style == 'curly':
         curled(P, D, m, how, q, put)
+    elif style == 'bald':
+        ring(P, D, m, how, q, put)
     elif style != 'none':
         combed(P, D, m, how, q, put)
     thickly = how.get('brows', 1.0)

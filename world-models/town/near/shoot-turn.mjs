@@ -63,7 +63,7 @@ try {
     if (!meshes.length) [low, top] = [f.y, f.y + 1.7];
     const tall = top - low;
     const eye = eyes[3] ? eyes.slice(0, 3).map((q) => q / eyes[3]) : [f.x, top - 0.115, f.z];
-    const [at, up, open] = what_ === 'whole' ? [[f.x, low + tall * 0.52, f.z], tall * 0.10, fov_ * (tall / 1.75)] : [eye, what_, fov_];
+    const [at, up, open] = what_ === 'whole' ? [[f.x, low + tall * 0.52, f.z], tall * 0.10, fov_ * (tall / 1.75)] : what_ === 'feet' ? [[f.x, low + 0.05, f.z], 0.10, fov_] : [eye, what_, fov_];
     const c = window.__world.inspect().camera.clone();
     c.clearViewOffset();
     c.position.set(at[0] + sin(a) * d_, at[1] + up, at[2] + cos(a) * d_);
@@ -97,6 +97,7 @@ try {
     });
   });
   const shots = [['front', 15, 3.0, 'whole', 32], ['side', 100, 3.0, 'whole', 32], ['back', 195, 3.0, 'whole', 32], ['face', 12, 0.62, 0.02, 30], ['cheek', 62, 0.62, 0.03, 30], ['nape', 160, 0.68, 0.05, 30]];      // name, degrees, metres, all of them or how far over their eyes, how wide
+  if (process.env.SHOTS?.includes('feet')) shots.push(['feet', 40, 0.9, 'feet', 34], ['feet-in', -75, 0.9, 'feet', 34], ['feet-out', 100, 0.9, 'feet', 34]);      // only when asked for
   let settled = false;
   for (const mode of (process.env.MODES ?? 'full,grey').split(',')) {
     if (mode === 'grey') await page.evaluate(() => {

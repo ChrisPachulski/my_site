@@ -6,6 +6,8 @@
 #   fair      0 to 1, MakeHuman's "ideal" proportions   features  {"nose/nose-hump-incr": 0.5, ...}, anything in its targets folder
 #   face      how they look when at rest: calm (if nothing is said), smile, amused, stern, tired; or {"mouth-corner-puller": 0.3, ...}, MakeHuman's muscles of the face
 #   hands     what their fingers do: the lines above HANDS in body.py
+#   feet      "down": flat on the ground, however the town's bones hold them (within 6 cm and 15 degrees), as all have it but the old man; "posed": as the bones have them, for tiptoes
+#   rests     what they lean on, for their cloths to fall on: solid.py
 #   uneven    metres that the left corner of their mouth is higher than the right, 0 if it is not said: a thousandth or two is somebody's own
 #   targets   instead of all that: the whole list, [[name, weight], ...], as the old man by the fountain has it
 #   height    metres, and "fit": false, for him alone, who was made before bodies were fitted to their bones
