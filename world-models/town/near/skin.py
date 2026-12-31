@@ -12,6 +12,7 @@ from scipy.spatial import cKDTree
 
 import wear
 from limbs import BROWN, limbs
+from limbs import feet as trodden
 from paint import SKIN_PX, frames, grain, laid, opened, rgb, saved, spread      # noqa: F401
 from wear import smooth, unit
 
@@ -180,7 +181,7 @@ def main(data, image, b, s, out):
     for i in np.unique(part):
         f = np.unique(F[part == i])
         t = np.unique(FT[part == i])
-        size = 1.0 if share(f, 'head') > 0.4 else 1.1 if share(f, 'hand.L', 'hand.R') > 0.5 else 0.6 if share(f, 'foot.L', 'foot.R') > 0.5 else 0.95 if share(f, 'forearm.L', 'forearm.R') > 0.2 else 0.6
+        size = 1.0 if share(f, 'head') > 0.4 else 1.1 if share(f, 'hand.L', 'hand.R') > 0.5 else 0.68 if share(f, 'foot.L', 'foot.R') > 0.5 else 0.95 if share(f, 'forearm.L', 'forearm.R') > 0.2 else 0.6
         boxes.append([i, uv[t].min(0) * n - 2, uv[t].max(0) * n + 2, size, (part == i).sum()])
         print('ISLAND', i, boxes[-1][4], np.round(boxes[-1][2] - boxes[-1][1]).tolist(), size)
     px = SKIN_PX
@@ -242,6 +243,10 @@ def main(data, image, b, s, out):
     hs[here] += more
     sheet[here] = sheet[here] * tint * (1 - 0.42 * spotted[:, None]) + BROWN * 0.42 * spotted[:, None]
     ss[here] -= dull
+    more, tint, dull = trodden(spot_(R), unit(spot_(wear.normals(R, tri))), spot_(W), names, J, here)
+    hs[here] += more
+    sheet[here] = sheet[here] * tint
+    ss[here] -= dull
     gy, gx = np.gradient(hs)
     lean = np.stack([-gx / step, -gy / step], -1).clip(-0.8, 0.8)
     lean[G < 0] = 0
@@ -295,7 +300,7 @@ def main(data, image, b, s, out):
     main_ = lambda *q: W2[Q2][..., [names.index(i) for i in q]].sum((1, 2)) / 4      # noqa: E731
     head_, hands_, feet_ = main_('head') > 0.5, main_('hand.L', 'hand.R', 'forearm.L', 'forearm.R') > 0.5, main_('foot.L', 'foot.R') > 0.5
     parts = []
-    for on_, many in ((head_, 5400), (hands_, 4700), (feet_, 1300), (~(head_ | hands_ | feet_), 1500)):
+    for on_, many in ((head_, 5400), (hands_, 4700), (feet_, 2500), (~(head_ | hands_ | feet_), 1500)):
         fv = np.unique(Q2[on_])
         shared = np.zeros(len(P2), bool)                      # where it meets the next part its corners are kept, the same for both: no gap, and no flap laid over another
         shared[np.intersect1d(fv, np.unique(Q2[~on_]))] = True

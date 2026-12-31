@@ -133,4 +133,97 @@ def limbs(P, N, W, names, J, on, seed=90):
     return high, tint, spot, dull
 
 
+
+# how long and how wide the nail of each toe is, from the great one on, in metres
+TOENAILS = ((0.0135, 0.0155), (0.0085, 0.0095), (0.0080, 0.0088), (0.0075, 0.0082), (0.0062, 0.0074))
+
+
+def feet(P, N, W, names, J, on, seed=140):
+    """The same for his feet: the cords from the ankle to each toe, veins, creases over the toes' joints, thick yellow nails, hard skin at the heel."""
+    n = len(P)
+    high, tint, dull = np.zeros(n), np.ones((n, 3)), np.zeros(n)
+    noise = lambda *s, k: grain(on.shape, *s, seed=seed + k)[on]      # noqa: E731
+    cloud, fine = noise(26, k=0), noise(5, k=1)
+    wander = np.stack([noise(22, k=2), noise(22, k=3)], 1)
+    net = [np.exp(-(noise(s, k=4 + i) / 0.22) ** 2) for i, s in enumerate(((2.2, 5.0), (5.0, 2.4), (3.0, 3.0)))]
+    Y = np.array([0, 1.0, 0])
+    for s in ('L', 'R'):
+        i = np.flatnonzero(W[:, names.index('foot.' + s)] > 0.4)
+        if not len(i):
+            continue
+        p, u = P[i], N[i]
+        root = [J[f'toe{k}-1.{s}'] for k in range(1, 6)]
+        last = [J[f'toe{k}-{2 if k == 1 else 3}.{s}'] for k in range(1, 6)]
+        ank = J['foot.' + s]
+        ahead = unit((root[2] - ank) * [1, 0, 1])
+        side = np.cross(Y, ahead)
+        flat = lambda a: np.stack([(a - ank) @ side, (a - ank) @ ahead], -1)      # noqa: E731
+        top = smooth(u @ Y, 0.10, 0.55)
+        q = flat(p) + wander[i] * [0.0012, 0.0025]
+        up, red, blue, fold, nail, rim = [np.zeros(len(i)) for _ in range(6)]
+        for k, K in enumerate(root):
+            b = flat(K)
+            d, t = along(q, np.array([[b[0] * 0.28, 0.030], [b[0] * 0.62, b[1] * 0.55], b]))
+            up += (0.0016 if k == 0 else 0.0011) * np.exp(-(d / 0.0030) ** 2) * smooth(t, 0.05, 0.3) * smooth(t, 1.05, 0.85) * top
+        across = np.linalg.norm(flat(root[4]) - flat(root[0]))
+        far = np.linalg.norm(flat(root[2]))
+        way0 = np.sign(flat(root[4])[0] - flat(root[0])[0])
+        for line in (((-0.36, 0.95), (-0.20, 0.72), (-0.30, 0.45), (-0.42, 0.15)), ((0.02, 0.90), (0.10, 0.70), (-0.20, 0.72)), ((0.30, 0.92), (0.26, 0.66), (0.36, 0.40), (0.30, 0.10))):
+            d, t = along(q, np.array(line) * [across * way0, far])
+            blue = np.maximum(blue, np.exp(-(d / 0.0021) ** 2) * top * (0.7 + 0.3 * smooth(cloud[i], -1, 1)))
+        up = np.maximum(up, 0.6 * up + 0.0013 * blue)
+        crumple = np.max([m[i] for m in net], axis=0)
+        up -= 0.00018 * crumple * top
+        near = np.stack([along3(p, a, b) for a, b in zip(root, last)], 1)
+        mine = near.argmin(1)
+        for k in range(5):
+            a, b = root[k], last[k]
+            d = unit(b - a)
+            toe = (mine == k) & (near[:, k] < 0.020)
+            for at_ in ((b,) if k == 0 else (J[f'toe{k + 1}-2.{s}'], b)):
+                x = (p - at_) @ d + 0.0006 * wander[i, 0]
+                here = toe * top * np.exp(-(x / 0.0060) ** 2)
+                fold = np.maximum(fold, 0.8 * here * np.maximum(0, np.cos(6.283 * x / 0.0026)) ** 3)
+                up += 0.0005 * here
+                red = np.maximum(red, 0.8 * here)
+            if not toe.any():
+                continue
+            long, wide = TOENAILS[k]
+            x = (p - b) @ d
+            tip = np.percentile(x[toe], 99.5)
+            across_ = unit(np.cross(Y, d))
+            face = unit(np.cross(d, across_))
+            z = (p - b) @ across_
+            c = np.median(z[toe & (x > tip - long) & (u @ face > 0.6)]) if (toe & (x > tip - long) & (u @ face > 0.6)).any() else 0.0
+            e = np.maximum(((np.abs(x - (tip - (0.0015 if k == 0 else 0.0030) - long / 2)) / (long / 2)) ** 4 + (np.abs(z - c) / (wide / 2)) ** 4), 0) ** 0.25
+            on_ = toe * smooth(u @ face, 0.0, 0.25)
+            nail = np.maximum(nail, on_ * smooth(e, 1.04, 0.94))
+            rim = np.maximum(rim, on_ * np.exp(-((e - 1.06) / 0.075) ** 2))
+            up += 0.00010 * nail * np.cos(6.283 * (z - c) / 0.0011) * (mine == k)
+        fold *= 1 - np.clip(nail + rim, 0, 1)
+        up += 0.00045 * nail - 0.00055 * rim - 0.00050 * fold
+        heel = smooth((p - ank) @ ahead, -0.015, -0.045) * smooth(p[:, 1] - P[i, 1].min(), 0.040, 0.012)
+        up -= 0.0004 * heel * np.max([m[i] for m in net[:1]], axis=0)
+        c = np.ones((len(i), 3))
+        c *= 1 - 0.14 * blue[:, None] ** 2 * [1.0, 0.55, 0.42]
+        c *= 1 - red[:, None] * [0.04, 0.17, 0.20]
+        c *= 1 - 0.18 * fold[:, None] * [0.7, 1.0, 1.1]
+        c *= 1 - 0.30 * rim[:, None] * [0.75, 1.0, 1.1]
+        c *= 1 + nail[:, None] * [0.16, 0.15, 0.04]
+        c *= 1 - 0.09 * (crumple * top * (1 - nail))[:, None]
+        c *= 1 + (0.05 * cloud[i] + 0.03 * fine[i])[:, None] * [0.7, 1.0, 1.1]
+        c *= 1 + 0.10 * heel[:, None] * [1.0, 0.9, 0.7]
+        dusty = smooth(p[:, 1] - P[i, 1].min(), 0.030, 0.0) * 0.16 + 0.10 * rim
+        c *= 1 - dusty[:, None] * [0.8, 0.95, 1.1]
+        high[i], tint[i], dull[i] = up, c, 0.12 * heel - 0.16 * nail
+    return high, tint, dull
+
+
+def along3(p, a, b):
+    """How far p is from the line between a and b, carried on past b."""
+    d = b - a
+    t = np.maximum((p - a) @ d / (d @ d), 0)
+    return np.linalg.norm(p - a - t[:, None] * d, axis=1)
+
+
 BROWN = rgb('#6d452c')

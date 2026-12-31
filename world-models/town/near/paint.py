@@ -297,7 +297,7 @@ def cloths(s):
         y0, y1 = y0 + DROP, y1 + DROP
         r_ = (slice(int(y0 * k), math.ceil(y1 * k)), slice(int(x0 * k), min(w, math.ceil(x1 * k))))
         return r_, x[r_] - x0, y[r_] - y0
-    hide = rgb('#5a3018')
+    hide = rgb('#4e2e1b')
     r, a, b = patch(SIDE, 1.15, 2.88, 1.89)
     pore = grain(a.shape, 1.1, seed=9)
     worn = grain(a.shape, (3, 14), seed=10)
@@ -309,7 +309,9 @@ def cloths(s):
         d = np.minimum(t, 1 - t)
         rub = smooth(d, 0.16, 0.04) * (0.45 + 0.55 * smooth(worn[:t.shape[0], :t.shape[1]], -0.6, 1.0)) + 0.35 * smooth(grain(t.shape, (2, 22), seed=int(y0 * 1000)), 0.7, 1.8)
         c = hide * (1 + 0.10 * grain(t.shape, 1.0, seed=int(y1 * 1000)) + 0.12 * cloud[r])[..., None]
-        c = c * (1 - 0.6 * rub[..., None]) + rgb('#a9764a') * 0.6 * rub[..., None]
+        c = c * (1 - 0.6 * rub[..., None]) + rgb('#94704c') * 0.6 * rub[..., None]
+        dirt = 0.30 * smooth(grain(t.shape, (5, 9), seed=int(y0 * 1000) + 5), 0.3, 1.6)[..., None]
+        c = c * (1 - dirt) + rgb('#9c8a70') * dirt
         if y0 < 1.3:                                          # the belt's two rows of thread
             for q in (0.17, 0.83):
                 st = np.abs((a / 0.0075) % 1 - 0.5) * 2
@@ -318,10 +320,21 @@ def cloths(s):
                 high[r] -= 0.0007 * sew
         col[r] = c
     r, a, b = patch(SIDE, 1.61, 2.88, 1.665)                  # the soles' edges: three thicknesses
-    col[r] = rgb('#6b4426') * (0.80 + 0.35 * np.abs(np.sin(b * math.pi / 0.0125)) + 0.10 * grain(a.shape, (1, 6), seed=12))[..., None]
+    edge = b < 0.031
+    layer = np.abs(np.sin((b - 0.003) * math.pi / 0.0095)) ** 0.5
+    line = grain(a.shape, (1, 6), seed=12)
+    col[r] = rgb('#5d4129') * np.where(edge, 0.55 + 0.50 * layer + 0.12 * line, 0.92 + 0.10 * line)[..., None]
+    rub = np.where(edge, 0, smooth(b, 0.040, 0.032))[..., None] * 0.55      # its upper edge, rubbed pale
+    col[r] = col[r] * (1 - rub) + rgb('#9a7a56') * rub
+    st = np.exp(-((b - 0.045) / 0.0028) ** 2)                  # one row of thread all round, in a groove
+    on_ = smooth(np.abs((a / 0.0105) % 1 - 0.5) * 2, 0.40, 0.60)
+    col[r] = col[r] * (1 - 0.45 * st * (1 - on_))[..., None] * (1 - 0.8 * (st * on_)[..., None]) + rgb('#b59c74') * 0.8 * (st * on_)[..., None]
+    dirt = 0.35 * smooth(grain(a.shape, (6, 14), seed=21), 0.0, 1.6)[..., None]
+    col[r] = col[r] * (1 - dirt) + rgb('#9c8a70') * dirt
+    high[r] = np.where(edge, 0.0009 * layer, 0) + 0.0005 * st * on_ - 0.0006 * st * (1 - on_)
     r, a, b = patch(SIDE, 1.67, 2.45, 1.89)                   # what a foot has polished
     foot = np.exp(-(((a - 0.17) / 0.10) ** 2 + ((b - 0.08) / 0.05) ** 2))
-    col[r] = rgb('#7a5030') * (1 - 0.35 * foot + 0.08 * grain(a.shape, 2, seed=13))[..., None]
+    col[r] = rgb('#7b5a3c') * (1 - 0.30 * foot + 0.08 * grain(a.shape, 2, seed=13))[..., None]
     r, a, b = patch(SIDE + 0.40, 1.78, 2.88, 1.875)
     col[r] = rgb('#8f6a34') * (1 + 0.16 * grain(a.shape, 2, seed=14) + 0.05 * grain(a.shape, 0.8, seed=15))[..., None]
     r, a, b = patch(SIDE, 1.885, 2.88, 2.46)

@@ -127,111 +127,180 @@ def evened(W, E, times):
     return W
 
 
+def footprint(P, past=0.0042, many=64):
+    """The outline a sole is cut to round the places P a foot stands on (along, across), one after the other: past them all round, bridged over the gaps between the toes."""
+    c = (P.max(0) + P.min(0)) / 2
+    Q, wide = P - c, 0.014
+    r = []
+    for th in np.linspace(0, TAU, 361)[:-1]:
+        u = np.array([math.cos(th), math.sin(th)])
+        on, off = Q @ u, np.abs(Q @ [-u[1], u[0]])
+        near = (on > 0) & (off < wide)
+        r.append((on[near] + np.sqrt(wide ** 2 - off[near] ** 2)).max() - wide + past if near.any() else np.nan)
+    th, r = np.linspace(0, TAU, 361)[:-1], np.array(r)
+    r = np.interp(th, th[np.isfinite(r)], r[np.isfinite(r)], period=TAU)
+    ring = np.stack([np.cos(th), np.sin(th)], 1) * r[:, None]
+    for go in range(2):                                      # evenly along it, and then the knife's own smooth line
+        s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.concatenate([ring, ring[:1]]), axis=0), axis=1))])
+        at = np.linspace(0, s[-1], (360, many)[go] + 1)[:-1]
+        ring = np.stack([np.interp(at, s, np.append(ring[:, k], ring[0, k])) for k in (0, 1)], 1)
+        if go == 0:
+            k = np.exp(-(np.arange(-30, 31) / 14.0) ** 2)
+            ring = np.stack([np.convolve(np.pad(ring[:, j], 30, 'wrap'), k / k.sum(), 'valid') for j in (0, 1)], 1)
+    return ring + c
+
+
+def drawn(P, step=0.0065, closed=False):
+    """A strap's line, smooth and with a corner every step metres."""
+    Q = np.concatenate([P, P[:1]]) if closed else P
+    s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))])
+    n = max(4, int(round(s[-1] / step)))
+    at = np.linspace(0, s[-1], n + 1)[:-1 if closed else None]
+    return np.stack([np.interp(at, s, Q[:, k]) for k in range(3)], 1)
+
+
 def sandal(bvh, foot, yaw, W):
-    """One sandal under and round a foot: foot, its corners; yaw, which way it points."""
+    """One laced sandal under and round a foot: foot, its corners; yaw, which way it points. The sole is cut to the foot; every strap is drawn tight over it and goes into the sole."""
     way, side = np.array([math.sin(yaw), 0, math.cos(yaw)]), np.array([math.cos(yaw), 0, -math.sin(yaw)])
-    low = foot[foot[:, 1] < 0.040]
-    a, b = low @ way, low @ side
-    a0, long = a.min(), np.ptp(a)
-    mid = lambda t: np.interp(t, st, (lo + hi) / 2)          # noqa: E731
-    st = np.linspace(0.02, 0.98, 25)
-    lo = np.array([b[np.abs((a - a0) / long - t) < 0.06].min() for t in st])
-    hi = np.array([b[np.abs((a - a0) / long - t) < 0.06].max() for t in st])
-    k = np.ones(3) / 3
-    lo, hi = [np.convolve(np.pad(v, 1, 'edge'), k, 'valid') for v in (lo, hi)]
-    ang = np.linspace(0, TAU, 37)[:-1]
-    t = 0.5 - 0.5 * np.cos(ang)
-    end = 0.007 / long
-    ring = []
-    for th, t_ in zip(ang, t):
-        half = (np.interp(t_, st, hi) - np.interp(t_, st, lo)) / 2 + 0.005
-        round_ = min(1.0, math.sqrt(max(0.0, 1 - max(0, abs(t_ - 0.5) - 0.32) ** 2 / 0.18 ** 2)))
-        ring.append((a0 + long * (t_ * (1 + 2 * end) - end), mid(t_) + (1 if math.sin(th) > 0 else -1) * half * round_))
-    ring = np.array(ring)
-    m = len(ring)
-    c = ring.mean(0)
-    rows = [(0.985, 0.0005, -0.4), (1.0, 0.0030, 0.1), (1.0, 0.0085, 0.2), (0.985, 0.0115, 0.8)]
-    V, N, uv = [], [], []
-    out = unit(ring - c)
-    s = np.arange(m) / m
-    for j, (g, y, up) in enumerate(rows):
-        q = c + (ring - c) * g
-        V.append(way * q[:, :1] + side * q[:, 1:] + [0, y, 0])
-        N.append(unit(way * out[:, :1] + side * out[:, 1:] + [0, up, 0]))
-        uv.append(np.stack([SIDE + 0.02 + 0.5 * s, np.full(m, 1.62 + 0.012 * j)], 1))
-    I = np.arange(4 * m).reshape(4, m)                        # noqa: E741
-    A, B, C, D = I[:-1].ravel(), np.roll(I[:-1], -1, 1).ravel(), np.roll(I[1:], -1, 1).ravel(), I[1:].ravel()
-    T = np.concatenate([np.stack([A, B, C], 1), np.stack([A, C, D], 1)])
-    p = Piece(np.concatenate(V), T, np.concatenate(uv), np.concatenate(N))
-    f = np.cross(p.V[T[:, 1]] - p.V[T[:, 0]], p.V[T[:, 2]] - p.V[T[:, 0]])
-    over = (f * p.N[T].sum(1)).sum(1) < 0
-    p.T[over] = p.T[over][:, ::-1]
-    top = V[3]
-    bed = Piece(np.concatenate([[top.mean(0)], top]), [(0, 1 + i, 1 + (i + 1) % m) for i in range(m)], np.concatenate([[[SIDE + 0.17, 1.75]], [SIDE + 0.17, 1.75] + (ring - c) * [1.0, 0.8]]), np.tile([0, 1.0, 0], (m + 1, 1)))
-    if np.cross(bed.V[2] - bed.V[1], bed.V[0] - bed.V[1])[1] < 0:
-        bed.T = bed.T[:, ::-1]
-    parts = [p, bed]
+    Y = np.array([0, 1.0, 0])
+    inner = -np.sign(yaw)                                     # his great toe's side
     rng = np.random.default_rng(int(abs(yaw) * 1000) + (yaw > 0))
+    low = foot[foot[:, 1] < 0.040]
+    ring = footprint(np.stack([low @ way, low @ side], 1))
+    m = len(ring)
+    out2 = unit(np.stack([np.roll(ring[:, 1], -1) - np.roll(ring[:, 1], 1), np.roll(ring[:, 0], 1) - np.roll(ring[:, 0], -1)], 1))
+    c = ring.mean(0)
+    if ((ring - c) * out2).sum() < 0:
+        out2 = -out2
+    s = np.arange(m) / m
+    ring = ring + out2 * (0.0007 * np.sin(TAU * (3 * s + rng.random())) + 0.0005 * np.sin(TAU * (7 * s + rng.random())))[:, None]
+    a0, long = ring[:, 0].min(), np.ptp(ring[:, 0])
+    t = (ring[:, 0] - a0) / long
+    lift = 0.0030 * smooth(t, 0.80, 1.0) + 0.0045 * smooth(t, 0.24, 0.02)      # it cups the heel and turns up a little at the toes
+    V, N, uv = [], [], []
+    for g, y, up, v in ((-0.0010, 0.0004, -0.6, 1.612), (0.0, 0.0022, -0.1, 1.618), (0.0, 0.0085, 0.1, 1.632), (-0.0005, 0.0106, 0.5, 1.637), (-0.0016, 0.0117, 1.4, 1.641), (-0.0080, 0.0116, 9.0, 1.662)):
+        q = ring + out2 * g
+        V.append(way * q[:, :1] + side * q[:, 1:] + Y * (y + lift * min(1.0, y / 0.0085))[:, None])
+        N.append(unit(way * out2[:, :1] + side * out2[:, 1:] + Y * up))
+        uv.append(np.stack([SIDE + 0.02 + 0.76 * np.abs(2 * s - 1), np.full(m, v)], 1))
+    n = len(V)
+    I = np.arange(n * m).reshape(n, m)                        # noqa: E741
+    A, B, C, D = I[:-1].ravel(), np.roll(I[:-1], -1, 1).ravel(), np.roll(I[1:], -1, 1).ravel(), I[1:].ravel()
+    p = Piece(np.concatenate(V), np.concatenate([np.stack([A, B, C], 1), np.stack([A, C, D], 1)]), np.concatenate(uv), np.concatenate(N))
+    f = np.cross(p.V[p.T[:, 1]] - p.V[p.T[:, 0]], p.V[p.T[:, 2]] - p.V[p.T[:, 0]])
+    over = (f * p.N[p.T].sum(1)).sum(1) < 0
+    p.T[over] = p.T[over][:, ::-1]
+    # the bed: from its rim, in, down to where the foot stands
+    rows, flat = [V[-1]], [ring + out2 * -0.0080]
+    for g, y in ((0.84, 0.0112), (0.50, 0.0106)):
+        q = c + (flat[0] - c) * g
+        flat.append(q)
+        rows.append(way * q[:, :1] + side * q[:, 1:] + Y * (y + lift * (0.6 if g > 0.8 else 0.1))[:, None])
+    mid_ = way * c[0] + side * c[1] + Y * 0.0106
+    BV = np.concatenate(rows + [mid_[None]])
+    J = np.arange(3 * m).reshape(3, m)
+    A, B, C, D = J[:-1].ravel(), np.roll(J[:-1], -1, 1).ravel(), np.roll(J[1:], -1, 1).ravel(), J[1:].ravel()
+    BT = np.concatenate([np.stack([A, B, C], 1), np.stack([A, C, D], 1), np.stack([J[2], np.roll(J[2], -1), np.full(m, 3 * m)], 1)])
+    f = np.cross(BV[BT[:, 1]] - BV[BT[:, 0]], BV[BT[:, 2]] - BV[BT[:, 0]])
+    BT[f[:, 1] < 0] = BT[f[:, 1] < 0][:, ::-1]
+    place = np.concatenate(flat + [c[None]]) - c
+    bed = Piece(BV, BT, [SIDE + 0.17, 1.75] + place * [1.0, inner * 0.8], wear.normals(BV, BT))
+    parts = [p, bed]
 
     def spot(t_, off, y):
-        return way * (a0 + long * t_) + side * (mid(min(t_, 0.98)) + off) + np.array([0, y, 0])
+        across = ring[np.abs(t - min(max(t_, 0.04), 0.96)) < 0.05][:, 1]
+        return way * (a0 + long * t_) + side * ((across.max() + across.min()) / 2 + off) + Y * y
 
-    def hoop(c_, n, up, degs, wide, lift=0.0012, thick=0.0026, closed=False):
-        """A strap round the foot in the plane through c_ whose normal is n, from one of degs to the other, up being nought."""
-        n = unit(n)
-        up = unit(up - n * (up @ n))
-        right = np.cross(up, n)
-        P, O = [], []
+    def hoop(c_, n_, up, reach, wide, closed=False, thick=0.0022, over_=0.0):
+        """A strap round the foot in the plane through c_ whose normal is n_, drawn tight; up is where it is nought degrees, reach how far it goes to either side."""
+        n_ = unit(n_)
+        up = unit(up - n_ * (up @ n_))
+        right = np.cross(up, n_)
+        degs = np.linspace(0, TAU, 73)[:-1] if closed else np.radians(np.linspace(-reach, reach, 61))
+        P = []
         for d in degs:
             r = up * math.cos(d) + right * math.sin(d)
             hit = bvh.ray_cast(Vector(c_ + r * 0.16), Vector(-r), 0.16)
-            q = np.array(hit[0]) if hit[0] is not None else c_ + r * 0.03
-            P.append(q)
-            O.append(r)
-        P, O = np.array(P), np.array(O)
-        for _ in range(2):                                    # it is drawn tight: it does not go down into every hollow
-            m_ = (np.roll(P, 1, 0) + np.roll(P, -1, 0)) / 2
+            if hit[0] is not None and (closed or hit[0][1] > 0.023):
+                P.append(np.array(hit[0]))
+        P = np.array(P)
+        hub = P.mean(0)
+        for _ in range(60):                                   # tight: it bridges every hollow
+            mean = (np.roll(P, 1, 0) + np.roll(P, -1, 0)) / 2
             if not closed:
-                m_[0], m_[-1] = P[0], P[-1]
-            P = P + O * np.maximum(((m_ - P) * O).sum(1, keepdims=True), 0)
-        P = P + O * lift
-        if not closed:                                        # its ends go down between the foot and the sole
-            P[0, 1] = P[-1, 1] = 0.009
-        parts.append(swept(P, O, wide, thick, (SIDE + 0.02 + 0.3 * rng.random(), 1.41 + 0.035 * rng.integers(0, 5)), (0.35, 0.030), closed))
-    Y = np.array([0, 1.0, 0])
-    wide_ = np.radians(np.linspace(-108, 108, 16))
-    hoop(spot(0.73, 0, 0.018), way * 1.0 + side * 0.16 * np.sign(yaw), Y, wide_, 0.013)
-    hoop(spot(0.60, 0, 0.022), way * 1.0 - side * 0.30 * np.sign(yaw) + Y * 0.10, Y, wide_, 0.0105)
-    hoop(spot(0.46, 0, 0.026), way * 0.92 + side * 0.10 + Y * 0.30, Y, wide_, 0.0115)
-    hoop(spot(0.27, 0, 0.040), way * 0.75 - Y * 0.62, Y + way, np.radians(np.linspace(-122, 122, 17)), 0.0105)
+                mean[0], mean[-1] = P[0], P[-1]
+            o = unit(P - hub)
+            P = P + o * np.maximum(((mean - P) * o).sum(1, keepdims=True), 0)
+        if not closed:                                        # and into the sole at both ends, a little way out from the foot
+            ends = []
+            for q in (P[0], P[-1]):
+                o = unit((q - hub) * [1, 0, 1])
+                ends.append([q + o * 0.0010 - Y * (q[1] - 0.0170), q + o * 0.0004 - Y * (q[1] - 0.0070)])
+            P = np.concatenate([ends[0][::-1], P, ends[1]])
+        P = drawn(P, closed=closed)
+        O = unit(P - hub - n_ * ((P - hub) @ n_)[:, None])
+        for _ in range(6):                                    # it turns down into the sole without a jog
+            mean = (np.roll(O, 1, 0) + np.roll(O, -1, 0)) / 2
+            if not closed:
+                mean[0], mean[-1] = O[1], O[-2]
+            O = unit(O + mean)
+        k = len(P)
+        w = wide * (1 + 0.10 * np.sin(np.linspace(0, 9, k) + rng.random() * 6)) if not closed else wide
+        parts.append(swept(P + O * (0.0002 + over_), O, w, thick, (SIDE + 0.02 + 0.3 * rng.random(), 1.41 + 0.035 * rng.integers(0, 5)), (0.35, 0.030), closed))
+        return P
+    hoop(spot(0.71, 0, 0.018), way + side * 0.14 * inner * -1, Y, 112, 0.0135)
+    hoop(spot(0.53, 0, 0.024), way + side * 0.50, Y, 112, 0.0095)
+    hoop(spot(0.53, 0, 0.024), way - side * 0.50, Y, 112, 0.0095, over_=0.0020)
+    hoop(spot(0.27, 0, 0.040), way * 0.75 - Y * 0.62, Y + way, 126, 0.0105)
     ank = foot[(foot[:, 1] > 0.10) & (foot[:, 1] < 0.115)].mean(0)
     shin = foot[(foot[:, 1] > 0.140) & (foot[:, 1] < 0.160)].mean(0)
-    whole = np.linspace(0, TAU, 21)[:-1]
-    hoop(ank + [0, -0.004, 0], Y + way * 0.20, way, whole, 0.0115, closed=True)
-    hoop(shin, Y - way * 0.10 + side * 0.06, way, whole, 0.0095, closed=True)
-    # the tongue: from between the first two toes up the back of the foot to the strap round the ankle
+    hoop(ank + [0, -0.004, 0], Y + way * 0.20, way, 180, 0.0110, closed=True, over_=0.0008)
+    hoop(shin, Y - way * 0.10 + side * 0.06, way, 180, 0.0090, closed=True)
+    # the thong: up through the sole between the first two toes, and over the foot to the strap round the ankle
     P, O = [], []
-    inner = -np.sign(yaw)                                     # his great toe's side
-    for t_ in np.linspace(0.835, 0.335, 13):
-        o = Vector(spot(t_, inner * 0.016 * float(smooth(t_, 0.35, 0.80)), 0.30))
-        h = bvh.ray_cast(o, Vector((0, -1, 0)), 0.4)
-        if h[0] is None or h[0][1] > ank[1] + 0.004:          # the shin begins
+    for t_ in np.linspace(0.835, 0.30, 40):
+        h = bvh.ray_cast(Vector(spot(t_, inner * 0.016 * float(smooth(t_, 0.35, 0.80)), 0.30)), Vector((0, -1, 0)), 0.4)
+        if h[0] is None and not P:                            # clean through between the toes
+            continue
+        if h[0] is None or h[0][1] > ank[1] + 0.002:          # the shin begins
             break
-        P.append(np.array(h[0]) + np.array(h[1]) * 0.0022)
+        P.append(np.array(h[0]))
         O.append(np.array(h[1]) if h[1][1] > 0 else Y)
-    P[0][1] = 0.012
-    O = unit(np.array(O) + 0.6 * Y)
-    parts.append(swept(P, O, np.interp(np.linspace(0, 1, len(P)), [0, 0.15, 0.5, 1], [0.006, 0.009, 0.012, 0.016]), 0.0026, (SIDE + 0.1, 1.58), (0.3, 0.028)))
-    # what is over of the lace, tied at the front of the ankle: a flat knot and two ends
-    h = bvh.ray_cast(Vector(ank + way * 0.15 + Y * 0.004), Vector(-way), 0.2)
-    k0 = np.array(h[0]) + way * 0.004
-    for sg, drop in ((-1, 0.052), (1, 0.043)):
-        q = [k0 + side * sg * x + Y * y + way * z for x, y, z in ((0, 0, 0.003), (0.010, 0.006, 0.006), (0.019, 0.000, 0.006), (0.024, -0.45 * drop, 0.007), (0.026, -drop, 0.010))]
-        parts.append(swept(q, np.tile(way + 0.2 * side * sg, (5, 1)), [0.005, 0.007, 0.0075, 0.0070, 0.0045], 0.0022, (SIDE + 0.3, 1.41), (0.12, 0.028)))
-    parts.append(swept([k0 - side * 0.0075, k0, k0 + side * 0.0075], np.tile(way, (3, 1)), 0.011, 0.0075, (SIDE + 0.4, 1.45), (0.03, 0.028)))
+    P = np.array(P)
+    for _ in range(60):
+        mean = (np.roll(P, 1, 0) + np.roll(P, -1, 0)) / 2
+        mean[0], mean[-1] = P[0], P[-1]
+        P[:, 1] = np.maximum(P[:, 1], mean[:, 1])
+    P = drawn(np.concatenate([[P[0] * [1, 0, 1] + Y * 0.0085], P]))
+    O = unit(np.gradient(P, axis=0))
+    O = unit(Y + way * 0.35 - O * ((Y + way * 0.35) * O).sum(1, keepdims=True))
+    parts.append(swept(P + O * 0.0002, O, np.interp(np.linspace(0, 1, len(P)), [0, 0.15, 0.5, 1], [0.006, 0.008, 0.011, 0.014]), 0.0022, (SIDE + 0.1, 1.58), (0.3, 0.028)))
+
+    def laid(rows_, wide, turn=0.0):
+        """A loose end or a loop at the front of the ankle, lying on what is under it: (to the side, up, off the skin) from the knot, in mm."""
+        q = drawn(np.array(rows_, float) / 1000, 0.004)
+        P_ = []
+        for x, y, z in q:
+            o = knot + side * x + Y * y
+            h_ = bvh.ray_cast(Vector(o + way * 0.12), Vector(-way), 0.24)
+            P_.append((np.array(h_[0]) if h_[0] is not None else o) + way * (0.0040 + z))
+        P_ = np.array(P_)
+        for _ in range(3):
+            P_[1:-1] = (P_[:-2] + 2 * P_[1:-1] + P_[2:]) / 4
+        to = unit(np.gradient(P_, axis=0))
+        lean = way + np.cross(to, way) * np.linspace(0, turn, len(P_))[:, None]
+        parts.append(swept(P_, lean, wide, 0.0017, (SIDE + 0.3, 1.41), (0.12, 0.028)))
+    h = bvh.ray_cast(Vector(ank + way * 0.15 + Y * 0.004), Vector(-way), 0.3)
+    knot = np.array(h[0])
+    for sg, far, end in ((-1, 34, 46), (1, 27, 36)):          # a bow: a loop to each side, no two alike, and its two ends
+        laid([(0, 0, 3), (sg * far * 0.45, 9, 6), (sg * far * 0.92, 5, 6), (sg * far, -3, 5), (sg * far * 0.80, -9, 4), (sg * far * 0.40, -5, 3), (0, -1, 2)], 0.0060, 0.5 * sg)
+        laid([(sg * 1, -1, 2), (sg * 9, -0.25 * end, 3), (sg * 14, -0.62 * end, 1), (sg * 13, -end, 2)], np.linspace(0.0065, 0.0045, 40)[:len(drawn(np.array([(sg * 1, -1, 2), (sg * 9, -0.25 * end, 3), (sg * 14, -0.62 * end, 1), (sg * 13, -end, 2)], float) / 1000, 0.004))], 0.7 * sg)
+    k0 = knot + way * 0.0065
+    parts.append(swept([k0 + Y * 0.0060 - way * 0.004, k0 + Y * 0.003, k0 - Y * 0.003, k0 - Y * 0.0070 - way * 0.004], np.tile(way, (4, 1)), [0.0075, 0.0085, 0.0085, 0.0075], 0.0035, (SIDE + 0.4, 1.45), (0.03, 0.028)))
     out_ = joined(parts)
     out_.W = np.tile(W, (len(out_.V), 1))
     out_.kind[:] = HIDE
+    print('SANDAL', round(long * 1000), 'mm', len(out_.T), 'triangles')
     return out_
 
 
@@ -434,6 +503,8 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         p = pieces[n]
         p.uv[:, 1] += DROP
         p.open = wear.sky(all_, p.V, p.N, 40, 0.4, 0.006)
+        if n.startswith('sandal'):                            # light goes back and forth between a foot and what it stands on
+            p.open = np.maximum(p.open, 0.24)
         if n == 'belt':
             keep = (p.open[p.T] > 0.02).any(1)
             print(n, len(p.T), int(keep.sum()))
