@@ -2016,6 +2016,7 @@ export function createWalk(engine) {
       run({ from, yaw, held: codes, dt, frames, speed = 0, jumps = [] }) {
         if (from) Object.assign(st, from);
         if (from) lift = 0;
+        if (jumps.length) grounded();
         if (yaw !== undefined) st.yaw = yaw;
         glide = null;
         keys.clear();
