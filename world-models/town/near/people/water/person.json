@@ -50,7 +50,6 @@
     "long": 0.8,
     "back": 0.036
   },
-  "relief": "grown",
   "face": {
     "mouth-corner-puller": 0.26,
     "eyebrows-{}-inner-up": -0.32,
