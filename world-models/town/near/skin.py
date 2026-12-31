@@ -423,7 +423,7 @@ def main(data, image, b, s, out, who=None):
     # lashes and the lids' edge; and the shade of hair not yet grown out on the lip, the cheeks and round the back
     lid = np.exp(-(((np.abs(x) - eye[0]) / 0.0165) ** 2 + ((y - eye[1]) / 0.0075) ** 2) ** 2) * smooth(z, eye[2] - 0.004, eye[2] + 0.004)
     col *= 1 - 0.16 * lid[:, None] * [0.7, 1.0, 1.0]
-    grey = np.maximum(beard(x, y, z, m), 0.85 * fringe(x, y, z, m)) if his else np.max([0.45 * beard(x, y, z, m) * (style.get('beard') == 'stubble'), 1.1 * hairs.kept(x, y, z, m) * (style.get('beard') == 'full'), 1.35 * crop(x, y, z), 0.85 * hairs.browed(x, y, z, m, style.get('brows', 1.0), style.get('tilt', 0.0))], axis=0) * smooth(ish, 0.3, 0.7)
+    grey = np.maximum(beard(x, y, z, m), 0.85 * fringe(x, y, z, m)) if his else np.max([0.45 * beard(x, y, z, m) * (style.get('beard') == 'stubble'), hairs.shaded(x, y, z, m) * (style.get('beard') == 'full'), 1.35 * crop(x, y, z), 0.85 * hairs.browed(x, y, z, m, style.get('brows', 1.0), style.get('tilt', 0.0))], axis=0) * smooth(ish, 0.3, 0.7)
     root = rgb('#85796b') if his else 0.55 * rgb(style.get('colour', '#3a2618')) + 0.10 * tone      # under hair one sees its roots
     dots = smooth(tiny + 0.4 * fine, -0.4, 1.0)
     dark = (0.62 * grey * ((0.5 + 0.5 * dots) if his else (0.88 + 0.12 * dots))).clip(0, 0.90)[:, None]
