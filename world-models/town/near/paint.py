@@ -304,7 +304,7 @@ def cloths(s):
     col[r] = hide * (1 + 0.10 * pore + 0.14 * worn + 0.16 * cloud[r])[..., None]
     high[r] = 0.00025 * pore
     for y0, y1 in [(1.170, 1.230), (1.245, 1.295), (1.250, 1.278)] + [(1.41 + 0.035 * i, 1.44 + 0.035 * i) for i in range(5)] + [(1.58, 1.608)]:
-        r, a, b = patch(SIDE, y0, 2.88, y1)
+        r, a, b = patch(SIDE + (0.385 if y0 == 1.250 else 0), y0, 2.88, y1)
         t = b / (y1 - y0)
         d = np.minimum(t, 1 - t)
         rub = smooth(d, 0.16, 0.04) * (0.45 + 0.55 * smooth(worn[:t.shape[0], :t.shape[1]], -0.6, 1.0)) + 0.35 * smooth(grain(t.shape, (2, 22), seed=int(y0 * 1000)), 0.7, 1.8)
@@ -312,12 +312,20 @@ def cloths(s):
         c = c * (1 - 0.6 * rub[..., None]) + rgb('#94704c') * 0.6 * rub[..., None]
         dirt = 0.30 * smooth(grain(t.shape, (5, 9), seed=int(y0 * 1000) + 5), 0.3, 1.6)[..., None]
         c = c * (1 - dirt) + rgb('#9c8a70') * dirt
-        if y0 < 1.3:                                          # the belt's two rows of thread
-            for q in (0.17, 0.83):
-                st = np.abs((a / 0.0075) % 1 - 0.5) * 2
-                sew = np.exp(-((t - q) / 0.030) ** 2)
-                c = c * (1 - 0.75 * (sew * smooth(st, 0.32, 0.5))[..., None]) + rgb('#c9ad7e') * 0.75 * (sew * smooth(st, 0.32, 0.5))[..., None]
-                high[r] -= 0.0007 * sew
+        if y0 < 1.3:                                          # the belt: its own calmer ground
+            c = rgb('#5d432f') * (1 + 0.05 * grain(t.shape, 1.0, seed=int(y1 * 1000)) + 0.05 * grain(t.shape, (6, 30), seed=int(y0 * 1000) + 3))[..., None]
+            c = c * (1 - 0.6 * dirt) + rgb('#9c8a70') * 0.6 * dirt
+            # worn redder in the middle, its edges dark, a line pressed inside each, scratches along it
+            c = c * (1 + smooth(d, 0.10, 0.40)[..., None] * [0.20, 0.13, 0.08]) * (1 - 0.38 * smooth(d, 0.12, 0.03))[..., None]
+            line = np.exp(-((d - 0.15) / 0.022) ** 2)
+            cut = smooth(grain(t.shape, (0.7, 26), seed=int(y0 * 1000) + 7), 1.7, 2.6) * smooth(d, 0.15, 0.25)
+            c = c * (1 - 0.42 * line)[..., None] * (1 + 0.55 * cut)[..., None]
+            high[r] -= 0.0008 * line + 0.0002 * cut
+        if y0 == 1.245:                                       # and the holes in its end, a little pulled
+            far = np.hypot(((a + 0.004) % 0.030 - 0.015) / 1.25, (t - 0.5) * 0.050) * (1 + 9 * (a > 0.375))
+            hole = smooth(far, 0.0048, 0.0030)
+            c = c * (1 - 0.85 * hole - 0.18 * smooth(far, 0.0105, 0.0045) * (1 - hole))[..., None]
+            high[r] -= 0.0016 * hole
         col[r] = c
     r, a, b = patch(SIDE, 1.61, 2.88, 1.665)                  # the soles' edges: three thicknesses
     edge = b < 0.031
@@ -336,7 +344,7 @@ def cloths(s):
     foot = np.exp(-(((a - 0.17) / 0.10) ** 2 + ((b - 0.08) / 0.05) ** 2))
     col[r] = rgb('#7b5a3c') * (1 - 0.30 * foot + 0.08 * grain(a.shape, 2, seed=13))[..., None]
     r, a, b = patch(SIDE + 0.40, 1.78, 2.88, 1.875)
-    col[r] = rgb('#8f6a34') * (1 + 0.16 * grain(a.shape, 2, seed=14) + 0.05 * grain(a.shape, 0.8, seed=15))[..., None]
+    col[r] = rgb('#b48d4e') * (1 + 0.06 * grain(a.shape, 2, seed=14) + 0.05 * grain(a.shape, 0.8, seed=15))[..., None]
     r, a, b = patch(SIDE, 1.885, 2.88, 2.46)
     fibre = grain(a.shape, (0.8, 26), seed=16) * 0.6 + grain(a.shape, (30, 0.8), seed=17) * 0.6
     col[r] = rgb('#c9ab74') * (1 + 0.075 * fibre + 0.05 * cloud[r])[..., None] * (1 - 0.18 * smooth(np.abs(a - 0.17), 0.12, 0.16) * (a < 0.36))[..., None]

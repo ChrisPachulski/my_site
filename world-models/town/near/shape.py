@@ -326,23 +326,33 @@ def belt(X, mid, at):
     out, right = np.array([math.sin(math.radians(B)), 0, math.cos(math.radians(B))]), np.array([math.cos(math.radians(B)), 0, -math.sin(math.radians(B))])
     c = on(B, 0.0070)
     Y = np.array([0, 1.0, 0])
-    # the end past the buckle: under a loop, over the belt, and down
-    d = np.array([B + 1.5, B - 4, B - 9, B - 14])
-    q = [on(x, o, 0.0) for x, o in zip(d, (0.0062, 0.0085, 0.0082, 0.0100))]
-    e = on(B - 17.5, 0.0115)
-    q += [e + [0, -0.012, 0]] + [on(B - 18.5 - 0.7 * i, 0.0155 + 0.0012 * i, -0.030 - 0.034 * i) for i in range(5)]
-    q = np.array(q)
-    q[-1] = q[-2] + (q[-1] - q[-2]) * 0.8
-    w = np.array([0.029] * 4 + [0.029] * 5 + [0.016])
-    leather.append(swept(q, np.tile(out, (len(q), 1)), w, 0.0036, (SIDE + 0.02, 1.245), (0.30, 0.050)))
-    lp = [on(B - 6.2, 0.0035, 0.0205), on(B - 6.2, 0.0130, 0.0195), on(B - 6.2, 0.0142, 0.0), on(B - 6.2, 0.0130, -0.0195), on(B - 6.2, 0.0035, -0.0205)]
-    leather.append(swept(lp, [Y, out + Y, out, out - Y, -Y], 0.0085, 0.0026, (SIDE + 0.4, 1.250), (0.08, 0.028)))
-    a = np.linspace(-0.56 * math.pi, 0.56 * math.pi, 15)
+    # the end past the buckle: under a loop, up behind the belt, over it and down, for a strap turns over and does not bend in its own plane
+    q = np.array([on(x, o) for x, o in ((B + 1.5, 0.0062), (B - 3, 0.0080), (B - 7, 0.0074), (B - 12, 0.0070), (B - 17, 0.0052), (B - 20, 0.0030))])
+    leather.append(swept(q, unit((q - [mid[0], 0, mid[1]]) * [1, 0, 1]), 0.028, 0.0034, (SIDE + 0.02, 1.245), (0.10, 0.050)))
+    F = B - 17.0
+    over_ = unit(on(F, 0.02) - on(F, 0.0))
+    fall = [(-0.0010, 0.006), (0.0010, 0.0165), (0.0062, 0.0215), (0.0118, 0.0185), (0.0128, 0.008), (0.0126, -0.006), (0.0118, -0.018), (0.0105, -0.034), (0.0110, -0.055), (0.0130, -0.078), (0.0145, -0.100), (0.0150, -0.120), (0.0165, -0.134), (0.0185, -0.143)]
+    q = np.array([on(F - 0.012 * max(0, -y_) * 1000 * 0.35, o, y_) for o, y_ in fall])
+    n_ = len(q)
+    fine = np.linspace(0, n_ - 1, 40)
+    q = np.stack([nd.gaussian_filter1d(np.interp(fine, np.arange(n_), q[:, k]), 1.3, mode='nearest') for k in range(3)], 1)
+    way_ = unit(np.gradient(q, axis=0))
+    side_ = np.array([math.cos(math.radians(F)), 0, -math.sin(math.radians(F))])
+    face = unit(np.cross(side_, way_))
+    face = face * np.sign((face @ over_)[24])
+    leather.append(swept(q, face, np.interp(fine, [0, 11, 12, 13], [0.027, 0.026, 0.021, 0.009]), 0.0034, (SIDE + 0.12, 1.245), (0.24, 0.050)))
+    a = np.linspace(-0.5 * math.pi, 0.5 * math.pi, 13)
+    lx, ly = np.abs(np.cos(a)) ** 0.45, np.sign(np.sin(a)) * np.abs(np.sin(a)) ** 0.45
+    lp = [on(B - 7.0, 0.0020 + 0.0102 * x_, 0.0182 * y_) for x_, y_ in zip(lx, ly)]
+    leather.append(swept(lp, [out * math.cos(t) + Y * math.sin(t) for t in a], 0.0090, 0.0022, (SIDE + 0.4, 1.250), (0.08, 0.028)))
+    a = np.linspace(-0.56 * math.pi, 0.56 * math.pi, 21)
     bow = np.array([c + right * (0.021 * math.cos(t) - 0.002) + Y * 0.0245 * np.sign(math.sin(t)) * abs(math.sin(t)) ** 0.8 for t in a])
+    bow = np.concatenate([[c + right * -0.0088 - Y * 0.0195, c + right * -0.0082 - Y * 0.0228], bow, [c + right * -0.0082 + Y * 0.0228, c + right * -0.0088 + Y * 0.0195]])      # and round to its bar
+    a = np.concatenate([[a[0]] * 2, a, [a[-1]] * 2])
     bar_ = np.array([bow[-1], c + right * -0.0085 + Y * 0.012, c + right * -0.0085, c + right * -0.0085 - Y * 0.012, bow[0]])
-    knob = [np.array([c + right * -0.0085 + out * 0.001, c + right * 0.002 + out * 0.0068, c + right * 0.0145 + out * 0.0058, c + right * 0.0215 + out * 0.0042])]
+    knob = [np.array([c + right * -0.0095 + out * 0.0015, c + right * -0.004 + out * 0.0062, c + right * 0.004 + out * 0.0076, c + right * 0.0130 + out * 0.0074, c + right * 0.0205 + out * 0.0070, c + right * 0.0245 + out * 0.0052])]
     uv = (SIDE + 0.42, 1.80)
-    metal = [rod(bow, 0.0034 + 0.0008 * np.cos(a), uv, (0.12, 0.05), 9), rod(bar_, 0.0024, uv, (0.12, 0.05), 7), rod(knob[0], [0.0028, 0.0024, 0.0021, 0.0014], uv, (0.10, 0.04), 7)]
+    metal = [rod(bow, 0.0030 + 0.0011 * np.cos(a), uv, (0.12, 0.05), 10), rod(bar_, 0.0024, uv, (0.12, 0.05), 7), rod(knob[0], [0.0030, 0.0034, 0.0031, 0.0029, 0.0027, 0.0017], uv, (0.10, 0.04), 8)]
     leather, metal = joined(leather), joined(metal)
     leather.kind[:], metal.kind[:] = HIDE, BRONZE
     return joined([leather, metal])
@@ -509,6 +519,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
             keep = (p.open[p.T] > 0.02).any(1)
             print(n, len(p.T), int(keep.sum()))
             p.T = p.T[keep]
+            p.open = np.maximum(p.open, 0.32)                 # white wool all round it gives light back
 
     # his skin where it shows
     see = share('head', 'neck') > 0.02
