@@ -12,8 +12,8 @@
 //   <name>-colour.webp    sRGB, no light in it
 //   <name>-normal.webp    tangent space, +Y up; in place of its blue, which follows from the rest, 1 less how wet the skin is (lid rims)
 //   <name>-comb.webp      red, green: the way the hair lies on the sheet, +Y up, 0.5 is none; blue: its length, 1 for full
-// and four more as <name>-lying, the body it lies in: its _SIT is how far its ribs go with a breath, it has no _SITN, and it has six bones of its own (BEDDED). The one takes the other's place when the
-// dog is all but down (figures.js, nap.flat).
+// and four more as <name>-lying, the body it lies in: its _SIT is how far its ribs go with a breath, it has no _SITN, and it has six bones of its own (BEDDED). The one gives way to the other,
+// a quarter of a second long, when the dog is all but down (figures.js, nap.flat and nap.fade).
 // world-models/town/dog_body.py makes the skin, dog_move.py its bones and shapes, dog_lie.py the lying one, dog_pack.py these files.
 // The bones of the one that stands are the figure's (f.turns). What the town's own file has for the dog is not drawn once this is there.
 //
@@ -21,7 +21,7 @@
 // so that the hair leans the way it is combed. From inside to outside they are blended in the order they are drawn.
 const NAMES = ['ruby', 'moose', 'poppy'];                             // the companion, and its friends in their order
 const MOST = 17;                                                      // copies of the skin at the most, itself among them, and at the least; between them it goes by how many
-const LEAST = 4;                                                      // pixels a hair of COAT metres covers, whatever the distance, the screen or the zoom
+const LEAST = 4;                                                      // pixels of the page a hair of COAT metres covers, whatever the distance, the screen or the zoom
 const COAT = 0.008;
 const [NEAR, FAR] = [6, 8];                                           // from the one to the other the hair goes in, and past that it is the bare skin in its colours
 const CELLS = 64;                                                     // hairs along a tile's side
@@ -56,6 +56,10 @@ vec4 fuPut(mat4 s) {
 mat4 fuSkin() { ivec4 j = ivec4(skinIndex + 0.5); return vlParts[j.x] * skinWeight.x + vlParts[j.y] * skinWeight.y + vlParts[j.z] * skinWeight.z + vlParts[j.w] * skinWeight.w; }
 float fuSunny(vec3 p) { vec3 s = (vlShadowM * vec4(p, 1.0)).xyz; return all(greaterThan(s.xy, vec2(0.004))) && all(lessThan(s.xy, vec2(0.996))) && s.z < 1.0 ? textureLod(vlShadow, vec3(s.xy, s.z - 0.0006), 0.0) : 1.0; }`;
 
+// While one body gives way to the other each has the pixels the other leaves out, by an even noise over the screen.
+const SHARE = `
+uniform vec2 fuPart;
+void fuShare() { if (fuPart.y - fuPart.x < 1.0) { float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (d < fuPart.x || d >= fuPart.y) discard; } }`;
 const SKIN_V = `${BONES}
 attribute float layer; uniform float fuLayers; uniform float fuFull; uniform float fuFade;
 varying vec2 vUv_; varying vec3 vW; varying vec3 vN; varying vec3 vT; varying vec2 vMore; flat varying float vH; flat varying float vEye; flat varying float vClose;
@@ -87,10 +91,11 @@ vec3 fuEye(vec2 q, vec3 n, vec3 x, vec3 y, vec3 eye, float sunny) {
   vec3 back = reflect(-eye, n); float f = 0.022 + 0.978 * pow(1.0 - nv, 5.0);
   return sum + fuSeen(back) * f * mix(0.35, 1.0, smoothstep(0.50, -0.05, q.y)) + sun * sunny * (0.9 * pow(max(dot(back, vlSunDir), 0.0), 1400.0) + 0.012 * pow(max(dot(back, vlSunDir), 0.0), 60.0));
 }`;
-const SKIN_F = `${LIGHT}${EYE}
+const SKIN_F = `${LIGHT}${EYE}${SHARE}
 uniform sampler2D fuColour; uniform vec3 fuTint; uniform sampler2D fuNormal; uniform sampler2D fuComb; uniform sampler2D fuHair; uniform float fuFull; uniform float fuSheet; uniform float fuTile; uniform float fuFade; uniform float fuLayers;
 varying vec2 vUv_; varying vec3 vW; varying vec3 vN; varying vec3 vT; varying vec2 vMore; flat varying float vH; flat varying float vEye; flat varying float vClose;
 void main() {
+  fuShare();
   vec3 eye = normalize(cameraPosition - vW); vec3 n = normalize(vN);
   vec3 px = dFdx(vW), py = dFdy(vW); vec2 ux = dFdx(vUv_), uy = dFdy(vUv_); float det = ux.x * uy.y - ux.y * uy.x;
   vec3 tu = normalize((px * uy.y - py * ux.y) * sign(det) + 1e-9); vec3 tv = normalize((px * uy.x - py * ux.x) * sign(det) + 1e-9);      // tv: up the sheet
@@ -138,10 +143,11 @@ void main() {
   vT = normalize(d + vN * 0.2); vW = p.xyz; vUv_ = uv; vCard = vec3(uv1, id); vMore = vec2(w4.w, fuSunny(modelMatrix[3].xyz + vec3(0.0, 0.25, 0.0)));
   gl_Position = projectionMatrix * viewMatrix * p;
 }`;
-const CARD_F = `${LIGHT}
+const CARD_F = `${LIGHT}${SHARE}
 uniform sampler2D fuColour; uniform vec3 fuTint; uniform float fuFade;
 varying vec2 vUv_; varying vec3 vW; varying vec3 vN; varying vec3 vT; varying vec2 vMore; varying vec3 vCard;
 void main() {
+  fuShare();
   float x = vCard.x * 4.0; float k = floor(x); float one = fract(sin(k * 41.7 + vCard.z * 97.0) * 437.5);
   float wide = 0.42 * (1.0 - 0.75 * vCard.y); float off = abs(fract(x) - 0.5 - 0.22 * (one - 0.5) * vCard.y); float px = fwidth(x) * 0.7;
   float a = smoothstep(wide + px, wide - px, off) * min(1.0, 0.6 / max(px, 0.6)) * smoothstep(0.0, 0.30, vCard.y) * smoothstep(1.0, 0.72, vCard.y + 0.25 * one);
@@ -172,14 +178,14 @@ function strands(THREE) {
     data.set([best * 255, tone * 255, 0, 255], (y * size + x) * 4);
   }
   const map = new THREE.DataTexture(data, size, size);
-  Object.assign(map, { wrapS: 1000, wrapT: 1000, magFilter: 1006, minFilter: 1008, generateMipmaps: true, anisotropy: 16, needsUpdate: true });      // three's RepeatWrapping, LinearFilter, LinearMipmapLinearFilter
+  Object.assign(map, { wrapS: 1000, wrapT: 1000, magFilter: 1006, minFilter: 1008, generateMipmaps: true, anisotropy: 4, needsUpdate: true });      // three's RepeatWrapping, LinearFilter, LinearMipmapLinearFilter
   return map;
 }
 
 const picture = async (THREE, name, colour) => {
   const res = await fetch(import.meta.env.BASE_URL + 'world/fur/' + name + '.webp', { priority: 'low' });
   const map = new THREE.CanvasTexture(await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
-  Object.assign(map, { flipY: false, anisotropy: 8, colorSpace: colour ? THREE.SRGBColorSpace : THREE.NoColorSpace });
+  Object.assign(map, { flipY: false, anisotropy: 4, colorSpace: colour ? THREE.SRGBColorSpace : THREE.NoColorSpace });
   return map;
 };
 
@@ -197,10 +203,12 @@ export async function makeFur(ctx, dogs) {
       for (const { f, up, bed } of list) {
         const { x, y, z } = f.mesh.position;
         const far = eye ? Math.hypot(eye.x - x, (eye.y ?? y) - y, eye.z - z) : 99;
+        const over = bed ? f.nap.fade ?? 0 : 0;
         for (const coat of [up, bed]) {
           if (!coat) continue;
           const { skin, cards } = coat;
-          skin.visible = f.mesh.visible && (coat === bed) === (!!bed && f.nap.flat);
+          skin.visible = f.mesh.visible && (coat === bed ? over > 0 : over < 1);
+          coat.uniforms.fuPart.value.set(coat === bed ? 0 : over, coat === bed ? over : 1);
           cards.renderOrder = (skin.renderOrder = -10 - Math.min(far, 90) / 100) + 0.0001;      // the furthest first: hair of the one before it lies over it
           cards.visible = skin.visible && far < 5;
         }
@@ -286,10 +294,10 @@ function rooted({ index, attributes }, { _root: root, _lean: lean }) {
 function clad(THREE, f, [model, colour, normal, comb], hair, fuSun, parts) {
   const { sheet, full, grain, iris = ['#24120b', '#0d0705'], tint = [1, 1, 1] } = model.userData;
   const lit = Object.fromEntries(['vlSun', 'vlSunDir', 'vlSky', 'vlEarth', 'vlShadow', 'vlShadowM'].map((k) => [k, f.lit[k]]));
-  const uniforms = { ...lit, fuSun, vlParts: { value: parts }, fuColour: { value: colour }, fuTint: { value: new THREE.Vector3(...tint) }, fuNormal: { value: normal }, fuComb: { value: comb }, fuHair: { value: hair }, fuFull: { value: full }, fuSheet: { value: sheet }, fuTile: { value: sheet / (HAIR * CELLS) }, fuLayers: { value: 1 }, fuWide: { value: 0.0016 }, fuFade: { value: 1 }, fuRest: { value: new THREE.Vector3() }, fuGrain: { value: grain }, fuIris: { value: new THREE.Color(iris[0]) }, fuEdge: { value: new THREE.Color(iris[1]) } };
+  const uniforms = { ...lit, fuSun, vlParts: { value: parts }, fuColour: { value: colour }, fuTint: { value: new THREE.Vector3(...tint) }, fuPart: { value: new THREE.Vector2(0, 1) }, fuNormal: { value: normal }, fuComb: { value: comb }, fuHair: { value: hair }, fuFull: { value: full }, fuSheet: { value: sheet }, fuTile: { value: sheet / (HAIR * CELLS) }, fuLayers: { value: 1 }, fuWide: { value: 0.0016 }, fuFade: { value: 1 }, fuRest: { value: new THREE.Vector3() }, fuGrain: { value: grain }, fuIris: { value: new THREE.Color(iris[0]) }, fuEdge: { value: new THREE.Color(iris[1]) } };
   const part = (node, g, vertexShader, fragmentShader, side, depthWrite) => {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, side, transparent: true, depthWrite, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
-    Object.assign(m, { name: 'fur-' + node, frustumCulled: false, visible: false, renderOrder: node === 'skin' ? -10 : -9.9 });
+    Object.assign(m, { name: 'fur-' + node, visible: false, renderOrder: node === 'skin' ? -10 : -9.9 });
     return m;
   };
   const named = (k) => (k === 'normal' ? 'way4' : k);                  // three has a normal of three numbers: this one's fourth is wanted
@@ -308,10 +316,11 @@ function clad(THREE, f, [model, colour, normal, comb], hair, fuSun, parts) {
   for (const [k, array] of Object.entries(roots)) strip.setAttribute(k, new THREE.InstancedBufferAttribute(array, k === 'uv' ? 2 : 4));
   Object.assign(strip, { isInstancedBufferGeometry: true, instanceCount: roots.position.length / 4 });
   const cards = part('cards', strip, CARD_V, CARD_F, THREE.DoubleSide, false);
+  hide.boundingSphere = strip.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.15, 0), 0.65);      // whatever it does it is within that: out of the view it is not drawn
   const mid = new THREE.Vector3();
   skin.onBeforeRender = (renderer, _, camera) => {
     const d = mid.setFromMatrixPosition(f.mesh.matrixWorld).distanceTo(camera.position);
-    const pixels = (COAT * camera.projectionMatrix.elements[5] * renderer.domElement.height) / (2 * d);
+    const pixels = (COAT * camera.projectionMatrix.elements[5] * renderer.domElement.height) / (2 * d * renderer.getPixelRatio());      // the page's, not the screen's: a sharper one took half as many copies more, for nothing anybody saw
     const n = d > FAR ? 1 : Math.min(MOST, Math.max(LEAST, Math.round(3 + pixels * 0.95)));
     skin.geometry.instanceCount = n;
     uniforms.fuLayers.value = n;

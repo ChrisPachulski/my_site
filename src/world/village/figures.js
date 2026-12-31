@@ -1206,7 +1206,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const laid = bones.findIndex(([name]) => name === 'laid');
   const upright = laid < 0 || !poses ? [] : bones.flatMap(([name], i) => (/^(neck|head|head~50|ear\.[LR]|lids|laid)$/.test(name) ? [] : [i]));
   // sit, lie: how far into each, for a skin with a shape of its own there; pitch, yaw, roll: how its head is turned from there; ears, wag, lids: what those do (fur.js)
-  const nap = { flat: false, breath: 0, sit: 0, lie: 0, pitch: 0, yaw: 0, roll: 0, ears: 0, wag: 0, lids: 0 };
+  // flat: it is in the body it lies in; fade: how much of that is seen, for the quarter of a second in which the one gives way to the other
+  const nap = { flat: false, fade: null, breath: 0, sit: 0, lie: 0, pitch: 0, yaw: 0, roll: 0, ears: 0, wag: 0, lids: 0 };
   function settle() {
     for (const { o, of, share } of halves) o.quaternion.identity().slerp(of.quaternion, share);
     root.updateMatrixWorld(true);
@@ -1214,7 +1215,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     if (laid >= 0) {
       turns[laid * 16 + 5] = 1 + 0.014 * nap.breath;
       turns[laid * 16 + 13] = poses ? poses.down.lie : lift;
-      for (const i of nap.flat ? upright : poses ? [laid] : []) turns.fill(0, i * 16, i * 16 + 15);
+      for (const i of nap.flat && nap.fade === 1 ? upright : poses ? [laid] : []) turns.fill(0, i * 16, i * 16 + 15);
     }
     for (const { name, i, of, to, share, held: h } of slings) if (joined.has(name)) for (let c = 0; c < 16; c += 4) for (let r = 0; r < 3; r += 1) {      // written out: it is done for forty people a frame
       const a = turns[of + c + r]; const b = turns[i + r] * h[c] + turns[i + 4 + r] * h[c + 1] + turns[i + 8 + r] * h[c + 2] + (c === 12 ? turns[i + 12 + r] : 0);
@@ -1349,21 +1350,25 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const at = actor.friend === undefined ? whole : whole.friends[actor.friend];
     const s = t + phase;
     const ease = 1 - Math.exp(-dt / 0.14);
-    const moving = at.speed > 0.05;
+    const pace = at.speed || at.turn || 0;                             // turning where it stands it steps too
+    const moving = pace > 0.05;
     const rest = moving ? null : at.rest ?? (at.mode === 'sit' || (at.mode === 'home' && kin.waits === 'sit') ? 'sit' : null);
     const to = { sit: rest === 'sit' ? 1 : 0, lie: rest === 'lie' && kin.lie ? 1 : 0 };
     down ??= { ...to };
     for (const name of ['sit', 'lie']) down[name] += (to[name] - down[name]) * (moving ? ease : 1 - Math.exp(-dt / 0.22));
-    fast += ((moving ? clamp(0.25 + at.speed / 8, 0, 1) : 0) - fast) * ease;
+    if (nap.fade && kin.whole && !to.lie) down.lie = Math.max(down.lie, kin.swap - 0.01);      // on its way up it keeps low till the body it lay in is gone, or it had two heads
+    fast += ((moving ? clamp(0.25 + pace / 8, 0, 1) : 0) - fast) * ease;
     const small = who.kind === 'dog';
-    const swing = moving ? (small ? 0.42 : 0.3) + 0.4 * clamp(at.speed / 6, 0, 1) : 0;
+    const swing = moving ? (small ? 0.42 : 0.3) + 0.4 * clamp(pace / 6, 0, 1) : 0;
     // One whose legs are measured (dog_move.py, pace) steps as quickly as its paws need to stay where they are, up to what such legs can do: four rounds a second. The rest: no faster than an eye can follow.
-    step += (kin.gait ? Math.min(at.speed * kin.stride * 0.794 * (0.468 / Math.sin(swing || 1)), 26) : Math.min(at.speed * kin.stride * (1 - 0.55 * fast), 21)) * dt;
+    step += (kin.gait ? Math.min(pace * kin.stride * 0.794 * (0.468 / Math.sin(swing || 1)), 26) : Math.min(pace * kin.stride * (1 - 0.55 * fast), 21)) * dt;
     const bound = small ? smooth(clamp((fast - 0.55) / 0.35, 0, 1)) : 0;                   // from a trot into a gallop: both fore, then both hind
     mesh.position.set(at.x, height(at.x, at.z) + (moving ? Math.abs(Math.sin(step)) * (small ? 0.012 + 0.05 * bound : 0.03) * (1 + fast) : 0), at.z);
     mesh.rotation.y = at.yaw;
     regard(at.look ? eye : null, at.yaw, headY, dt, 9);
     nap.flat = (!kin.whole || !!kin.lies) && down.lie > (kin.swap ?? 0.9);
+    const full = nap.flat ? 1 : 0;
+    nap.fade = kin.whole && nap.fade !== null ? nap.fade + clamp(full - nap.fade, -dt / 0.25, dt / 0.25) : full;
     const low = nap.flat ? 1 : down.lie;                               // in the body that lies nothing has moved yet, or its neck stood open under a head on its way up
     [nap.sit, nap.lie] = [down.sit * (1 - low), low];
     raise((kin.down?.sit ?? 0) * (kin.whole ? nap.sit : down.sit * (nap.flat ? 0 : 1)) + (kin.down?.lie ?? 0) * low + (kin.gait?.rise ?? 0) * Math.min(1, fast / 0.3));

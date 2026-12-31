@@ -162,9 +162,23 @@ test('its two friends wait by it, run with it, settle clear of everything and of
     assert.ok(Math.hypot(f.x - visitor.x, f.z - visitor.z) > 0.6);
     assert.ok(g.still(f.x, f.z) >= FRIEND.r);
   }
+  for (const d of [pet.at, ...friends]) assert.ok(Math.cos(d.yaw - Math.atan2(visitor.x - d.x, visitor.z - d.z)) > 0.9 && !d.turn, 'one sits with its back to who called');
   assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.5);
   assert.equal(a.rest, 'lie');
   assert.equal(b.rest, 'sit');
+});
+
+test('told to stay as soon as they are called, all three still turn to the visitor and settle', () => {
+  for (const wait of [1, 20, 45, 70, 84, 100, 150]) {
+    const pet = makeCompanion(makeGround());
+    const visitor = { x: 0, z: 35.7, speed: 0, out: true };
+    pet.press();
+    frames(pet, wait, () => visitor);
+    assert.equal(pet.press(), 'sit');
+    frames(pet, 60 * 8, () => visitor);
+    assert.deepEqual(pet.at.friends.map((f) => f.rest), ['lie', 'sit'], 'after ' + wait + ' frames');
+    for (const d of [pet.at, ...pet.at.friends]) assert.ok(Math.cos(d.yaw - Math.atan2(visitor.x - d.x, visitor.z - d.z)) > 0.9 && !d.speed && !d.turn, 'after ' + wait + ' frames one has its back to them');
+  }
 });
 
 test('till they are called the dachshunds lie and keep still, and the wyrmling stands and turns to who comes', () => {
