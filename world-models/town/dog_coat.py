@@ -3,6 +3,8 @@ Lying: blender -b --factory-startup --python dog_coat.py -- --skin LYING-skin.gl
 Standing: the same with --over DIR/DOG, the maps groom.py made, and --eyed EYED.glb of dog_lids.py; only their colour is made anew, and keeps its fine hairs, its rims, its nose and lips.
 A lying dog that is awake: --eyed as above, and --stands STANDING-eyed.glb --nose X Y Z (its nose, mm), so that the head has the standing one's colours.
 Marks, mm in the skin's own frame (y up): nose, leather (how far round it the bare nose may reach), lids (a line of spots for each shut eye), toes, strap (its colour, which is no coat), like (the dog in groom.py).
+--was MOVED.glb: the same skin with _WAS, where each corner was before its neck was bent. --size: texels a side of a lying dog's maps.
+Marks may also have: dust (how much of the grey about the mouth stays, 0 to 1), even (places to calm: x, y, z, how far round), tan (marks to paint, the same way).
 --as: a colour map whose middle tone this one takes, --much of the way, so that a dog does not change colour as she gets up.
 A lying dog's hair lies away from the nose along the skin, by the heat method: over the back, down the legs, out to the tail's tip.
 """
@@ -172,6 +174,15 @@ def written_map(path: str) -> np.ndarray:
     return np.array(bpy.data.images.load(path).pixels[:]).reshape(SHEET, SHEET, 4)[..., :3]
 
 
+def shrunk(I: np.ndarray, size: int) -> np.ndarray:
+    """A map at fewer texels a side, each the mean of what it covers."""
+    if size == len(I):
+        return I
+    k = len(I) / size
+    M = np.array([[max(0.0, min((i + 1) * k, j + 1) - max(i * k, j)) / k for j in range(len(I))] for i in range(size)])
+    return np.einsum('ai,ijc,bj->abc', M, I, M, optimize=True)
+
+
 def light(A: np.ndarray) -> np.ndarray:
     return np.where(A <= 0.04045, A / 12.92, ((A + 0.055) / 1.055) ** 2.4)
 
@@ -203,8 +214,9 @@ def main(args: argparse.Namespace) -> None:
     low = {'V': V, 'T': T, 'uv': np.stack([uv[T][..., 0], 1 - uv[T][..., 1]], axis=-1), 'N': g.one(a['NORMAL'].astype(float))}
     S = sculpted(args.sculpt)
     ex = opened(args.skin)[1]
-    ahead = lambda P: ((P - np.array(ex['collar']['at']) * 1000) @ np.array(ex['collar']['way']) > 0) & (P[:, 1] > marks['nose'][1] - 70)      # noqa: E731
-    S['V'], over_head, off = laid(V, T, S['V'], S['T'], ahead(V), np.array(ex['collar']['at']) * 1000)
+    ahead = lambda P: ((P - np.array(ex['collar']['at']) * 1000) @ np.array(ex['collar']['way']) > 0) & (P[:, 1] > marks['nose'][1] - 70)  # noqa: E731
+    Vs = opened(args.was)[0]['skin'][0]['_WAS'].astype(float) * 1000 if args.was else V                                                    # each corner's place in the sculpt's own stance
+    S['V'], over_head, off = laid(Vs, T, S['V'], S['T'], ahead(V), np.array(ex['collar']['at']) * 1000)
     W, inv, F, near, _ = welded(V, T)
     way_, far_ = away(W, F, np.array(marks['nose']), [sorted(j) for j in near])
 
@@ -227,10 +239,10 @@ def main(args: argparse.Namespace) -> None:
     mm = m['mm'][t]
     over = g.crossed(P, way, dirs, on, mm)
 
-    front = ahead(P)
+    front, Ps = ahead(P), at(Vs)
     C = np.zeros((len(P), 3))
     for part, R in ((~front, S['V']), (front, over_head)):
-        C[part] = seen_on(P[part], N[part], BVHTree.FromPolygons(R.tolist(), S['T'].tolist()), {**S, 'V': R})[0]
+        C[part] = seen_on(Ps[part], N[part], BVHTree.FromPolygons(R.tolist(), S['T'].tolist()), {**S, 'V': R})[0]
     C = light(C)
 
     blue = g.linear(marks['strap'])                                                     # what is strap, or has its colour cast on it, is filled from the coat beside it
@@ -291,6 +303,15 @@ def main(args: argparse.Namespace) -> None:
         C = g.lidded(C, at(now['skin'][0]['POSITION'].astype(float) * 1000), eyed, dog)[0]
         fine = np.clip((old @ [0.3, 0.6, 0.1]) / np.maximum(broad(P, old, args.fine) @ [0.3, 0.6, 0.1], 1e-4), 0.55, 1.6)
         fine = 1 + (fine - 1) * g.ease(6.0, 14.0, by)
+        if marks.get('dust'):                                                           # grey about the mouth: what is said of it stays, over tan
+            sat = 1 - C.min(axis=1) / np.maximum(C.max(axis=1), 1e-4)
+            tan = np.median(C[(tip > 40) & (tip < 90) & (sat > 0.5) & (lum(C) > 0.07)], axis=0)
+            grey = g.ease(0.66, 0.42, sat) * g.ease(0.05, 0.12, lum(C)) * g.ease(85, 65, tip) * g.ease(0.5, 0.1, wet)
+            C += (tan * (lum(C) / lum(tan))[:, None] ** 0.15 - C) * (grey * np.clip(1 - marks['dust'] - 0.15 * g.noise(P, 5.0, 81), 0, 1))[:, None]
+        for q in marks.get('even', []):                                                 # patches where two pictures met: only the broad colour of the place stays
+            w = g.ease(q[3], 0.6 * q[3], np.linalg.norm(P - q[:3], axis=1)) * g.ease(0.3, 0.05, wet)
+            C += (broad(P, C, 15.0) - C) * w[:, None]
+            fine = 1 + (fine - 1) * (1 - 0.8 * w)
         C = C * fine[:, None] ** 0.8
         wet_too = wet
         for c in marks.get('corners', []):                                              # the lips end where the mouth's hollow was
@@ -340,6 +361,13 @@ def main(args: argparse.Namespace) -> None:
         lum, base, sat = C @ [0.3, 0.6, 0.1], g.linear(base), 1 - C.min(axis=1) / np.maximum(C.max(axis=1), 1e-4)
         dull = np.maximum(g.ease(hi, lo, sat) * g.ease(0.30, 0.10, lum), g.ease(0.06, 0.03, lum) * 0.8)
         C = dye(C, base * np.clip(0.80 + 0.30 * np.log(np.maximum(lum, 1e-3) / np.median(lum)), 0.6, 1.3)[:, None], 0.9 * dull)
+    for q in marks.get('tan', []):                                                      # his marks where the sculpt had no coat: x, y, z, how far round
+        lum = C @ [0.3, 0.6, 0.1]
+        paws = (1 - C.min(axis=1) / np.maximum(C.max(axis=1), 1e-4) > 0.65) & (lum > 0.10) & (P[:, 1] < marks['nose'][1] - 70)
+        d = np.linalg.norm((P - q[:3]) * [1.0, 1.35, 1.0] + [0, 0.35, 0] * np.abs(P[:, :1] - q[0]), axis=1) + 9 * g.noise(P, 17.0, 91) + 4 * g.noise(P, 6.0, 92)
+        up = light(written_map(getattr(args, 'as')).reshape(-1, 3))
+        bright = up[(up[:, 2] < 0.35 * up[:, 0]) & (up @ [0.3, 0.6, 0.1] > 0.12)]
+        C = dye(C, (np.median(C[paws], axis=0) + np.median(bright, axis=0)) / 2, 0.68 * g.ease(q[3] + 10, q[3] - 22, d))
     if args.stands:                                                                     # its head has the colours of the standing one, laid on it by the eyes and the nose
         (up, ux), I = opened(args.stands), written_map(getattr(args, 'as'))
         a, F_ = up['skin']
@@ -384,6 +412,8 @@ def main(args: argparse.Namespace) -> None:
     lock = np.clip((lock - lock.mean()) / lock.std(), -2.5, 2.5)
     bare = np.maximum.reduce([leather, rim, g.ease(0.15, 0.5, wet_)])
     long = np.interp(far, *LONG)
+    tail = np.linalg.norm(P - P[np.argmax(far)], axis=1)
+    long = np.where(tail < 24, np.minimum(long, 1.4 + 0.20 * tail), long)               # else the tail ends ragged
     long = np.where(toe < 22, np.minimum(long, 2.2 + 0.15 * toe), long) * (1 - bare)
     furry = g.ease(0.8, 3.5, long) * (1 - bare)
     C = C * (1 + 0.045 * lock * furry * (1 - own))[:, None]
@@ -399,8 +429,8 @@ def main(args: argparse.Namespace) -> None:
         I[on] = v
         I, left = g.grown(I, on, 12)
         I[~left] = REST[name]
-        g.saved(args.out + '-' + name + '.png', I[::-1])
-    print('LYING ' + json.dumps({'skin off the sculpt, mm: middle, 99 of 100, most': off, 'mm a texel': np.percentile(mm, [5, 50, 95]).round(2).tolist(), 'colour taken times': gain.round(2).tolist(), 'of the coat under the strap %': round(float(under.mean() * 100), 1),
+        g.saved(args.out + '-' + name + '.png', shrunk(I, args.size)[::-1])
+    print('LYING ' + json.dumps({'skin off the sculpt, mm: middle, 99 of 100, most': off, 'tail ends at': P[np.argmax(far)].round().tolist(), 'mm a texel': np.percentile(mm, [5, 50, 95]).round(2).tolist(), 'colour taken times': gain.round(2).tolist(), 'of the coat under the strap %': round(float(under.mean() * 100), 1),
                                  'nose to farthest hair, mm along the skin': round(float(far.max())), 'hair mm': np.percentile(long, [2, 50, 98]).round(1).tolist(), 'nose cm2': round(float((leather * mm * mm).sum() / 100), 1)}), flush=True)
 
 
@@ -413,6 +443,8 @@ def asked() -> argparse.Namespace:
     p.add_argument('--stands', default='')
     p.add_argument('--nose', type=float, nargs=3)
     p.add_argument('--much', type=float, default=0.45)
+    p.add_argument('--size', type=int, default=SHEET)
+    p.add_argument('--was', default='')
     p.add_argument('--fine', type=float, default=5.0)
     return p.parse_args(sys.argv[sys.argv.index('--') + 1:])
 

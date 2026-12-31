@@ -160,7 +160,7 @@ def mended(W: np.ndarray, near: list, marks: dict) -> np.ndarray:
         r = c[3] if len(c) > 3 else 12.0
         w = 0.7 * ease(r, r / 3, np.linalg.norm(W - c[:3], axis=1))
         some = np.nonzero(w > 0)[0]
-        for _ in range(10):
+        for _ in range(10 if len(some) else 0):
             W[some] += (np.array([W[list(near[i])].mean(axis=0) for i in some]) - W[some]) * w[some, None]
     return W
 
