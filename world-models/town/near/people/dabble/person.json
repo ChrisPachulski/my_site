@@ -70,7 +70,8 @@
   },
   "belt": false,
   "stripes": false,
-  "wool": "#6b5a45"
+  "wool": "#6b5a45",
+  "apart": true
  },
  "hands": {
   "L": {
