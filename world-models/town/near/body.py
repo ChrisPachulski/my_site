@@ -101,7 +101,7 @@ def grown(data, made):
     return V, np.array(uv), F, FT, body
 
 
-def fitted(V, body, rig, spot, weights, town):
+def fitted(V, body, rig, spot, weights, town, young=0.0):
     """The body in the size of its figure's bones: as large as puts its skull on the head's bone, and then its trunk let out or taken in so that hips and shoulders lie on theirs.
     Limbs go to their bones' lengths by themselves when it is posed.
     The town's shoulders are 40 to 60 mm higher than a body's, for its plain figures have no neck to speak of: flesh laid on them stood square and high. It goes a third of the way. V is changed in place, for spot() looks at it."""
@@ -121,7 +121,7 @@ def fitted(V, body, rig, spot, weights, town):
     dy = up(V[:, 1]) * (1 - legs - arms).clip(0, 1) + up(hip) * legs + up(shoulder[1]) * arms
     dy[V[:, 1] < hip] = up(hip)
     # and as broad at the shoulders, less so toward waist and neck, for a neck and a waist go by the body
-    wide = 1 + 0.33 * (min(1.16, max(0.86, town['upperarm.L'][0] / shoulder[0])) - 1)
+    wide = 1 + 0.33 * (min(1.16, max(0.86, town['upperarm.L'][0] / shoulder[0])) - 1) - 0.10 * young      # the town's children have a small man's shoulders
     s = np.interp(V[:, 1], [hip, hip + 0.45 * (shoulder[1] - hip), shoulder[1], shoulder[1] + 0.6 * (head - shoulder[1])], [0, 0.35, 1, 0]) * (1 - arms)
     dx = V[:, 0] * (wide - 1) * s + np.sign(V[:, 0]) * shoulder[0] * (wide - 1) * arms
     print('FITTED: hip', round(hip, 3), 'to', at[0] and round(to[0], 3), 'shoulder', round(shoulder[1], 3), 'to', round(to[1], 3), 'broad', round(wide, 2))
@@ -155,7 +155,7 @@ def posed(data, fig, act=0.0, clear=0.0, share=1.0):
             return A[a:b + 1].mean(axis=0)
         return A[e['vertex_index']] if e['strategy'] == 'VERTEX' else A[e['vertex_indices']].mean(axis=0)
     if who.get('fit', True):
-        V = fitted(V, body, rig, spot, json.load(open(os.path.join(data, 'rigs', 'standard', 'weights.default.json')))['weights'], {b[0]: np.array(b[2], float) for b in fig['bones']})
+        V = fitted(V, body, rig, spot, json.load(open(os.path.join(data, 'rigs', 'standard', 'weights.default.json')))['weights'], {b[0]: np.array(b[2], float) for b in fig['bones']}, person.childlike(who))
     sole = V[body, 1].min()
     H = {b: spot(v['head']) for b, v in rig.items()}
     E = {b: spot(v['tail']) for b, v in rig.items()}
