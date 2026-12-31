@@ -12,7 +12,7 @@
 // thread, skin, a wet eye. dress() adds that to the village's material; the rest of its light is the town's.
 import { gather, painter, rows } from './batch.js';
 import { PARTS, villageMaterial } from './material.js';
-import { height } from './ground.js';
+import { height, makeGround } from './ground.js';
 import { levelsOf } from './bundle.js';
 
 const TURN = 1.15;                                                    // how far a head turns to a visitor, radians
@@ -1487,11 +1487,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   }
 
   // One who goes somewhere: round actor.path, [x, z] each and back to the first, at actor.pace metres a second, over 1.6 at a run. They wait for a
-  // visitor who is before them; nobody is stopped by them (ground.js has them where at is, which is in something solid already).
-  const way = actor.path && actor.path.map((p, i, all) => { const q = all[(i + 1) % all.length]; return { p, q, l: Math.hypot(q[0] - p[0], q[1] - p[1]) }; });
-  const round_ = way?.reduce((n, w) => n + w.l, 0);
-  let gone = way ? (actor.from ?? 0) % round_ : 0;
-  let pace = 0;
+  // visitor who is before them, and go round one who stays there (round()), but for the children, who run close behind each other; nobody is stopped by them (ground.js has them where at is, which is in something solid already).
+  const way = actor.path && wayOf(actor.path);
   let floor = null;                                                    // the ground under them, which they step up on to and do not jump
   // Whom material.js has no room to give a shadow to (index.js, nearest()): a soft spot under the feet, and in the open by day a long one from the sun.
   // Those of a district who stay where they are share one mesh of spots, and one draw call; it hangs on the first of them who walks.
@@ -1583,48 +1580,30 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const shine = actor.verb && !source.userData.glows ? null : shining(ctx, geometry, mesh, source.userData.glows);            // a lantern, a light over a hand, a hoop of it
   const others = way && (WALKERS.get(ctx) ?? WALKERS.set(ctx, []).get(ctx));      // everybody who walks
   others?.push(mesh.position);
-  let aside = 0;                                                       // metres to their right: two who meet each give way by it
   const gait = way && strider(THREE, bones, rest, sole(), { ran, robed, lift });
   // Short steps are quick ones: under a long skirt they go no faster than 124 steps a minute, or 230 at a run.
   const top_ = way && Math.min(actor.pace, robed ? (ran ? 1.65 : 1.035 * gait.round) : 9);
-  // [x, z] so many metres round their path, and the way it goes there.
-  function along(s) {
-    let left = ((s % round_) + round_) % round_;
-    let i = 0;
-    while (left > way[i].l && i < way.length - 1) { left -= way[i].l; i += 1; }
-    const { p, q, l } = way[i];
-    return [p[0] + ((q[0] - p[0]) * left) / l, p[1] + ((q[1] - p[1]) * left) / l, Math.atan2(q[0] - p[0], q[1] - p[1])];
-  }
+  const go = way && rover(actor, way, top_, ran ? null : groundOf(mode), mesh.position, yaw);
   function walk(t, dt, eye) {
-    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-    const [ex, ez] = eye ? [eye.x - mesh.position.x, eye.z - mesh.position.z] : [99, 99];
-    const near = Math.hypot(ex, ez);
-    const before = ex * sin + ez * cos;
-    const stop = near < 0.9 || (near < (ran ? 2.6 : 1.9) + (actor.behind ?? 0) && before > 0.45 * near);      // behind: how far they run behind another, who stops first
-    pace += ((stop ? 0 : top_) - pace) * (1 - Math.exp(-dt / (stop ? 0.16 : 0.4)));
-    gone = (gone + pace * dt) % round_;
-    const [px, pz, to] = along(gone);
-    const turning = wrap(to - yaw);
-    yaw += turning * (1 - Math.exp(-dt / 0.28));
-    const met = others.some((o) => { const [dx, dz] = [o.x - mesh.position.x, o.z - mesh.position.z]; return o !== mesh.position && Math.hypot(dx, dz) < 2.4 && dx * sin + dz * cos > -0.3; });
-    aside += ((met && !actor.behind ? 0.55 : 0) - aside) * (1 - Math.exp(-dt / 0.45));
-    const [x_, z_] = [px - aside * Math.cos(yaw), pz + aside * Math.sin(yaw)];
-    const under = height(x_, z_);
+    const near = eye ? Math.hypot(eye.x - mesh.position.x, eye.z - mesh.position.z) : 99;
+    go.step(dt, eye, others);
+    yaw = go.yaw;
+    const under = height(go.x, go.z);
     floor = floor === null || !dt ? under : floor + (under - floor) * (1 - Math.exp(-dt / 0.11));
-    mesh.position.set(x_, floor, z_);
+    mesh.position.set(go.x, floor, go.z);
     mesh.rotation.y = yaw;
     mesh.updateMatrixWorld(true);
-    gait.step(dt, pace, (s) => { const [ax, az] = s ? along(gone + s) : [px, pz]; return [ax - aside * Math.cos(yaw), az + aside * Math.sin(yaw), yaw]; }, height);
+    gait.step(dt, go.speed, go.after, height);
     Object.assign(twist, { hips: gait.hips(), chest: counter * gait.fore('L') });
     people(t, dt, eye);
-    gait.stand(x_, floor, z_, yaw);
-    const much = Math.min(1, pace / top_);
+    gait.stand(go.x, floor, go.z, yaw);
+    const much = Math.min(1, go.pace / top_);
     for (const side of actor.free ?? []) {
       const a = gait.fore(side);
       turn('upperarm.' + side, null, (ran ? 0.55 : 0.38) * a);
       turn('forearm.' + side, null, -(ran ? 0.7 : 0.12) * much + 0.12 * a);
     }
-    turn('hoop', null, gone / 0.385);
+    turn('hoop', null, go.gone / 0.385);
     turn('kite', null, 0.07 * Math.sin(t * 2.7), 0.20 * Math.sin(t * 1.3), 0.05 * Math.sin(t * 1.9));
     shaded(0.62);
     if (eye) {
@@ -1723,6 +1702,100 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   return { id: actor.id, actor, mesh, turns, nap, geometry, fill, take, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
+// A path of [x, z] each and back to the first, its corners rounded: every spot of it is the middle of what lies ROUND metres either side.
+// long: once round; along(s): the spot so many metres on, which way it goes there, and how much of a metre it covers for each of those.
+const ROUND = 0.4;
+export function wayOf(path) {
+  const legs = path.map((p, i) => { const q = path[(i + 1) % path.length]; return { p, q, l: Math.hypot(q[0] - p[0], q[1] - p[1]) }; });
+  const long = legs.reduce((n, w) => n + w.l, 0);
+  const at = (s) => {
+    let left = ((s % long) + long) % long;
+    let i = 0;
+    while (left > legs[i].l && i < legs.length - 1) { left -= legs[i].l; i += 1; }
+    const { p, q, l } = legs[i];
+    return [p[0] + ((q[0] - p[0]) * left) / l, p[1] + ((q[1] - p[1]) * left) / l];
+  };
+  return {
+    long,
+    along(s) {
+      let [x, z] = [0, 0];
+      for (let k = -4; k <= 4; k += 1) { const p = at(s + (ROUND * k) / 4); const w = Math.abs(k) === 4 ? 1 / 16 : 1 / 8; x += p[0] * w; z += p[1] * w; }
+      const [a, b] = [at(s - ROUND), at(s + ROUND)];
+      const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+      return [x, z, Math.atan2(dx, dz), Math.max(0.2, Math.hypot(dx, dz) / (2 * ROUND))];
+    },
+  };
+}
+const GROUNDS = new Map();                                            // a register's ground (ground.js), for the room there is beside a path
+const groundOf = (mode) => { if (!GROUNDS.has(mode)) { const g = makeGround(); g.dress(mode); GROUNDS.set(mode, g); } return GROUNDS.get(mode); };
+
+// Where one who walks is: along way (wayOf()) at top metres a second, waiting for a visitor who is before them, giving way to others they meet. After PATIENCE seconds
+// they go round a visitor who stands still, at PAST metres, on the side that has room (ground; null: they only wait) and is the shorter way of the two, more slowly, and
+// back in behind them. at: where they are drawn, as others see them.
+const PATIENCE = 1.2;
+const PAST = 0.9;
+export function rover(actor, way, top, ground, at, yaw) {
+  const ran = actor.pace > 1.6;
+  const me = { x: at.x, z: at.z, yaw, pace: 0, speed: 0, gone: (actor.from ?? 0) % way.long, aside: 0, after };      // pace: along the path; speed: over the ground; aside: metres to the right of it
+  const wait = { x: 0, z: 0, still: 0, held: 0, past: null };
+  let aim = 0;
+  let share = 1;
+  let lean = 0;                                                        // their way against the path's, radians
+  let steep = 0.66;                                                    // and as much of it at most: metres aside for one on
+  let first = true;
+  function round(eye, near, ahead, dt) {
+    if (Math.hypot(eye.x - wait.x, eye.z - wait.z) > 0.3) Object.assign(wait, { x: eye.x, z: eye.z, still: 0, past: null });
+    wait.still += dt;
+    wait.held = ahead && me.pace < 0.1 ? wait.held + dt : 0;
+    if (wait.past !== null || Math.min(wait.still, wait.held) < PATIENCE || near < 0.3) return;
+    wait.held = 0;                                                     // no room on either side: asked again after as long
+    const spots = Array.from({ length: 23 }, (_, i) => way.along(me.gone + i * 0.2));
+    const [x, z, to] = spots.slice(0, 13).reduce((a, b) => (Math.hypot(b[0] - eye.x, b[1] - eye.z) < Math.hypot(a[0] - eye.x, a[1] - eye.z) ? b : a));
+    const theirs = (eye.z - z) * Math.sin(to) - (eye.x - x) * Math.cos(to);      // how far to the right of the path they stand
+    const room = (by) => {                                             // and not on the inside of a corner so sharp that it would lead them backwards
+      const beside = spots.map(([px, pz, a]) => [px - by * Math.cos(a), pz + by * Math.sin(a), a]);
+      return beside.every(([px, pz, a], i) => ground.clear(px, pz) > 0.34 && (!i || (px - beside[i - 1][0]) * Math.sin(a) + (pz - beside[i - 1][1]) * Math.cos(a) > 0.05));
+    };
+    wait.past = [theirs + PAST, theirs - PAST].sort((a, b) => Math.abs(a) - Math.abs(b)).find(room) ?? null;
+    if (wait.past !== null) steep = near < 1.4 ? 2 : 0.66;              // from close by first aside, then on
+  }
+  // How far aside they are s metres of path on.
+  const give = (s) => { const d = aim - me.aside; return me.aside + Math.sign(d) * Math.min(Math.abs(d) * (1 - Math.exp(-s / 0.45)), steep * s); };
+  function step(dt, eye, others) {
+    const [sin, cos] = [Math.sin(me.yaw), Math.cos(me.yaw)];
+    const [ex, ez] = eye ? [eye.x - me.x, eye.z - me.z] : [99, 99];
+    const near = Math.hypot(ex, ez);
+    const before = ex * sin + ez * cos;
+    const ahead = near < 0.9 || (near < (ran ? 2.6 : 1.9) + (actor.behind ?? 0) && before > 0.45 * near);      // behind: how far they run behind another, who stops first
+    if (eye && ground) round(eye, near, ahead, dt);
+    if (near < 0.25 || near > 4 || before < -0.7) wait.past = null;
+    if (wait.past === null) steep = 0.66;
+    const stop = ahead && wait.past === null;
+    me.pace += ((stop ? 0 : wait.past === null ? top : top * 0.6 * Math.cos(lean)) - me.pace) * (1 - Math.exp(-dt / (stop ? 0.16 : 0.4)));
+    const met = others.some((o) => { const [dx, dz] = [o.x - me.x, o.z - me.z]; return o !== at && Math.hypot(dx, dz) < 2.4 && dx * sin + dz * cos > -0.3; });
+    aim = wait.past ?? (met && !actor.behind ? 0.55 : 0);
+    const was = me.aside;
+    const on = me.pace * dt * share;
+    me.aside = give(on);
+    me.gone = (me.gone + me.pace * dt) % way.long;
+    const [x, z, to, covers] = way.along(me.gone);
+    share = covers;                                                    // less where the path turns back on itself
+    lean = on ? Math.atan2(me.aside - was, on) : 0;
+    me.speed = (me.pace * share) / Math.cos(lean);
+    me.yaw = first ? to : me.yaw + wrap(to - lean - me.yaw) * (1 - Math.exp(-dt / 0.08));
+    first = false;
+    me.x = x - me.aside * Math.cos(to);
+    me.z = z + me.aside * Math.sin(to);
+  }
+  // [x, z, yaw] of them s metres from here, for a foot to be put there now.
+  function after(s) {
+    if (!s) return [me.x, me.z, me.yaw];
+    const [x, z, to] = way.along(me.gone + s / share);
+    const off = give(s);
+    return [x - off * Math.cos(to), z + off * Math.sin(to), to - Math.atan2(give(s + 0.05) - off, 0.05)];
+  }
+  return Object.assign(me, { step });
+}
 // How one who goes somewhere goes: a foot that is put down stays where it was put, in the town, till it is lifted, and the body is carried over it.
 // A leg is down for DOWN of a round of two steps (60 parts of a hundred at a walk, 36 at a run), and the round is as long as the leg's own reach asks for;
 // so the steps come as quickly as the ground does. Where a foot goes next is asked of the path. The hips ride as high as the leg that stands lets them,

@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { strider } from '../../src/world/village/figures.js';
+import { rover, strider, wayOf } from '../../src/world/village/figures.js';
+import { makeGround } from '../../src/world/village/ground.js';
 import { CAST } from '../../src/world/village/plan.js';
 import { DISTRICTS } from '../../src/world/village/districts/index.js';
 
@@ -72,5 +73,60 @@ test('who walks: as many steps a minute as such legs take', () => {
     const speed = Math.min(a.pace, robed ? (ran ? 1.65 : 1.035 * gait.round) : 9);      // makeFigure()
     const many = (120 * speed) / gait.round;
     assert.ok(ran ? many > 160 && many < 235 : many > 90 && many < 126, a.id + ' ' + mode + ': ' + Math.round(many));
+  }
+});
+
+const off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+test('who walks: five minutes of each path, facing the way they go, with room on every side', () => {
+  const ground = makeGround();
+  ground.dress('day');
+  for (const { a } of WALKERS) {
+    const way = wayOf(a.path);
+    const me = rover(a, way, a.pace, ground, { x: 0, z: 0 }, 0);
+    let most = 0;
+    let frames = 0;
+    me.step(0, null, []);
+    for (let t = 0; t < 300; t += 1 / 60) {
+      const [x, z] = [me.x, me.z];
+      me.step(1 / 60, null, []);
+      assert.ok(ground.clear(me.x, me.z) >= 0.3, a.id + ' has ' + ground.clear(me.x, me.z).toFixed(2) + ' m at ' + me.x.toFixed(1) + ', ' + me.z.toFixed(1));
+      if (t > 1) { most = Math.max(most, off(Math.atan2(me.x - x, me.z - z), me.yaw)); frames += 1; }
+    }
+    assert.ok(frames > 17000 && most < Math.PI / 4, a.id + ' goes ' + Math.round((most * 180) / Math.PI) + ' degrees off the way it faces');
+  }
+});
+
+test('who walks: waits for a visitor who stands in the way, goes round them where there is room, and is back on its path; the children only wait', () => {
+  const ground = makeGround();
+  ground.dress('day');
+  for (const { a } of WALKERS) {
+    const way = wayOf(a.path);
+    let [asked, went] = [0, 0];
+    for (let on = 3; on < way.long - 3; on += 1.7) {
+      const me = rover(a, way, Math.min(a.pace, 1.65), a.pace > 1.6 ? null : ground, { x: 0, z: 0 }, 0);
+      me.step(0, null, []);
+      const [x, z] = way.along(me.gone + on);
+      const where = a.id + ', a visitor at ' + x.toFixed(1) + ', ' + z.toFixed(1) + ': ';
+      let [covered, least, stood, most, gone] = [0, 99, 0, 0, me.gone];
+      for (let t = 0; t < on / Math.min(a.pace, 1.65) + 20; t += 1 / 60) {
+        const was = [me.x, me.z];
+        me.step(1 / 60, { x, y: 1.6, z }, []);
+        covered += (me.gone - gone + way.long) % way.long;
+        gone = me.gone;
+        least = Math.min(least, Math.hypot(me.x - x, me.z - z));
+        if (me.pace < 0.05) stood += 1 / 60;
+        else if (t > 1) most = Math.max(most, off(Math.atan2(me.x - was[0], me.z - was[1]), me.yaw));
+        assert.ok(ground.clear(me.x, me.z) >= 0.3, where + 'pushed into something');
+      }
+      asked += 1;
+      if (covered < on + 1) { assert.ok(least > 0.3 && stood > 5, where + 'neither waits nor goes round'); continue; }
+      went += 1;
+      assert.ok(least > 0.75, where + 'passed at ' + least.toFixed(2) + ' m');
+      assert.ok(stood > 1 && stood < 4, where + 'waited ' + stood.toFixed(1) + ' s');
+      assert.ok(most < Math.PI / 3, where + Math.round((most * 180) / Math.PI) + ' degrees off the way it faces');
+      if (Math.hypot(me.x - x, me.z - z) > 5) assert.ok(Math.abs(me.aside) < 0.1, where + 'not back on its path');
+    }
+    assert.ok(a.pace > 1.6 ? !went : went >= asked * 0.7, a.id + ' went round ' + went + ' of ' + asked);
   }
 });
