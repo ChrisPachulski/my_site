@@ -3,8 +3,7 @@
 //
 //   public/world/near/<name>.near            made by world-models/town/near/ (pack.py says how it is written), gzipped as it stands
 //   public/world/near/<name>-cloth.avif      the cloths laid flat, the leather, the papyrus and the bronze; -cloth-n: which way each spot leans, and how open it lies
-//   public/world/near/<name>-skin.avif       his skin and an eye; -skin-n: which way it leans, and how it shines; or, where the .near file names an age,
-//   public/world/near/relief-<age>.avif      that, one for all of the age
+//   public/world/near/<name>-skin.avif       his skin and an eye; -skin-n: which way it leans, and how it shines
 //
 // What is finer than those is worked out here and not fetched: the thread of the two weaves, the skin's grain, and the hairs of a lock.
 //
@@ -444,7 +443,8 @@ const SKIN = `
   } else { nfRough = 0.08; }
   if (!gl_FrontFacing && vNfRest.y > nfLips) { c.rgb = vec3(0.05, 0.018, 0.012); lean *= 0.0; nfOpen = 0.1; nfRough = 0.9; }      // between his lips
   // where skin turns in a few millimetres, at the edge of a lid, it is looked up at the spot itself: a finger's breadth out from there the sun shone already, and the lid had a white edge
-  nfOff = 1.0 - smoothstep(200.0, 450.0, length(fwidth(vVlNormal)) / max(length(fwidth(vVlPos)), 1e-6));
+  // but not where it turns inward, as beside the nose at the corner of an eye: there the map's own squares showed, a dark line in steps
+  nfOff = dot(dFdx(vVlNormal), dFdx(vVlPos)) + dot(dFdy(vVlNormal), dFdy(vVlPos)) < 0.0 ? 1.0 : 1.0 - smoothstep(200.0, 450.0, length(fwidth(vVlNormal)) / max(length(fwidth(vVlPos)), 1e-6));
   nfFineN.xy = clamp(lean, -0.9, 0.9); diffuseColor.rgb = c.rgb;
 }`;
 const HAIR = `
@@ -854,16 +854,9 @@ function shared(ctx) {
   });
   const tabby = weave(THREE, 32, 8, (i, j) => (i + j) % 2 === 0, 5);
   kit = {
-    renderer, looks, tabby, twill: weave(THREE, 32, 8, (i, j) => (i + j) % 4 < 2, 17), broad: streaks(ctx, tabby), fluff: nap(THREE, 23), pores: pores(THREE, 3), hairs: hairs(THREE, 41), reliefs: new Map(),
+    renderer, looks, tabby, twill: weave(THREE, 32, 8, (i, j) => (i + j) % 4 < 2, 17), broad: streaks(ctx, tabby), fluff: nap(THREE, 23), pores: pores(THREE, 3), hairs: hairs(THREE, 41),
   };
   return kit;
-}
-
-// The skin's relief, where one does for all of an age: fetched once, kept for the next of them.
-function relief(ctx, age) {
-  const { reliefs } = shared(ctx);
-  if (!reliefs.has(age)) reliefs.set(age, picture(ctx, 'world/near/relief-' + age + '.avif').catch((e) => { reliefs.delete(age); throw e; }));
-  return reliefs.get(age);
 }
 
 export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
@@ -877,8 +870,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
 
   async function fetched() {
     const file = (part) => 'world/near/' + name + part;
-    const told = opened(file('.near'));
-    const [what, cloth, clothN, skin, skinN] = await Promise.all([told, picture(ctx, file('-cloth.avif'), true), picture(ctx, file('-cloth-n.avif')), picture(ctx, file('-skin.avif'), true), told.then(({ doc }) => (doc.relief ? relief(ctx, doc.relief) : picture(ctx, file('-skin-n.avif'))))]);
+    const [what, cloth, clothN, skin, skinN] = await Promise.all([opened(file('.near')), picture(ctx, file('-cloth.avif'), true), picture(ctx, file('-cloth-n.avif')), picture(ctx, file('-skin.avif'), true), picture(ctx, file('-skin-n.avif'))]);
     const back = heldBack(THREE, what.doc);
     const geometry = shapes(THREE, what);
     const { looks, tabby, twill, broad, fluff, pores: pore, hairs: strands } = shared(ctx);
@@ -969,7 +961,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     const free = () => {
       f.mesh.remove(group);
       for (const mesh of group.children) { mesh.geometry.dispose(); for (const one of [mesh.material, ...Object.values(mesh.userData)].flat()) one.dispose?.(); }
-      for (const one of [cloth, clothN, skin, depth, ...(what.doc.relief ? [] : [skinN])]) one.dispose();
+      for (const one of [cloth, clothN, skin, depth, skinN]) one.dispose();
     };
     state = { group, follow, shade, thinned, free };
   }
