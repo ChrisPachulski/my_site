@@ -1,0 +1,58 @@
+{
+ "years": 8,
+ "sex": "male",
+ "muscle": 0.42,
+ "weight": 0.42,
+ "fair": 0.5,
+ "kin": {
+  "caucasian": 0.8,
+  "african": 0.2
+ },
+ "skin": [
+  [
+   "young_caucasian_female",
+   0.4
+  ],
+  [
+   "young_caucasian_male",
+   0.25
+  ],
+  [
+   "young_african_male",
+   0.35
+  ]
+ ],
+ "eyes": "#4a2b17",
+ "sun": 0.5,
+ "hair": {
+  "style": "curly",
+  "colour": "#1f1511",
+  "arms": 0,
+  "brows": 0.55,
+  "tilt": 0.001,
+  "line": -0.011
+ },
+ "plain": {
+  "cloth": "#7d6a52",
+  "hem": 0.12,
+  "sleeve": 0.9
+ },
+ "face": {
+  "mouth-corner-puller": 0.32,
+  "eyebrows-{}-inner-up": -0.02,
+  "eyebrows-{}-extern-up": 0.06
+ },
+ "features": {
+  "cheek/l-cheek-volume-incr": 0.08,
+  "cheek/r-cheek-volume-incr": 0.08,
+  "eyes/l-eye-scale-incr": 0.05,
+  "eyes/r-eye-scale-incr": 0.05,
+  "mouth/mouth-upperlip-volume-incr": 0.2,
+  "mouth/mouth-lowerlip-volume-incr": 0.15,
+  "nose/nose-scale-horiz-decr": 0.25,
+  "head/head-fat-decr": 0.25,
+  "chin/chin-width-decr": 0.25,
+  "ears/l-ear-wing-incr": 0.35,
+  "ears/r-ear-wing-incr": 0.25
+ }
+}
