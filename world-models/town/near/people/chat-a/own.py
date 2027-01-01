@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 from scipy import ndimage as nd
+from scipy.spatial import cKDTree
 
 import shoe as shoes
 from paint import grain, rgb
@@ -106,6 +107,19 @@ def pieces(b, J, share, X, Q, folder, size):
     names, V, F = [str(n) for n in b['names']], b['V'], b['F']
     row = lambda n: np.eye(len(names))[names.index(n)]        # noqa: E731
     skin, out = np.arange(len(V)) < 13380, {}
+    # His tunic is kept 9 mm off his right arm, shoulder and breast, where no mantle lies over it: it is sent with a corner in eight and cuts across what is round. All its layers go out, the
+    # nearest most and what is 32 mm off not at all, so that none goes through another: pushed out one by one they did, and were then pulled apart right through his arm.
+    limb = np.flatnonzero(skin & (share('upperarm.R', 'forearm.R', 'chest') > 0.5))
+    n_ = normals(V, tris(F))[limb]
+    free = np.flatnonzero((X[:, 0] < 0.02) & (X[:, 1] > 1.12 * size))
+    d, i = cKDTree(V[limb]).query(X[free], k=6)
+    a = 1 / (d + 1e-3)
+    a /= a.sum(1, keepdims=True)
+    way = unit((n_[i] * a[..., None]).sum(1))
+    off = ((X[free] - (V[limb][i] * a[..., None]).sum(1)) * way).sum(1)
+    go = 0.009 * np.clip(1 - off / 0.032, 0, 1.4) * smooth(d[:, 0], 0.050, 0.030) * smooth(X[free][:, 0], 0.02, -0.02) * smooth(X[free][:, 1], 1.12 * size, 1.16 * size)
+    X[free] += way * go[:, None]
+    print('OFF HIS ARM', int((go > 0.001).sum()), 'corners, at most', round(float(go.max()) * 1000, 1), 'mm')
     bag = purse(J)
     bag.W = np.tile(row('hand.L'), (len(bag.V), 1))
     gold = ring(b, J, share('hand.R'))
