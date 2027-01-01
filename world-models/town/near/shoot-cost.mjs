@@ -2,7 +2,7 @@
 // WHO: one of public/world/near; with LIKE and FOLDER somebody who has no place there yet, in LIKE's place, as in shoot-turn.mjs. FOLDER: hd-out/WHO/near.
 // WHO+OTHER: both of them together, as they stand in the town: from so many metres (AT) off the nearer of them, from all round each and looking at the one, the other and between them, and of all those places
 // the dearest. SAY=FILE.json writes it down for seal.mjs pair, which puts it into src/world/village/pairs.js.
-// One person alone is timed from their dearest side: at each distance the clock asks from eight sides how much of the picture they fill and stands where that is most. (Up to 1 Jan 2027 it always stood at 195 degrees:
+// One person alone is timed from their dearest side: at each distance the clock asks from eight sides how much of the picture they fill and stands where that is most, on each side no nearer than a visitor can. (Up to 1 Jan 2027 it always stood at 195 degrees:
 // there the old man took 1.19 ms, and at his dearest side 1.48.) SIDES=all times each of the eight, one try each, writing each down as it is done: to look at, never for set-cost.mjs.
 // SAY=FILE.json of one person alone is for set-cost.mjs, which takes nothing else: the three numbers, the sum of the file that was timed, the card, and how many of the single hairs were drawn from each distance.
 // At each distance they have as many as the page gives them there (one.js, hairShare()); up to 1 Jan 2027 they had those of 2.2 m at every one, and every cost of before then is too low.
@@ -21,6 +21,7 @@ const [who, like = who, folder] = process.argv.slice(2);
 if (!who) { console.error('shoot-cost.mjs WHO [LIKE FOLDER], or WHO+OTHER: more than one person is in public/world/near'); process.exit(1); }
 const names = like.split('+');
 const WIDE = 10;
+const DEAREST = 1.2;      // milliseconds, seal.mjs's limit
 const FILLS = 0.10;      // of the picture, at the nearest (the fair child fills 0.129, and 0.049 when the clock looked over his head): who is not in the view costs nothing, and up to 1 Jan 2027 the clock looked over a child's head
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
@@ -72,7 +73,7 @@ try {
   await page.waitForFunction((many) => { let n = 0; window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-cloth' && o.parent.visible && o.material.uniforms.nfShown.value === 1 ? 1 : 0; }); return window.__cast && n === many; }, names.length, { timeout: 300000 });      // on a busy machine the fountain child took longer than a minute
   await page.waitForTimeout(2000);
   if (process.env.SIDES) console.log('the page stands after ' + Math.round(performance.now() / 1000) + ' s');
-  const said = await page.evaluate(async ([size, at, WIDE, every]) => {
+  const said = await page.evaluate(async ([size, at, WIDE, every, DEAREST]) => {
     const { renderer, camera, scene } = window.__world.inspect();
     const f = window.__him;
     const cast = window.__cast;
@@ -200,17 +201,27 @@ try {
       const [share, tall] = [+part().toFixed(3), nfTall.value];
       nfTall.value = big.height;
       const high = Math.min(d < 1 ? 1.3 : 1, eyes(group) - f.y - (d < 1 ? 0.2 : 0.5));      // at a child, not over its head
-      const from = (deg) => { const t = deg * Math.PI / 180; cam.position.set(f.x + Math.sin(t) * d, f.y + 1.6, f.z + Math.cos(t) * d); cam.lookAt(f.x, f.y + high, f.z); cam.updateMatrixWorld(true); };
+      // no nearer than a visitor can stand on that side: where what is solid leaves their footprint room (walk.js, CLEAR), and nobody stands there within six metres: null
+      const stands = (deg) => { const t = deg * Math.PI / 180; for (let k = Math.round(d * 100); k <= 600; k += 1) if (window.__village.ground.clear(f.x + (Math.sin(t) * k) / 100, f.z + (Math.cos(t) * k) / 100) >= 0.305) return k / 100; return null; };
+      const from = ({ deg, far }) => { const t = deg * Math.PI / 180; cam.position.set(f.x + Math.sin(t) * far, f.y + 1.6, f.z + Math.cos(t) * far); cam.lookAt(f.x, f.y + high, f.z); cam.updateMatrixWorld(true); };
       for (const [o] of hid) o.layers.mask = 0;
       const seen = [];
       for (const g of groups) for (let o = g; o; o = o.parent) if (!o.visible) { seen.push(o); o.visible = true; }
       const mine = (drawn, tries) => turns(() => renderer.render(scene, cam), big, (on) => { group.children = on ? drawn : []; }, 60, tries);
-      const sides = EIGHT.map((deg) => { from(deg); return { deg, fills: filled() }; });
-      if (every) for (const s of sides) { from(s.deg); const { ms, wide, tries } = mine(own[0], 1); Object.assign(s, { ms, wide, tries }); console.log('side ' + JSON.stringify({ d, ...s })); await new Promise((r) => setTimeout(r)); }
-      const side = sides.reduce((p, q) => ((every ? q.ms > p.ms : q.fills > p.fills) ? q : p));
-      from(side.deg);
-      const whole = every ? { ms: side.ms, wide: side.wide, tries: side.tries } : mine(own[0], 4);
-      const row = { look: +high.toFixed(2), deg: side.deg, fills: side.fills, sides, hair: share, empty: whole.empty, all: whole.ms, wide: whole.wide, tries: whole.tries };
+      const sides = EIGHT.map((deg) => { const s = { deg, far: stands(deg), fills: 0 }; if (s.far) { from(s); s.fills = filled(); } return s; });
+      if (!sides.some((s) => s.far)) throw new Error('nowhere within six metres of them can a visitor stand');
+      if (every) for (const s of sides.filter((q) => q.far)) { from(s); const { ms, wide, tries } = mine(own[0], 1); Object.assign(s, { ms, wide, tries }); console.log('side ' + JSON.stringify({ d, ...s })); await new Promise((r) => setTimeout(r)); }
+      const [fullest, next] = [...sides].sort((p, q) => q.fills - p.fills);
+      let side = every ? sides.reduce((p, q) => ((q.ms ?? 0) > (p.ms ?? 0) ? q : p)) : fullest;
+      from(side);
+      let whole = every ? { ms: side.ms, wide: side.wide, tries: side.tries } : mine(own[0], 4);
+      if (!every && next.far && Math.abs(whole.ms / DEAREST - 1) <= 0.05) {      // so near the limit the second fullest side is timed too, and the dearer of the two is theirs: the fullest was once 2 in a hundred cheaper than the dearest
+        from(next);
+        const more = mine(own[0], 4);
+        next.ms = more.ms; fullest.ms = whole.ms;
+        if (more.ms > whole.ms) [side, whole] = [next, { ...more, wide: Math.max(more.wide, whole.wide) }]; else { whole.wide = Math.max(more.wide, whole.wide); from(side); }
+      }
+      const row = { look: +high.toFixed(2), deg: side.deg, far: side.far, fills: side.fills, sides, hair: share, empty: whole.empty, all: whole.ms, wide: whole.wide, tries: whole.tries };
       if (!every) for (const m of children.filter((c) => !/first/.test(c.name))) row[m.name] = mine([...children.filter((c) => c.name === m.name.replace('near-', 'near-first-')), m], 1).ms;
       groups.forEach((g, i) => { g.children = own[i]; });
       for (const [o, mask] of hid) o.layers.mask = mask;
@@ -219,7 +230,7 @@ try {
       out[d] = row;
     }
     return out;
-  }, [Number(process.env.SIZE ?? 1), process.env.AT ? process.env.AT.split(',').map(Number) : names.length > 1 ? [0.6, 0.75, 0.9, 1.2, 1.5, 2.2, 4] : [0.6, 0.9, 2.2], WIDE, process.env.SIDES === 'all']);
+  }, [Number(process.env.SIZE ?? 1), process.env.AT ? process.env.AT.split(',').map(Number) : names.length > 1 ? [0.6, 0.75, 0.9, 1.2, 1.5, 2.2, 4] : [0.6, 0.9, 2.2], WIDE, process.env.SIDES === 'all', DEAREST]);
   console.log(JSON.stringify(said, null, 1));
   const wide = said.pair ? said.pair.map((p) => p.wide) : Object.values(said).filter((v) => v?.all !== undefined).map((v) => v.wide);
   const fills = said.pair ? null : Object.values(said).filter((v) => v?.all !== undefined).map((v) => v.fills);
@@ -232,7 +243,7 @@ try {
   if (!said.pair && process.env.SAY) {
     const at = Object.keys(said).filter((k) => said[k].all !== undefined).map(Number).sort((p, q) => p - q);
     const file = folder ? folder + '/' + who + '.near' : new URL('../../../public/world/near/' + who + '.near', import.meta.url);
-    writeFileSync(process.env.SAY, JSON.stringify({ who, near: createHash('sha1').update(readFileSync(file)).digest('hex'), at, cost: at.map((k) => said[k].all), hair: at.map((k) => said[k].hair), fills, sides: at.map((k) => said[k].sides.map((s) => s.fills)), deg: at.map((k) => said[k].deg), wide, card: said.card }) + '\n');
+    writeFileSync(process.env.SAY, JSON.stringify({ who, near: createHash('sha1').update(readFileSync(file)).digest('hex'), at, cost: at.map((k) => said[k].all), hair: at.map((k) => said[k].hair), fills, sides: at.map((k) => said[k].sides.map((s) => s.fills)), deg: at.map((k) => said[k].deg), far: at.map((k) => said[k].far), wide, card: said.card }) + '\n');
   }
   if (errors.length) console.log('ERRORS', errors);
 } finally { await browser.close(); }
