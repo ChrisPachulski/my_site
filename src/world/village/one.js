@@ -1,22 +1,47 @@
-// Only one person at a time is drawn as they are at arm's reach (near.js): it is dear. The nearest of them has the place, and keeps it until another is nearer by a good
-// step, or two who stand together would change places at every breath of the visitor's.
-export const STEP = 0.4;      // metres
+// Few people are drawn as they are at arm's reach (near.js): it is dear. Of those in view, whoever stands nearest the middle of it has the first place, and the next one another as
+// long as the two together stay under the time there is. Nobody outside the view has one. Whoever has a place keeps it until another is nearer the middle by a good step, a little
+// outside the view too and for LAG seconds after: a turn of the head flips nobody.
+export const [TIME, MOST, STEP, LAG] = [1.2, 2, 0.12, 0.5];      // milliseconds; people; radians; seconds
 
-export function oneAtATime(step = STEP) {
-  let held = null;
+export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {}) {
+  const all = new Map();                                       // who -> where they were when last they asked
+  let held = new Set();
   return {
-    // who: anything with leave(), called when another takes the place. far: metres off, or Infinity when they cannot be shown. Gives whether they have it now.
-    asks(who, far) {
-      if (far === Infinity) { if (held?.who === who) held = null; return false; }
-      if (held?.who === who) held.far = far;
-      else if (!held || far < held.far - step) {
-        const last = held;
-        held = { who, far };
-        last?.who.leave();
+    // who: anything with wake(), called when their place was given or taken while another asked, or time alone will take it. now: null when they cannot be shown, or
+    // { off, half, far, cost }: radians from the middle of the view to the nearest of them, half the view's width, metres, milliseconds. at: seconds. Gives whether they have a place.
+    asks(who, now, at) {
+      if (!now) all.delete(who);
+      else {
+        const seen = now.off < now.half + (held.has(who) ? 0.50 : 0.25) ? at : all.get(who)?.seen ?? -Infinity;
+        all.set(who, { ...now, seen, out: seen !== at });
       }
-      return held.who === who;
+      const rank = ([one, q]) => q.off + 0.02 * q.far + (q.out ? 9 : 0) - (held.has(one) ? step : 0);
+      const list = [...all].filter(([one, q]) => !q.out || (held.has(one) && at - q.seen < lag)).sort((p, q) => rank(p) - rank(q));
+      const next = new Set();
+      let sum = 0;
+      for (const [one, { cost }] of list) {
+        if (next.size === most) break;
+        // the first has a place whatever they cost; one who would only just fit is not let in, or they would come and go at every step
+        if (next.size && sum + cost > time * (held.has(one) ? 1 : 0.95)) continue;
+        next.add(one);
+        sum += cost;
+      }
+      const last = held;
+      held = next;
+      for (const one of new Set([...last, ...next])) if (one !== who && last.has(one) !== next.has(one)) one.wake();
+      if (held.has(who) && all.get(who).out) who.wake();
+      return held.has(who);
     },
   };
+}
+
+// What somebody costs at so many metres, in milliseconds, between the three distances it was measured at (shoot-cost.mjs); as dear as the dearest may be where nobody has measured.
+const MEASURED = [0.6, 0.9, 2.2];
+export function costs(table, far) {
+  if (!table) return TIME;
+  if (far <= MEASURED[0]) return table[0];
+  for (let i = 1; i < 3; i += 1) if (far < MEASURED[i]) return table[i - 1] + ((table[i] - table[i - 1]) * Math.log(far / MEASURED[i - 1])) / Math.log(MEASURED[i] / MEASURED[i - 1]);
+  return table[2];
 }
 
 // And only a few are kept ready: with everybody in the forum fetched at once a visitor would wait for people they never go up to.
@@ -31,6 +56,39 @@ export function amongFirst(many) {
       for (const [other, d] of all) if (other !== who && d < far) nearer += 1;
       return nearer < many;
     },
+  };
+}
+
+// Somebody is fetched, and again if that comes to nothing: once a visit was spent beside a plain figure because one load had failed. load(signal) gives a promise; one that hangs is given up
+// after PATIENCE seconds, twice as long each time, for a slow line is no fault. ask(): they are wanted now; drop(): no longer. done(what) is called once they are there, warn(error) for each
+// try that failed, wake() when it is time to ask again, and spare(what) gets what came after all for a try already given up.
+export const PATIENCE = 30;
+export const PAUSES = [4, 12, 30];      // seconds before the second try, the third and the last
+export function fetching(load, { done, warn, wake, spare = () => {}, patience = PATIENCE, pauses = PAUSES, later = (f, s) => setTimeout(f, s * 1000), never = clearTimeout }) {
+  let [now, had, tries, timer] = [null, false, 0, 0];
+  const over = () => { never(timer); now?.abort(); now = null; };
+  return {
+    ask() {
+      if (now || had || timer || tries > pauses.length) return;
+      const mine = new AbortController();
+      const failed = (e) => {
+        if (now !== mine) return;
+        over();
+        timer = 0;
+        warn(e);
+        if (tries < pauses.length) timer = later(() => { timer = 0; wake(); }, pauses[tries]);
+        tries += 1;
+      };
+      now = mine;
+      timer = later(() => failed(new Error('nothing came in ' + patience * 2 ** tries + ' s')), patience * 2 ** tries);
+      load(mine.signal).then((what) => {
+        if (now !== mine) { spare(what); return; }
+        never(timer);
+        [now, had, timer] = [null, true, 0];
+        done(what);
+      }).catch(failed);
+    },
+    drop() { over(); [had, tries, timer] = [false, 0, 0]; },
   };
 }
 

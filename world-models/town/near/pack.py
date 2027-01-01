@@ -213,6 +213,8 @@ def main(figure, shape_, sheets, out):
     sort = np.argsort(d['hair.sort'], kind='stable')
     h = {k[5:]: d[k][sort] for k in d.files if k.startswith('hair.')}
     doc['hair'] = dict(locks=len(sort), who=row(h['who'][:, None], 1), ends=row(np.round((np.concatenate([h['root'], h['mid'], h['tip']], 1) - np.tile(start, 3)) / step), 2), side=row(square(unit(h['side'])), 1), up=row(square(unit(h['up'])), 1), sort=row(np.stack([np.round(h['wide'] * 10000), h['sort']], 1), 1))
+    if 'cost' in fig.get('person', {}):                       # milliseconds at 0.6, 0.9 and 2.2 m (shoot-cost.mjs): by them near.js knows whether two can be drawn at once
+        doc['cost'] = fig['person']['cost']
     if 'table' in d.files:                                    # hair that is not the old man's (hair.py)
         doc['hair'].update(json.loads(str(d['table'])))
         grown_ = doc['hair']['grown']
