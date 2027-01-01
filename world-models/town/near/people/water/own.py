@@ -10,10 +10,34 @@ import plain
 import skin as skin_
 import wear
 import wool
-from shape import lent
+from shape import TABBY, TUNIC_AT, lent
 from wear import smooth
 
 CLAY = 7                                                     # near.js: its gloss is in the picture
+
+
+def facing(X, t, V, NV, W, skin):
+    """The turned-in edge of her neckline, in front: a strip of the tunic's own linen from its rim down to her breast. Her skin is drawn in under the tunic (shape.py), and from the side one saw a dark slit there."""
+    ids, rest, n = t['ids'], t['rest'], round(json.loads(str(t['cut']))['slit'] / float(t['h']))
+    rows, mid = [], int(t['nx'])
+    room = max(1.0, np.abs(rest[:, 0]).max() / 0.516, -rest[:, 1].min() / 1.401)
+    near = cKDTree(V[skin])
+    for j, off in ((0, None), (1, 0.001), (2, -0.006), (3, -0.014)):      # threads in from its edge, and how far over her skin: under nought is under it, where shape.py has it
+        k = ids[0, j, mid - n:mid + n + 1]
+        P, i = X[k], near.query(X[k])[1]
+        out = NV[skin][i]
+        up = ((P - V[skin][i]) * out).sum(1)
+        for _ in range(3):
+            out, up = wear.unit(np.concatenate([out[:1], (out[:-2] + 2 * out[1:-1] + out[2:]) / 4, out[-1:]])), np.concatenate([up[:1], (up[:-2] + 2 * up[1:-1] + up[2:]) / 4, up[-1:]])
+        rows.append((P - out * (0.0008 if off is None else np.maximum(up - off, 0.0015)[:, None]), out, np.stack([TUNIC_AT[0][0] + rest[k, 0] / room, TUNIC_AT[0][1] - rest[k, 1] / room], 1)))
+    P, N, uv = [np.concatenate(q) for q in zip(*rows)]
+    I = np.arange(len(P)).reshape(len(rows), -1)              # noqa: E741
+    a, b_, c, d = I[:-1, :-1].ravel(), I[1:, :-1].ravel(), I[1:, 1:].ravel(), I[:-1, 1:].ravel()
+    T = np.concatenate([np.stack([a, b_, c], 1), np.stack([a, c, d], 1)])
+    f = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
+    T = T if (f * N[T].sum(1)).sum() > 0 else T[:, ::-1]
+    print('FACING', len(T), 'triangles')
+    return wear.Piece(P, T, uv, N, lent(P, N, V, W, skin, 8), TABBY)
 
 
 def pieces(b, J, share, X, Q, folder, size):
@@ -62,7 +86,8 @@ def pieces(b, J, share, X, Q, folder, size):
     lies = np.array([over.ray_cast(wear.Vector(p - q * 0.02), wear.Vector(q), 0.20)[0] is not None for p, q in zip(tie.V, way)])
     rim = np.array(cKDTree(tie.V[~lies]).query(tie.V)[0]) < 0.030
     tie.T = tie.T[(~lies | rim)[tie.T].any(1)]
-    return {'veil': veil, 'girdle': tie, 'jar': pot}
+    edge = facing(X, fell, V, skin_n, W, body & (share('neck', 'chest', 'spine') > 0.5))
+    return {'veil': veil, 'girdle': tie, 'jar': pot, 'facing': edge}
 
 
 paint, skin = wool.paint, wool.skin
