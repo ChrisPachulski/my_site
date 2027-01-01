@@ -115,6 +115,7 @@ try {
   const three = frames.filter(({ now }) => now.length > 2);
   console.log('frames with two or more', frames.length, 'with three', three.length, 'of them all three whole', three.filter(({ now }) => now.every(([, , m]) => m === 1)).length);
   if (three.length) console.log('dearest with three', told(worst(three)));
+  if (frames.length && worst(frames).ms > TIME) { const i = frames.indexOf(worst(frames)); for (const f of frames.slice(Math.max(0, i - 14), i + 4)) console.log('   ', told(f)); }
   if (frames.length) say(worst(frames).ms <= TIME + 0.001, 'the dearest frame, by what was measured of each: ' + told(worst(frames)));
   say(seen.size > 0, 'looked at close by: ' + [...seen].join(', '));
   const last = await held();

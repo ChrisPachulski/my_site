@@ -115,6 +115,7 @@ export function comesAndGoes(long = FADE) {
   let [much, last] = [0, null];
   return {
     get busy() { return last !== null; },
+    drop() { [much, last] = [0, null]; },                               // let go of while they stood there: who is fetched again comes anew
     show(here, at) {
       const to = here ? 1 : 0;
       if (much === to) { last = null; return much; }

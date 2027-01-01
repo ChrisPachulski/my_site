@@ -116,6 +116,15 @@ test('one who comes or goes does it in about 0.3 seconds, and turns back from wh
   assert.ok(fade.show(true, at + 0.15) > half);
 });
 
+test('who was let go of while they stood there is not there at once when they are fetched again', () => {
+  const fade = comesAndGoes();
+  fade.show(true, 0);
+  for (let t = 0.1; t < 1; t += 0.1) fade.show(true, t);
+  assert.equal(fade.show(true, 1), 1);
+  fade.drop();
+  assert.equal(fade.show(false, 9), 0);
+});
+
 test('a slow frame does not jump over the fade', () => {
   const fade = comesAndGoes(0.3);
   fade.show(true, 0);
