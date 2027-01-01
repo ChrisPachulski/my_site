@@ -494,7 +494,7 @@ PEPPER = [('#1d1a17', '#1a1820'), ('#5f5a52', '#4c4a56')]
 PLUMB = {'client-n': 'brown'}                                        # whose cloak was draped on one who bends over a table: on another it is turned to hang as it did (figures.js, lent())
 
 
-def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, skin=None, hair=None, build=None, mien=None, years=None, bent=False, hem=None, clean=False):
+def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, skin=None, hair=None, build=None, mien=None, years=None, bent=False, hem=None, low=None, clean=False):
     """size: the head's, against the body it is on. limbs: whose arms, hands and feet, where the body lent has none of its own. holds: who has the same thing in the same
     hand, and lends that too: it is in the file once. skin, hair: of heads.SKINS and heads.HAIRS, or a ramp of its own, instead of what that head has.
     build: (how broad, how deep, how far the belly stands out in metres, how thick the limbs, and for a child the neck) against the body lent
@@ -503,6 +503,8 @@ def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, ski
     mien: (how broad, how high, how deep, how much broader at the jaw) the head against the one lent; years: how old its face is drawn, 0 to 1.
     bent: who leans far over from the waist: the belt and the blouse's edge stay with the hips, and the blouse bends above them (figures.js, girded()).
     hem: (where the skirt or cloak lent ends, where it ends here, how much higher that is a metre to the left, and for a cloak where the tunic under it ends), metres at 1.72 m (figures.js, hemmed()).
+    low: (how high a toga's upper edge is at the right hip, before the belly and at the left forearm, how far to the left the end over the shoulder lies), metres at 1.72 m: it is round the waist, with
+    the tunic seen over it (figures.js, lowered()).
     clean: no dust of the street on the legs and feet of limbs: it is paler than a dark skin.
     less: 'feet' with limbs: of those limbs the legs, feet and sandals alone."""
     p.like = {**{k: v for k, v in (('body', body), ('head', head), ('limbs', limbs)) if v}, 'size': size, 'dye': [[P_.CLOTH[a][1][0], ramp_of(b)] for a, b in (dye or {}).items()], 'less': [P_.CLOTH[c][1][0] if c in P_.CLOTH else c for c in less], **({'holds': holds} if holds else {}), **({'plumb': P_.CLOTH[PLUMB[body]][1][0]} if body in PLUMB else {})}
@@ -518,6 +520,8 @@ def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, ski
         p.like['clean'] = True
     if hem:
         p.like['hem'] = list(hem)
+    if low:
+        p.like['low'] = list(low)
     if skin:
         p.like['skin'] = [list(c) for c in (heads.SKINS[skin] if isinstance(skin, str) else skin)]
         if not isinstance(skin, str) or skin in 'be':              # with brown eyes, whatever that head's are
@@ -1098,7 +1102,7 @@ COMPANY = {
         'dabble-d': (3.66, 54.15, (0.0, 54.15), somebody('dabble-d', 1.20, 1.0, dabbling, dict(body='caster-boy', head='caster-boy', skin='b', hair='black', dye={'red': 'dun', 'ochre': 'linen', 'cream': 'flax'}, size=1.12, build=(1.0, 1.08, 0.020, 1.0, 0.80), bent=True, hem=(0.54, 0.40)), 0.34, calm=0.35)),
         'talk-a-d': (3.4, 46.6, (4.5, 45.4), somebody('talk-a-d', 1.80, 0.95, saying, dict(body='client-d', head='player-d1', limbs='caster', less=('feet',), skin='a', hair='white', dye={'blue': 'rust', 'cream': 'linen'}, hem=(0.16, 0.50, 0.9, 0.20), build=(0.90, 0.90, 0.0, 0.88), mien=(0.95, 1.04, 1.0, -0.04)), body='client-d', up=0.05, turn_=4, frame=(0.018, 0.012))),
         'talk-b-d': (4.5, 45.4, (3.4, 46.6), somebody('talk-b-d', 1.72, 1.12, leaning, dict(body='caster', head='client-d', skin='b', hair='brown', dye={'cream': 'flax', 'brown': 'dun'}, less=('#6a6a70', '#8a5f38'), build=(1.10, 1.14, 0.050, 1.05), mien=(1.05, 0.97, 1.02, 0.06)))),
-        'chat-a-d': (-9.6, 40.6, (-8.2, 41.3), somebody('chat-a-d', 1.68, 1.06, saying, dict(body='watcher-d', head='caster', skin='c', hair='brown', dye={'toga': 'wool', 'cream': 'linen'}, build=(1.14, 1.16, 0.060, 1.08), mien=(1.04, 0.98, 1.0, 0.05)), body='watcher-d', turn_=-4, has='purse', frame=(-0.010, 0.0))),
+        'chat-a-d': (-9.6, 40.6, (-8.2, 41.3), somebody('chat-a-d', 1.68, 1.06, saying, dict(body='watcher-d', head='caster', skin='c', hair='brown', dye={'toga': 'wool', 'cream': 'linen'}, low=(1.05, 1.01, 1.10, 0.080), hem=(0.16, 0.36, 0.3, 0.16), build=(1.14, 1.16, 0.060, 1.08), mien=(1.04, 0.98, 1.0, 0.05)), body='watcher-d', turn_=-4, has='purse', frame=(-0.010, 0.0))),
         'chat-b-d': (-8.2, 41.3, (-9.6, 40.6), somebody('chat-b-d', 1.65, 0.90, buying, dict(body='water-d', head='water-d', skin='a', limbs='caster-boy', dye={'cream': 'madder', 'red': 'flax', 'sage': 'madder'}, less=('#b8683c',), build=(0.92, 0.92, 0.0, 0.90), mien=(0.95, 1.03, 1.0, -0.05)), frame=(0.016, 0.010))),
         'seller-a-d': (-15.18, 44.27, (-14.15, 47.09), somebody('seller-a-d', 1.66, 1.16, calling, dict(body='caster', head='watcher-d', skin='c', hair='black', dye={'cream': 'ochre', 'leather': 'flax'}, less=('#6a6a70', '#8a5f38'), build=(1.08, 1.16, 0.080, 1.10), mien=(1.05, 0.96, 1.02, 0.05)), frame=(-0.015, 0.0))),
         'seller-b-d': (-16.41, 64.9, (-15.38, 62.08), somebody('seller-b-d', 1.77, 0.94, folded, dict(body='caster-boy', head='player-d1', skin='e', dye={'red': 'olive', 'cream': 'flax'}, size=0.92, build=(0.90, 0.88, 0.0, 0.88), mien=(0.94, 1.04, 1.0, -0.04)), frame=(0.014, 0.012))),
@@ -1110,7 +1114,7 @@ COMPANY = {
         'knot-b-d': (-4.45, 43.38, (-4.65, 44.4), somebody('knot-b-d', 1.72, 1.12, idling, dict(body='caster-boy', head='player-d0', skin='e', dye={'red': 'rust', 'ochre': 'flax', 'cream': 'wool'}, size=0.96, build=(1.13, 1.20, 0.085, 1.12), mien=(1.05, 0.97, 1.02, 0.07)), frame=(-0.010, 0.0))),
         'knot-c-d': (-5.65, 44.25, (-4.65, 44.4), somebody('knot-c-d', 1.69, 0.90, clasped, dict(body='water-d', head='water-d', skin='a', limbs='caster-boy', dye={'cream': 'flax', 'red': 'madder', 'sage': 'dun'}, less=('#b8683c',), build=(0.88, 0.90, 0.0, 0.86), mien=(0.95, 1.03, 1.0, -0.04)), frame=(0.020, 0.012))),
         'knot-d-d': (-4.8, 45.42, (-4.6, 44.4), somebody('knot-d-d', 1.10, 1.0, idling, dict(holds='knot-b-d', body='caster-boy', head='caster-boy', skin='d', hair='sandy', dye={'red': 'wool', 'ochre': 'dun', 'cream': 'linen'}, size=1.24, build=(0.94, 1.06, 0.022, 0.92, 0.74)), look_up=14)),
-        'mouth-a-d': (-4.4, 72.6, (-5.6, 71.7), somebody('mouth-a-d', 1.84, 1.0, saying, dict(holds='chat-a-d', body='client-d', head='watcher-d', skin='b', hair='black', dye={'blue': 'madder', 'cream': 'flax'}, build=(0.95, 0.92, 0.0, 0.95), mien=(0.97, 1.03, 1.0, 0.0)), body='client-d', turn_=-5, has='purse', frame=(0.012, 0.004))),
+        'mouth-a-d': (-4.4, 72.6, (-5.6, 71.7), somebody('mouth-a-d', 1.84, 1.0, saying, dict(holds='chat-a-d', body='client-d', head='watcher-d', skin='b', hair='black', dye={'blue': 'madder', 'cream': 'flax'}, low=(1.07, 1.02, 1.10, 0.085), hem=(0.16, 0.30, 0.5, 0.15), build=(0.95, 0.92, 0.0, 0.95), mien=(0.97, 1.03, 1.0, 0.0)), body='client-d', turn_=-5, has='purse', frame=(0.012, 0.004))),
         'mouth-b-d': (-5.6, 71.7, (-4.4, 72.6), somebody('mouth-b-d', 1.64, 1.10, leaning, dict(holds='talk-b-d', body='caster', head='player-d1', skin='d', hair='brown', dye={'cream': 'dun', 'brown': 'linen'}, less=('#6a6a70', '#8a5f38'), build=(1.16, 1.22, 0.090, 1.12), mien=(1.06, 0.97, 1.02, 0.07)), frame=(-0.014, 0.0))),
         'customer-d': (22.7, 70.6, (22.8, 69.3), somebody('customer-d', 1.54, 1.02, buying, dict(holds='chat-b-d', body='water-d', head='water-d', skin='e', limbs='caster-boy', dye={'cream': 'linen', 'red': 'olive', 'sage': 'linen'}, less=('#b8683c',), build=(1.14, 1.14, 0.040, 1.12), mien=(1.04, 0.98, 1.0, 0.05), years=0.45), calm=0.3, frame=(-0.010, 0.004))),
         'shopper-d': (-23.1, 65.6, (-26.0, 65.9), somebody('shopper-d', 1.83, 0.88, idling, dict(holds='knot-b-d', body='caster-boy', head='client-d', skin='c', dye={'red': 'linen', 'ochre': 'rust', 'cream': 'dun'}, size=0.91, build=(0.90, 0.86, 0.0, 0.86, 0.84), mien=(0.94, 1.04, 1.0, -0.05)), frame=(0.012, 0.014), calm=0.4)),

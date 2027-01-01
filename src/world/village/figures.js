@@ -656,6 +656,35 @@ function hemmed([was, to, left = 0, tunic = 0], s, p, under) {
   if (y < HANGS) p.y = (HANGS - ((HANGS - y) / (HANGS - was)) * (HANGS - ends)) * s;
   return p;
 }
+// like.low: [how high a toga's upper edge is at the right hip, before the belly and at the left forearm, and how far to the left of the middle the end over the shoulder lies], metres at 1.72 m. A toga is
+// lent as it was laid, across the breast; worn low, round the waist and over the left arm, what of it is above that edge in front is the tunic: cut along the edge, its folds laid flatter, a little nearer the body.
+const LOW = [0.014, 0.030, 0.6];                                       // how much nearer, from how far above the edge, and how flat
+function lowered({ THREE }, piece, [right, middle, left, strip], own, size, tunic) {
+  const { position, normal, color, index, bone } = piece; const on = new Set(['spine', 'chest', 'neck'].map((name) => own.get(name)?.i)); const [, , deep] = own.get('spine').at;
+  const spots = Array.from({ length: position.count }, (_, k) => ({ p: new THREE.Vector3().fromBufferAttribute(position, k), n: new THREE.Vector3().fromBufferAttribute(normal, k), c: [color.getX(k), color.getY(k), color.getZ(k)], b: bone(k) }));
+  for (const s of spots) {                                             // over the edge, or beside the end that is over the shoulder: how far, metres at 1.72 m
+    const [x, y, z] = [s.p.x / size, s.p.y / size, (s.p.z - deep) / size]; const a = Math.min(1, Math.max(0, (x + 0.17) / 0.29));
+    const edge = (1 - a) * (1 - a) * right + 2 * a * (1 - a) * (2 * middle - (right + left) / 2) + a * a * left;
+    const back = right + 0.02 + (1.45 - right) * Math.min(1, Math.max(0, (x + 0.17) / 0.24)) ** 2.2;      // behind it goes up to that shoulder, hanging a little
+    s.over = on.has(s.b) ? Math.min(y - edge - (back - edge) * ramped(-z, 0, 0.05), strip + 0.10 * Math.max(0, 1.45 - y) - x) : -1;
+  }
+  const cuts = new Map();
+  const cut = (i, j) => { const [a, b] = i < j ? [i, j] : [j, i]; const key = a * 1e6 + b; if (!cuts.has(key)) { const [s, q] = [spots[a], spots[b]]; const t = s.over / (s.over - q.over); cuts.set(key, spots.push({ p: s.p.clone().lerp(q.p, t), n: s.n.clone().lerp(q.n, t).normalize(), c: s.c.map((x, k) => x + (q.c[k] - x) * t), b: on.has(s.b) ? s.b : q.b, over: 0 }) - 1); } return cuts.get(key); };
+  const sides = [[], []];
+  for (let t = 0; t < index.count; t += 3) {
+    const at = [0, 1, 2].map((k) => index.getX(t + k)); const up = at.map((i) => spots[i].over > 0); const many = up.filter(Boolean).length;
+    if (many % 3 === 0) { sides[many / 3].push(...at); continue; }
+    const k = up.indexOf(many === 1); const [a, b, c] = [at[k], at[(k + 1) % 3], at[(k + 2) % 3]]; const [ab, ca] = [cut(a, b), cut(c, a)];      // a: the one that is alone on its side
+    sides[many === 1 ? 1 : 0].push(a, ab, ca); sides[many === 1 ? 0 : 1].push(ab, b, c, ab, c, ca);
+  }
+  return sides.flatMap((list, upper) => {
+    if (!list.length) return [];
+    const kept = new Map(); for (const i of list) if (!kept.has(i)) kept.set(i, kept.size);
+    const got = [...kept.keys()].map((i) => { const s = spots[i]; if (!upper) return s; const by = ramped(s.over, 0, LOW[1]); const out = new THREE.Vector3(s.p.x, 0, s.p.z - deep).normalize(); return { ...s, p: s.p.clone().addScaledVector(out, -LOW[0] * size * by), n: s.n.clone().addScaledVector(out, LOW[2] * by).normalize() }; });
+    const flat = (q) => new THREE.BufferAttribute(new Float32Array(got.flatMap((s) => s[q].toArray())), 3);
+    return [{ ...piece, ...(upper ? tunic : {}), position: flat('p'), normal: flat('n'), index: new THREE.BufferAttribute(new Uint32Array(list.map((i) => kept.get(i))), 1), color: { itemSize: 4, count: got.length, getX: (k) => got[k].c[0], getY: (k) => got[k].c[1], getZ: (k) => got[k].c[2] }, bone: (k) => got[k].b }];
+  });
+}
 // like.bent: one who leans far over from the waist. A lender stands straight, with the blouse, the belt and the skirt each rigid to a bone of its own, and bent they stood open: the belt and the
 // blouse's edge go with the hips instead, and the cloth over them passes from there to the breast's place within a hand's breadth. Each corner is moved in its own bone's frame, to where that is in the pose held.
 const GIRT = [1.085, 1.235];                                           // from the blouse's edge to where it is all the breast's, at 1.72 m
@@ -993,7 +1022,7 @@ function lent({ THREE }, source, bones, joined) {
       };
       if (hangs) piece.was = held_;
       if (like.bent && role === 'body') { if (!N) piece.normal = leant(piece.normal, () => new THREE.Quaternion()); girded({ THREE }, piece, own, bones, pose); }
-      (piece.finish === 'pleat' ? cloth : out).push(piece);
+      if (like.low && role === 'body' && finish === 'weave' && !under && middle !== tunicOf(body)) { out.push(...lowered({ THREE }, piece, like.low, own, size, { ramp: dye.get(tunicOf(body)), finish: quick ? 'weave' : 'pleat' })); } else (piece.finish === 'pleat' ? cloth : out).push(piece);
       if (!under && role === 'body' && under_ && finish === 'weave' && middle !== under_) laidOn(o, true);      // and the tunic under a cloak
     };
     s.traverse((o) => laidOn(o));
