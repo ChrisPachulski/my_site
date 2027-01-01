@@ -156,7 +156,8 @@ function run([what, ...rest]) {
     doc.made.painted = doc.made.sheets;
     doc.made.seen = look({ doc, data }, doc.made.painted);
     const old = `${there}/${who}.near`;
-    const same = there && existsSync(old) && !opened(readFileSync(old)).doc.costFrom && look(opened(readFileSync(old)), doc.made.painted) === doc.made.seen;      // the very one that is there
+    const before = there && existsSync(old) ? opened(readFileSync(old)) : null;
+    const same = !!before?.doc.made?.painted && !before.doc.costFrom && look(before, before.doc.made.painted) === doc.made.seen;      // the very one that is there, by the sheets it was painted with itself
     if (timed !== ofFile(file) && !same) {
       if (!there || !existsSync(old)) fail(who + ': what they cost was not measured of this file: shoot-cost.mjs, then set-cost.mjs');
       const was = opened(readFileSync(old)).doc;

@@ -9,7 +9,7 @@
 #   edge   0 to 1, how fine it begins along the brow: narrower locks, shorter and lighter down; 0 if it is not said       away   how many single hairs have got away, 1 as most
 #   hairs  how many to a lock, and fat: how thick each is, in millimetres, if not as the style has them: fewer and thicker take less to draw
 #   brows  how thick they are, 1 as most           tilt   how much higher their outer ends are than most, in metres; or two numbers, [-0.005, 0]: how much higher all of it sits, and the outer ends besides
-#   beard  none, stubble, full (short, with its moustache); the old man's is his own, in skin.py; beard_long: how long a full one is at the chin, in metres, 0.022 if it is not said          line   how much higher the brow is than most, in metres
+#   beard  none, stubble, full (short, with its moustache); the old man's is his own, in skin.py; beard_long: how long a full one is at the chin, in metres, 0.022 if it is not said; beard_thick: how many locks it has, 1 as most; beard_square: true if it is cut level below the chin          line   how much higher the brow is than most, in metres
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -43,8 +43,14 @@ def table(who):
     head.update({q: how[q] for q in ('hairs', 'fat') if q in how})
     brow = dict(flat=0, hairs=8, steps=2, wide=1.9, long=[0.55, 1.05], fat=0.055, wave=0.020, tone=[0.12, 0.50], odd=grey, stray=0.5)
     own = [dict(BEARD, odd=grey * 2.5), dict(LIP, odd=grey)] if how.get('beard') == 'full' else [STUBBLE, STUBBLE]      # it greys before the head does
+    if how.get('beard_square'):
+        own[0]['long'] = [0.80, 1.08]                         # cut, so no hair far past its neighbours
     edge = how.get('edge', 0)
     single = dict(LOOSE, odd=grey, fat=0.050 * (1 - 0.40 * edge), tone=[0.35 + 0.15 * edge, 0.95 + 0.05 * edge]) if edge else dict(LOOSE, odd=grey)
+    if how.get('temples'):                                    # the moustache's row is free where nobody has a full beard: a tone over 1 is lighter than the lightest dye, and the odd ones keep the head's own
+        if how.get('beard') == 'full':
+            raise SystemExit('Error: "temples" and a full beard want the same row of the table')
+        own[1] = dict(head, flat=0, hairs=head['hairs'] + 5, tone=[1.45, 1.95], odd=round(1 - how['temples'], 3))      # no broad dark lock under them
     return [*own, head, brow, LASHES, ARMS, single, UNDER]
 
 
@@ -52,7 +58,10 @@ def dyes(who):
     """Its darkest, its own and its lightest colour, in the light's own numbers."""
     h = who.get('hair', {}).get('colour', '#3a2618')
     c = np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]) ** 2.2
-    return [np.round(q, 4).tolist() for q in (c * 0.28, c, np.minimum(c * 1.55 + 0.025, 0.9))]
+    light = c * 1.55 + 0.025
+    if who.get('hair', {}).get('temples'):                    # as much lighter, but without its hue: the temples' tone goes on that way past the lightest, to grey
+        light = c + np.array([0.085, 0.088, 0.088])
+    return [np.round(q, 4).tolist() for q in (c * 0.28, c, np.minimum(light, 0.9))]
 
 
 def scalp(x, y, z, m, line=0.0):
@@ -258,6 +267,8 @@ def combed(P, D, m, how, q, put):
         cut = how.get('long', 1.0)
         for n_, share, level in ((230, 0.45, 1), (260, 0.75, 2), (330, 1.0, 3)):
             c = np.concatenate([even(P, d, n_, q), even(P, rim, n_ // 5, q)])
+            if how.get('beard_thick', 1.0) > 1:               # what such a beard takes to draw comes off the back of the head, from under the rest
+                c = c[~((P[c][:, 2] < ear[2] - 0.02) & (np.arange(len(c)) % 2 == 1) & (level < 3))]
             k = len(c)
             top = smooth(P[c][:, 1], ear[1] + 0.03, crown[1] - 0.03)
             path, ups, count = followed(P[c], cut * (0.034 + 0.042 * top) * q.uniform(0.75, 1.2, k), q.uniform(share - 0.2, share, k))
@@ -336,17 +347,22 @@ def bearded(P, D, m, how, q, put):
     lip = (y > mouth[1] + 0.002) & (ax < 0.036) & (z > mouth[2] - 0.035)
     longest = how.get('beard_long', 0.022)
     tangent = lambda v, n: unit(v - n * (v * n).sum(1, keepdims=True))      # noqa: E731
+    many, square = how.get('beard_thick', 1.0), how.get('beard_square', False)
     d = much * ~lip
     cheek = d * (1 - smooth(y, mouth[1] + 0.004, chin[1] + 0.006) * smooth(z, ear[2] + 0.030, mouth[2] - 0.012))      # short there, so more of them
-    c = np.concatenate([even(P, np.where(d > 0.45, 1.0, 0), 265, q), even(P, np.where(cheek > 0.55, 1.0, 0), 115, q), even(P, d * (d < 0.75), 75, q)])
+    c = np.concatenate([even(P, np.where(d > 0.45, 1.0, 0), round(265 * many), q), even(P, np.where(cheek > 0.55, 1.0, 0), round(115 * many), q), even(P, d * (d < 0.75), 75, q)])
     p, n, k = P[c], D[c], len(c)
     # thick: thin and short where it begins; fore: 0 on the cheek's back, 1 at the chin
     thick = 0.30 + 0.70 * smooth(d[c], 0.25, 0.95)
     fore = smooth(p[:, 2], ear[2] + 0.030, mouth[2] - 0.012)
     low = smooth(p[:, 1], mouth[1] + 0.004, chin[1] + 0.006)
     long = longest * (0.40 + 0.60 * low * fore) * thick * q.uniform(0.78, 1.22, k)
+    if square:                                                # from the jaw as far down as from the chin: every lock there ends at about one height
+        level = chin[1] - 0.80 * longest + 0.0015 * q.standard_normal(k)
+        below = smooth(p[:, 1], mouth[1] - 0.004, chin[1] + 0.012) * smooth(p[:, 2], ear[2] + 0.022, ear[2] + 0.046) * smooth(d[c], 0.30, 0.70)
+        long = long * (1 - below) + np.clip((p[:, 1] - level) / 0.86, 0.3 * longest, 1.45 * longest) * np.where(q.random(k) < 0.3, 0.72, 1.0) * below
     way = np.stack([0.30 * np.sign(p[:, 0]) * (1 - fore) - 0.25 * p[:, 0] / 0.05 * fore, np.full(k, -1.0), -0.45 * (1 - fore) + 0.40 * fore], 1)
-    way = way + 0.30 * q.standard_normal((k, 3))
+    way = way + (0.20 if square else 0.30) * q.standard_normal((k, 3))
     way = unit(way - n * np.minimum((way * n).sum(1, keepdims=True), 0))      # along the skin, or straight off it where that looks down
     side = unit(np.cross(n, way) + [1e-4, 0, 0])
     lift, bend, long = (0.30 + 0.35 * fore * low)[:, None] * q.uniform(0.7, 1.3, (k, 1)), q.uniform(-0.55, 0.55, (k, 1)), long[:, None]
@@ -356,13 +372,13 @@ def bearded(P, D, m, how, q, put):
     full = low * fore * thick + 0.07 * q.standard_normal(k)   # dark locks only where they lie over one another, narrower toward the edge of that: one alone among short hairs stood there as a spot
     put(root, mid, tip, unit(n + 0.25 * way), side, np.where(full > 0.56, 0.0060 + 0.0034 * smooth(full, 0.56, 0.86), 0.0054), 0)
     d = much * lip
-    c = even(P, np.where(d > 0.22, 1.0, 0), 118, q)
+    c = even(P, np.where(d > 0.22, 1.0, 0), round(118 * many), q)
     p, n, k = P[c], D[c], len(c)
     out_ = smooth(np.abs(p[:, 0]), 0.001, 0.024)
-    way = tangent(np.stack([np.sign(p[:, 0]) * (0.45 + 0.85 * out_ - 0.75 * smooth(np.abs(p[:, 0]), 0.022, 0.034)), np.full(k, -0.95), 0.1 - 0.3 * out_], 1) + 0.16 * q.standard_normal((k, 3)), n)
-    long = (q.uniform(0.0105, 0.0150, k) * (0.76 + 0.40 * out_))[:, None]
+    way = tangent(np.stack([np.sign(p[:, 0]) * (0.45 + 0.85 * out_ - 0.75 * smooth(np.abs(p[:, 0]), 0.022, 0.034)), np.full(k, -0.95), 0.1 - 0.3 * out_], 1) + (0.08 if square else 0.16) * q.standard_normal((k, 3)), n)
+    long = (q.uniform(0.0105, 0.0150, k) * (0.76 + 0.40 * out_) * min(1.25, 0.5 + 0.5 * many))[:, None]
     root = p - n * 0.0006
-    put(root, root + unit(way + 0.55 * n) * long * 0.54, root + unit(way + 0.24 * n) * long, n, unit(np.cross(n, way)), np.where(q.random(k) < 0.35, 0.0060, 0.0054), 1)      # a dark lock under every third only, or it is a painted one
+    put(root, root + unit(way + 0.55 * n) * long * 0.54, root + unit(way + 0.24 * n) * long, n, unit(np.cross(n, way)), np.where(q.random(k) < 0.35 * many, 0.0060, 0.0054), 1)      # a dark lock under every third only, or it is a painted one
     # single hairs beyond its edge, on the cheek and on the neck
     c = even(P, np.exp(-((much - 0.18) / 0.16) ** 2) * (much > 0.015) * ~lip, 50, q)
     p, n = P[c], D[c]
@@ -542,4 +558,13 @@ def guides(R, F, M, m, who):
         long = q.uniform(0.0016, 0.0032, k)[:, None]
         put(p - n * 0.0003, p + unit(way + 0.7 * n) * long * 0.5, p + unit(way + 0.6 * n) * long, n, unit(np.cross(n, way)), 0.0046, 0)
     print('HAIR', style, [len(v) for v in out['root']])
-    return {k: np.concatenate(v) for k, v in out.items()}
+    done = {k: np.concatenate(v) for k, v in out.items()}
+    if how.get('temples'):                                    # grey first over and before the ears
+        root = np.c_[done['root'], np.ones(len(done['root']))] @ np.linalg.inv(np.vstack([M[:3], [0, 0, 0, 1]])).T
+        sort = done['sort'].astype(int)
+        high = smooth(root[:, 1], ear[1] - 0.02, ear[1] + 0.005) * smooth(root[:, 1], ear[1] + 0.065, ear[1] + 0.035)
+        side = smooth(np.abs(root[:, 0]), 0.045, 0.062) * smooth(root[:, 2], ear[2] - 0.035, ear[2] - 0.010)
+        on = ((sort & 7) == 2) & (high * side > np.random.default_rng(5).random(len(sort)))
+        done['sort'] = np.where(on, sort - 1, sort).astype(done['sort'].dtype)
+        print('TEMPLES', int(on.sum()), 'locks')
+    return done

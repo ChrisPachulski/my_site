@@ -29,6 +29,42 @@ from wear import smooth, unit
 EYE_AT = (0.950, 0.950, 0.045)                               # the eye's round on the sheet, and half its size
 
 
+SEAM, DIM = 0.030, 0.08                                     # metres over which two tones meet on the neck; and the light that skin has however deep it lies under cloth: with none at all it was black
+
+
+def evened_(sheet, G, B, R, F, FT, new, tri, W, names):
+    """Where two pieces of the sheet meet on the neck and under the ears each comes to the tone half way between them, over 30 mm: they are painted apart, and there was an edge. Changes sheet."""
+    px, near = len(sheet), W[:, [names.index('head'), names.index('neck')]].sum(1) > 0.5
+    part = connected(FT, len(new))
+    ends = np.unique(np.stack([F.ravel(), FT.ravel()], 1), axis=0)
+    ends = ends[near[ends[:, 0]]]
+    kinds = np.unique(np.stack([ends[:, 0], part[ends[:, 1]]], 1), axis=0)
+    v, many = np.unique(kinds[:, 0], return_counts=True)      # corners that two pieces have; one piece that meets itself was painted as one
+    ends = ends[np.isin(ends[:, 0], v[many > 1])]
+    if not len(ends):
+        return
+    here = G >= 0
+    on_ = nd.gaussian_filter(here.astype(float), 5.0)
+    soft = np.stack([nd.gaussian_filter(np.where(here, sheet[..., c], 0), 5.0) for c in range(3)], -1) / np.maximum(on_, 1e-6)[..., None]
+    at = (new[ends[:, 1]] * px).astype(int).clip(0, px - 1)
+    own = soft[at[:, 1], at[:, 0]]
+    _, who = np.unique(ends[:, 0], return_inverse=True)
+    who = who.ravel()
+    mean = np.stack([np.bincount(who, own[:, c]) for c in range(3)], 1) / np.bincount(who)[:, None]
+    off = mean[who] - own
+    P, mine = (R[tri[G[here]]] * B[here][..., None]).sum(1), part[wear.tris(FT)[G[here], 0]]
+    add = np.zeros((int(here.sum()), 3))
+    for k in np.unique(part[ends[:, 1]]):
+        a, q = part[ends[:, 1]] == k, np.flatnonzero(mine == k)
+        far, i = cKDTree(R[ends[a, 0]]).query(P[q], k=min(6, int(a.sum())), distance_upper_bound=SEAM)
+        far, i = far.reshape(len(q), -1), i.reshape(len(q), -1)
+        w = np.where(np.isfinite(far), 1 / (np.where(np.isfinite(far), far, 1) + 0.002) ** 2, 0)
+        d = (off[a][np.where(np.isfinite(far), i, 0)] * w[..., None]).sum(1) / np.maximum(w.sum(1), 1e-9)[:, None]
+        add[q] = d * (1 - smooth(far.min(1), 0.0, SEAM))[:, None]
+    sheet[here] = np.clip(sheet[here] + add, 0, 1)
+    print('SEAM', len(np.unique(who)), 'corners, as much as', round(float(np.abs(off).max()), 3), 'of one tone off')
+
+
 def connected(FT, n):
     link = coo_matrix((np.ones(len(FT) * 3), (np.repeat(FT[:, 0], 3), FT[:, 1:].ravel())), shape=(n, n))
     return connected_components(link, directed=False)[1]
@@ -547,6 +583,8 @@ def main(data, image, b, s, out, who=None):
         hs[here] += more
         sheet[here] = sheet[here] * tint * (1 - much[:, None]) + laid_ * much[:, None]
         ss[here] = np.clip(ss[here] - dull, 0, 1)
+    if not his:
+        evened_(sheet, G, B, R, F, FT, new, tri, W, names)
     gy, gx = np.gradient(hs)
     lean = np.stack([-gx / step, -gy / step], -1).clip(-0.8, 0.8)
     lean[G < 0] = 0
@@ -621,6 +659,13 @@ def main(data, image, b, s, out, who=None):
     N2 = wear.normals(P2, T2)
     old = np.unique(F)
     far, i = cKDTree(V[old]).query(P2, k=4)
+    # where a hand lies on the face the nearest corners are of both, and bits of the chin went with the hand when the head came up: there it is asked who was nearest at rest
+    face_, hand_ = [W[old][i][..., [names.index(q) for q in w]].sum(2).max(1) > 0.5 for w in (('head', 'neck'), ('forearm.L', 'forearm.R', 'hand.L', 'hand.R'))]
+    both_ = face_ & hand_
+    if both_.any():
+        both_ = cKDTree(P2[both_]).query(P2)[0] < 0.030
+        far[both_], i[both_] = cKDTree(R[old]).query(wear.rounded(R, F, new, FT)[0][both_], k=4)
+        print('TOUCHING', int(both_.sum()), 'corners of face and hand')
     a = 1 / (far + 1e-4)
     a /= a.sum(1, keepdims=True)
     W2, S2 = (W[old][i] * a[..., None]).sum(1), (s['sb'][old][i] * a).sum(1)
@@ -646,7 +691,7 @@ def main(data, image, b, s, out, who=None):
             i = drawn_[i[np.arange(len(p)), (off_ + 0.003 * (1 - (N2[drawn_[i]] * n_[:, None]).sum(2))).argmin(1)]]
         if (np.linalg.norm(N2[i], axis=1) < 0.5).any():
             raise SystemExit('Error: skin that faces nowhere')
-        parts.append(wear.Piece(p, t, u_, N2[i], W2[i], 0, np.clip(S2[i], 0, 1)))
+        parts.append(wear.Piece(p, t, u_, N2[i], W2[i], 0, np.clip(S2[i], 0 if his else DIM, 1)))
     skin_ = wear.joined(parts)
     M = np.vstack([b['JM'][list(b['jnames']).index('head')][:3], [0, 0, 0, 1]]) @ back      # M goes on from the grown head's size
     own = np.tile(np.eye(len(names))[names.index('head')], (1, 1))

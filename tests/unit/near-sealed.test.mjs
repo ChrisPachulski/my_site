@@ -1,7 +1,7 @@
 // Nobody is met close by who did not come through the gates: world-models/town/near/install.sh is the only way into public/world/near.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -75,4 +75,23 @@ test('a file opened and closed again is the same', () => {
   const now = opened(closed(was));
   assert.deepEqual(now.doc, was.doc);
   assert.deepEqual([...now.data], [...was.data]);
+});
+
+test('the same shape with other sheets is to be timed again, and says whose the cost is', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'put-'));
+  const [there, folder_, made] = ['there', 'out', 'made'].map((n) => { const d = join(dir, n); mkdirSync(d); return d; });
+  const it = opened(readFileSync(new URL('talk-a.near', folder)));
+  const { made: was, ...doc } = it.doc;
+  delete doc.costFrom;
+  const sheets = { cloth: 'a', 'cloth-n': 'b', skin: 'c', 'skin-n': 'd' };
+  for (const n of Object.keys(sheets)) writeFileSync(join(folder_, 'talk-a-' + n + '.avif'), n);
+  const put = (painted) => {
+    writeFileSync(join(there, 'talk-a.near'), closed({ data: it.data, doc: { ...doc, made: { ...was, painted, seen: look({ doc, data: it.data }, painted) } } }));
+    writeFileSync(join(made, 'talk-a.near'), closed({ data: it.data, doc: { ...doc, made: { tools: was.tools, sheets } } }));
+    spawnSync(process.execPath, [fileURLToPath(new URL('../../world-models/town/near/seal.mjs', import.meta.url)), 'put', 'talk-a', join(made, 'talk-a.near'), folder_, there]);
+    return opened(readFileSync(join(folder_, 'talk-a.near'))).doc.costFrom;
+  };
+  assert.equal(put(sheets), undefined);
+  assert.equal(put({ ...sheets, skin: 'e' }), sum(readFileSync(join(there, 'talk-a.near'))));
+  rmSync(dir, { recursive: true });
 });
