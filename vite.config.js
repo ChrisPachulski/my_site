@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import process from 'node:process'
-import { gzipSync } from 'node:zlib'
+import { packed } from './scripts/village/packed.mjs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { LIVE_MEDIA } from './src/world/eligibility.js'
@@ -41,14 +41,14 @@ const FUR_DIR = new URL('./public/world/fur/', import.meta.url)
 const FUR_MODELS = (existsSync(FUR_DIR) ? readdirSync(FUR_DIR) : []).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -'.glb'.length)).sort()
 
 // The models gzipped for a build: Netlify serves a .glb as application/octet-stream with no content
-// encoding (1.1 MB of them; gzip -9 makes about 0.23 MB). Each is named by a hash of its gzipped
+// encoding (1.1 MB of them; gzip makes about 0.23 MB). Each is named by a hash of its gzipped
 // bytes under assets/, which netlify.toml caches for a year as immutable. rig.js fetches these and
 // gunzips them itself; the raw files stay in public/world/models (copied to dist/world/models) as
 // the fallback when that fails. Built only for 'vite build'; dev serves the raw files.
 // The village's are written shorter first (src/world/terse.js), the same model to the last number.
 const gzModels = (names, dir, prefix = '') => Object.fromEntries(names.map((name) => {
   const { buffer } = new Uint8Array(readFileSync(new URL(name + '.glb', dir)))
-  const source = gzipSync(new Uint8Array((prefix && terse(buffer)) || buffer), { level: 9 })
+  const source = packed(new Uint8Array((prefix && terse(buffer)) || buffer))
   const hash = createHash('sha256').update(source).digest('hex').slice(0, 8)
   return [name, { fileName: `assets/models/${prefix}${name}-${hash}.glb.gz`, source }]
 }))

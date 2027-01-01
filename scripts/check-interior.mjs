@@ -290,10 +290,11 @@ try {
       if (plan.id === 'smithy') say('the forge outside is not asked through the wall', across !== 'forge', String(across));
 
       // What is drawn: facing the far wall, and facing the door. Three frames after the wait, for on a loaded machine half a second can pass without one.
-      const drawn = async (look) => { await page.evaluate(PUT, { at: spot(-3.2), look }); await page.waitForTimeout(500); await page.evaluate(async () => { for (let i = 0; i < 3; i += 1) await new Promise((r) => { requestAnimationFrame(r); }); }); return page.evaluate(() => { const v = window.__village.probe().visible; return { town: v[0], ...window.__world.stats() }; }); };
+      const drawn = async (look) => { await page.evaluate(PUT, { at: spot(-3.2), look }); await page.waitForTimeout(500); await page.evaluate(async () => { for (let i = 0; i < 3; i += 1) await new Promise((r) => { requestAnimationFrame(r); }); }); return page.evaluate(() => { const v = window.__village.probe().visible; const others = Object.entries(window.__village.probe().interiors).filter(([id, r]) => r.shown && id !== window.__in).map(([id]) => id); return { town: v[0], others, ...window.__world.stats() }; }); };
+      await page.evaluate((id) => { window.__in = id; }, plan.id);
       const inward = await drawn([spot(-9)[0] + 0.01, spot(-9)[1]]);
       const outward = await drawn(spot(8));
-      say('nothing of the town is drawn with the back to the door, and it is there through it', inward.calls < 40 && inward.triangles < 128000 && outward.triangles > inward.triangles, inward.calls + ' draw calls and ' + inward.triangles + ' triangles; ' + outward.calls + ' and ' + outward.triangles);
+      say('nothing of the town is drawn with the back to the door, and it is there through it', inward.calls < 40 && !inward.others.length && inward.triangles < 128000 && outward.triangles > inward.triangles, inward.calls + ' draw calls and ' + inward.triangles + ' triangles' + (inward.others.length ? ', and the insides of ' + inward.others.join(' ') : '') + '; ' + outward.calls + ' and ' + outward.triangles);
 
       // Out again by keys, backwards from inside.
       const open = await page.evaluate(([x, z]) => window.__village.ground.snap(x, z, 0.32), spot(-2.6));      // or as near to that as nothing stands

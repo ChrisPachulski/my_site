@@ -16,7 +16,7 @@
 //
 // Blender comes from the BLENDER environment variable, else the platform's default install.
 // Exits 1 with a FAILED: line when Blender or its Python fails, a file it was run for is not written, a check fails or a budget is broken.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -31,6 +31,7 @@ import { DISTRICTS } from '../src/world/village/districts/index.js';
 import { unstep } from '../src/world/village/batch.js';
 import { terse } from '../src/world/terse.js';
 import { changed, goes, print, withList } from './village/buried.mjs';
+import { packed } from './village/packed.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'world', 'village');
@@ -95,7 +96,7 @@ function inspect(file) {
     else drawn += tris;
   }
   for (const m of json.materials ?? []) if (town ? !TOWN[m.name] : !PAINTED.test(m.name)) problems.push('material ' + JSON.stringify(m.name) + ' has no paint (paint.js)');
-  return { drawn, problems, names: (json.nodes ?? []).map((n) => n.name), wire: gzipSync(terse(new Uint8Array(buf).buffer) ?? buf, { level: 9 }).length };      // as vite.config.js sends it
+  return { drawn, problems, names: (json.nodes ?? []).map((n) => n.name), wire: packed(terse(new Uint8Array(buf).buffer) ?? buf).length };      // as vite.config.js sends it
 }
 
 // The ground of a shell that faces down: the site draws a face from its front alone, so a sheet of it turned over is a hole with the ground still in the file. Every face of
@@ -214,4 +215,6 @@ if (Object.keys(got).length === NAMES.length) {
   const all = Object.values(got).reduce((n, g) => n + g.wire, maps);
   console.log('both registers: ' + (all / 1024).toFixed(0) + ' kB gzipped');
 }
+// Everybody put together as the page does it: one who throws leaves the visitor without a town, and nothing above sees that.
+try { execFileSync(process.execPath, ['--test', '--test-reporter=tap', path.join(ROOT, 'tests', 'unit', 'village-people.test.mjs')], { encoding: 'utf8', stdio: 'pipe' }); console.log('everybody can be put together, coarse and whole, by both registers'); } catch (e) { failed += 1; console.log('FAILED: somebody cannot be put together, and the page would have no town\n' + (e.stdout ?? e.message).split('\n').filter((l) => /^ *not ok|^ *[+] +["']/.test(l)).join('\n')); }
 if (failed) process.exit(1);
