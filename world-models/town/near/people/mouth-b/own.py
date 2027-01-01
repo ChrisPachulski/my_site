@@ -21,7 +21,8 @@ BIB = 0.310                            # metres of apron above the belt, as apro
 
 
 def pieces(b, J, share, X, Q, folder, size):
-    return gear.pieces(b, J, share, X, Q, dict(np.load(folder + '/apron.npz')), size)
+    fell = np.load(folder + '/tunic.npz')
+    return gear.pieces(b, J, share, X, Q, {**np.load(folder + '/apron.npz'), 'girt': fell['girt'] if 'girt' in fell.files else X}, size)
 
 
 def skin(P, N, W, names, J, on):
