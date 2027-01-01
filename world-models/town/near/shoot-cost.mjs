@@ -64,7 +64,7 @@ try {
     window.__pair = l ? { mx, mz, nx, nz } : null;
     window.__walk.debug().run({ from: { x: mx + nx * 2.2, z: mz + nz * 2.2, level: 'town', stair: false, pitch: 0 }, yaw: Math.atan2(nx, nz), held: [], dt: 0, frames: 0 });
   }, names);
-  await page.waitForFunction((many) => { let n = 0; window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-cloth' && o.parent.visible && o.material.uniforms.nfShown.value === 1 ? 1 : 0; }); return window.__cast && n === many; }, names.length, { timeout: 60000 });
+  await page.waitForFunction((many) => { let n = 0; window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-cloth' && o.parent.visible && o.material.uniforms.nfShown.value === 1 ? 1 : 0; }); return window.__cast && n === many; }, names.length, { timeout: 300000 });      // on a busy machine the fountain child took longer than a minute
   await page.waitForTimeout(2000);
   const said = await page.evaluate(async ([size, at, WIDE]) => {
     const { renderer, camera, scene } = window.__world.inspect();
