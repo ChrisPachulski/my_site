@@ -64,8 +64,8 @@ def skin(R, N, W, names, J, here):
         nails(R, N, i, J, s, out, K, mid, laid, much, tint, more, dull)
     for s in 'LR':                                            # the picture's lids are as brown as if they were painted
         e = R - J['eye.' + s]
-        lid = np.exp(-(e[:, 0] / 0.019) ** 2 - ((e[:, 1] - 0.013) / 0.010) ** 2) * (e[:, 2] > -0.02) * on('head')
-        tint *= 1 + lid[:, None] * [0.10, 0.27, 0.42]
+        lid = np.exp(-(e[:, 0] / 0.022) ** 2 - ((e[:, 1] - 0.017) / 0.012) ** 2) * (e[:, 2] > -0.02) * on('head')
+        tint *= 1 + lid[:, None] * [0.17, 0.38, 0.75]
     # one smear where she put back a hair with the back of her hand
     e = J['eye.R']
     smear = np.exp(-(((R[:, 0] - e[0] + 0.026) * 0.8 + (R[:, 1] - e[1] - 0.030) * 0.6) / 0.017) ** 2 - ((-(R[:, 0] - e[0] + 0.026) * 0.6 + (R[:, 1] - e[1] - 0.030) * 0.8) / 0.0055) ** 2) * (R[:, 2] > e[2] - 0.05) * on('head')

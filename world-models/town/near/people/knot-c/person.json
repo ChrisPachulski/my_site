@@ -48,12 +48,12 @@
       0.65
     ]
   ],
-  "eyes": "#5b6354",
+  "eyes": "#62645c",
   "sun": 0.6,
   "hair": {
     "style": "covered",
-    "colour": "#7d7163",
-    "grey": 0.5,
+    "colour": "#78706a",
+    "grey": 0.6,
     "arms": 0.08,
     "brows": 0.75,
     "part": 0.004

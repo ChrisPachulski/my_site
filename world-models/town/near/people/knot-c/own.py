@@ -1,6 +1,7 @@
 # What she has of her own (shape.py's first lines say how it is called): the round loaf on her two hands, a head cloth that fell on her (drape.py), a woven girdle; and their paint.
 import json
 import math
+import sys
 
 import numpy as np
 from scipy.interpolate import griddata
@@ -8,9 +9,9 @@ from scipy.spatial import cKDTree
 
 import girdle
 import loaf
+from apart import apart, whole
 import marks
 import plain
-import skin as skin_
 import wear
 from paint import grain, rgb
 from shape import TUNIC_AT, lent
@@ -21,11 +22,27 @@ VEIL = (0.455, 0.020)                                        # the middle of the
 TILT = math.radians(9)                                       # the loaf leans a little away from her
 
 
+def untied(*a):
+    return untied.all(*a)[:-2]
+
+
+def thinned(*a, thin=wear.thin):
+    """With fewer corners the folds of her head cloth go through each other again: taken apart before its hem is made."""
+    p, t, u, _ = thin(*a)
+    first, back = whole(p, u)
+    q = apart(p[first], back[t], np.column_stack([u[first], np.zeros(len(first))]), rounds=200, step=0.004, say='veil as sent')
+    return q[back], t, u, wear.normals(q, back[t])[back]
+
+
 def pieces(b, J, share, X, Q, folder, size):
     names, W, V = [str(n) for n in b['names']], b['W'].astype(float), b['V']
     row = lambda n: np.eye(len(names))[names.index(n)]        # noqa: E731
     f, fell = np.load(folder + '/veil.npz'), np.load(folder + '/tunic.npz')
     at, was, body = json.loads(str(fell['cut']))['at'], fell['loose'], np.arange(len(V)) < 13380
+    shape = sys.modules['__main__']
+    if hasattr(shape, 'cords') and shape.cords is not untied:      # the two ties at her neck: of one the tassel looked out from under the head cloth like a scrap
+        untied.all = shape.cords
+        shape.cords = untied
     # the loaf lies as low as her palms let it, and touches the tunic behind
     v, t, uv, n = loaf.loaf()
     turn = np.array([[1, 0, 0], [0, math.cos(TILT), -math.sin(TILT)], [0, math.sin(TILT), math.cos(TILT)]]) @ np.array([[math.cos(0.5), 0, math.sin(0.5)], [0, 1, 0], [-math.sin(0.5), 0, math.cos(0.5)]])
@@ -37,12 +54,16 @@ def pieces(b, J, share, X, Q, folder, size):
     middle[1] = np.percentile(under[:, 1] + (under[:, 2] - middle[2]) * math.tan(TILT), 96)
     print('LOAF at', middle.round(3), 'over', len(under), 'corners of her hands')
     bread = wear.Piece(v + middle, t, uv, n, np.tile((row('hand.L') + row('hand.R')) / 2, (len(v), 1)), CLAY)
-    # the head cloth goes with the head round the face, and with her shoulders where it lies on them
-    A = b['JM'][list(b['jnames']).index('head')]
-    eye = (A[:3, :3] @ np.asarray(skin_.landmarks(b['rest'])['eye']) + A[:3, 3])[1]
+    light, wear.thin = wear.thin, thinned
     veil = plain.sewn(f['P'], f['Q'], 11000, (f['on'] + VEIL)[f['Q']], b, share, body & (share('head', 'neck', 'chest', 'upperarm.R', 'upperarm.L') > 0.9))
-    go = smooth(veil.V[:, 1], J['neck01'][1] - 0.12 * size, eye + 0.03 * size) * smooth(cKDTree(V[body & (share('head') > 0.5)]).query(veil.V)[0], 0.34 * size, 0.02 * size)
-    go = go * smooth(cKDTree(np.concatenate([V[body & (share('chest', 'upperarm.L', 'upperarm.R') > 0.5)], X])).query(veil.V)[0], 0.015, 0.090)
+    wear.thin = light
+    # It is twisted between her shoulders and her head, by height alone, as far as she turns to a visitor: by what lay nearest, two layers of a fold went different ways and came out through each other.
+    wide = smooth(np.hypot(veil.V[:, 0] - J['neck01'][0], veil.V[:, 2] - J['neck01'][2]), 0.13, 0.20)
+    low = J['neck01'][1] + (0.05 * wide - 0.04) * size
+    go = smooth((veil.V[:, 1] - low) / (J['neck01'][1] + 0.10 * size - low), 0, 1)
+    top = [names.index(n) for n in ('head', 'neck')]
+    veil.W[:, names.index('chest')] += veil.W[:, top].sum(1)
+    veil.W[:, top] = 0
     veil.W = veil.W * (1 - go[:, None]) + row('head') * go[:, None]
     # the girdle goes with the waist, its ends with the hips
     mid = np.array([0.0, float(was[np.abs(was[:, 1] - at) < 0.02][:, 2].mean())])
