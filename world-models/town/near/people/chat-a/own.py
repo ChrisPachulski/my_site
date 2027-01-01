@@ -211,7 +211,7 @@ def skin(R, N, W, names, J, here):
     red = np.clip(0.9 * nose + 0.8 * cheek, 0, 1) * (0.75 + 0.25 * smooth(mid, -1, 1))
     tint *= 1 - red[:, None] * [0.02, 0.15, 0.14]
     lids = ball((0.033, 0.016, 0.0), (0.021, 0.010))            # the sheet's lids are as orange as a burn
-    tint *= 1 + lids[:, None] * [-0.03, 0.12, 0.17]
+    tint *= 1 + lids[:, None] * [-0.04, 0.22, 0.32]
     vein = smooth(np.abs(grain(here.shape, 3.2, seed=243)[here]), 0.07, 0.01) * np.clip(nose + 0.7 * cheek, 0, 1)
     tint *= 1 - vein[:, None] * [0.05, 0.20, 0.17]
     dull -= 0.07 * nose + 0.06 * ball((0.0, 0.045, 0.02), (0.040, 0.018), 0.05) + 0.02 * fine * nose
