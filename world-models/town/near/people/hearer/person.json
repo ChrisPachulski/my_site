@@ -33,7 +33,21 @@
     "sleeve": 0.5
   },
   "features": {
-    "head/head-oval": 0.3
+    "head/head-oval": 0.12,
+    "head/head-scale-vert-incr": 0.15,
+    "nose/nose-hump-incr": 0.3,
+    "nose/nose-scale-horiz-decr": 0.25,
+    "cheek/l-cheek-volume-decr": 0.2,
+    "cheek/r-cheek-volume-decr": 0.17,
+    "chin/chin-prominent-incr": 0.1,
+    "neck/neck-scale-horiz-decr": 0.05,
+    "eyes/l-eye-scale-incr": 0.2,
+    "eyes/r-eye-scale-incr": 0.2,
+    "ears/l-ear-wing-incr": 0.2,
+    "ears/r-ear-wing-incr": 0.15,
+    "head/head-square": 0.22,
+    "chin/chin-width-incr": 0.15,
+    "eyebrows/eyebrows-trans-down": 0.2
   },
   "clothes": {
     "tunic": {
@@ -49,10 +63,15 @@
   },
   "hands": {
     "L": {
-      "like": "flat"
+      "grip": 0.072,
+      "finger1": [
+        10,
+        18,
+        14
+      ]
     },
     "R": {
-      "like": "flat"
+      "grip": 0.05
     }
   },
   "wears": {
@@ -67,5 +86,10 @@
     "holds": [
       "R"
     ]
+  },
+  "face": {
+    "mouth-corner-puller": 0.15,
+    "eyebrows-{}-inner-up": -0.2,
+    "eye-{}-slit": 0.06
   }
 }
