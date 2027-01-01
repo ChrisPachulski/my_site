@@ -1,7 +1,7 @@
 // Pictures of somebody near, in the page: DEV=<address> node world-models/town/near/shoot-near.mjs JOB.json
 // JOB: {out, modes: ['day', 'night'], w, shots: [{name, id, d, deg, look, eye, fov, wait, them}]}: d metres off, deg round them, eye and look heights over their feet. them: deg is counted from
 // where they face and look and eye from their own eyes, wherever they are bent. stand: 1.6: the eye so high over the ground instead. front: the visitor goes and stands before them, and they look up at
-// him, before the picture is taken. folders: { id: FOLDER }: that one as they were just made, FOLDER/near/ID.near and FOLDER/sheets, and not as they are installed.
+// him, before the picture is taken. comes: with front, he comes from five metres off, for one who reads looks up then and for three seconds only (reads.js). folders: { id: FOLDER }: that one as they were just made, FOLDER/near/ID.near and FOLDER/sheets, and not as they are installed.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -52,16 +52,16 @@ try {
       }, s);
       await page.waitForTimeout(s.wait ?? 2500);
       if (s.front) {
-        await page.evaluate((s) => {
+        for (const d of s.comes ? [5, s.d] : [s.d]) { await page.evaluate(([d]) => {
           const { x, z } = window.__shotView;
           const all = [];
           window.__world.inspect().scene.traverse((o) => { if (o.name === 'near-skin') all.push(o.matrixWorld.elements); });
           const e = all.sort((p, q) => Math.hypot(p[12] - x, p[14] - z) - Math.hypot(q[12] - x, q[14] - z))[0];
           if (!e) return;
           const a = Math.atan2(e[8], e[10]);
-          window.__walk.debug().run({ from: { x: x + Math.sin(a) * s.d, z: z + Math.cos(a) * s.d, level: 'town', stair: false, pitch: 0 }, yaw: a, held: [], dt: 0, frames: 0 });
-        }, s);
-        await page.waitForTimeout(3000);
+          window.__walk.debug().run({ from: { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d, level: 'town', stair: false, pitch: 0 }, yaw: a, held: [], dt: 0, frames: 0 });
+        }, [d]);
+        await page.waitForTimeout(!s.comes ? 3000 : d === 5 ? 1200 : 900); }
       }
       await page.evaluate((s) => {
         let { x, z, a, ty, ey } = window.__shotView;

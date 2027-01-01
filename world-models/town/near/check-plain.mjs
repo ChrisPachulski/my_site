@@ -6,7 +6,7 @@
 // One line a part: what the plain figure has, what the near one has, how far apart, the limit. It fails (exit 1) on hair against none or of another colour; on a colour of their clothes at the shoulder, breast,
 // hip, knee or shin; on bare skin where the other is clothed; on how much of breast, belly and lap each of their cloths covers (of a packed file only); on hands, things held, belts, height, and what is on their feet. Exit 2: nothing could be compared.
 // person.json, for what is not made yet:
-//   "wears"    {"hair": true (seen on the upper half of their head; not if they are bald or veiled), "shoulder": "#8a4f36", "breast": ..., "hip": ..., "knee": ..., "shin": "skin", "feet": "sandals" (or "shoes", "bare"), "belt": true, "holds": ["L"]}      a colour each, or "skin"
+//   "wears"    {"hair": true (seen on the upper half of their head; not if they are bald or veiled), "shoulder": "#8a4f36", "breast": ..., "hip": ..., "knee": ..., "shin": "skin", "feet": "sandals" (or "shoes", "bare"), "belt": true, "holds": ["L"], "small": ["R"]}      a colour each, or "skin"; small: a thing held that is under SMALL across, a coin: it may be in "holds" too, and is not counted
 //   "differs"  {"hair": "why", ...}: a part that is to be another; its line is written, and does not fail. Only the lead writes one.
 // The plain one is put together by the site's own figures.js and the near one read by the site's own near.js, so neither can be told here otherwise than a visitor has it.
 import { execFileSync } from 'node:child_process';
@@ -186,7 +186,7 @@ if (!before) {
   if (need.length) { console.log('FAILED ' + who + ': person.json does not say what they will have: "wears" lacks ' + need.join(', ') + '. Their plain figure has\n  "wears": ' + JSON.stringify({ hair: A.cover > 0.35, ...Object.fromEntries(ZONES.map((z) => [z, A[z].bare > 0.5 ? 'skin' : hex(A[z].colour)])), feet: A.feet, belt: A.belt > 0.5, holds: ['L', 'R'].filter((s) => A.holds[s]) })); process.exit(1); }
   const J = joints(fig.bones, fig.pose); const move = (s) => J['hand.' + s].clone().sub(plain.joints['hand.' + s]);
   B = { ...Object.fromEntries(ZONES.map((z) => [z, { n: 72, bare: wears[z] === 'skin' ? 1 : 0, colour: wears[z] === 'skin' ? null : unhex(wears[z]) }])), feet: wears.feet, belt: wears.belt ? 1 : 0, height: A.height * (person.taller ?? 1), cover: wears.hair ? Math.max(0.9, A.cover) : Math.min(0.1, A.cover), hair: unhex(hair.colour ?? '#a2958a'),
-    hands: Object.fromEntries(['L', 'R'].map((s) => [s, A.hands[s].clone().add(move(s))])), holds: Object.fromEntries(['L', 'R'].map((s) => [s, wears.holds.includes(s) ? (A.holds[s] ?? A.hands[s]).clone().add(move(s)) : null])) };
+    hands: Object.fromEntries(['L', 'R'].map((s) => [s, A.hands[s].clone().add(move(s))])), holds: Object.fromEntries(['L', 'R'].map((s) => [s, wears.holds.includes(s) && !wears.small?.includes(s) ? (A.holds[s] ?? A.hands[s]).clone().add(move(s)) : null])) };
   if (hair.grey) B.hair = B.hair.map((v) => v + (0.75 - v) * hair.grey);
 }
 let [failed, lines] = [0, 0];
