@@ -28,7 +28,13 @@ const stand = (page) => page.evaluate((id) => {
   const f = window.__village.probe().figures.find((q) => q.id === id);
   window.__walk.debug().run({ from: { x: f.x, z: f.z - 1.6, level: 'town', stair: false, pitch: 0 }, yaw: Math.PI, held: [], dt: 0, frames: 0 });
 }, who);
-const close = (page, ms) => page.waitForFunction(() => { let n = 0; window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-cloth' && o.parent.visible && o.material.uniforms.nfShown.value === 1 ? 1 : 0; }); return n === 1; }, null, { timeout: ms }).then(() => true, () => false);
+// they themselves, and not whoever stands beside them
+const close = (page, ms) => page.waitForFunction((id) => {
+  const f = window.__village.probe().figures.find((q) => q.id === id);
+  let n = 0;
+  window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-cloth' && o.parent.visible && o.material.uniforms.nfShown.value === 1 && Math.hypot(o.matrixWorld.elements[12] - f.x, o.matrixWorld.elements[14] - f.z) < 0.5 ? 1 : 0; });
+  return n === 1;
+}, who, { timeout: ms }).then(() => true, () => false);
 try {
   let page = await entered(async (p) => { let n = 0; await p.route('**/world/near/' + who + '-skin.avif', (r) => { n += 1; return n === 1 ? r.abort() : r.continue(); }); });
   await stand(page);
