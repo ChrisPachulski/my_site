@@ -5,8 +5,9 @@
 // SAY=FILE.json of one person alone is for set-cost.mjs, which takes nothing else: the three numbers, the sum of the file that was timed, the card, and how many of the single hairs were drawn from each distance.
 // At each distance they have as many as the page gives them there (one.js, hairShare()); up to 1 Jan 2027 they had those of 2.2 m at every one, and every cost of before then is too low.
 // Drawn in the town's own scene, with its sun and its surroundings, everything else out of sight; the same without him is taken off. (Drawn by himself he had no sun: a cheaper
-// shader, and numbers a good deal too low, up to 31 Dec 2026 02:30.) Each is drawn 2 and 18 times into a picture of 2880 x 2000, the difference divided by 16, the least of 24:
-// other programs on the card can only add time.
+// shader, and numbers a good deal too low, up to 31 Dec 2026 02:30.) Into a picture of 2880 x 2000, in 60 short blocks of 20 frames with them and 60 without, by turns. Other programs on the card can
+// only add time: of each side the quickest quarter of its blocks is taken, and its mean. "wide" is how far apart the blocks of that quarter lie, in hundredths of a frame with them in it: over 3 nobody was
+// left alone long enough; it is done again, four times at most, and then refused (up to 1 Jan 2027 it was the least of 24, whatever else was drawing).
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,6 +17,7 @@ const errors = [];
 const [who, like = who, folder] = process.argv.slice(2);
 if (!who) { console.error('shoot-cost.mjs WHO [LIKE FOLDER], or WHO+OTHER: more than one person is in public/world/near'); process.exit(1); }
 const names = like.split('+');
+const WIDE = 3;
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -40,7 +42,7 @@ try {
   }
   await page.goto(process.env.DEV, { waitUntil: 'domcontentloaded' });
   for (let go = 0; ; go += 1) {
-    try { await page.waitForSelector('html[data-world="live"]', { timeout: 60000 }); break; } catch (e) { if (go > 3) throw e; await page.reload({ waitUntil: 'domcontentloaded' }); }
+    try { await page.waitForSelector('html[data-world="live"]', { timeout: 200000 }); break; } catch (e) { if (go > 1) throw e; await page.reload({ waitUntil: 'domcontentloaded' }); }
   }
   await page.locator('.walk-enter').click();
   await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 180000 });
@@ -64,7 +66,7 @@ try {
   }, names);
   await page.waitForFunction((many) => { let n = 0; window.__world.inspect().scene.traverse((o) => { n += o.name === 'near-cloth' && o.parent.visible && o.material.uniforms.nfShown.value === 1 ? 1 : 0; }); return window.__cast && n === many; }, names.length, { timeout: 60000 });
   await page.waitForTimeout(2000);
-  const said = await page.evaluate(async ([size, at]) => {
+  const said = await page.evaluate(async ([size, at, WIDE]) => {
     const { renderer, camera, scene } = window.__world.inspect();
     const f = window.__him;
     const cast = window.__cast;
@@ -89,10 +91,19 @@ try {
       renderer.autoClear = auto;
       return took;
     };
-    const least = (draw, target, times = 24) => {
-      let [few, many] = [1e9, 1e9];
-      for (let i = 0; i < times; i += 1) { few = Math.min(few, timed(draw, target, 2)); many = Math.min(many, timed(draw, target, 18)); }
-      return +((many - few) / 16).toFixed(3);
+    const level = (all) => { const q = all.sort((a, b) => a - b).slice(0, Math.max(2, Math.floor(all.length / 4))); return { ms: q.reduce((a, b) => a + b, 0) / q.length, wide: q.at(-1) - q[0] }; };
+    // what there is more to draw after put(true) than after put(false)
+    const turns = (draw, target, put, blocks = 60, tries = 4) => {
+      let best = null;
+      for (let go = 0; go < tries && !(best?.wide <= WIDE); go += 1) {
+        const took = [[], []];
+        for (let i = 0; i < blocks; i += 1) for (const k of i % 2 ? [1, 0] : [0, 1]) { put(k === 0); timed(draw, target, 2); took[k].push(timed(draw, target, 20) / 20); }
+        const [w, o] = took.map(level);
+        const now = { ms: +(w.ms - o.ms).toFixed(3), wide: +((100 * Math.max(w.wide, o.wide)) / w.ms).toFixed(1), empty: +o.ms.toFixed(3), tries: go + 1 };
+        if (!best || now.wide < best.wide) best = { ...now }; else best.tries = go + 1;
+      }
+      put(true);
+      return best;
     };
     const info = gl.getExtension('WEBGL_debug_renderer_info');
     const out = { card: gl.getParameter(info.UNMASKED_RENDERER_WEBGL), triangles: group.children.map((m) => [m.name, m.geometry.index.count / 3]) };
@@ -101,7 +112,8 @@ try {
     const hid = [];
     const hidden = () => { hid.length = 0; scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !own.flat().includes(o)) hid.push([o, o.layers.mask]); }); };
     hidden();
-    out.shadow = least(() => { cast.scene.children = cast.children; renderer.render(cast.scene, cast.camera); cast.scene.children = []; }, cast.target);
+    out.shadow = turns(() => renderer.render(cast.scene, cast.camera), cast.target, (on) => { cast.scene.children = on ? cast.children : []; }).ms;
+    cast.scene.children = [];
     const cam = camera.clone();
     cam.clearViewOffset();
     cam.fov = 50; cam.aspect = 1.44; cam.updateProjectionMatrix();
@@ -120,13 +132,10 @@ try {
         cam.position.set(p.x, f.y + 1.6, p.z); cam.lookAt(p.lx, f.y + (p.d < 1 ? 1.3 : 1), p.lz); cam.updateMatrixWorld(true);
         for (const [o] of hid) o.layers.mask = 0;
         const back = groups.map((g, i) => hairy(g, Math.hypot(p.x - spots[i].x, p.z - spots[i].z)));
-        groups.forEach((g) => { g.children = []; });
-        const without = least(() => renderer.render(scene, cam), big, times);
-        groups.forEach((g, i) => { g.children = own[i]; });
-        const ms = least(() => renderer.render(scene, cam), big, times) - without;
+        const it = turns(() => renderer.render(scene, cam), big, (on) => groups.forEach((g, i) => { g.children = on ? own[i] : []; }), times, times < 60 ? 1 : 4);
         for (const b of back) b();
         for (const [o, mask] of hid) o.layers.mask = mask;
-        return +ms.toFixed(3);
+        return it;
       };
       out.apart = +Math.hypot(spots[0].x - spots[1].x, spots[0].z - spots[1].z).toFixed(2);
       out.pair = at.map((d) => {
@@ -135,10 +144,10 @@ try {
           const [x, z] = [s.x + Math.sin((k * Math.PI) / 6) * d, s.z + Math.cos((k * Math.PI) / 6) * d]; if (Math.hypot(x - q.x, z - q.z) < d - 0.001) continue;
           for (const t of [0, 0.5, 1]) all.push({ d, x, z, lx: s.x + (q.x - s.x) * t, lz: s.z + (q.z - s.z) * t, before: i, deg: k * 30, toward: t });
         } });
-        for (const p of all) p.rough = cost(p, 4);
-        const few = all.sort((p, q) => q.rough - p.rough).slice(0, 5); for (const p of few) p.ms = cost(p);
-        const { ms, before, deg, toward } = few.sort((p, q) => q.ms - p.ms)[0];
-        return { d, ms, before, deg, toward, places: all.length };
+        for (const p of all) p.rough = cost(p, 8).ms;
+        const few = all.sort((p, q) => q.rough - p.rough).slice(0, 5); for (const p of few) Object.assign(p, cost(p, 60));
+        const { ms, wide, before, deg, toward } = few.sort((p, q) => q.ms - p.ms)[0];
+        return { d, ms, wide, before, deg, toward, places: all.length };
       });
     }
     // Somebody alone is drawn as the page has them: the visitor goes to each distance and the page does with them what it does there, their hair, arms, clothes and eyes; then the clock.
@@ -164,10 +173,10 @@ try {
       for (const [o] of hid) o.layers.mask = 0;
       const seen = [];
       for (const g of groups) for (let o = g; o; o = o.parent) if (!o.visible) { seen.push(o); o.visible = true; }
-      const without = (() => { groups.forEach((g) => { g.children = []; }); const t = least(() => renderer.render(scene, cam), big); groups.forEach((g, i) => { g.children = own[i]; }); return t; })();
-      const mine = () => +(least(() => renderer.render(scene, cam), big) - without).toFixed(3);
-      const row = { hair: share, empty: without, all: mine() };
-      for (const m of children.filter((c) => !/first/.test(c.name))) { group.children = [...children.filter((c) => c.name === m.name.replace('near-', 'near-first-')), m]; row[m.name] = mine(); }
+      const mine = (drawn, tries) => turns(() => renderer.render(scene, cam), big, (on) => { group.children = on ? drawn : []; }, 60, tries);
+      const whole = mine(own[0], 4);
+      const row = { hair: share, empty: whole.empty, all: whole.ms, wide: whole.wide, tries: whole.tries };
+      for (const m of children.filter((c) => !/first/.test(c.name))) row[m.name] = mine([...children.filter((c) => c.name === m.name.replace('near-', 'near-first-')), m], 1).ms;
       groups.forEach((g, i) => { g.children = own[i]; });
       for (const [o, mask] of hid) o.layers.mask = mask;
       for (const o of seen) o.visible = false;
@@ -175,16 +184,18 @@ try {
       out[d] = row;
     }
     return out;
-  }, [Number(process.env.SIZE ?? 1), process.env.AT ? process.env.AT.split(',').map(Number) : names.length > 1 ? [0.6, 0.75, 0.9, 1.2, 1.5, 2.2, 4] : [0.6, 0.9, 2.2]]);
+  }, [Number(process.env.SIZE ?? 1), process.env.AT ? process.env.AT.split(',').map(Number) : names.length > 1 ? [0.6, 0.75, 0.9, 1.2, 1.5, 2.2, 4] : [0.6, 0.9, 2.2], WIDE]);
   console.log(JSON.stringify(said, null, 1));
+  const wide = said.pair ? said.pair.map((p) => p.wide) : Object.values(said).filter((v) => v?.all !== undefined).map((v) => v.wide);
+  if (wide.some((w) => !(w <= WIDE))) { console.log('REFUSED ' + like + ': the quickest quarter is ' + wide.join(', ') + ' % wide, over ' + WIDE + ': others were drawing on the card'); process.exitCode = 3; delete process.env.SAY; }
   if (said.pair && process.env.SAY) {
     const ms = said.pair.map((p) => p.ms);      // nearer is never cheaper: between two distances the page goes by the nearer
-    writeFileSync(process.env.SAY, JSON.stringify({ who: names, near: names.map((n) => createHash('sha1').update(readFileSync(new URL('../../../public/world/near/' + n + '.near', import.meta.url))).digest('hex')), at: said.pair.map((p) => p.d), cost: ms.map((_, i) => Math.max(...ms.slice(i))), card: said.card }) + '\n');
+    writeFileSync(process.env.SAY, JSON.stringify({ who: names, near: names.map((n) => createHash('sha1').update(readFileSync(new URL('../../../public/world/near/' + n + '.near', import.meta.url))).digest('hex')), at: said.pair.map((p) => p.d), cost: ms.map((_, i) => Math.max(...ms.slice(i))), wide, card: said.card }) + '\n');
   }
   if (!said.pair && process.env.SAY) {
     const at = Object.keys(said).filter((k) => said[k].all !== undefined).map(Number).sort((p, q) => p - q);
     const file = folder ? folder + '/' + who + '.near' : new URL('../../../public/world/near/' + who + '.near', import.meta.url);
-    writeFileSync(process.env.SAY, JSON.stringify({ who, near: createHash('sha1').update(readFileSync(file)).digest('hex'), at, cost: at.map((k) => said[k].all), hair: at.map((k) => said[k].hair), card: said.card }) + '\n');
+    writeFileSync(process.env.SAY, JSON.stringify({ who, near: createHash('sha1').update(readFileSync(file)).digest('hex'), at, cost: at.map((k) => said[k].all), hair: at.map((k) => said[k].hair), wide, card: said.card }) + '\n');
   }
   if (errors.length) console.log('ERRORS', errors);
 } finally { await browser.close(); }
