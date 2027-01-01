@@ -6,6 +6,7 @@
 #   part   where the parting is, in metres to their left of the middle, or null for none           bulk   how far it stands off the skull, 1 as most
 #   A lock of short or tied hair is followed over a surface that stands off the skull, and sent as several guides one after another; each has a level, how deep in the hair it lies (1 to 3), and the last
 #   of a lock says so, for it ends in a point.
+#   edge   0 to 1, how fine it begins along the brow: narrower locks, shorter and lighter down; 0 if it is not said       away   how many single hairs have got away, 1 as most
 #   brows  how thick they are, 1 as most           tilt   how much higher their outer ends are than most, in metres; or two numbers, [-0.005, 0]: how much higher all of it sits, and the outer ends besides
 #   beard  none, stubble, full (short, with its moustache); the old man's is his own, in skin.py; beard_long: how long a full one is at the chin, in metres, 0.022 if it is not said          line   how much higher the brow is than most, in metres
 import numpy as np
@@ -37,10 +38,12 @@ def table(who):
     how = who.get('hair', {})
     grey = how.get('grey', 0)
     head = dict(HEADS.get(how.get('style', 'short'), HEADS['short']))
-    head['odd'] = grey
+    head['odd'], head['stray'] = grey, head['stray'] * how.get('away', 1.0)
     brow = dict(flat=0, hairs=8, steps=2, wide=1.9, long=[0.55, 1.05], fat=0.055, wave=0.020, tone=[0.12, 0.50], odd=grey, stray=0.5)
     own = [dict(BEARD, odd=grey * 2.5), dict(LIP, odd=grey)] if how.get('beard') == 'full' else [STUBBLE, STUBBLE]      # it greys before the head does
-    return [*own, head, brow, LASHES, ARMS, dict(LOOSE, odd=grey), UNDER]
+    edge = how.get('edge', 0)
+    single = dict(LOOSE, odd=grey, fat=0.050 * (1 - 0.40 * edge), tone=[0.35 + 0.15 * edge, 0.95 + 0.05 * edge]) if edge else dict(LOOSE, odd=grey)
+    return [*own, head, brow, LASHES, ARMS, single, UNDER]
 
 
 def dyes(who):
@@ -127,7 +130,7 @@ def even(P, d, n, q):
 def combed(P, D, m, how, q, put):
     """Hair that lies: each lock followed from its root over a surface that stands off the skull, to the knot, or as long as it was cut."""
     style, line, bulk = how.get('style', 'short'), how.get('line', 0.0), how.get('bulk', 1.0)
-    tied = style in ('tied', 'covered')
+    tied, edge, away = style in ('tied', 'covered'), how.get('edge', 0.0), how.get('away', 1.0)
     part = how.get('part', 0.004 if tied else None)
     ear, eye, crown = m['ear'], m['eye'], m['crown']
     x, y, z = P.T
@@ -248,7 +251,7 @@ def combed(P, D, m, how, q, put):
             k = len(c)
             path, ups, count = followed(P[c], np.full(k, 0.050 if style == 'covered' else 0.30), q.uniform(share - 0.16, share, k))
             level = np.where(q.random(k) < 0.25, max(1, level - 1), level)
-            many[len(many)] = told(path, ups, count, q.uniform(0.0120, 0.0185, k), level, 11, lap=0.30)
+            many[len(many)] = told(path, ups, count, q.uniform(0.0120, 0.0185, k) * (1 - 0.50 * edge * smooth(bare.query(P[c])[0], 0.016, 0.004)), level, 11, lap=0.30)
     else:
         cut = how.get('long', 1.0)
         for n_, share, level in ((230, 0.45, 1), (260, 0.75, 2), (330, 1.0, 3)):
@@ -258,15 +261,16 @@ def combed(P, D, m, how, q, put):
             path, ups, count = followed(P[c], cut * (0.034 + 0.042 * top) * q.uniform(0.75, 1.2, k), q.uniform(share - 0.2, share, k))
             many[level] = told(path, ups, count, q.uniform(0.0090, 0.0150, k), np.where(q.random(k) < 0.25, max(1, level - 1), level), 9)
     # a down of fine hairs along its line, and those that have got away
-    c = even(P, np.exp(-((d - 0.35) / 0.25) ** 2) * (d > 0.02) * (z > ear[2] - 0.03), 170, q)
+    c = even(P, np.exp(-((d - 0.35) / 0.25) ** 2) * (d > 0.02) * (z > ear[2] - 0.03), int(170 * (1 + 0.6 * edge)), q)
     w = flow(P[c], D[c], q.standard_normal((len(c), 3)))
-    loose(P[c] - D[c] * 0.0003, unit(w + 0.35 * q.standard_normal((len(c), 3)) * [1, 1, 0.3]), D[c], q.uniform(0.006, 0.016, len(c)), q.uniform(0.1, 0.4, len(c)))
-    c = even(P, d, 90 if style != 'covered' else 30, q)
+    loose(P[c] - D[c] * 0.0003, unit(w + 0.35 * q.standard_normal((len(c), 3)) * [1, 1, 0.3]), D[c], q.uniform(0.006, 0.016, len(c)) * (1 - 0.40 * edge), q.uniform(0.1, 0.4, len(c)))
+    c = even(P, d, max(1, round((90 if style != 'covered' else 30) * away)), q)
     up = stands(P[c])
     w = flow(P[c], D[c], q.standard_normal((len(c), 3)))
     loose(P[c] + D[c] * (up * 0.85)[:, None], unit(w + 0.25 * D[c] + 0.30 * q.standard_normal((len(c), 3))), D[c], q.uniform(0.025, 0.055, len(c)), q.uniform(0.15, 0.45, len(c)))
     if tied:
         for lo, hi, zs, n_, long in ((0.000, 0.045, (0.012, 0.045), 26, (0.045, 0.085)), (-0.058, -0.030, (-0.075, -0.030), 30 if style == 'tied' else 0, (0.020, 0.045))):
+            n_ = round(n_ * away)
             on = np.exp(-((d - 0.5) / 0.35) ** 2) * (y > ear[1] + lo) * (y < ear[1] + hi) * (z > ear[2] + zs[0]) * (z < ear[2] + zs[1]) * (ax > 0.03)
             if not n_ or not (on > 0.05).any():
                 continue
