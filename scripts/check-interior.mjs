@@ -159,8 +159,8 @@ try {
       await page.evaluate(PUT, { at: far, look: deep });
       await rest(page, 1500);
       const beside = INTERIORS.filter((r) => r.id !== plan.id && toDoor(r, ...far) < r.near);      // whose door this stand is near: what they share is then asked for on their account
-      // But for the code of the shader all rooms share, which the town brings with it (inside.js ahead()): of a room itself, its script, its file and its pictures, nothing.
-      const early = asked.filter(of).filter((u) => !/\/(inside|look|sets|paints)[.-][^/]*$/.test(u)).filter((u) => !beside.length || u.includes('/' + plan.id));
+      // Scripts may come before, the shared ones and a house's own: shaders are made of them while nobody moves (interiors/index.js pause()). But not its file, with its shapes and its light, and nothing is built.
+      const early = asked.filter(of).filter((u) => !/\.js(\?|$)/.test(u)).filter((u) => !beside.length || u.includes('/' + plan.id));
       const was = await state();
       say('nothing of it is fetched or built ' + (plan.near + 1.5) + ' m from the door', early.length === 0 && was.state === 'far' && was.triangles === 0, early.join(' ') || was.state);
       say('its shut door stops a visitor', await page.evaluate(([x, z]) => window.__village.ground.still(x, z), spot(-1.5)) < 0);

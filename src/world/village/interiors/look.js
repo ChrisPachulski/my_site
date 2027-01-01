@@ -22,9 +22,10 @@ const v3 = (a) => 'vec3(' + a.map(f).join(', ') + ')';
 // with everything in it. So what nearly every room has, furniture of sets.js's wood and stone and the kinds in SHARED, is drawn by one shader for all of them, day and night, made once while the town comes in
 // (inside.js ahead()): a room's numbers are uniforms there. What is left to a room's own is what it alone has, and no more than that: OWN, by room, what pictures.js draws with it. A kind that is in neither would be drawn as plain paint, and is said in the console.
 const SHARED = 'plain stone wood forged polished clay coal weave ember hot flame glass scale skin veined joinery'.split(' ');
+// a+b: on the same small pieces, many of them: kept in one shader, or each of those is drawn once more.
 const OWN = {
   smithy: 'brick plaster flag water boards carved',
-  tavern: 'plaster water boards mosaic fresco card back glaze gem carved',
+  tavern: 'plaster water boards mosaic fresco card+back glaze gem carved',
   assay: 'brick boards mosaic fresco glaze gem gilt carved',
   'counting-house': 'plaster boards cubes carved',
   library: 'glaze gilt starred carved libraryfloor librarystack librarylid libraryroll librarybook librarygiallo librarywall',
@@ -33,7 +34,7 @@ const OWN = {
   tenement: 'boards card back glaze gem carved tenementwall tenementfloor tenementsky tenementwood tenementplume tenementpaint tenementcrumple',
   gatehouse: 'brick glaze gem carved gatehouseWall gatehouseFloor gatehouseVault gatehouseVista gatehouseLamp gatehousePane gatehouseShade gatehouseCloth',
   bakery: 'stone glaze carved bakeryfloor bakerywall bakeryvault bakerycrust bakerylava bakeryflour bakerysack bakerytile',
-  odeon: 'card carved odeonwall odeonfloor odeonceiling odeonvelvet odeonrug odeongloss odeonfur odeonmask',
+  odeon: 'carved odeonwall odeonfloor odeonceiling odeonrug odeonvelvet+odeongloss+odeonfur+odeonmask+card',
   post: 'boards carved bakerysack tenementwood tenementpaint postwall postfloor posthull postplume postglow postplanet postclay postchart',
   bellhall: 'carved bellhallwall bellhallfloor bellhallpaint bellhallvoice bellhallsky bellhallbell bellhallwood bellhallfur',
   watch: 'brick gilt carved watchwall watchfloor watchvault watchview watchmap watchglass watchslate',
@@ -353,10 +354,10 @@ export function lookOf({ THREE, rig }, { mode, plan, maps, set }) {
   const fill = { SOURCES: set.sources.length, LOW: v3([plan.room.x[0], 0, plan.room.z[0]]), HIGH: v3([plan.room.x[1], set.lid ?? plan.room.top - 1.2, plan.room.z[1]]), OUTWARD: 'vec2(' + out.map(f).join(', ') + ')', SIDEWAYS: 'vec2(' + [Math.abs(out[1]), Math.abs(out[0])].map(f).join(', ') + ')', HEARTH: String(set.hearth !== false && set.fire[3] > 0), ...Object.fromEntries(Object.entries(set.pictures?.inks ?? {}).map(([k, css]) => [k, v3(c(css).toArray())])), ...set.pictures?.words, TRODDEN: 'vec2(' + (set.trodden ?? [32, 43.6]).map(f).join(', ') + ')', DADO_BRICK: v3(c(day ? '#9a5638' : '#7a4a48').toArray()), DADO: v3(c(...set.dado).toArray()), BAND: v3(c(...set.band).toArray()), PATINA: v3(c(day ? '#4f7560' : '#3f7c78').toArray()), TUB: 'vec2(' + f(set.tub[0]) + ', ' + f(set.tub[1]) + ')', RELIEF: f(1.0), BARE: f(set.bare ?? 0), WORN: f(set.worn ?? 0.55), WHOLE: f(set.whole ?? 0), RIM: f(set.rim ?? 0.643), LINES: f(set.lines ?? 0), PLAINAT: f(set.plainAt ?? -1000), SHOWN: f(set.shown ?? 1), DEEPER: f(set.deeper ?? 0.35) };
   // What a room lays over a kind (sets.js laid) is in its own shader alone, so that kind is its own too.
   const { photos } = set;
-  const kinds = [...new Set([...OWN[plan.id].split(' '), ...(photos?.laidOn ?? [])])];
+  const kinds = [...new Set([...OWN[plan.id].split(/[ +]/), ...(photos?.laidOn ?? [])])];
   const base = framed(FRAGMENT, { head: (photos?.head ?? '') + (set.pictures?.head ?? ''), kinds: set.pictures?.kinds });
   const codeOf = (some) => photos?.code(some) ?? {};
-  const lots = shares(base, kinds, photos?.ties ?? [], (lot) => Object.values(codeOf(lot)).join('').length);
+  const lots = shares(base, kinds, [...OWN[plan.id].split(' ').map((some) => some.split('+')), ...(photos?.ties ?? [])], (lot) => Object.values(codeOf(lot)).join('').length);
   const textOf = (lot) => worded(cut(pieces(base, codeOf(lot)), lot), fill);
   const four = (v) => Number(f(v));
   const vec = (a) => new THREE.Vector3(...a.map(four));
