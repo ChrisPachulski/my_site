@@ -210,8 +210,6 @@ def skin(R, N, W, names, J, here):
     nose, cheek = ball((0.0, -0.040, 0.04), (0.016, 0.014)), ball((0.043, -0.032, 0.01), (0.020, 0.016), 0.04)
     red = np.clip(0.9 * nose + 0.8 * cheek, 0, 1) * (0.75 + 0.25 * smooth(mid, -1, 1))
     tint *= 1 - red[:, None] * [0.02, 0.15, 0.14]
-    lids = ball((0.033, 0.016, 0.0), (0.021, 0.010))            # the sheet's lids are as orange as a burn
-    tint *= 1 + lids[:, None] * [-0.04, 0.22, 0.32]
     vein = smooth(np.abs(grain(here.shape, 3.2, seed=243)[here]), 0.07, 0.01) * np.clip(nose + 0.7 * cheek, 0, 1)
     tint *= 1 - vein[:, None] * [0.05, 0.20, 0.17]
     dull -= 0.07 * nose + 0.06 * ball((0.0, 0.045, 0.02), (0.040, 0.018), 0.05) + 0.02 * fine * nose
@@ -220,6 +218,15 @@ def skin(R, N, W, names, J, here):
     m = features(R, J)                                        # the hair of his beard that is too fine and too deep down to be drawn singly
     under = np.clip(0.55 * shaded(x, y, z, m) + 0.35 * beard(x, y, z, m), 0, 0.75) * (0.85 + 0.15 * smooth(fine, -1, 1))
     laid[:], much = rgb('#3d2b20'), np.maximum(much, under)
+    # His lids and sockets were orange, for two reasons: the photograph has them redder than the cheek, and the light in there, thrown back by skin, leaves 0.6 to 0.7 of the green and 0.3 to 0.45 of the blue that is
+    # painted (measured: picture against sheet). So they are painted over: under the brow the cheek's own tone, in the fold a greyer one, which comes out as the cheek's in the shade.
+    flat = lambda up, r: np.exp(-(((np.abs(x) - eye[0]) / r[0]) ** 2 + ((y - eye[1] - up) / r[1]) ** 2) ** 2) * head      # noqa: E731
+    for up, r, hue, most in ((0.0150, (0.0246, 0.0118), '#b48c70', 0.85), (0.0070, (0.0226, 0.0068), '#a08570', 0.85), (-0.0070, (0.0197, 0.0040), '#a8826a', 0.60)):
+        w = most * flat(up, r)
+        far = much * (1 - w)                                  # what was laid before shows through by so much
+        both = np.maximum(far + w, 1e-9)[:, None]
+        laid = (laid * far[:, None] + rgb(hue) * (1 + 0.03 * fine)[:, None] * w[:, None]) / both
+        much = far + w
     return more, tint, laid, much, dull
 
 
