@@ -173,12 +173,12 @@ def skin(R, N, W, names, J, here):
     brow = hair_.browed(*R.T, m, how['brows'], how.get('tilt', 0.0)) * head
     jaw = hair_.kept(*R.T, m) * head
     inner = sum(hair_.kept(R[:, 0], y + up, R[:, 2] - back, m) for up, back in ((0.007, 0), (0.014, 0), (0, 0.008), (0.005, 0.016))) / 4      # the paint is lost toward its edge, and the hairs make that
-    over = np.max([hair_.kept(R[:, 0], y - d, R[:, 2], m) * (1 - d / 0.019) for d in (0.003, 0.006, 0.009, 0.012, 0.015)], 0) * head * (1 - jaw.clip(0, 1)) * (R[:, 2] < m['mouth'][2] - 0.012)
-    strewn = over * smooth(fine + 0.35 * cloud, 0.1, 1.3)     # single hairs' roots on the cheek over it, fewer the higher, so that it does not end on a line
+    above = np.mean([hair_.kept(R[:, 0], y + d, R[:, 2], m) for d in (0.004, 0.008, 0.012, 0.016, 0.020)], 0)     # on his cheek the paint begins under the hairs' own edge ("beard_edge"), a little at a time, or it is a line again
+    fade = np.where(R[:, 2] < m['mouth'][2] - 0.012, smooth(above + 0.10 * fine + 0.14 * cloud, 0.15, 1.05), 1)
     ear = np.exp(-(((y - eye[1] + 0.030) / 0.022) ** 2 + ((R[:, 2] - m['ear'][2] - 0.022) / 0.011) ** 2)) * (x > 0.045) * head      # a little shaved hair before his ears, from his temple to the beard
     lip = ball((0.0, (nose[1] + m['mouth'][1]) / 2 - 0.0005, m['mouth'][2]), 0.027, 0.0062, 0.030)
     hand, shin = share('hand.L', 'hand.R'), share('shin.L', 'shin.R', 'foot.L', 'foot.R')
-    much = np.stack([0.66 * smooth(grows + 0.10 * fine, 0.25, 0.85), 0.60 * brow, 0.28 * hand * smooth(cloud + 0.5 * fine, 0.0, 1.7) + 0.22 * shin * smooth(cloud, 0.0, 1.8), 0.85 * face.corners(R, ends) * head, 0.85 * lip, np.maximum(0.70 * smooth(jaw + 0.16 * fine, 0.35, 1.05) * (0.25 + 0.75 * inner), np.maximum(0.30 * ear * (1 + 0.3 * fine).clip(0.4, 1.4), 0.55 * strewn))], 1).clip(0, 0.85)
+    much = np.stack([0.66 * smooth(grows + 0.10 * fine, 0.25, 0.85), 0.60 * brow, 0.28 * hand * smooth(cloud + 0.5 * fine, 0.0, 1.7) + 0.22 * shin * smooth(cloud, 0.0, 1.8), 0.85 * face.corners(R, ends) * head, 0.85 * lip, np.maximum(0.70 * smooth(jaw + 0.16 * fine, 0.35, 1.05) * (0.25 + 0.75 * inner) * fade, 0.30 * ear * (1 + 0.3 * fine).clip(0.4, 1.4))], 1).clip(0, 0.85)
     laid = np.stack([rgb(c) for c in ('#47413b', '#3c342d', '#5a4230', '#7a4a3c', '#241f1c', '#383531')])[much.argmax(1)]
     much = much.max(1)
     for up, r, hue, most in LIDS:

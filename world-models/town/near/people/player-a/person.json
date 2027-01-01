@@ -87,7 +87,8 @@
     "line": 0.004,
     "seed": 4,
     "beard_thick": 1.5,
-    "beard_square": true
+    "beard_square": true,
+    "beard_edge": 0.8
   },
   "plain": {
     "cloth": "#a8823f",
