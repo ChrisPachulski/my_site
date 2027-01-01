@@ -3,6 +3,9 @@
 #   style  short, tied (long, drawn back into a knot), curly, covered (what a veil or a hood leaves to be seen), bald (short from ear to ear round the back, nothing over it), woolly (cropped close, each hair a small coil), none
 #   ring   of a bald one: how much higher his hair reaches than most, in metres; colour and grey as for all: "#cfc8bb" is white, and grey then says how many hairs are dark still
 #   curl   of curly hair, how wide a curl is, in metres, 0.017 if it is not said; long: how often it goes round, 1 as most (of short hair: how long it was cut); lock: how wide the band of hairs is, in metres
+#   grey   draws that share of the hairs darker, not lighter: for grey hair it is the colour that is grey            temples   0 to 1, how grey it is first over and before the ears, lighter locks: not with a full beard
+#   ears   true: the skull round the ears has the tone of cropped hair. Without it an oval round each ear is left as bare skin, with a hard edge, which shows under dark short hair from 0.5 m; for who is made new, and not
+#   the standing rule only because those who are signed would come out otherwise
 #   part   where the parting is, in metres to their left of the middle, or null for none           bulk   how far it stands off the skull, 1 as most
 #   A lock of short or tied hair is followed over a surface that stands off the skull, and sent as several guides one after another; each has a level, how deep in the hair it lies (1 to 3), and the last
 #   of a lock says so, for it ends in a point.
@@ -75,6 +78,19 @@ def scalp(x, y, z, m, line=0.0):
     k = smooth(y + 0.0035 * np.sin(x * 900) * np.sin(z * 1100 + x * 300), edge - 0.004, edge + 0.013) * smooth(z, ear[2] + 0.120, ear[2] + 0.112)
     pinna = (((ax - ear[0]) / 0.014) ** 2 < 1) & (((y - ear[1]) / 0.037) ** 2 + ((z - ear[2]) / 0.025) ** 2 < 1)
     return k * ~pinna
+
+
+def skulled(x, y, z, m, line=0.0):
+    """scalp()'s hair on the skull beside and behind the ears too, where that leaves out a whole oval, 0 to 1; the ears themselves, which stand off the skull, have none."""
+    ear, ax, out = m['ear'], np.abs(x), np.zeros(len(x))
+    r = np.sqrt(((y - ear[1]) / 0.037) ** 2 + ((z - ear[2]) / 0.025) ** 2)
+    flat = np.c_[np.ones(len(x)), y - ear[1], z - ear[2], (y - ear[1]) ** 2, (z - ear[2]) ** 2]
+    for side in (-1, 1):                                      # the skull goes on under the ear as it lies round it
+        mine = (np.sign(x) == side) & (ax > ear[0] - 0.022)
+        ring = mine & (r > 1.05) & (r < 1.4) & (z < ear[2] + 0.020)
+        if ring.sum() > 50:
+            out = np.maximum(out, mine * (r < 1.25) * smooth(ax - flat @ np.linalg.lstsq(flat[ring], ax[ring], rcond=None)[0], 0.0050, 0.0025))
+    return out * scalp(np.full(len(x), 0.03), y, z, m, line)      # as far before the ear as it may be, so that nothing is left out
 
 
 def browed(x, y, z, m, thickly=1.0, tilt=0.0):

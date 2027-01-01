@@ -29,7 +29,8 @@ WIDE, DOTS = 0.70, 360                                        # metres across a 
 # The first five are square millimetres, the largest spot seen from any place. YOUNG: of a child, who is half as broad; bits of skin stood out along the inside of a boy's neckline.
 LIMITS = {'into the body, neck': 420, 'into the body, elsewhere': 1700, 'inside of the skin, neck': 270, 'inside of the skin, elsewhere': 520, 'skin through cloth, elsewhere': 190,
           'child, trunk on the colour sheet': 0, 'child, trunk on the relief sheet': 0, 'nose redder than the cheeks': 3.4, 'hair, triangles': 100000, 'lone tufts in a beard': 10, 'laces on the other leg': 0,
-          'cloth through a bare arm, mm': 90, 'child, bare from neck to knee': 0, 'leather on an upper arm, cm2': 60, 'leather, m2': 0.9}
+          'cloth through a bare arm, mm': 90, 'child, bare from neck to knee': 0, 'leather on an upper arm, cm2': 60, 'leather on the trunk, cm2': 1000, 'leather, m2': 0.9}      # belts and purses: 700 at most of the twelve signed
+LEATHERN = {'talk-b': 7000, 'mouth-b': 6200}                 # who really wears that much, by name: the aprons of the smith, 6319 as signed, and the wheelwright, 5590
 YOUNG = {'into the body, neck': 240, 'inside of the skin, neck': 85}
 RING = 0.020                                                  # metres in from the free edge of a lining (a piece whose name begins so) where skin may lie over it: one square of his skin
 DEEP = 0.010                                                  # metres under the body's own skin from which a look goes into it
@@ -188,15 +189,16 @@ def ring_of(piece: dict) -> np.ndarray:
 
 
 def leather_of(pieces: dict, names: list) -> dict:
-    """Leather on an upper arm, and all there is of it: the gates do not ask leather what they ask cloth, so a sleeve must not be called that."""
-    arm, all_ = 0.0, 0.0
+    """Leather on an upper arm and on the trunk, and all there is of it: the gates do not ask leather what they ask cloth, so a sleeve must not be called that."""
+    arm, trunk, all_ = 0.0, 0.0, 0.0
     for p in pieces.values():
         if p['kind'] != 3:
             continue
         a = np.linalg.norm(np.cross(p['V'][p['T'][:, 1]] - p['V'][p['T'][:, 0]], p['V'][p['T'][:, 2]] - p['V'][p['T'][:, 0]]), axis=1) / 2
         on = p['W'][:, [names.index('upperarm.L'), names.index('upperarm.R')]].sum(1)[p['T']].mean(1) > 0.5
-        arm, all_ = arm + a[on].sum(), all_ + a.sum()
-    return {'leather on an upper arm, cm2': float(arm * 1e4), 'leather, m2': float(all_)}
+        on_trunk = p['W'][:, [names.index(n) for n in ('pelvis', 'spine', 'chest')]].sum(1)[p['T']].mean(1) > 0.5
+        arm, trunk, all_ = arm + a[on].sum(), trunk + a[on_trunk].sum(), all_ + a.sum()
+    return {'leather on an upper arm, cm2': float(arm * 1e4), 'leather on the trunk, cm2': float(trunk * 1e4), 'leather, m2': float(all_)}
 
 
 def gives(d: dict, pieces: dict) -> np.ndarray:
@@ -429,7 +431,11 @@ def judged(found: dict, limits: dict) -> list[tuple]:
 ###############
 FILES, GATE = sys.argv[-5:-1], sys.argv[-1]
 FOUND = measured(*FILES)
-ROWS = judged(FOUND, LIMITS | (YOUNG if 'child, trunk on the colour sheet' in FOUND else {}))
+FIGURE = json.load(open(FILES[0]))
+HAIR = FIGURE['person'].get('hair', {})
+if HAIR.get('grey') and HAIR.get('temples'):
+    print('WARNING "grey" and "temples" together: "grey" draws that share of the hairs darker, not lighter; only "temples" makes grey')
+ROWS = judged(FOUND, LIMITS | (YOUNG if 'child, trunk on the colour sheet' in FOUND else {}) | ({'leather on the trunk, cm2': LEATHERN[FIGURE.get('who')]} if FIGURE.get('who') in LEATHERN else {}))
 for name_, number, limit, over, where_ in ROWS:
     print(f'{"FAILED" if over else "ok":7}{name_:34}{number:>9}   limit {limit:<8}{where_}')
 if os.environ.get('MEASURE'):

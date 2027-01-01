@@ -1,6 +1,7 @@
 # All of him as light shapes with their places on two sheets, kept in one file for paint.py and pack.py.
 #   blender --background --factory-startup --python shape.py -- FIGURE.json BODY.npz TUNIC.npz MANTLE.npz OUT.npz [LOOK.png]      MANTLE.npz: - for whoever wears none
 # "clothes" in person.json may say: "belt": false; "roll": true (a book roll in the left fist, the old man's if it is not said); "wool": "#b9ae92", the tunic's; "stripes": false, or their colour.
+# "shown" in person.json, beside "clothes": ["head"]: skin of those bones (fig.json's names) that only their own hands and forearms shut in, a chin on a fist, is kept, for it shows as they turn; left out if it is not said.
 # Things of their own come from people/WHO/own.py, if there is one (people/proof-large/own.py is the least of them):
 #   pieces(b, J, share, X, Q, folder, size) -> {name: wear.Piece}      b: BODY.npz; J: {joint: place}; share('hand.R', ...): how much each corner goes with those bones; X, Q: the fallen tunic and its
 #       squares; folder: where BODY.npz lies; size: 1 for one as tall as the old man. Each piece is light already, with V, T, uv (metres of the sheet, as they are to stand there), N, W and kind; how open
@@ -644,6 +645,15 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     sink = 0.020 * (size if who.get('years', 30) < 18 else 1) * smooth(edge, -0.008, 0.030) * (under < 0.06) * (V[:, 1] > 1.0 * size) * smooth(share('head', 'neck', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R'), 0.5, 0.1)
     sink = np.maximum(sink, under_)
     keep = see[F].all(1) & ((sb[F] > 0.015).any(1) | collar[F].all(1) | (arm | (share('forearm.L', 'hand.L') > 0.5))[F].all(1))      # his left wrist too, seen between the folds
+    for part in who.get('shown', []):                        # what only his own hands shut in, a chin on a fist, shows as he turns: how open it lies is asked again without them
+        hands = share('forearm.L', 'hand.L', 'forearm.R', 'hand.R') > 0.5
+        there = np.flatnonzero(see & (share(part) > 0.5) & ~hands & (sb < 0.10))
+        free = wear.tree((V, F[~hands[F].any(1)]), (X, t['quads']), *([] if m is None else [(M, m['quads'])]), *[(p.V, p.T) for p in theirs.values()])
+        then, more = np.zeros(len(V)), keep.copy()
+        then[there] = wear.sky(free, V[there], NB[there])
+        keep |= see[F].all(1) & (then[F] > 0.015).any(1)
+        sb = np.maximum(sb, 0.5 * then)                       # and not black, for the hand is not always there
+        print('SHOWN', part, int((keep & ~more).sum()), 'squares more, that his hands shut in')
     print('SKIN squares', int(keep.sum()), 'head', int((keep & (share('head')[F] > 0.5).all(1)).sum()))
     if look:
         import show
