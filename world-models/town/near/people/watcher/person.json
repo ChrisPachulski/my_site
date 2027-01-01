@@ -172,5 +172,8 @@
    0.07
   ]
  },
- "seen": "d0bc0103e05e2cc1da64af91e2aa3c4c3bd57324"
+ "seen": "d0bc0103e05e2cc1da64af91e2aa3c4c3bd57324",
+  "cost": [0.947, 0.767, 0.439],
+  "costHair": [1, 1, 0.563],
+  "timed": "ce55f92e9a489a364f6d26bc4ca91d037db5f309"
 }
