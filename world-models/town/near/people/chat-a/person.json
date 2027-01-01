@@ -1,0 +1,91 @@
+{
+  "years": 51,
+  "sex": "male",
+  "muscle": 0.5,
+  "weight": 1.0,
+  "fair": 0.3,
+  "kin": {
+    "caucasian": 1
+  },
+  "features": {
+    "head/head-round": 0.55,
+    "head/head-fat-incr": 0.8,
+    "head/head-age-incr": 0.4,
+    "head/head-scale-horiz-incr": 0.2,
+    "forehead/forehead-scale-vert-incr": 0.15,
+    "nose/nose-volume-incr": 0.45,
+    "nose/nose-width3-incr": 0.3,
+    "nose/nose-point-width-incr": 0.4,
+    "nose/nose-hump-incr": 0.1,
+    "cheek/l-cheek-volume-incr": 0.65,
+    "cheek/r-cheek-volume-incr": 0.7,
+    "eyes/l-eye-scale-decr": 0.25,
+    "eyes/r-eye-scale-decr": 0.25,
+    "eyes/l-eye-eyefold-down": 0.2,
+    "eyes/r-eye-eyefold-down": 0.15,
+    "eyes/l-eye-bag-incr": 0.3,
+    "eyes/r-eye-bag-incr": 0.3,
+    "mouth/mouth-lowerlip-volume-incr": 0.35,
+    "mouth/mouth-laugh-lines-in": 0.35,
+    "neck/neck-double-incr": 0.9,
+    "neck/neck-scale-horiz-incr": 0.6,
+    "neck/neck-scale-vert-decr": 0.3,
+    "stomach/stomach-pregnant-incr": 1.0,
+    "stomach/stomach-tone-decr": 0.5,
+    "torso/torso-scale-depth-incr": 0.8,
+    "torso/torso-scale-horiz-incr": 0.9,
+    "torso/measure-waist-circ-incr": 1.0,
+    "hip/hip-scale-horiz-incr": 0.4,
+    "buttocks/buttocks-volume-incr": 0.3,
+    "hands/l-hand-fingers-diameter-incr": 0.35,
+    "hands/r-hand-fingers-diameter-incr": 0.35,
+    "ears/l-ear-lobe-incr": 0.3,
+    "ears/r-ear-lobe-incr": 0.3
+  },
+  "skin": [
+    ["middleage_caucasian_male", 0.75],
+    ["old_caucasian_male", 0.25]
+  ],
+  "eyes": "#5b6a5e",
+  "sun": 0.55,
+  "hair": {
+    "style": "short",
+    "colour": "#46311f",
+    "grey": 0.22,
+    "beard": "full",
+    "beard_long": 0.032,
+    "brows": 1.5,
+    "line": 0.017,
+    "arms": 0.7,
+    "long": 0.72
+  },
+  "plain": {
+    "cloth": "#b9ab8d",
+    "hem": 0.2,
+    "sleeve": 0.7
+  },
+  "face": {
+    "mouth-corner-puller": 0.3,
+    "eyebrows-{}-inner-up": -0.25,
+    "eyebrows-right-extern-up": 0.3,
+    "eye-{}-slit": 0.12
+  },
+  "clothes": {
+    "wool": "#b6a888",
+    "stripes": "#43292c",
+    "tunic": {
+        "slit": 0.13,
+        "half": 0.47,
+        "sleeve": 0.49,
+      "long": 1.46
+    }
+  },
+  "hands": {
+    "L": {
+      "grip": 0.022
+    },
+    "R": {
+      "like": "talk"
+    }
+  }
+}
