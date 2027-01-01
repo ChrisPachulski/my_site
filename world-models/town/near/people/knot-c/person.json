@@ -1,0 +1,151 @@
+{
+  "years": 63,
+  "sex": "female",
+  "muscle": 0.4,
+  "weight": 0.52,
+  "fair": 0.35,
+  "kin": {
+    "caucasian": 0.95,
+    "asian": 0.05
+  },
+  "features": {
+    "head/head-round": 0.35,
+    "head/head-age-incr": 0.85,
+    "forehead/forehead-scale-vert-incr": 0.15,
+    "nose/nose-width2-incr": 0.25,
+    "nose/nose-point-width-incr": 0.3,
+    "nose/nose-scale-vert-incr": 0.15,
+    "nose/nose-hump-decr": 0.1,
+    "cheek/l-cheek-bones-incr": 0.3,
+    "cheek/r-cheek-bones-incr": 0.25,
+    "cheek/l-cheek-trans-down": 0.4,
+    "cheek/r-cheek-trans-down": 0.4,
+    "cheek/l-cheek-inner-decr": 0.1,
+    "cheek/r-cheek-inner-decr": 0.1,
+    "eyes/l-eye-bag-incr": 0.2,
+    "eyes/r-eye-bag-incr": 0.2,
+    "eyes/l-eye-eyefold-down": 0.2,
+    "eyes/r-eye-eyefold-down": 0.18,
+    "mouth/mouth-upperlip-volume-decr": 0.5,
+    "mouth/mouth-lowerlip-volume-decr": 0.15,
+    "mouth/mouth-laugh-lines-in": 0.7,
+    "chin/chin-jaw-drop-incr": 0.15,
+    "neck/neck-double-incr": 0.4,
+    "breast/nipple-size-decr": 1,
+    "breast/nipple-point-decr": 1,
+    "hands/l-hand-fingers-diameter-incr": 0.25,
+    "hands/r-hand-fingers-diameter-incr": 0.25,
+    "cheek/l-cheek-volume-decr": 0.3,
+    "cheek/r-cheek-volume-decr": 0.3
+  },
+  "skin": [
+    [
+      "middleage_caucasian_female",
+      0.35
+    ],
+    [
+      "old_caucasian_female",
+      0.65
+    ]
+  ],
+  "eyes": "#5b6354",
+  "sun": 0.6,
+  "hair": {
+    "style": "covered",
+    "colour": "#7d7163",
+    "grey": 0.5,
+    "arms": 0.08,
+    "brows": 0.75,
+    "part": 0.004
+  },
+  "plain": {
+    "veil": "#4c4534",
+    "wide": 0.9,
+    "long": 0.8,
+    "back": 0.026
+  },
+  "face": {
+    "mouth-corner-puller": 0.32,
+    "eyebrows-{}-inner-up": -0.35,
+    "eye-{}-slit": 0.14
+  },
+  "clothes": {
+    "tunic": {
+      "long": 1.52,
+      "slit": 0.118,
+      "belt": 0.6
+    },
+    "wool": "#6b6353",
+    "stripes": false,
+    "belt": false
+  },
+  "hands": {
+    "L": {
+      "like": "flat",
+      "wrist": [
+        28,
+        15,
+        -80
+      ],
+      "finger1": [
+        2,
+        8,
+        8
+      ],
+      "finger2": [
+        2,
+        7,
+        5
+      ],
+      "finger3": [
+        3,
+        8,
+        5
+      ],
+      "finger4": [
+        4,
+        9,
+        6
+      ],
+      "finger5": [
+        6,
+        11,
+        7
+      ]
+    },
+    "R": {
+      "like": "flat",
+      "wrist": [
+        28,
+        15,
+        -80
+      ],
+      "up": 0.052,
+      "finger1": [
+        2,
+        8,
+        8
+      ],
+      "finger2": [
+        2,
+        7,
+        5
+      ],
+      "finger3": [
+        3,
+        8,
+        5
+      ],
+      "finger4": [
+        4,
+        9,
+        6
+      ],
+      "finger5": [
+        6,
+        11,
+        7
+      ]
+    }
+  }
+}
