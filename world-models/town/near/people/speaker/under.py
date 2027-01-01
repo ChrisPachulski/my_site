@@ -1,7 +1,7 @@
 """What lies under the fallen toga. The tunic is pressed in, for its hem stood out through the toga behind, and stays whole:
 at his left, where the toga's edge is lifted over the arm, one sees in to it. The toga's first end is pressed in behind the rest,
 and finds its own place on the sheet, where paint.py looks up how much sky it sees.
-python3.11 people/speaker/under.py -- TUNIC.npz TOGA.npz, both written over."""
+python3.11 people/speaker/under.py -- TUNIC.npz TOGA.npz BODY.npz, the first two written over."""
 ###############
 # imports
 ###############
@@ -17,6 +17,8 @@ from scipy.spatial import cKDTree
 ###############
 # the tunic heeds the toga from so near, metres
 UNDER = 0.040
+# and never goes nearer to his skin
+SKIN = 0.004
 # the first end lies so far behind the toga, and heeds it from so near, metres
 BEHIND, HEED = 0.008, 0.045
 
@@ -33,7 +35,7 @@ def outward(P: np.ndarray, X: np.ndarray, tree: cKDTree, mid: float, near: float
     return way, np.where(far < near, np.maximum(out, 0), 0).max(-1)
 
 
-def pressed(tunic: str, toga: str) -> None:
+def pressed(tunic: str, toga: str, body: str) -> None:
     """The tunic in under the toga, but for the toga's own edge, beside which it is seen."""
     t, over = dict(np.load(tunic)), np.load(toga)
     X = over['X'][over['true'][4:-4, 4:-4].ravel()]
@@ -47,6 +49,18 @@ def pressed(tunic: str, toga: str) -> None:
             sum_ = np.bincount(a, go[b], len(go)) + np.bincount(b, go[a], len(go))
             go = np.maximum(go, 0.9 * sum_ / np.maximum(many, 1))
         t['X'] = t['X'] - way * go[:, None]
+    b = np.load(body)
+    V, F = b['V'][:13380], b['F'][(b['F'] < 13380).all(1)]
+    n = np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]])
+    N = np.stack([sum(np.bincount(F[:, k], n[:, c], len(V)) for k in range(4)) for c in range(3)], 1)
+    N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    skin, back = cKDTree(V), np.zeros(len(t['X']), bool)
+    for _ in range(4):
+        far, i = skin.query(t['X'])
+        out = np.where(far < 0.10, np.maximum(SKIN - ((t['X'] - V[i]) * N[i]).sum(1), 0), 0) * (np.linalg.norm(t['X'] - was, axis=1) > 0.0005)
+        t['X'] = t['X'] + N[i] * out[:, None]
+        back |= out > 0.0005
+    print('TUNIC let out again to his skin', int(back.sum()), 'corners')
     print('TUNIC pressed in', int((np.linalg.norm(t['X'] - was, axis=1) > 0.001).sum()), 'corners, at most', np.linalg.norm(t['X'] - was, axis=1).max().round(3))
     # as he lifts his arm it has a second shape: pressed in as much, and under the toga it stays where it is
     k = np.clip((cKDTree(X).query(t['X'])[0] - 0.010) / 0.040, 0, 1)
@@ -95,5 +109,5 @@ def tucked(toga: str) -> None:
 # run
 ###############
 where = sys.argv[sys.argv.index('--') + 1:]
-pressed(where[0], where[1])
+pressed(*where)
 tucked(where[1])
