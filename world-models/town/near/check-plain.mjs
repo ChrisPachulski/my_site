@@ -2,7 +2,7 @@
 //   node world-models/town/near/check-plain.mjs WHO                        WHO as they are sent: public/world/near/WHO.near
 //   node world-models/town/near/check-plain.mjs WHO FILE.near SHEETS       as they were just packed; SHEETS: the folder of cloth.png and skin.png
 //   node world-models/town/near/check-plain.mjs WHO FIGURE.json            before any cloth falls: by what person.json says they will be. FIGURE.json: figure.mjs's, or the one they are held by, if they have another
-// LIKE=ID: the figure of the town they stand in for, if it is not called WHO. step.sh runs it by itself, before the first cloth falls and after the file is packed, and stops there if it fails.
+// LIKE=ID: the figure of the town they stand in for, if it is not called WHO, as the plan calls it (player-b) or as figure.mjs does (player-d0): both are known here. step.sh runs it by itself, before the first cloth falls and after the file is packed, and stops there if it fails.
 // One line a part: what the plain figure has, what the near one has, how far apart, the limit. It fails (exit 1) on hair against none or of another colour; on a colour of their clothes at the shoulder, breast,
 // hip, knee or shin; on bare skin where the other is clothed; on how much of breast, belly and lap each of their cloths covers (of a packed file only); on hands, things held, belts, height, and what is on their feet. Exit 2: nothing could be compared.
 // person.json, for what is not made yet:
@@ -10,15 +10,11 @@
 //   "differs"  {"hair": "why", ...}: a part that is to be another; its line is written, and does not fail. Only the lead writes one.
 // The plain one is put together by the site's own figures.js and the near one read by the site's own near-shapes.js, so neither can be told here otherwise than a visitor has it.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { unstep } from '../../../src/world/village/batch.js';
-import { DISTRICTS } from '../../../src/world/village/districts/index.js';
-import { makeFigure } from '../../../src/world/village/figures.js';
 import { grown, rows, walked } from '../../../src/world/village/near-shapes.js';
-import { CAST } from '../../../src/world/village/plan.js';
+import { joints, plainOf } from './check-figure.mjs';
 
 const ROOT = new URL('../../../', import.meta.url);
 const ZONES = ['shoulder', 'breast', 'hip', 'knee', 'shin'];
@@ -35,49 +31,6 @@ const like = process.env.LIKE || who;
 const V = THREE.Vector3;
 
 // ---- what both are measured by: triangles in the pose they hold, each with the bone it is on, what it is of (skin, cloth, hide, hair, thing) and its colour, red to blue, 0 to 1 as on a screen ----
-const posed = (bones, pose) => {
-  const all = []; const euler = new THREE.Euler();
-  for (const [name, up, at] of bones) {
-    const [x, y, z] = (pose[name] ?? [0, 0, 0]).map((a) => (a * Math.PI) / 180);
-    const m = new THREE.Matrix4().makeRotationFromEuler(euler.set(x, y, z, 'ZYX')).setPosition(...at).multiply(new THREE.Matrix4().makeTranslation(-at[0], -at[1], -at[2]));
-    all.push(up < 0 ? m : all[up].clone().multiply(m));
-  }
-  return all;
-};
-const joints = (bones, pose) => { const all = posed(bones, pose); return Object.fromEntries(bones.map(([name, , at], i) => [name, new V(...at).applyMatrix4(all[i])])); };
-
-async function plainOf(id) {
-  const dir = new URL('public/world/village/', ROOT);
-  const actor = [...CAST, ...DISTRICTS.flatMap((d) => d.cast)].find((a) => a.id === id);
-  if (!actor) return null;
-  const name = 'fig-' + actor.day.figure;
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('-day.glb'))) {
-    const bytes = readFileSync(new URL(file, dir));
-    if (!bytes.subarray(20, 20 + bytes.readUInt32LE(12)).includes('"' + name + '"')) continue;
-    const { scene } = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
-    unstep(scene);
-    const fig = scene.getObjectByName(name);
-    const uniforms = new Proxy({}, { get: () => ({ value: Array.from({ length: 64 }, () => new THREE.Vector4()) }), has: () => true });      // nothing is drawn: the light may be any
-    const made = await makeFigure({ THREE, mode: 'day', rig: { color: (c) => new THREE.Color(c) } }, actor, uniforms, fig);
-    const { geometry } = made; const { bones, pose } = fig.userData; const turn = posed(bones, pose);
-    made.update(0, 0, null, null);                                     // the cloth over a shoulder and an elbow is on bones between two others, which only the figure itself turns
-    const own = (i) => new THREE.Matrix4().fromArray(made.turns, i * 16); const chest = bones.findIndex(([n]) => n === 'chest'); const still = turn[chest].clone().multiply(own(chest).invert());
-    const names = bones.map(([n]) => n); for (let i = bones.length; i * 16 < made.turns.length; i += 1) { turn.push(still.clone().multiply(own(i))); names.push('upperarm.L'); }
-    const { position: P, color: C, vlAux: A, vlPart: B } = geometry.attributes; const { start, count } = geometry.drawRange;
-    const spot = Array.from({ length: P.count }, (_, i) => new V().fromBufferAttribute(P, i).applyMatrix4(turn[Math.round(B.getX(i))]));
-    const tint = new THREE.Color(); const tris = [];
-    for (let t = start; t < Math.min(start + count, geometry.index.count); t += 3) {
-      const at = [0, 1, 2].map((k) => geometry.index.getX(t + k)); const bone = names[Math.round(B.getX(at[0]))];
-      const [kind, rough] = [Math.round(A.getZ(at[0])), A.getX(at[0])];
-      const colour = [0, 1, 2].map((c) => at.reduce((n, i) => n + C.getComponent(i, c), 0) / 3);
-      const of = kind === 51 || (kind === 50 && rough > 70 && rough < 84 && /^(hand|foot)/.test(bone)) ? 'skin' : [55, 54, 52].includes(kind) ? 'hair' : [56, 63, 64, 70].includes(kind) ? 'cloth' : kind === 57 ? 'hide' : [60, 61].includes(kind) ? 'eye' : 'thing';
-      tris.push({ at: at.map((i) => spot[i]), bone, of, colour: tint.setRGB(...colour).convertLinearToSRGB().toArray() });
-    }
-    return { tris, joints: joints(bones, pose), bones, pose };
-  }
-  return null;
-}
-
 const picture = (file) => {                                           // small: each of its spots is the mean of some
   const size = 512;
   const raw = execFileSync('ffmpeg', ['-v', 'fatal', '-i', file, '-vf', 'scale=' + size + ':' + size + ':flags=area', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1e8 });
