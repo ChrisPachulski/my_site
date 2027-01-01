@@ -46,15 +46,15 @@
   "sun": 0.3,
   "hair": {
     "style": "covered",
-    "colour": "#5e301a",
+    "colour": "#4a3122",
     "grey": 0,
     "arms": 0.03,
     "edge": 1,
-    "away": 0.5,
-    "bulk": 0.7,
+    "away": 4,
+    "bulk": 0.8,
     "brows": 0.8,
     "part": 0.005,
-    "wave": 0.03
+    "wave": 0.14
   },
   "plain": {
     "cloth": "#7a4a40",
@@ -66,7 +66,7 @@
     "back": 0.034
   },
   "face": {
-    "mouth-corner-puller": 0.3,
+    "mouth-corner-puller": 0.5,
     "eyebrows-{}-inner-up": -0.2,
     "eyebrows-right-extern-up": 0.35,
     "eye-{}-slit": 0.06
@@ -129,5 +129,6 @@
       ]
     }
   },
+  "wears": {"hair": false, "shoulder": "#7a453b", "breast": "#79443a", "hip": "#7d4b3d", "knee": "#7a463a", "shin": "#7d4c3e", "feet": "sandals", "belt": false, "holds": ["R"]},
   "cost": [0.88, 0.68, 0.41]
 }

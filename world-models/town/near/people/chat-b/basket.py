@@ -94,21 +94,33 @@ def loaf(at, r=0.078):
     return Piece(at + p.V @ lean.T, p.T, p.uv, unit(p.N @ lean.T))
 
 
-def skein(at, way, kind, long=0.135, seed=0):
-    """A hank of wool twisted on itself: two thick strands wound round one another, the loops standing out at both ends."""
-    q, s = np.random.default_rng(seed), np.linspace(0, 1, 40)
+def skein(at, way, kind, long=0.150, seed=0):
+    """A hank as a dyer sells it: a ring of yarn twisted hard and doubled, so that two cords lie round one another, an open loop at one end, and the other end tucked through and bound."""
+    q = np.random.default_rng(seed)
     way, x0, y0, wide, tall = unit(np.asarray(way, float)), *SKEINS[kind]
     side = unit(np.cross(way, Y))
-    up, parts = np.cross(side, way), []
-    for i in range(2):
-        a = TAU * 1.6 * s + math.pi * i + seed
-        fat = 0.0165 * (1 - 0.45 * smooth(np.abs(2 * s - 1), 0.72, 1.0)) * (1 + 0.06 * np.sin(17 * s + seed))
-        P = at + np.outer((s - 0.5) * long, way) + 0.0125 * (np.outer(np.cos(a), side) + np.outer(np.sin(a), up)) * (1 - 0.5 * smooth(np.abs(2 * s - 1), 0.8, 1.0))[:, None] - np.outer(0.10 * (s - 0.5) ** 2, Y)
-        parts.append(rod(P, fat, (x0, y0 + tall * i / 2), (wide, tall / 2.1), 12, True))
-    for _ in range(9):                                        # threads that have come away
-        e, b = at + way * long * q.choice([-0.5, 0.5]) + side * q.uniform(-0.014, 0.014) + up * q.uniform(-0.004, 0.014), q.uniform(-1, 1, 3) * 0.02
-        u = np.linspace(0, 1, 9)[:, None]
-        parts.append(rod(e + b * np.sin(math.pi * u) + side * 0.022 * (u - 0.5) * q.choice([-1, 1]), 0.0007, (x0, y0), (0.04, 0.01), 4, False))
+    up, s, parts = np.cross(side, way), np.linspace(0, 1, 46), []
+
+    def cord(i):
+        """One of the two, from the bound end to where the loop begins."""
+        a = TAU * 2.3 * s + math.pi * i + seed
+        r = 0.0098 * (0.45 + 0.55 * smooth(s, 0.0, 0.10)) * (1 + 0.45 * smooth(s, 0.86, 1.0))
+        return at + np.outer((s - 0.5) * long, way) + r[:, None] * (np.outer(np.cos(a), side) + np.outer(np.sin(a), up)) - np.outer(0.9 * long * (s - 0.5) ** 2 * 0.55, Y)
+    A, B = cord(0), cord(1)
+    t = np.linspace(0, math.pi, 12)[1:-1]
+    mid, half, on = (A[-1] + B[-1]) / 2, (A[-1] - B[-1]) / 2, unit(A[-1] - A[-3] + B[-1] - B[-3])
+    loop = mid + np.outer(np.cos(t), half) + np.outer(np.sin(t) * 0.019, on)
+    P = np.concatenate([A, loop, B[::-1]])
+    u = np.linspace(0, 1, len(P))
+    fat = 0.0108 * (1 - 0.30 * smooth(np.abs(u - 0.5), 0.10, 0.0)) * (1 - 0.30 * smooth(np.abs(2 * u - 1), 0.93, 1.0)) * (1 + 0.035 * np.sin(61 * u + seed))
+    parts.append(rod(P, fat, (x0, y0), (wide, tall), 12, True))
+    a = np.linspace(0, TAU * 3, 40)                            # a thread of the same round the bound end
+    e = (A[3] + B[3]) / 2
+    parts.append(rod(e + 0.0150 * (np.outer(np.cos(a), side) + np.outer(np.sin(a), up)) + np.outer((a / a[-1] - 0.5) * 0.006, way), 0.0011, (x0, y0), (0.3, 0.012), 5, False))
+    for _ in range(5):                                         # and its cut ends
+        u_ = np.linspace(0, 1, 8)[:, None]
+        go = -way * 0.020 + side * q.uniform(-0.010, 0.010) + up * q.uniform(-0.002, 0.010)
+        parts.append(rod(e - way * 0.004 + go * u_ - Y * 0.008 * u_ ** 2, 0.0009, (x0, y0), (0.04, 0.012), 4, False))
     return parts
 
 
@@ -118,7 +130,7 @@ def basket(arm, along, clear):
     turn = np.stack([np.cross(Y, along), Y, along], 1)      # its handle stands across the forearm, so that the arm goes through it
     wood = joined([joined(tub()), *rim(), *hoop()])
     bread = loaf(np.array([-0.044, 0.116, -0.004]))
-    wool = [joined(skein(np.array([0.052, 0.132, 0.004]), (0.22, 0.06, 1), 0, 0.128, seed=1)), joined(skein(np.array([0.080, 0.131, -0.004]), (-0.10, -0.03, 1), 1, 0.088, seed=2))]
+    wool = [joined(skein(np.array([0.054, 0.150, 0.004]), (0.16, 0.05, 1), 0, 0.158, seed=1)), joined(skein(np.array([0.094, 0.151, -0.004]), (-0.12, -0.03, -1), 1, 0.136, seed=2))]
     top = np.array([0, HIGH, 0])
     out = turn[:, 0] * np.sign(turn[0, 0])
     for lean in np.radians(np.arange(0, 32, 1.0)):

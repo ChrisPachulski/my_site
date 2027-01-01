@@ -16,7 +16,7 @@ import skin as skin_                                         # noqa: E402
 import wear                                                  # noqa: E402
 from girdle import BAND, ENDS, TUFT                          # noqa: E402
 from paint import grain, rgb                                 # noqa: E402
-from shape import BRONZE, ROLL, TUNIC_AT, TWILL, lent        # noqa: E402
+from shape import ROLL, TUNIC_AT, TWILL, lent        # noqa: E402
 from wear import smooth, unit                                # noqa: E402
 
 import basket as carried                                     # noqa: E402
@@ -81,7 +81,7 @@ def pieces(b, J, share, X, Q, folder, size):
     ends = [t[(t @ w).argsort()[-12:]].mean(0) for t, w in zip(tips, way)]
     c = carried.coin((ends[0] + ends[1]) / 2 + unit(way[0] + way[1]) * 0.006, ends[1] - ends[0])
     print('COIN', c.V.mean(0).round(3), 'thumb and finger', round(float(np.linalg.norm(ends[0] - ends[1])), 4), 'apart')
-    c.W, c.kind[:] = np.tile(row('hand.R'), (len(c.V), 1)), BRONZE
+    c.W, c.kind[:] = np.tile(row('hand.R'), (len(c.V), 1)), ROLL      # as metal it gave back the dark side of the square, and was black
     return {**out, 'coin': c}
 
 
@@ -125,12 +125,13 @@ def paint(s, col, high, x, y, k):
     shape = col.shape[:2]
     cloud, fine, blue = grain(shape, 90, 40, seed=401), grain(shape, 11, 5, seed=402), np.ones(shape)
     cloth(s, col, high, blue, x, y, k, cloud, fine)
-    # -- her tunic: the dust of the road only halfway as thick as paint.py lays it, for on dark wool it looked like mould
+    # -- her tunic: the dust of the road not as paint.py lays it, for on dark wool it looked like mould, and then like damp
     cut, room, wool = json.loads(str(s['cut'])), float(s['room']), rgb(json.loads(str(s['person']))['clothes']['wool'])
     for c, t in TUNIC_AT:
         r, _, _ = patch(x, y, k, (c - cut['sleeve'] / room, t, 2 * cut['sleeve'] / room, cut['long'] / room), 0)
-        own = col[r].mean(-1)
-        col[r] = 0.42 * col[r] + 0.58 * wool * (own / nd.gaussian_filter(own, 20))[..., None].clip(0.5, 1.6) * (1 + 0.05 * cloud[r])[..., None]
+        own = col[r].mean(-1)                                 # the weave alone; the dust anew, even, and thinner the higher it is
+        dust = 0.20 * smooth(y[r] - t, cut['long'] / room - 0.22, cut['long'] / room)[..., None]
+        col[r] = (wool * (1 - dust) + rgb('#7d6a50') * dust) * (own / nd.gaussian_filter(own, 3))[..., None].clip(0.7, 1.4) * (1 + 0.05 * cloud[r])[..., None]
     # -- the girdle: flax, bleached by washing, creased where it is tied every day
     for kind, at in enumerate((BAND, *ENDS)):
         r, a, b = patch(x, y, k, at)
@@ -178,10 +179,10 @@ def paint(s, col, high, x, y, k):
     c = c * (1 - 0.75 * cut[..., None]) + rgb('#c9a878') * 0.75 * cut[..., None]
     flour = 0.35 * smooth(grain(a.shape, 7, 2, seed=451), 0.6, 1.9)[..., None]
     col[r], high[r] = c * (1 - flour) + rgb('#cdbd9f') * flour, 0.0004 * grain(a.shape, 3, 9, seed=452) - 0.0010 * cut
-    # -- the wool: yarn laid side by side, aslant
-    for at, dye, seed in ((carried.SKEINS[0], '#8a2a20', 460), (carried.SKEINS[1], '#a8802c', 464)):
+    # -- the wool: eleven yarns side by side in a cord, going round it aslant
+    for at, dye, seed in ((carried.SKEINS[0], '#7c3024', 460), (carried.SKEINS[1], '#97783a', 464)):
         r, a, b = patch(x, y, k, at)
-        ply = (b / 0.0066 + a / 0.060 + 0.25 * grain(a.shape, (4, 24), seed=seed)) % 1
+        ply = (b / at[3] * 11 + a / 0.030 + 0.25 * grain(a.shape, (4, 24), seed=seed)) % 1
         t = np.sqrt(np.clip(1 - ((ply - 0.5) / 0.5) ** 2, 0, 1))
         col[r] = rgb(dye) * (1 + 0.10 * grain(a.shape, 12, seed=seed + 1) + 0.05 * grain(a.shape, 1.2, seed=seed + 2))[..., None] * (0.50 + 0.50 * t)[..., None]
         high[r] = 0.0014 * t
@@ -192,7 +193,7 @@ def paint(s, col, high, x, y, k):
     head = np.maximum(smooth(np.hypot(a / 0.36, (b + 0.12) / 0.44), 1.05, 0.85), smooth(np.hypot((a + 0.05) / 0.44, (b - 0.62) / 0.28), 1.05, 0.85))
     dots = smooth(np.abs(d - 0.86), 0.06, 0.02) * (0.5 + 0.5 * np.cos(np.arctan2(b, a) * 36))
     up = np.maximum(head, dots)
-    col[r] = (rgb('#b08a45') * (1 - 0.65 * up[..., None]) + rgb('#f0d690') * 0.65 * up[..., None]) * (1 + 0.06 * fine[r])[..., None]
+    col[r] = (rgb('#7d5c2e') * (1 - 0.75 * up[..., None]) + rgb('#c79a56') * 0.75 * up[..., None]) * (1 + 0.06 * fine[r])[..., None]
     high[r] = 0.0006 * up
     return col, high, blue
 

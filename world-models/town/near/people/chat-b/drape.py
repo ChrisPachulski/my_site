@@ -6,9 +6,10 @@ import types
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.dirname(os.path.dirname(HERE)), os.path.join(os.path.dirname(HERE), 'water')]
+sys.path[:0] = [os.path.dirname(os.path.dirname(HERE)), os.path.join(os.path.dirname(HERE), 'water'), HERE]
 import drape                                                 # noqa: E402
 import numpy as np                                           # noqa: E402
+import steady                                                # noqa: E402
 
 
 def stands(fig, *_):
@@ -32,3 +33,4 @@ np.savez_compressed(mine, **b)
 drape.girdle.beneath = lambda P, hand, mid, gap: beneath(P, hand, mid, gap) if len(hand) else P
 drape.girdle.CLOTH, drape.girdle.TIED = 0.012, 3.0          # as own.py has them
 drape.main(figure, mine, tunic, out)
+steady.steadied(tunic)
