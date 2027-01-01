@@ -39,6 +39,23 @@ def windings(X, mid, at):
     return out
 
 
+def under(P, mid, most):
+    """P, none of it further out than most from her middle. What lies over what stays so: all of it at one depth, the folds came through each other."""
+    a, r = about(P, mid)
+    flat = np.stack([np.radians(a) * 0.15, P[:, 1]], 1)      # laid flat about her: round her, up
+    go = np.flatnonzero(most < 1.0)
+    near = cKDTree(flat[go]).query_ball_point(flat[go], 0.012)
+    r_, top, even = r[go], np.array([r[go][q].max() for q in near]), most[go]
+    for _ in range(3):                                        # both go evenly from spot to spot: where they jumped the cloth looked torn
+        top, even = [np.array([v[q].mean() for q in near]) for v in (top, even)]
+    top = np.maximum(top, r_)
+    out = r.copy()
+    out[go] = np.minimum(r_, even - 0.60 * np.minimum(top - r_, 0.060))
+    Q = P.copy()
+    Q[:, [0, 2]] = np.array(mid) + (P[:, [0, 2]] - mid) * (out / np.maximum(r, 1e-6))[:, None]
+    return Q
+
+
 def drawn(X, mid, at):
     """The tunic as it is held by the girdle: nothing of it stands out through the turns, and above and below them it swells out again."""
     a, r = about(X, mid)
@@ -48,26 +65,22 @@ def drawn(X, mid, at):
         d = X[:, 1] - np.interp(a, DEG, y, period=360)
         over = (0.009 + 0.006 * np.sin(np.radians(3 * a) + 1.0)) * (1 - 1.6 * np.exp(-((a - TIED) / 20) ** 2))      # here and there the blouse hangs a little way over its upper edge, but not on the knot
         d = np.maximum(np.where(d > 0, 2.2 * (d - 0.021 + over), -d - 0.021), 0)
-        most = np.minimum(most, np.interp(a, DEG, q, period=360) - 0.0070 + 1.1 * d + 40 * np.maximum(d - 0.03, 0))
-    f = np.minimum(1, most / np.maximum(r, 1e-6))[:, None]
-    P = X.copy()
-    P[:, [0, 2]] = np.array(mid) + (X[:, [0, 2]] - mid) * f
-    return P
+        low = X[:, 1] < np.interp(a, DEG, y, period=360)     # what is caught under it does not hang out in a roll below
+        most = np.minimum(most, np.interp(a, DEG, q, period=360) - 0.0070 + np.where(low, 0.5 * d + 40 * np.maximum(d - 0.06, 0), 1.1 * d + 40 * np.maximum(d - 0.03, 0)))
+    return under(X, mid, most)
 
 
 def beneath(P, hand, mid, gap):
     """P, drawn in to lie gap under the hand that rests on it; hand: its corners."""
-    (a, r), (b, s) = about(P, mid), about(hand, mid)
+    (a, _), (b, s) = about(P, mid), about(hand, mid)
     wide = float(np.median(s))
     flat = lambda q, y: np.stack([np.radians(q) * wide, y], 1)      # noqa: E731    laid flat about her: round her, up
     at, down = flat(a, P[:, 1]), flat(b, hand[:, 1])
-    near, out = cKDTree(down).query_ball_point(at, 0.030), r.copy()
+    near, most = cKDTree(down).query_ball_point(at, 0.050), np.full(len(P), 9.0)
     for i, q in enumerate(near):
         if q:                                                 # and it comes up again slowly round the hand
-            out[i] = min(r[i], (s[q] - gap + 3 * np.maximum(np.linalg.norm(down[q] - at[i], axis=1) - 0.010, 0)).min())
-    Q = P.copy()
-    Q[:, [0, 2]] = np.array(mid) + (P[:, [0, 2]] - mid) * (out / np.maximum(r, 1e-6))[:, None]
-    return Q
+            most[i] = (s[q] - gap + 2 * np.maximum(np.linalg.norm(down[q] - at[i], axis=1) - 0.014, 0)).min()
+    return under(P, mid, most)
 
 
 def girdle(X, quads, lines, mid):

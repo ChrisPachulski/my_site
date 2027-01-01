@@ -82,7 +82,7 @@ def main(figure, body_, tunic, out):
     P, N, X, at = d['P'], wear.normals(d['P'], wear.tris(d['Q'])), t['X'], json.loads(str(t['cut']))['at']
     mid = (0.0, float(X[np.abs(X[:, 1] - at) < 0.02][:, 2].mean()))
     hand = skin[b['W'][:13380][:, [names.index('hand.R'), names.index('forearm.R')]].sum(1) > 0.9]
-    in_ = girdle.beneath(girdle.drawn(X, mid, at), hand, mid, 0.014) - X
+    in_ = girdle.beneath(girdle.drawn(X, mid, at), hand, mid, 0.021) - X
     in_ = np.where(np.linalg.norm(in_, axis=1, keepdims=True) > 0.001, in_, wear.eased(in_, wear.edges(t['quads']), 4))
     for _ in range(8):
         far, i = cKDTree(P).query(X + in_)
