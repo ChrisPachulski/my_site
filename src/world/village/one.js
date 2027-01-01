@@ -6,10 +6,14 @@ export const [TIME, MOST, STEP, LAG] = [1.2, 2, 0.12, 0.5];      // milliseconds
 export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {}) {
   const all = new Map();                                       // who -> where they were when last they asked
   let held = new Set();
+  const drawn = new Map();                                     // who -> what they cost, while anything of them is drawn: for a moment after their place is gone too
   return {
     // who: anything with wake(), called when their place was given or taken while another asked, or time alone will take it. now: null when they cannot be shown, or
-    // { off, half, far, cost }: radians from the middle of the view to the nearest of them, half the view's width, metres, milliseconds. at: seconds. Gives whether they have a place.
-    asks(who, now, at) {
+    // { off, half, far, cost }: radians from the middle of the view to the nearest of them, half the view's width, metres, milliseconds. at: seconds. much: how far they are drawn now, 0 to 1.
+    // Gives whether they have a place. One who comes waits until whoever goes has faded, if all of them together would take longer than there is.
+    asks(who, now, at, much = 0) {
+      if (much > 0) drawn.set(who, now?.cost ?? drawn.get(who) ?? time);
+      else drawn.delete(who);
       if (!now) all.delete(who);
       else {
         const seen = now.off < now.half + (held.has(who) ? 0.50 : 0.25) ? at : all.get(who)?.seen ?? -Infinity;
@@ -27,6 +31,14 @@ export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {
         sum += cost;
       }
       const last = held;
+      sum = 0;
+      for (const [one, cost] of drawn) if (!next.has(one)) sum += cost;      // they are going
+      for (const one of next) if (last.has(one) || drawn.has(one)) sum += all.get(one).cost;
+      for (const one of [...next]) {
+        if (last.has(one) || drawn.has(one)) continue;
+        if (sum && sum + all.get(one).cost > time) next.delete(one);
+        else sum += all.get(one).cost;
+      }
       held = next;
       for (const one of new Set([...last, ...next])) if (one !== who && last.has(one) !== next.has(one)) one.wake();
       if (held.has(who) && all.get(who).out) who.wake();
