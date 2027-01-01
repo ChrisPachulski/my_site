@@ -30,9 +30,9 @@
     "neck/neck-double-incr": 0.9,
     "neck/neck-scale-horiz-incr": 0.6,
     "neck/neck-scale-vert-decr": 0.3,
-    "stomach/stomach-pregnant-incr": 1.0,
+    "stomach/stomach-pregnant-incr": 0.85,
     "stomach/stomach-tone-decr": 0.5,
-    "torso/torso-scale-depth-incr": 0.8,
+    "torso/torso-scale-depth-incr": 0.6,
     "torso/torso-scale-horiz-incr": 0.9,
     "torso/measure-waist-circ-incr": 1.0,
     "hip/hip-scale-horiz-incr": 0.4,
@@ -71,6 +71,7 @@
     "eye-{}-slit": 0.12
   },
   "clothes": {
+    "mantle": {"wide": 1.05, "over": 0.4, "edge": [[64, 1.279], [72, 1.331], [84, 1.387], [100, 1.404], [118, 1.365], [140, 1.287], [165, 1.218], [190, 1.175], [225, 1.104], [270, 1.07], [320, 1.049], [360, 1.053], [380, 1.07]]},
     "wool": "#b6a888",
     "stripes": "#43292c",
     "tunic": {
