@@ -3,13 +3,16 @@
 #   style  short, tied (long, drawn back into a knot), curly, covered (what a veil or a hood leaves to be seen), bald (short from ear to ear round the back, nothing over it), woolly (cropped close, each hair a small coil), none
 #   ring   of a bald one: how much higher his hair reaches than most, in metres; colour and grey as for all: "#cfc8bb" is white, and grey then says how many hairs are dark still
 #   curl   of curly hair, how wide a curl is, in metres, 0.017 if it is not said; long: how often it goes round, 1 as most (of short hair: how long it was cut); lock: how wide the band of hairs is, in metres
+#   grey   draws that share of the hairs darker, not lighter: for grey hair it is the colour that is grey            temples   0 to 1, how grey it is first over and before the ears, lighter locks: not with a full beard
+#   ears   true: the skull round the ears has the tone of cropped hair. Without it an oval round each ear is left as bare skin, with a hard edge, which shows under dark short hair from 0.5 m; for who is made new, and not
+#   the standing rule only because those who are signed would come out otherwise
 #   part   where the parting is, in metres to their left of the middle, or null for none           bulk   how far it stands off the skull, 1 as most
 #   A lock of short or tied hair is followed over a surface that stands off the skull, and sent as several guides one after another; each has a level, how deep in the hair it lies (1 to 3), and the last
 #   of a lock says so, for it ends in a point.
 #   edge   0 to 1, how fine it begins along the brow: narrower locks, shorter and lighter down; 0 if it is not said       away   how many single hairs have got away, 1 as most
 #   hairs  how many to a lock, and fat: how thick each is, in millimetres, if not as the style has them: fewer and thicker take less to draw
 #   brows  how thick they are, 1 as most           tilt   how much higher their outer ends are than most, in metres; or two numbers, [-0.005, 0]: how much higher all of it sits, and the outer ends besides
-#   beard  none, stubble, full (short, with its moustache); the old man's is his own, in skin.py; beard_long: how long a full one is at the chin, in metres, 0.022 if it is not said; beard_thick: how many locks it has, 1 as most; beard_square: true if it is cut level below the chin          line   how much higher the brow is than most, in metres
+#   beard  none, stubble, full (short, with its moustache); the old man's is his own, in skin.py; beard_long: how long a full one is at the chin, in metres, 0.022 if it is not said; beard_thick: how many locks it has, 1 as most; beard_square: true if it is cut level below the chin; beard_edge: 0 to 1, how far its upper edge on the cheek thins out over 18 mm, into fewer and shorter locks and single hairs, on a line uneven by some millimetres: 0 if it is not said, and then it begins on one line; the paint under it is own.py's          line   how much higher the brow is than most, in metres
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -75,6 +78,19 @@ def scalp(x, y, z, m, line=0.0):
     k = smooth(y + 0.0035 * np.sin(x * 900) * np.sin(z * 1100 + x * 300), edge - 0.004, edge + 0.013) * smooth(z, ear[2] + 0.120, ear[2] + 0.112)
     pinna = (((ax - ear[0]) / 0.014) ** 2 < 1) & (((y - ear[1]) / 0.037) ** 2 + ((z - ear[2]) / 0.025) ** 2 < 1)
     return k * ~pinna
+
+
+def skulled(x, y, z, m, line=0.0):
+    """scalp()'s hair on the skull beside and behind the ears too, where that leaves out a whole oval, 0 to 1; the ears themselves, which stand off the skull, have none."""
+    ear, ax, out = m['ear'], np.abs(x), np.zeros(len(x))
+    r = np.sqrt(((y - ear[1]) / 0.037) ** 2 + ((z - ear[2]) / 0.025) ** 2)
+    flat = np.c_[np.ones(len(x)), y - ear[1], z - ear[2], (y - ear[1]) ** 2, (z - ear[2]) ** 2]
+    for side in (-1, 1):                                      # the skull goes on under the ear as it lies round it
+        mine = (np.sign(x) == side) & (ax > ear[0] - 0.022)
+        ring = mine & (r > 1.05) & (r < 1.4) & (z < ear[2] + 0.020)
+        if ring.sum() > 50:
+            out = np.maximum(out, mine * (r < 1.25) * smooth(ax - flat @ np.linalg.lstsq(flat[ring], ax[ring], rcond=None)[0], 0.0050, 0.0025))
+    return out * scalp(np.full(len(x), 0.03), y, z, m, line)      # as far before the ear as it may be, so that nothing is left out
 
 
 def browed(x, y, z, m, thickly=1.0, tilt=0.0):
@@ -351,6 +367,13 @@ def bearded(P, D, m, how, q, put):
     d = much * ~lip
     cheek = d * (1 - smooth(y, mouth[1] + 0.004, chin[1] + 0.006) * smooth(z, ear[2] + 0.030, mouth[2] - 0.012))      # short there, so more of them
     c = np.concatenate([even(P, np.where(d > 0.45, 1.0, 0), round(265 * many), q), even(P, np.where(cheek > 0.55, 1.0, 0), round(115 * many), q), even(P, d * (d < 0.75), 75, q)])
+    edge, thin = how.get('beard_edge', 0), None
+    if edge:                                                  # how deep each spot lies under the line on the cheek: beside the mouth and under the lip there is none
+        deep = 0.002 * np.cumprod([kept(x, y + h, z, m) > 0.5 for h in np.arange(0, 0.026, 0.002)], axis=0).sum(0)
+        deep = deep + 0.0040 * np.sin(z * 290 + np.sign(x) * 1.7) + 0.0032 * np.sin(z * 710 + x * 130)
+        cheeks = edge * smooth(z, mouth[2] - 0.012, mouth[2] - 0.030) * ~lip
+        thin = cheeks * (1 - smooth(deep, 0.001, 0.018))
+        c = c[q.random(len(c)) > 0.92 * thin[c] ** 0.8]
     p, n, k = P[c], D[c], len(c)
     # thick: thin and short where it begins; fore: 0 on the cheek's back, 1 at the chin
     thick = 0.30 + 0.70 * smooth(d[c], 0.25, 0.95)
@@ -361,6 +384,8 @@ def bearded(P, D, m, how, q, put):
         level = chin[1] - 0.80 * longest + 0.0015 * q.standard_normal(k)
         below = smooth(p[:, 1], mouth[1] - 0.004, chin[1] + 0.012) * smooth(p[:, 2], ear[2] + 0.022, ear[2] + 0.046) * smooth(d[c], 0.30, 0.70)
         long = long * (1 - below) + np.clip((p[:, 1] - level) / 0.86, 0.3 * longest, 1.45 * longest) * np.where(q.random(k) < 0.3, 0.72, 1.0) * below
+    if edge:
+        long = long * (1 - 0.60 * thin[c])
     way = np.stack([0.30 * np.sign(p[:, 0]) * (1 - fore) - 0.25 * p[:, 0] / 0.05 * fore, np.full(k, -1.0), -0.45 * (1 - fore) + 0.40 * fore], 1)
     way = way + (0.20 if square else 0.30) * q.standard_normal((k, 3))
     way = unit(way - n * np.minimum((way * n).sum(1, keepdims=True), 0))      # along the skin, or straight off it where that looks down
@@ -381,10 +406,19 @@ def bearded(P, D, m, how, q, put):
     put(root, root + unit(way + 0.55 * n) * long * 0.54, root + unit(way + 0.24 * n) * long, n, unit(np.cross(n, way)), np.where(q.random(k) < 0.35 * many, 0.0060, 0.0054), 1)      # a dark lock under every third only, or it is a painted one
     # single hairs beyond its edge, on the cheek and on the neck
     c = even(P, np.exp(-((much - 0.18) / 0.16) ** 2) * (much > 0.015) * ~lip, 50, q)
+    if edge:                                                  # a row of them along the line is a line too
+        c = c[q.random(len(c)) > 0.8 * (cheeks[c] > 0.05)]
     p, n = P[c], D[c]
     way = tangent(np.array([[0, -1.0, -0.15]]) + 0.40 * q.standard_normal((len(c), 3)), n)
     long = q.uniform(0.0035, 0.0080, len(c))[:, None]
     put(p - n * 0.0003, p + unit(way + 0.45 * n) * long * 0.55, p + unit(way + 0.15 * n) * long, n, unit(np.cross(n, way)), 0.0040, 6)
+    if edge:                                                  # and between the locks that are left, hairs one by one, shorter the higher
+        c = even(P, (much > 0.04) * (thin > 0.08) * smooth(deep, -0.001, 0.012), round(170 * edge), q)
+        p, n = P[c], D[c]
+        way = tangent(np.stack([0.30 * np.sign(p[:, 0]), np.full(len(c), -1.0), np.full(len(c), -0.45)], 1) + 0.38 * q.standard_normal((len(c), 3)), n)
+        long = (q.uniform(0.0050, 0.0110, len(c)) * (1 - 0.45 * thin[c]))[:, None]
+        put(p - n * 0.0003, p + unit(way + 0.50 * n) * long * 0.55, p + unit(way + 0.22 * n) * long, n, unit(np.cross(n, way)), 0.0042, 6)
+        print('BEARD EDGE', len(c), 'single hairs and groups of them on the cheeks')
     print('BEARDED, at the chin', longest)
 
 
