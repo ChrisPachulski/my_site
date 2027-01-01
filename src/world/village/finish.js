@@ -53,10 +53,12 @@ export const SOWN = 128;
 const is = (...names) => '(' + names.map((n) => 'kind == ' + FINISH[n] + '.0').join(' || ') + ')';
 
 // Value noise out of a table of random numbers (index.js randoms(), drawn once by the card itself): one read a sample,
-// where working the numbers out took four hashes in the plane and eight in space.
+// where working the numbers out took four hashes in the plane and eight in space. A card blends what it reads in 256 steps and no finer: seen from a metre a pixel
+// is less than one, and a height made of them was a stair, whose slopes lay on the stone in contour lines. So vlN2(), of which heights are made, reads the four
+// corners of its square at one spot (vlCorners) and blends them itself; vlNoise() is colour, or finer than any pixel, and leaves it to the card.
 export const TABLED = `
-uniform sampler2D vlTable;
-float vlN2(vec2 p) { vec2 f = fract(p); return textureLod(vlTable, (floor(p) + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }
+uniform sampler2D vlTable; uniform sampler2D vlCorners;
+float vlN2(vec2 p) { vec2 i = floor(p); vec2 f = p - i; f *= f * (3.0 - 2.0 * f); vec4 c = textureLod(vlCorners, (i + 0.5) / 256.0, 0.0); vec2 r = mix(c.xz, c.yw, f.x); return mix(r.x, r.y, f.y); }
 float vlNoise(vec3 x) {
   vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
   vec2 two = textureLod(vlTable, (i.xy + vec2(37.0, 17.0) * i.z + f.xy + 0.5) / 256.0, 0.0).rg;
@@ -85,7 +87,10 @@ ${'' /* one slope for every four pixels and laid the relief in blocks. Far off, 
 vec2 vlLast = vec2(0.0); vec2 vlRise = vec2(0.0); float vlNear = 1.0;
 float vlMap(sampler2D map, vec3 which, vec2 p, vec2 dx, vec2 dy) {
   float a = dot(textureGrad(map, p, dx, dy).rgb, which);
-  if (vlNear > 0.0) vlLast = (vec2(dot(textureGrad(map, p + dx, dx, dy).rgb, which), dot(textureGrad(map, p + dy, dx, dy).rgb, which)) - a) * 0.9;
+  if (vlNear > 0.0) {
+    vec2 far_ = max(vec2(1.0), 1.0 / (512.0 * vec2(length(dx), length(dy))));                      ${'' /* over a texel at least: between two of them its slope is one, and lay on the stone in squares */}
+    vlLast = (vec2(dot(textureGrad(map, p + dx * far_.x, dx, dy).rgb, which), dot(textureGrad(map, p + dy * far_.y, dx, dy).rgb, which)) - a) / far_ * 0.9;
+  }
   return 0.72 * (a - 0.5) + 0.62 * (dot(textureGrad(map, p * 3.17 + 0.37, dx * 3.17, dy * 3.17).rgb, which) - 0.5);
 }
 float vlH2(vec2 p) { vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }

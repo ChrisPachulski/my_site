@@ -347,7 +347,8 @@ def bearded(P, D, m, how, q, put):
     root = p - n * 0.0009
     mid = root + unit(way + n * lift) * long * 0.52 + n * long * 0.08 + side * bend * long * 0.30
     tip = root + unit(way + n * lift * 0.35 + [0, -0.20, 0]) * long * 0.96 - side * bend * long * 0.12
-    put(root, mid, tip, unit(n + 0.25 * way), side, np.where(low * fore * thick > q.uniform(0.30, 0.75, k), 0.0092 * thick, 0.0054), 0)      # where it is short, single hairs only: a dark lock under them stood there as a dab; and no line where they end
+    full = low * fore * thick + 0.07 * q.standard_normal(k)   # dark locks only where they lie over one another, narrower toward the edge of that: one alone among short hairs stood there as a spot
+    put(root, mid, tip, unit(n + 0.25 * way), side, np.where(full > 0.56, 0.0060 + 0.0034 * smooth(full, 0.56, 0.86), 0.0054), 0)
     d = much * lip
     c = even(P, np.where(d > 0.22, 1.0, 0), 118, q)
     p, n, k = P[c], D[c], len(c)

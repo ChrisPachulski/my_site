@@ -30,6 +30,7 @@ import { freePort, ofFolder, treeOf } from './village/served.mjs';
 const STANDS = {
   'street-mouth': { at: [-1.6, 78], look: [2, 100], y: 2.6 },
   piazza: { at: [0, 40], look: [0, 80], y: 3 },
+  dogs: { at: [-0.2, 33.93], look: [-0.9, 34.7], y: 0.1 },
   'look-back': { at: [-5.6, 63.6], look: [-0.6, 26], y: 9.4 },
   'shrine-steps': { at: [14.2, 78.4], look: [16.4, 90], y: 4.6 },
   'rotunda-side': { at: [-28, 4], look: [0, 6], y: 8 },

@@ -67,9 +67,22 @@ const JOG = 18;                                     // built to over JOG_UP whil
 const RUN = 30;                                     // while Shift is held
 const WALK_UP = 0.15;                               // seconds from rest to walking pace
 const JOG_UP = 1.6;                                 // seconds from walking pace to a jog
+const SHIFT_UP = RUN / WALK_UP;                     // m/s2: up to RUN with Shift, and back down from it
+const SWAY = 0.05;                                  // time constant of a change of move keys underway: a reversal has some weight, the mouse stays immediate
 const BRAKE = 0.02;                                 // time constant for a released move key: a run stops in 0.6 m
-const WIDEN = 8;                                    // degrees the lens opens at RUN, from nothing at WALK
+const STUCK = 0.35;                                 // who covers less than this share of a stride is up against something: a jog or a run
+const STUCK_EASE = 0.08;                            // is not kept up there but falls to WALK, with this time constant
+const WIDEN = 8;                                    // degrees the lens opens at RUN, from nothing at WALK: by the way really covered
 const WIDEN_EASE = 0.12;                            // its time constant
+// Outdoors a stair, up or down, is taken at no more than CLIMB m/s of height, whatever the pace: at a run the wall's stair
+// was over in half a second, and the eye, which trails the feet by LIFT_EASE, went through its steps. What counts is the steepest of the ground just
+// before the visitor, FORE seconds before them and just behind; under STEEP (a kerb, a ramp) nobody is held.
+const CLIMB = 3.5;
+const STEEP = 0.3;
+const FORE = 0.1;
+const HOLD_EASE = [0.05, 0.15];                     // time constants: into the slower pace, and out of it
+const LIFT_EASE = 0.09;                             // the time constant of the eye's coming level with the feet
+const LIFT_MAX = 0.5;                               // and the furthest it is ever off, on a climb
 const LOOK = 0.0022;                                // radians turned per pixel the mouse moves, captured or dragged
 const PITCH_MAX = 1.2;
 const TURN = Math.PI;                               // Q and E: radians a second at first
@@ -114,9 +127,15 @@ const STAIR_CLEAR = 0.24;                              // the body on the stair,
 // The floor before the foot, in the path's grid as well, so the lane starts on it: from the wall to
 // a metre inside the flight's open edge, room for the lane's funnel to open into.
 const APRON = STAIR.edge - 1.0;
-// A jump is herdr-world's (walker.js): JUMP m/s up, GRAVITY back down. 1.2 m, 0.7 s.
+// A jump is herdr-world's (walker.js), JUMP m/s up against GRAVITY, but it comes down faster than it went up: 1.2 m, 0.64 s.
+// Space pressed within EARLY seconds of the ground jumps again on landing; the eye dips DIP metres as the knees
+// take the landing, DIP_AT seconds after it, and is level again within 0.3 s.
 const JUMP = 7;
 const GRAVITY = 20;
+const FALL = 30;
+const EARLY = 0.1;
+const DIP = 0.04;
+const DIP_AT = 0.055;
 // The lane: its bearings (from the apron to landing 1) and the step between its rows; the funnels'
 // slope at each end, metres aside per metre along; how far outside its span it still catches; and
 // the cosine of the widest heading off its line that it catches (75 degrees); and the jog in its
@@ -543,7 +562,7 @@ export function createWalk(engine) {
   const landingHash = (i) => exp[exp.length - 1 - i]?.hash ?? null;   // landing 0 (SW) holds the oldest commit
   let plan = null;                                                    // { floor, path, nodes } once built
   const st = { x: 0, z: 10, level: 'floor', stair: false, yaw: 0, pitch: 0, eye: EYE, fov: FOV };  // stair: on the stair's lane
-  const mo = { speed: 0, dx: 0, dz: 0, widen: 0 };                    // walking: m/s, the way (unit), the lens opened (degrees)
+  const mo = { speed: 0, fwd: 0, side: 0, dx: 0, dz: 0, widen: 0, hold: 1, stuck: false };           // walking: m/s, the way by the keys and in the room (unit, and shorter while it turns about), the lens opened (degrees), the share of the pace a climb leaves (climbing()), whether the last stride met something (STUCK)
   const keys = new Set();
   let on = false;
   let exitBack = false;
@@ -562,6 +581,8 @@ export function createWalk(engine) {
   let lift = 0;                                                       // the eye over where it should stand, easing out (a glide stopped on the stair)
   let hop = 0;                                                        // the feet over the ground, in a jump
   let vy = 0;                                                         // and how fast they rise
+  let again = 0;                                                      // a Space pressed in the air: for how many seconds yet it counts
+  let landed = Infinity;                                              // seconds since the last landing
   let look = 'free';                                                  // the mouse: 'mouse' (it looks, captured or not), 'free' (the visitor has the cursor)
   let handed = false;                                                 // the visitor asked for the cursor (Escape): no looking until a click or a step
   let lastAt = null;                                                  // where the mouse last was, not captured: its next movement is measured from here
@@ -578,12 +599,12 @@ export function createWalk(engine) {
   let town = null;
   let townJob = null;
   let hint = '';                                                      // the actor under the centre: its verb is asked again as it moves
-  const heightOf = (level, x, z) => (level === 'path' ? pathY(unwrap(bearingOf(x, z))) : level === 'town' ? town.ground.height(x, z) : 0);
-  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : st.level === 'town' ? town.ground.height(st.x, st.z) : 0);
-  const gridOf = (level) => (level === 'path' ? plan.path : level === 'town' ? town.ground : plan.floor);
+  const heightOf = (level, x, z) => (level === 'path' ? pathY(unwrap(bearingOf(x, z))) : level === 'town' ? made.ground.height(x, z) : 0);
+  const feet = () => (st.level === 'path' ? walkY(unwrap(bearingOf(st.x, st.z))) : st.level === 'town' ? made.ground.height(st.x, st.z) : 0);
+  const gridOf = (level) => (level === 'path' ? plan.path : level === 'town' ? made.ground : plan.floor);
   // Fetched and built on the first entry, or before it (prepare()), and into any register built between two walks. The room is
   // walked meanwhile, and into the doorway (ROPE); without it (a chunk or a build that failed) there is no way on.
-  let made = null;                                                    // the village once made; town only while it stands in the register on screen
+  let made = null;                                                    // the village once made; town only while it stands in the register on screen. Nobody is outdoors before it is made, and its ground and its names stay: they are asked of this
   function openTown(ahead = false) {
     if (town && engine.inspect().annex) {
       if (!ahead) town.again().then((built) => built && on && town.start(visitor));
@@ -826,7 +847,7 @@ export function createWalk(engine) {
   function track() {
     doorSign();
     // Outdoors, what the part of the town the visitor is in is called: the HUD shows it for the station's name.
-    const here = st.level === 'town' ? town.placeAt(st.x, st.z, place) : '';
+    const here = st.level === 'town' ? made.placeAt(st.x, st.z, place) : '';
     if (here !== place) {
       place = here;
       if (place) html().setAttribute('data-walk-place', place);
@@ -917,7 +938,7 @@ export function createWalk(engine) {
   function route(to, from = st) {
     if (from.level === 'town') {                                      // in by the door first
       const [x, z] = DOOR_LEG;
-      const out = town.ground.path([from.x, from.z], [0, DOOR_HAND]) ?? [[from.x, from.z], [0, DOOR_HAND]];
+      const out = made.ground.path([from.x, from.z], [0, DOOR_HAND]) ?? [[from.x, from.z], [0, DOOR_HAND]];
       return [...out.map(([px, pz]) => new THREE.Vector3(px, heightOf('town', px, pz) + EYE, pz)), ...route(to, { x, z, level: 'floor' })];
     }
     const nodes = plan.nodes;
@@ -970,11 +991,14 @@ export function createWalk(engine) {
 
   // ---- the camera ----
 
+  const dip = () => (landed < 0.4 ? DIP * (landed / DIP_AT) * Math.exp(1 - landed / DIP_AT) : 0);
+  const grounded = () => { [hop, vy, again, landed] = [0, 0, 0, Infinity]; };      // no jump, nor anything left of one
   function aim() {
-    view.pos.set(st.x, glide?.eyeY ?? (seated ? st.eye : feet() + EYE + lift + hop), st.z);
+    view.pos.set(st.x, glide?.eyeY ?? (seated ? st.eye : feet() + EYE + lift + hop - dip()), st.z);
     euler.set(st.pitch, st.yaw, 0, 'YXZ');
     view.quat.setFromEuler(euler);
     view.fov = st.fov + mo.widen;
+    view.out = st.level === 'town';
   }
   function commit() {
     aim();
@@ -1193,62 +1217,113 @@ export function createWalk(engine) {
     spin.at = now;
     engine.wake();
   }
+  // The share of the stride a climb outdoors leaves the visitor (CLIMB), eased. Ground nobody can stand on is no climb: the walk on a wall one runs along the foot of.
+  function climbing(dt) {
+    if (st.level !== 'town') return (mo.hold = 1);
+    const { height, still } = made.ground;
+    const h = height(st.x, st.z);
+    const unit = Math.hypot(mo.dx, mo.dz) || 1;
+    let steep = 0;
+    for (const l of [0.6, Math.max(1.2, mo.speed * FORE), -0.6]) {
+      const x = st.x + (mo.dx / unit) * l;
+      const z = st.z + (mo.dz / unit) * l;
+      const slope = Math.abs((height(x, z) - h) / l);
+      if (slope > steep && (slope <= STEEP || still(x, z) > 0)) steep = slope;
+    }
+    const share = steep > STEEP ? Math.min(1, CLIMB / (steep * Math.max(mo.speed, 1))) : 1;
+    mo.hold = share + (mo.hold - share) * Math.exp(-dt / HOLD_EASE[share < mo.hold ? 0 : 1]);
+    return mo.hold;
+  }
   // A frame's walk, herdr-world's curve (walker.js update()): a move key brings the visitor from
-  // rest to WALK in WALK_UP, then builds to JOG over JOG_UP while it stays held; Shift runs at RUN;
+  // rest to WALK in WALK_UP, then builds to JOG over JOG_UP while it stays held; Shift goes on up to
+  // RUN; another key eases the way over (SWAY), before the view turns it, so the mouse never lags;
   // a release brakes (BRAKE), the last of the stride taken as it dies away. The lens opens with
-  // speed over WALK. Returns true while anything moved.
+  // the speed made good over WALK. Against something, and on the indoor stair, the pace is WALK's, so
+  // nobody leaves either at a jog they never ran. Returns true while anything moved.
   function walkFor(dt) {
     const fwd = (held('KeyW', 'ArrowUp') ? 1 : 0) - (held('KeyS', 'ArrowDown') ? 1 : 0);
     const side = (held('KeyD', 'ArrowRight') ? 1 : 0) - (held('KeyA', 'ArrowLeft') ? 1 : 0);
     let go = 0;
     if (fwd || side) {
+      const l = Math.hypot(fwd, side);
+      const sway = mo.speed > 0 ? Math.exp(-dt / SWAY) : 0;           // from rest there is nothing to turn about
+      mo.fwd = fwd / l + (mo.fwd - fwd / l) * sway;
+      mo.side = side / l + (mo.side - side / l) * sway;
       const s = Math.sin(st.yaw);
       const c = Math.cos(st.yaw);
-      const tx = -s * fwd + c * side;
-      const tz = -c * fwd - s * side;
-      const l = Math.hypot(tx, tz);
-      mo.dx = tx / l;
-      mo.dz = tz / l;
-      if (held('ShiftLeft', 'ShiftRight')) mo.speed = RUN;
+      mo.dx = -s * mo.fwd + c * mo.side;
+      mo.dz = -c * mo.fwd - s * mo.side;
+      if (mo.speed > WALK && (mo.stuck || st.stair)) mo.speed = WALK + (mo.speed - WALK) * Math.exp(-dt / STUCK_EASE);
+      else if (held('ShiftLeft', 'ShiftRight')) mo.speed = Math.min(st.stair ? WALK : RUN, mo.speed + SHIFT_UP * dt);
       else if (mo.speed < WALK) mo.speed = Math.min(WALK, mo.speed + (WALK * dt) / WALK_UP);
-      else if (mo.speed > JOG) mo.speed = Math.max(JOG, mo.speed - (RUN * dt) / WALK_UP);
-      else mo.speed = Math.min(JOG, mo.speed + ((JOG - WALK) * dt) / JOG_UP);
+      else if (mo.speed > JOG) mo.speed = Math.max(JOG, mo.speed - SHIFT_UP * dt);
+      else if (!st.stair) mo.speed = Math.min(JOG, mo.speed + ((JOG - WALK) * dt) / JOG_UP);
       go = mo.speed * dt;
     } else if (mo.speed > 0) {
       const next = mo.speed * Math.exp(-dt / BRAKE);
       go = (mo.speed - next) * BRAKE;
       mo.speed = next < 0.01 ? 0 : next;
     }
-    const was = mo.widen;
-    const target = (WIDEN * Math.max(0, mo.speed - WALK)) / (RUN - WALK);
-    const next = target + (mo.widen - target) * Math.exp(-dt / WIDEN_EASE);
-    mo.widen = Math.abs(next - target) < 0.01 ? target : next;
-    if (lift) lift = Math.abs(lift) < 0.003 ? 0 : lift * Math.exp(-dt / 0.09);
+    if (lift) lift = Math.abs(lift) < 0.003 ? 0 : lift * Math.exp(-dt / LIFT_EASE);
+    let made = 0;                                                     // the speed this stride made good
+    mo.stuck = false;
     if (go > 0) {
+      go *= climbing(dt);
       const stood = st.level === 'town' ? feet() : null;
       const [mx, mz] = stride(mo.dx * go, mo.dz * go);
       const rose = stood !== null && st.level === 'town' ? feet() - stood : 0;
-      if (Math.abs(rose) > 0.5 * Math.hypot(mx, mz)) lift -= rose;        // up a kerb, a stair or a row of seats the eye is carried, not jerked
+      if (Math.abs(rose) > 0.5 * Math.hypot(mx, mz)) lift = clamp(lift - rose, -LIFT_MAX, LIFT_MAX);        // up a kerb, a stair or a row of seats the eye is carried, not jerked
       if (mx || mz) pinned = false;
+      const gone = Math.hypot(mx, mz);
+      mo.stuck = gone < STUCK * go * Math.hypot(mo.dx, mo.dz);
+      made = Math.min(mo.speed, gone / dt);
     }
+    const was = mo.widen;
+    const target = (WIDEN * Math.max(0, made - WALK)) / (RUN - WALK);
+    const next = target + (mo.widen - target) * Math.exp(-dt / WIDEN_EASE);
+    mo.widen = Math.abs(next - target) < 0.01 ? target : next;
     return go > 0 || mo.widen !== was || lift !== 0;
   }
-  // A frame of a jump: up at JUMP, down at GRAVITY, exact for any frame length, over whatever the
-  // feet stand on as they move. Under the stair the head stops short of its soffit. True in the air.
+  // A Space: off the ground, or, in the air, kept for the landing.
+  function leap() {
+    if (vy || hop) again = EARLY;
+    else vy = JUMP;
+  }
+  // A frame of a jump: up against GRAVITY, down by FALL, cut at the top and at the landing so that it is exact for any
+  // frame length, over whatever the feet stand on as they move. Under the stair the head stops short of its soffit.
+  // True in the air, and while the eye dips after it.
   function fly(dt) {
-    if (!vy && !hop) return false;
-    hop += vy * dt - (GRAVITY * dt * dt) / 2;
-    vy -= GRAVITY * dt;
+    const dipped = landed < 0.4;
+    if (dipped) landed += dt;
+    if (!vy && !hop) return dipped;
+    for (let left = dt; left > 0;) {
+      if (vy > 0) {
+        const t = Math.min(left, vy / GRAVITY);
+        hop += vy * t - (GRAVITY * t * t) / 2;
+        vy = t < left ? 0 : vy - GRAVITY * t;
+        left -= t;
+        again -= t;
+        continue;
+      }
+      const down = (vy + Math.sqrt(vy * vy + 2 * FALL * hop)) / FALL;   // till the ground
+      const t = Math.min(left, down);
+      hop += vy * t - (FALL * t * t) / 2;
+      vy -= FALL * t;
+      left -= t;
+      again -= t;
+      if (t < down) break;
+      hop = 0;
+      vy = again > 0 ? JUMP : 0;
+      again = 0;
+      landed = left;
+      if (!vy) break;
+    }
     const u = unwrap(bearingOf(st.x, st.z));
     const under = st.level === 'floor' && u > STAIR.from && u < STAIR.to && Math.hypot(st.x, st.z) > STAIR.edge - RADIUS;
     const over = under ? Math.max(0, stairSoffit(u) - 0.2 - EYE) : Infinity;
     if (hop > over) {
       hop = over;
       vy = Math.min(vy, 0);
-    }
-    if (hop <= 0 && vy <= 0) {                                        // down again (a first frame of no length is still on the way up)
-      hop = 0;
-      vy = 0;
     }
     return true;
   }
@@ -1257,8 +1332,7 @@ export function createWalk(engine) {
     const dt = last ? clamp((now - last) / 1000, 0, 0.1) : 1 / 60;    // a stalled tab is not a long stride
     last = now;
     if (glide) {
-      hop = 0;
-      vy = 0;
+      grounded();
       stepGlide(now);
       spin.at = Math.max(spin.at, now);                               // a glide steers the view itself
       commit();
@@ -1456,7 +1530,7 @@ export function createWalk(engine) {
   // Asked outdoors: the post its figure or thing offers, open as the room's own broadside opens one. The mouse is
   // let go for as long as it is open; shut, the visitor stands where they stood and the mouse looks again.
   async function ask(id) {
-    const slug = town.press(id);
+    const slug = town?.press(id);
     if (!slug) return;
     keys.clear();
     free();
@@ -1613,6 +1687,11 @@ export function createWalk(engine) {
     else act(t.station, t.tag);
   }
   function onKeyDown(e) {
+    // A Mac sends no release for a letter let go while Command is down: the walk would go on by itself. Whoever still holds one goes on with its next repeat.
+    if (on && e.key === 'Meta') {
+      for (const k of [...keys]) if (!SHIFT.has(k)) keys.delete(k);
+      respin(e.timeStamp);
+    }
     if (!on || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || editable(e.target)) return;
     if (panel() || $(OPEN_MODAL)) return;
     if (SHIFT.has(e.code)) keys.add(e.code);
@@ -1630,8 +1709,8 @@ export function createWalk(engine) {
       if (!aimed()) return;
       e.preventDefault();
       jumped = true;
-      if (e.repeat || seated || glide || vy || hop) return;
-      vy = JUMP;
+      if (e.repeat || seated || glide) return;
+      leap();
       if (!last) last = e.timeStamp;
       engine.wake();
     } else if (e.code === 'KeyF' && !e.repeat) {
@@ -1795,8 +1874,29 @@ export function createWalk(engine) {
     if (engine.inspect().groups?.card?.userData.turning?.()) reshadow();
     return false;
   });
+  // The engine holds the old picture for a visitor outdoors until the coming register has its town. If that one could not be built there is nothing
+  // left to stand on: they are back in the room, before the shut door, which says so.
+  function homeAgain() {
+    glide = null;
+    keys.clear();
+    mo.speed = 0;
+    lift = 0;
+    grounded();
+    Object.assign(st, { x: 0, z: SIGN.z + 0.5, level: 'floor', stair: false, yaw: Math.PI, pitch: 0 });
+    commit();
+  }
   const offMode = engine.on('mode', () => {
     if (!on) return;
+    if (!engine.inspect().annex) {                                     // the room came up at once, its town still to be built: the door is shut until it stands
+      if (st.level === 'town') homeAgain();
+      if (town) {
+        town.stop();
+        town = null;
+        shutDoor();
+      }
+      openTown();
+      doorSign();
+    }
     reshadow();
     engine.wake();
   });
@@ -1877,8 +1977,7 @@ export function createWalk(engine) {
     keys.clear();
     mo.speed = 0;
     mo.widen = 0;
-    hop = 0;
-    vy = 0;
+    grounded();
     free();
     freeing = false;
     handed = false;
@@ -1920,35 +2019,53 @@ export function createWalk(engine) {
     goTo,
     state: () => ({ on, ...st, hop, eyeY: view.pos.y, fovSeen: view.fov, near, panel: panel(), seated: !!seated, gliding: !!glide, glideMs: glide?.dur ?? null, speed: mo.speed, look, captured: captured(), follows: follows(), hover: hovered?.station ?? null, moving: [...keys].some((k) => !SHIFT.has(k)) || mo.speed > 0, plan: plan && { tris: plan.tris, ms: Math.round(plan.ms), nodes: plan.nodes.length } }),
     debug: () => plan && {
-      N, CELL, HALF, CLEAR, STAIR_CLEAR, WALK, JOG, RUN, JUMP, GRAVITY, STAIR: { ...STAIR }, APRON, floor: plan.floor, path: plan.path, nodes: plan.nodes, lane: { ...LANE, ...plan.lane }, scene: engine.inspect().scene,
+      N, CELL, HALF, CLEAR, STAIR_CLEAR, WALK, JOG, RUN, JUMP, GRAVITY, FALL, STAIR: { ...STAIR }, APRON, floor: plan.floor, path: plan.path, nodes: plan.nodes, lane: { ...LANE, ...plan.lane }, scene: engine.inspect().scene,
       room: (level, x, z) => room(gridOf(level), x, z),
       span: laneAt,
       // The collision probe: from `from` (x, z, level, stair) facing `yaw`, `frames` frames of `dt` s
-      // with the keys `held`; the feet after every sub-step, the speed and the feet after each frame.
-      // The walker is left at rest where it ends.
-      run({ from, yaw, held: codes, dt, frames }) {
+      // with the keys `held` (or what `held` says are, frame by frame), come up at `speed`; the feet after every sub-step,
+      // and after each frame the speed, the feet, the eye's height and how far the lens is open.
+      // The walker is left at rest where it ends. jumps: the frames before which Space is pressed.
+      run({ from, yaw, held: codes, dt, frames, speed = 0, jumps = [] }) {
         if (from) Object.assign(st, from);
         if (from) lift = 0;
+        if (jumps.length) grounded();
         if (yaw !== undefined) st.yaw = yaw;
         glide = null;
         keys.clear();
-        for (const c of codes) keys.add(c);
+        const press = (list) => { for (const c of list) keys.add(c); };
+        press(Array.isArray(codes) ? codes : codes(0));
         mo.speed = 0;
+        walkFor(0);                                                   // already going that way
+        mo.speed = speed;
+        mo.hold = 1;
         probe = [[st.x, st.z, st.level, st.stair]];
         const speeds = [];
         const ends = [];
+        const eyes = [];
+        const lens = [];
         for (let k = 0; k < frames; k += 1) {
+          if (!Array.isArray(codes)) {
+            keys.clear();
+            press(codes(k));
+          }
+          if (jumps.includes(k)) leap();
           walkFor(dt);
+          if (jumps.length) fly(dt);
+          aim();
           speeds.push(mo.speed);
           ends.push([st.x, st.z]);
+          eyes.push(view.pos.y);
+          lens.push(mo.widen);
         }
         const steps = probe;
         probe = null;
         keys.clear();
         mo.speed = 0;
         mo.widen = 0;
+        if (jumps.length) grounded();
         commit();
-        return { steps, speeds, ends };
+        return { steps, speeds, ends, eyes, lens };
       },
     },
     dispose() {

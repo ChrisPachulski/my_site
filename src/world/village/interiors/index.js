@@ -27,6 +27,16 @@ const hingeOf = ({ door }, k) => { const s = door.mid + (k ? 1 : -1) * (door.w /
 const inward = ({ door }, k) => (door.out[0] ? -door.out[0] : door.out[1]) * (k ? -1 : 1);
 const PASS = 0.45;                                                    // open this far, a visitor walks through
 const CLOSE = 15;                                                     // from this far off it is shut again behind them
+// Whoever comes straight at a door at a jog or a run finds it open: when STRAIGHT of their pace or more is toward it, its leaves start OPEN_IN seconds and a
+// step before they are there, and its files are asked for FETCH_IN seconds before, both within bounds. Who passes along the piazza is not coming;
+// the street is so narrow that whoever runs down it is, at each of its doors in turn, and those open sooner for them too.
+const STRAIGHT = 0.7;
+const OPEN_IN = 0.6;
+const OPEN_FAR = 14.5;                                                // under CLOSE, or it would shut on them again
+const FETCH_IN = 1.6;
+const FETCH_FAR = 24;
+const SURE = 0.2;                                                     // fetched only once that has been so for as many seconds on end: who slides round the fountain comes at the houses beside it for a moment
+const PACES = [9, 40];                                                // the m/s it counts at: over a walk, and no faster than anybody walks, for whoever is, was set down there
 const SEEN = 34;                                                      // from further off the room behind an open door is not drawn
 
 const wideOf = ({ wide }, k) => (wide ? (wide[k] * Math.PI) / 180 : WIDE);
@@ -39,6 +49,7 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
   let gone = false;
   let things = null;
   const signs = new Map();
+  let was = null;                                                     // where the visitor was the frame before
   const all = INTERIORS.map((plan) => ({ plan, state: (state[plan.id] ??= { open: 0 }), it: null, job: null, home: null, material: null, leaves: [], shut: [], was: 'far' }));      // home: what its building stands among, once that is there
 
   // Its leaves on their own, once it is about to open: each turns about the inner corner of its jamb.
@@ -170,14 +181,18 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
       return { inside, ...seen };
     },
     update(t, dt, v) {
-      if (!v.out) return;
+      if (!v.out) { was = null; return; }
+      const pace = was && dt > 0 ? Math.hypot(v.x - was.x, v.z - was.z) / dt : 0;
+      was = { x: v.x, z: v.z };
       for (const r of all) {
         const inside = within(r.plan, v.x, v.z, 0.6);
         const far = inside ? 0 : toDoor(r.plan, v.x, v.z);
+        r.toward = pace > PACES[0] && pace < PACES[1] && r.far !== undefined && (r.far - far) / dt > STRAIGHT * pace ? (r.toward ?? 0) + dt : 0;
+        const coming = r.toward > 0 ? pace : 0;
         r.far = far;
-        if (far < r.plan.near && r.home && !r.job && !(performance.now() - (r.failed ?? -1e9) < 4000)) begin(r);
+        if (far < Math.max(r.plan.near, r.toward > SURE ? Math.min(FETCH_FAR, coming * FETCH_IN) : 0) && r.home && !r.job && !(performance.now() - (r.failed ?? -1e9) < 4000)) begin(r);
         if (!r.ready) continue;
-        const want = inside || far < (r.state.open > 0 ? CLOSE : r.plan.door.open) ? 1 : 0;
+        const want = inside || far < (r.state.open > 0 ? CLOSE : Math.max(r.plan.door.open, coming && Math.min(OPEN_FAR, coming * OPEN_IN + 0.6))) ? 1 : 0;
         if (want !== r.state.open) {
           r.state.open = Math.min(1, Math.max(0, r.state.open + ((want - r.state.open > 0 ? 1 : -1) * Math.max(dt, 0.008)) / SWING));
           swing(r);
