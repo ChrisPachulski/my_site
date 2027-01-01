@@ -41,8 +41,8 @@
     "eyes/r-eye-height1-incr": 1,
     "eyes/l-eye-height2-incr": 1,
     "eyes/r-eye-height2-incr": 1,
-    "eyes/l-eye-height3-incr": 0.6,
-    "eyes/r-eye-height3-incr": 0.6,
+    "eyes/l-eye-height3-incr": 0.3,
+    "eyes/r-eye-height3-incr": 0.3,
     "eyes/l-eye-scale-incr": 0.3,
     "eyes/r-eye-scale-incr": 0.3,
     "mouth/mouth-trans-down": 0.5,
@@ -60,7 +60,7 @@
   "sun": 0.55,
   "hair": {
     "style": "short",
-    "seed": 42,
+    "seed": 38,
     "hairs": 6,
     "fat": 0.105,
     "colour": "#46311f",
@@ -82,7 +82,7 @@
     "mouth-corner-puller": 0.3,
     "eyebrows-{}-inner-up": -0.05,
     "eyebrows-right-extern-up": 0.3,
-    "eye-{}-slit": 0.45,
+    "eye-{}-slit": 0.62,
     "eye-{}-opened-up": 0.5
   },
   "clothes": {
