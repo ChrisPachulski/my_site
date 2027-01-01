@@ -223,6 +223,8 @@ or two, because each is built as a pose, a skeleton and what is in the hands, an
   The build prints `REACH` when a hand misses what it reaches for.
 - **What hangs** was made for one arm's position. A toga or a cloak wants `draped()`, which holds that arm so; under an apron or a cloak that is left off its shade is still baked in.
 - **Everybody has something of their own** to do or to hold: a roll, a purse, tablets, a lantern, a staff, a loaf, a hand on the hip. A tail that comes through a tunic is left off with `less=('tail',)`.
+- **Grey hair of somebody near** (`near/people/NAME/person.json`, `"hair"`). `"grey"` does not make grey: it draws that share of the hairs darker. It stays so because everybody signed was
+  made with it. Grey at the temples is `"temples"`; `check-person.py` warns when both are there.
 - **Colour.** Most of `WORN` is wool and linen as they came, or dyed once and washed since. A strong colour (`people.CLOTH`) goes on one in ten.
 
 **The walk.** `strolling()`, `bowling()` and `chasing()` only set the arms and what they carry. The legs, the path and the pace are the site's (`walk()` in `figures.js`), from the plan.
