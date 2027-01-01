@@ -1053,9 +1053,9 @@ The small modelled things (goods in the shops, shrines, climbers, lamps on strin
 It also takes the place of three of the boards' generators, for the forecourt alone: a shop's counter and shelves, the money-changer's table and the fountain.
 What a visitor walks up to in the forecourt is made again by `world-models/town/polish/`, from arm's reach (see Models).
 
-**The limit in milliseconds.** A frame of the town may take 1.0 ms more than on master for a whole landing and 0.4 ms more for one lane's branch, in the middle frame at each of the seven stands of
-`node scripts/time-village.mjs`, by day and by night (its head says how to run and read it). Each branch is timed before it goes into the next landing, and the landing before it goes to master.
-The landing's own timing may take every browser place of the machine for its eight minutes (`DS_QUIET=1`); it waits for the jobs that run to end, and never stops another lane's.
+**The limit in milliseconds.** A frame of the town may take 1.0 ms more than on master for a whole landing and 0.4 ms more for one lane's branch, at each of the stands of
+`node scripts/time-village.mjs`, by day and by night (its head says how to run and read it): of blocks of 20 frames drawn by turns, the mean of the quickest quarter. Each branch is timed before it goes into the next landing, and the landing before it goes to master.
+Other programs may draw on the card meanwhile, but no second timing (`card.lock`, in the script's head); nobody stops another lane's job.
 Nobody sees the sum from inside one lane: what each adds is too small to notice, and 1.9 ms came of it once. Over the limit, take out or make plainer; master's own time is not raised to fit.
 A landing is timed with its lists of the faces nobody can see: `node scripts/bury-village-faces.mjs` after its last build (`world-models/town/README.md`, "Faces nobody can see"). They are worth a millisecond or more.
 
@@ -1183,7 +1183,7 @@ a lay's matrices are whole numbers, and bytes of one kind lie together through t
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
 - `node scripts/shoot-figures.mjs <dir>`: every person and creature of the town from the same written spots: its face from a metre at its own eye height, from half round, its hands, the whole of it, and from where it is
   first seen. For a before and an after side by side; `--only`, `--shots`, `--mode` and `--models <dir>` narrow it.
-- `node scripts/time-village.mjs --base <folder>`: a frame's milliseconds against another commit's, at seven stands (The limit in milliseconds, above);
+- `node scripts/time-village.mjs --base <folder>`: a frame's milliseconds against another commit's, at nine stands (The limit in milliseconds, above);
 - `node scripts/measure-walk.mjs <url>`: what the walk costs, on a dev server, a build or the live page: the start and what holds the page's
   thread in it (`--cold`: as on a first visit), frames and processor time at rest at four stands and over a fixed walk; `--other <url>` measures a second build in turn with the first.
 - `node scripts/compare-walk.mjs <before> <after> <dir>`: ten stands of two dev servers laid over each other by pixels, with the clock held.

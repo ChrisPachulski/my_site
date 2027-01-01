@@ -561,6 +561,7 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
   // Nor does it read the cast. A spot is set aside for one of them only if they are to be seen there, a visitor standing by, and it is within their own radius and the
   // visitor's of where they are solid: both are read from what stops the visitor (ground.js, walk.js). Who walks or flies is solid nowhere they are drawn: not they.
   // One person's spots are fewer than the limit, so somebody solid who is not seen there fails it whatever the count.
+  const standing = Date.now();
   const people = await page.evaluate(async () => {
     const { ground, probe } = window.__village;
     const { CLEAR } = window.__walk.debug();
@@ -591,9 +592,11 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
     for (let n = 0; n < 600 && doors() !== were; n += 1) await new Promise((go) => requestAnimationFrame(go));
     return { there, gone, doors: doors() === were };
   });
+  const again = Date.now();
   const without = await page.evaluate('(' + survey.toString() + ')(' + JSON.stringify({ bounds: DISTRICT ? DISTRICTS.find((d) => d.id === DISTRICT).bounds : WHOLE, soft: people.there }) + ')');
+  const [stood, twice] = [again - standing, Date.now() - again].map((ms) => (ms / 1000).toFixed(1) + ' s');
   const open = without.nothing.filter((g) => !doorway(g));
-  check('nobody is stopped by nothing', sum(open) <= 24 && people.gone.length === 0 && people.doors, (few(open) || 'none') + '; ' + (sum(r.nothing) - sum(without.nothing)) + ' set aside for ' + people.there.length + ' people who are seen there' + (people.gone.length ? ' (solid and NOT SEEN: ' + people.gone.join('; ') + ')' : '') + ', ' + (sum(without.nothing) - sum(open)) + ' at shut doors');
+  check('nobody is stopped by nothing', sum(open) <= 24 && people.gone.length === 0 && people.doors, (few(open) || 'none') + '; ' + (sum(r.nothing) - sum(without.nothing)) + ' set aside for ' + people.there.length + ' people who are seen there' + (people.gone.length ? ' (solid and NOT SEEN: ' + people.gone.join('; ') + ')' : '') + ', ' + (sum(without.nothing) - sum(open)) + ' at shut doors; the people stood by in ' + stood + ', read again in ' + twice);
   check('the ground is under their feet, at its height', r.hole.length === 0 && sum(r.feet) <= 40, (few(r.hole) || 'no hole') + '; ' + (few(r.feet) || 'none off its height'));
   // Whoever has something lit in their hands has its glow in the air (figures.js, shining()), and is lit by it: the row they are drawn from (throng()) says where that
   // light is and of what colour. Read with a visitor beside them, for a row is written as it is drawn.
@@ -631,6 +634,7 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
     check('whoever carries a light is lit by it', bearers.lit.length > 0 && bearers.dark.length === 0, bearers.lit.length + ' are' + (bearers.dark.length ? '; NOT: ' + bearers.dark.join(', ') : '') + ' (' + bearers.lit.join(', ') + ')');
   }
   // And as a visitor stands on it: a spot every three metres.
+  const tried = Date.now();
   const stands = await page.evaluate(({ x, z }) => {
     const { ground } = window.__village;
     const bad = [];
@@ -645,7 +649,7 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
     }
     return { n, bad };
   }, WHOLE);
-  check('and the eye is 1.6 m over it, at a spot every 3 m', stands.n > 400 && stands.bad.length === 0, stands.n + ' spots ' + stands.bad.slice(0, 4).join(' | '));
+  check('and the eye is 1.6 m over it, at a spot every 3 m', stands.n > 400 && stands.bad.length === 0, stands.n + ' spots in ' + ((Date.now() - tried) / 1000).toFixed(1) + ' s ' + stands.bad.slice(0, 4).join(' | '));
   const back = await page.evaluate(async () => {
     window.__walk.debug().run({ from: { x: -30, z: 0, level: 'town', stair: false, pitch: 0 }, yaw: Math.PI / 2, held: [], dt: 0, frames: 0 });
     await window.__rest(900);

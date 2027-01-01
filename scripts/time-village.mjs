@@ -3,23 +3,28 @@
 //
 //   git archive <commit> | tar -x -C time-base --exclude world-models --exclude docs      (mkdir time-base before, rm -rf it after; master, for a landing)
 //   git rev-parse <commit> <commit>:src <commit>:public/world > time-base/commit.txt
-//   node scripts/time-village.mjs --base time-base [--url $DEV] [--limit 1.0] [--mode day|night] [--stand name] [--rounds 30]
+//   node scripts/time-village.mjs --base time-base [--url $DEV] [--limit 1.0] [--mode day|night] [--stand name] [--rounds 60]
 //        [--try name=path/finish.js]...     one page more of this worktree, with that file in place of its namesake in src/world/village/ (not index.js)
 //        [--off name=part,part]...          and this worktree again with parts not drawn: a sort of finish (floor, stone, wall, cut, soft), PIXELS, or a mesh's name or a piece of it
 //        [--pixels 2]                       on a screen of so many device pixels to one of the page (1), the resolution held there (steady.js; an older commit has none to hold)
 //        [--at 1.5]                         and with --pixels 2 this worktree once more held at that ratio: what a visitor has while moving, when frames are short of time
+//        [--proof]                          the base against itself, in two pages as the two are: it has to come out under SAME, or the clock tells nothing that day
+//        [--turned]                         the second of the two opened first: a page may be slower for having come up before the other
+//        [--minutes 9]                      and no longer: what it has by then it says
 //        [--list]                           triangles by mesh, where the two differ
 //
 // It needs a dev server on this worktree and starts the base's own, on a port that is free. Built models are taken as they lie in each one's public/world/village/.
 // It stops when the base's files are not those of the commit in its commit.txt, or when a page is sent other files than lie in its folder.
 //
-// Before a landing it may have the machine to itself for its eight minutes, so that nothing else is in its numbers: on the deathstar DS_QUIET=1 before ds.sh takes every
-// browser place. It waits until the jobs that run there have ended. Never stop another lane's.
+// On the deathstar hold my_site-wt/ds-lanes/card.lock while it runs (mkdir; a file in it with your name; rmdir after), so that no two lanes time at once. Never stop another lane's.
 //
-// To read it: "quickest" is the frame that one in twenty is quicker than, "middle" the middle one, "over" how much more than the base's the middle frame takes, in ms.
-// Only the quieter half of the rounds counts. Each of the two is opened twice, since one page of the same code can be 0.3 ms slower than the next for as long as it is open: a stand's
-// number is between the means of the pairs, and "noise" is the most a pair differs by. While that is over NOISE, or a middle frame far slower than its
-// quickest, another job is on the machine and more rounds are drawn, up to MOST; a stand that stays so says nothing (exit 2: again, later). Exit 1: a stand is over the limit.
+// To read it. Each page draws blocks of 20 frames, all of them by turns. Other programs on the card can only add time, so of each page's blocks the quickest quarter is taken, and its mean: "ms".
+// "wide" is how far apart the blocks of that quarter lie, in hundredths of a frame: over WIDE the page was not left alone long enough and the rounds are drawn again, up to MOST times.
+// A line says how each try went. A stand that stays too wide says nothing (exit 2: again, later). Exit 1: a stand is over the limit, or the proof over SAME.
+// One load is good to about 0.2 ms, no better: master against itself came out at 0.16 on the piazza, and the page opened first was mostly the slower. So each stand is timed in both
+// orders of opening, once with --turned, and the mean of the two is its number.
+// One page each: four towns at once did not fit the deathstar beside four films being rendered (1 Jan 2027).
+// The clock is that of world-models/town/near/shoot-cost.mjs, which gave the same within a hundredth with four other programs drawing on the card (1 Jan 2027).
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, symlinkSync } from 'node:fs';
@@ -35,12 +40,13 @@ const STANDS = {
   'shrine-steps': { at: [14.2, 78.4], look: [16.4, 90], y: 4.6 },
   'rotunda-side': { at: [-28, 4], look: [0, 6], y: 8 },
   stage: { at: [41, 14], look: [52, 14], y: 1.4 },
+  'fountain-edge': { at: [-4.9, 54], look: [-1.6, 54.4], y: 1 },
   'w-beds': { at: [-50.4, 59], look: [-53.6, 64], y: 0.5 },
 };
-const NOISE = 0.4;
-const SLOW = 1.25;
-const MOST = 5;                                                       // times --rounds
-const FRAMES = 5;                                                     // a turn, after two that are not counted
+const SAME = 0.1;                                                     // ms
+const WIDE = 10;                                                      // hundredths of a frame
+const MOST = 4;                                                       // times --rounds
+const FRAMES = 20;                                                    // a block, after two that are not counted
 const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
 
 const args = process.argv.slice(2);
@@ -50,8 +56,12 @@ const pairs = (name) => all(name).map((v) => [v.slice(0, v.indexOf('=')), v.slic
 const url = flag('url', 'http://127.0.0.1:5191/');
 const base = flag('base');
 const limit = Number(flag('limit', 1));
-const rounds = Number(flag('rounds', 30));
+const rounds = Number(flag('rounds', 60));
 const pixels = Number(flag('pixels', 1));
+const proof = args.includes('--proof');
+const began = Date.now();
+const end = began + Number(flag('minutes', 9)) * 60000;
+const gone = () => ((Date.now() - began) / 60000).toFixed(1) + ' min';
 const stands = Object.entries(STANDS).filter(([n]) => !flag('stand') || all('stand').includes(n));
 if (!base || !stands.length) throw new Error('usage: node scripts/time-village.mjs --base <folder of the other commit> [--stand ' + Object.keys(STANDS).join('|') + ']');
 
@@ -83,7 +93,7 @@ const put = ({ at, look, y }) => {
   const [dx, dz] = [look[0] - at[0], look[1] - at[1]];
   window.__walk.debug().run({ from: { x: at[0], z: at[1], level: 'town', stair: false, pitch: Math.atan2(up, Math.hypot(dx, dz)) }, yaw: Math.atan2(-dx, -dz), held: [], dt: 0, frames: 0 });
 };
-// A turn: some frames, each waited for until the card has done with it.
+// A block: some frames one after the other, and the card waited for at the end.
 const turn = ({ n, off }) => {
   const { scene, renderer } = window.__world.inspect();
   const gl = renderer.getContext();
@@ -101,14 +111,17 @@ const turn = ({ n, off }) => {
     });
     if (off.includes('PIXELS')) gl.enable(gl.RASTERIZER_DISCARD);
   }
-  const took = [];
-  for (let i = 0; i < n + 2; i += 1) {
+  const draw = (many) => {
     const { frames } = window.__world.stats();
     const from = performance.now();
-    window.__world.render();
+    for (let i = 0; i < many; i += 1) window.__world.render();
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
-    if (i > 1 && window.__world.stats().frames > frames) took.push(performance.now() - from);
-  }
+    const took = performance.now() - from;
+    if (window.__world.stats().frames !== frames + many) throw new Error('the page drew ' + (window.__world.stats().frames - frames) + ' frames of ' + many);
+    return took / many;
+  };
+  draw(2);
+  const took = draw(n);
   gl.disable(gl.RASTERIZER_DISCARD);
   for (const [o, mask] of hid) o.layers.mask = mask;
   const { calls, triangles } = window.__world.stats();
@@ -152,8 +165,8 @@ async function open(browser, { name, at, file, folder, ratio = pixels }, mode) {
   await page.evaluate(() => window.__hold(true));
   return page;
 }
-const middle = (a) => [...a].sort((p, q) => p - q)[a.length >> 1];
-const quickest = (a) => [...a].sort((p, q) => p - q)[Math.floor(a.length / 20)];
+// The quickest quarter of a page's blocks: their mean, and how far apart they lie.
+const level = (blocks) => { const q = [...blocks].sort((a, b) => a - b).slice(0, Math.max(2, blocks.length >> 2)); const ms = q.reduce((a, b) => a + b, 0) / q.length; return { ms, wide: (100 * (q.at(-1) - q[0])) / ms }; };
 
 const said = existsSync(path.join(base, 'commit.txt')) ? readFileSync(path.join(base, 'commit.txt'), 'utf8').trim().split(/\s+/) : [];
 const trees = (dir) => ['src', 'public/world'].map((d) => treeOf(path.join(dir, d)));
@@ -170,11 +183,13 @@ for (let i = 0; i < 80 && !(await fetch(there).then((r) => r.ok, () => false)); 
 const browser = await chromium.launch({ headless: true, args: GPU, executablePath: process.env.CHROMIUM_PATH || undefined });
 let over = 0;
 let noisy = 0;
+// A page that is still coming up when the time is over does not keep the card.
+const late = setTimeout(async () => { console.log('the time is over, ' + gone() + ': stopped'); await browser.close().catch(() => {}); server.removeAllListeners('exit'); if (server.exitCode === null) process.kill(-server.pid); process.exit(2); }, end + 45000 - Date.now());
 try {
   for (const mode of flag('mode') ? [flag('mode')] : ['day', 'night']) {
-    const views = [{ name: 'base', at: there, folder: base }, { name: 'again', at: there, folder: base }, { name: 'here', at: url, folder: '.' }, { name: 'here too', at: url, folder: '.' }, ...pairs('try').map(([name, file]) => ({ name, at: url, file })), ...all('at').map((r) => ({ name: 'held at ' + r, at: url, folder: '.', ratio: Number(r) }))];
-    for (const v of views) v.page = await open(browser, v, mode);
-    const runs = [...views, ...pairs('off').map(([name, parts]) => ({ name: 'less ' + name, page: views[2].page, off: parts.split(',') }))];
+    const views = [{ name: 'base', at: there, folder: base }, proof ? { name: 'base again', at: there, folder: base } : { name: 'here', at: url, folder: '.' }, ...pairs('try').map(([name, file]) => ({ name, at: url, file })), ...all('at').map((r) => ({ name: 'held at ' + r, at: url, folder: '.', ratio: Number(r) }))];
+    for (const v of args.includes('--turned') ? [...views].reverse() : views) { v.page = await open(browser, v, mode); console.log(mode + ', ' + v.name + ' is up, ' + gone()); }
+    const runs = [...views, ...pairs('off').map(([name, parts]) => ({ name: 'less ' + name, page: views[1].page, off: parts.split(',') }))];
     for (const [stand, s] of stands) {
       for (const { page } of views) {
         await page.evaluate(() => window.__hold(false));
@@ -182,30 +197,29 @@ try {
         await page.waitForTimeout(900);
         await page.evaluate(() => window.__hold(true));
       }
-      for (const r of runs) r.turns = [];
-      const [a, b, here, twin] = runs;
-      let noise = 0;
-      let bad = true;
-      for (let k = 0; k < rounds * MOST && (bad || k % rounds); k += 1) {
-        for (let i = 0; i < runs.length; i += 1) {
+      const [a, here] = runs;
+      let best = null;
+      for (let tries = 1; tries <= MOST && !(best?.wide <= WIDE) && Date.now() < end; tries += 1) {
+        for (const r of runs) r.blocks = [];
+        for (let k = 0; k < rounds && Date.now() < end; k += 1) for (let i = 0; i < runs.length; i += 1) {
           const r = runs[(i + k) % runs.length];
           r.last = await r.page.evaluate(turn, { n: FRAMES, off: r.off });
-          r.turns.push(middle(r.last.took));
+          r.blocks.push(r.last.took);
         }
-        if ((k + 1) % rounds) continue;
-        const whole = a.turns.map((_, n) => runs.reduce((sum, r) => sum + r.turns[n], 0));
-        const quiet = whole.map((_, n) => n).sort((p, q) => whole[p] - whole[q]).slice(0, Math.ceil(whole.length / 2));
-        for (const r of runs) Object.assign(r, { middle: middle(quiet.map((n) => r.turns[n])), quickest: quickest(r.turns) });
-        noise = Math.max(Math.abs(a.middle - b.middle), Math.abs(here.middle - twin.middle));
-        bad = noise > NOISE || [a, b, here, twin].some((r) => r.middle > SLOW * r.quickest);
+        const now = new Map(runs.map((r) => [r, level(r.blocks)]));
+        const ms = (r) => now.get(r).ms;
+        const it = { now, drawn: a.blocks.length, wide: Math.max(now.get(a).wide, now.get(here).wide), from: ms(a), more: ms(here) - ms(a) };
+        console.log('  ' + mode + ' ' + stand + ', try ' + tries + ': ' + runs.map((r) => r.name + ' ' + ms(r).toFixed(2) + ' ms, ' + now.get(r).wide.toFixed(1) + ' % wide').join('; ') + '; ' + it.more.toFixed(2) + ' more; ' + it.drawn + ' rounds, ' + gone());
+        if (it.drawn >= rounds / 2 && !(best?.wide <= it.wide)) best = it;
       }
-      const from = (a.middle + b.middle) / 2;
-      const more = (here.middle + twin.middle) / 2 - from;
-      const most = more > limit;
+      if (!best) { noisy += 1; console.log(mode + ' ' + stand + ': the time is over, NOTHING said'); continue; }
+      const { now, wide, drawn, from, more } = best;
+      const bad = wide > WIDE;
+      const most = proof ? Math.abs(more) >= SAME : more > limit;
       noisy += bad ? 1 : 0;
       over += most && !bad ? 1 : 0;
-      console.log(mode + ' ' + stand + ': ' + more.toFixed(1) + ' ms over the base, noise ' + noise.toFixed(1) + ', ' + a.turns.length + ' rounds' + (bad ? '  NOISY, says nothing' : most ? '  OVER THE LIMIT of ' + limit : '  ok'));
-      for (const r of runs) console.log('    ' + r.name.padEnd(18) + 'quickest ' + r.quickest.toFixed(1).padStart(5) + '  middle ' + r.middle.toFixed(1).padStart(5) + '  over ' + (r.middle - from).toFixed(1).padStart(5) + String(r.last.calls).padStart(5) + ' draws' + String(r.last.triangles).padStart(9) + ' triangles' + (r.last.hid ? '  ' + r.last.hid + ' not drawn' : ''));
+      console.log(mode + ' ' + stand + ': ' + more.toFixed(2) + ' ms over the base' + (proof ? ', which it is itself' : '') + ', ' + wide.toFixed(1) + ' % wide, ' + drawn + ' rounds' + (bad ? '  NOISY, says nothing' : most ? '  OVER THE LIMIT of ' + (proof ? SAME : limit) : '  ok'));
+      for (const r of runs) console.log('    ' + r.name.padEnd(18) + now.get(r).ms.toFixed(2).padStart(6) + ' ms  wide ' + now.get(r).wide.toFixed(1).padStart(5) + ' %  over ' + (now.get(r).ms - from).toFixed(2).padStart(6) + String(r.last.calls).padStart(5) + ' draws' + String(r.last.triangles).padStart(9) + ' triangles' + (r.last.hid ? '  ' + r.last.hid + ' not drawn' : ''));
       if (args.includes('--list')) {
         const [p, q] = [await a.page.evaluate(list), await here.page.evaluate(list)];
         for (const k of [...new Set([...Object.keys(p), ...Object.keys(q)])].sort((x, y) => Math.abs((q[y] ?? 0) - (p[y] ?? 0)) - Math.abs((q[x] ?? 0) - (p[x] ?? 0)))) if (Math.abs((q[k] ?? 0) - (p[k] ?? 0)) > 500) console.log('      ' + k.padEnd(40) + String(p[k] ?? 0).padStart(9) + ' -> ' + (q[k] ?? 0));
@@ -214,6 +228,7 @@ try {
     for (const { page } of views) await page.close();
   }
 } finally {
+  clearTimeout(late);
   await browser.close();
   server.removeAllListeners('exit');
   if (server.exitCode === null) process.kill(-server.pid);
