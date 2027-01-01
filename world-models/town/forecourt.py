@@ -153,9 +153,10 @@ def grey_player(M):
 
 def young_player(M):
     p = Person('player-d0', calm=0.3, lift=layout.where('tavern-table', 'seat0')[1] - 0.845)
-    seated(p, ((9, -20), (-6, 6)), (21, 0, 0))
-    p.pose.update({'chest': (13, 4, 0), 'head': (-12, 6, 3)})
-    rests(p, 'L', chin(p) + np.array([0.012, -0.020, 0.006]), (-0.012, -0.092, 0.0), [((0, 0, 1), (-0.8, 0.2, 0.2), 0.5), ((0, -1, 0), (-0.45, 0.85, -0.1), 0.4)], elbow=(0.24, 0.80, 0.44))
+    seated(p, ((9, -20), (-6, 6)), (29, 0, 0))
+    p.pose.update({'chest': (13, 4, 0), 'head': (-18, 6, 3)})
+    # his elbow on the table, his chin on the back of his fingers: looked for in the joints themselves, with the near one's chin and hand (reach() would have the hand so only with the elbow under the table)
+    p.pose.update({'upperarm.L': (-79.3, -4.8, 84.5), 'forearm.L': (-106.7, 13.8, 0), 'hand.L': (-33.5, 4.7, 3.4)})
     aim = [((1, 0, 0), (0, -1, 0.0), 0.9), ((0, -1, 0), (0.35, -0.1, 0.9), 0.7)]
     both_ends(p, 'R', (((-0.20, 0.790, 0.58), (0.012, -0.09, 0), aim), dict(elbow=(-0.36, 0.86, 0.30))), (((-0.10, 0.800, 0.68), (0.012, -0.09, 0), aim), {}))
     person(p, ('human', dict(skin='c', hair='black', cut='curls', beard='stubble', years=27, nose=1.0, look=(0, -8))), {'L': 'fist', 'R': 'flat'}, 'lap', 'red', girth=1.05)
