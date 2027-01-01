@@ -1186,7 +1186,7 @@ a lay's matrices are whole numbers, and bytes of one kind lie together through t
   triangles, for a person to judge; `--models <dir>` tries models before they are put in place; `--cost` times a frame at each against `look-back`. Its `look-back` stands where the storyboard's board 04 does; `near-` and `under-` are close to a tree or a lion's mask. `--cast` takes the figures.
 - `node scripts/shoot-figures.mjs <dir>`: every person and creature of the town from the same written spots: its face from a metre at its own eye height, from half round, its hands, the whole of it, and from where it is
   first seen. For a before and an after side by side; `--only`, `--shots`, `--mode` and `--models <dir>` narrow it.
-- `node scripts/time-village.mjs --base <folder>`: a frame's milliseconds against another commit's, at nine stands (The limit in milliseconds, above);
+- `node scripts/time-village.mjs --base <folder>`: a frame's milliseconds against another commit's, at four stands or, with `--stand all`, at nine, half the minutes by day and half by night (The limit in milliseconds, above);
 - `node scripts/measure-walk.mjs <url>`: what the walk costs, on a dev server, a build or the live page: the start and what holds the page's
   thread in it (`--cold`: as on a first visit), frames and processor time at rest at four stands and over a fixed walk; `--other <url>` measures a second build in turn with the first.
 - `node scripts/compare-walk.mjs <before> <after> <dir>`: ten stands of two dev servers laid over each other by pixels, with the clock held.

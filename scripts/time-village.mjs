@@ -3,14 +3,14 @@
 //
 //   git archive <commit> | tar -x -C time-base --exclude world-models --exclude docs      (mkdir time-base before, rm -rf it after; master, for a landing)
 //   git rev-parse <commit> <commit>:src <commit>:public/world > time-base/commit.txt
-//   node scripts/time-village.mjs --base time-base [--url $DEV] [--limit 1.0] [--mode day|night] [--stand name] [--rounds 60]
+//   node scripts/time-village.mjs --base time-base [--url $DEV] [--limit 1.0] [--mode day|night] [--stand name|all] [--rounds 60]
 //        [--try name=path/finish.js]...     one page more of this worktree, with that file in place of its namesake in src/world/village/ (not index.js)
 //        [--off name=part,part]...          and this worktree again with parts not drawn: a sort of finish (floor, stone, wall, cut, soft), PIXELS, or a mesh's name or a piece of it
 //        [--pixels 2]                       on a screen of so many device pixels to one of the page (1), the resolution held there (steady.js; an older commit has none to hold)
 //        [--at 1.5]                         and with --pixels 2 this worktree once more held at that ratio: what a visitor has while moving, when frames are short of time
 //        [--reads]                          instead: this worktree alone, its exact noise (finish.js vlExact(): the water, the fountain's drips) and the table's by turns in one page
 //        [--pages 5]                        of each side; three is the least that says anything
-//        [--minutes 45]                     and no longer: what it has by then it says
+//        [--minutes 45]                     and no longer: what it has by then it says. Half of them are the day's, and the night has the rest, whatever the day leaves over too
 //        [--list]                           triangles by mesh, where the two differ
 //
 // It needs a dev server on this worktree and starts the base's own, on a port that is free. Built models are taken as they lie in each one's public/world/village/.
@@ -45,6 +45,7 @@ const STANDS = {
   'fountain-edge': { at: [-4.9, 54], look: [-1.6, 54.4], y: 1 },
   'w-beds': { at: [-50.4, 59], look: [-53.6, 64], y: 0.5 },
 };
+const USUAL = ['street-mouth', 'piazza', 'look-back', 'rotunda-side'];      // where nothing is said: with all nine the day once took fifty minutes, and the night was never reached (1 Jan 2027)
 const WIDE = 10;                                                      // hundredths of a frame
 const FRAMES = 20;                                                    // a block, after two that are not counted
 const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
@@ -60,9 +61,10 @@ const rounds = Number(flag('rounds', 60));
 const pixels = Number(flag('pixels', 1));
 const pages = Number(flag('pages', 5));                                // of each side
 const began = Date.now();
-const end = began + Number(flag('minutes', 45)) * 60000;
+const finish = began + Number(flag('minutes', 45)) * 60000;
+let end = finish;                                                     // of the mode that is being timed
 const gone = () => ((Date.now() - began) / 60000).toFixed(1) + ' min';
-const stands = Object.entries(STANDS).filter(([n]) => !flag('stand') || all('stand').includes(n));
+const stands = Object.entries(STANDS).filter(([n]) => all('stand').includes('all') || (flag('stand') ? all('stand') : USUAL).includes(n));
 if (!base || !stands.length) throw new Error('usage: node scripts/time-village.mjs --base <folder of the other commit> [--stand ' + Object.keys(STANDS).join('|') + ']');
 
 // In the page, before anything of it runs: its frames can be held, so that only the page whose turn it is draws.
@@ -190,7 +192,7 @@ const there = 'http://localhost:' + port + '/';
 for (let i = 0; i < 80 && !(await fetch(there).then((r) => r.ok, () => false)); i += 1) await new Promise((go) => setTimeout(go, 500));
 let browser = null;
 const stop = () => { server.removeAllListeners('exit'); if (server.exitCode === null) process.kill(-server.pid); };
-const late = setTimeout(async () => { console.log('the time is over, ' + gone() + ': stopped'); await browser?.close().catch(() => {}); stop(); process.exit(2); }, end + 60000 - Date.now());
+const late = setTimeout(async () => { console.log('the time is over, ' + gone() + ': stopped'); await browser?.close().catch(() => {}); stop(); process.exit(2); }, finish + 60000 - Date.now());
 const held = () => { const { memory, programs } = window.__world.inspect().renderer.info; return { ...memory, programs: programs.length, heap: Math.round((performance.memory?.usedJSHeapSize ?? 0) / 1048576) }; };
 // One view in a browser of its own, at each of these stands: of every run in it (the whole, less a part, other reads), by turns, the quickest quarter.
 async function timed(view, mode, where, runs) {
@@ -228,7 +230,9 @@ let over = 0;
 let noisy = 0;
 const two = (v) => v.toFixed(2);
 try {
-  for (const mode of flag('mode') ? [flag('mode')] : ['day', 'night']) {
+  const modes = flag('mode') ? [flag('mode')] : ['day', 'night'];
+  for (const [i, mode] of modes.entries()) {
+    end = began + ((finish - began) * (i + 1)) / modes.length;
     const views = [{ name: 'base', at: there, folder: base }, { name: 'here', at: url, folder: '.' }, ...pairs('try').map(([name, file]) => ({ name, at: url, file })), ...all('at').map((r) => ({ name: 'held at ' + r, at: url, folder: '.', ratio: Number(r) }))];
     if (args.includes('--reads')) {
       const was = readFileSync('src/world/village/finish.js', 'utf8');
