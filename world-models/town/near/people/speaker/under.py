@@ -1,7 +1,7 @@
 """What lies under the fallen toga. The tunic is pressed in, for its hem stood out through the toga behind, and stays whole:
 at his left, where the toga's edge is lifted over the arm, one sees in to it. The toga's first end is pressed in behind the rest,
 and what is thrown over the shoulder is let out over the strip the toga begins with; the first end finds its own place on the sheet, where paint.py looks up how much sky it sees.
-python3.11 people/speaker/under.py -- TUNIC.npz TOGA.npz BODY.npz, the first two written over."""
+python3.11 people/speaker/under.py -- TOGA.npz, then -- TUNIC.npz TOGA.npz BODY.npz; the tunic and the toga are written over."""
 ###############
 # imports
 ###############
@@ -140,6 +140,9 @@ def tucked(toga: str) -> None:
 # run
 ###############
 where = sys.argv[sys.argv.index('--') + 1:]
-over_begun(where[1])
-pressed(*where)
-tucked(where[1])
+# called with the toga alone, before shoulder.py, the thrown part is let out; called with all three, after it, the rest is pressed in
+if len(where) == 1:
+    over_begun(where[0])
+else:
+    pressed(*where)
+    tucked(where[1])
