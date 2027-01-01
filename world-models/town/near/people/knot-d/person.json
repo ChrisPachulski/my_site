@@ -1,0 +1,142 @@
+{
+ "years": 8,
+ "sex": "male",
+ "muscle": 0.42,
+ "weight": 0.42,
+ "fair": 0.5,
+ "kin": {
+  "caucasian": 0.8,
+  "african": 0.2
+ },
+ "skin": [
+  [
+   "young_caucasian_female",
+   0.7
+  ],
+  [
+   "young_caucasian_male",
+   0.3
+  ]
+ ],
+ "eyes": "#5b3c21",
+ "sun": 0.28,
+ "hair": {
+  "style": "short",
+  "colour": "#a98e5f",
+  "arms": 0,
+  "brows": 1.05,
+  "tilt": 0.001,
+  "line": -0.003,
+  "bulk": 1.15,
+  "long": 0.89,
+  "edge": 0.4
+ },
+ "plain": {
+  "cloth": "#5d564f",
+  "hem": 0.12,
+  "sleeve": 0.85
+ },
+ "face": {
+  "mouth-corner-puller": 0.32,
+  "eyebrows-{}-inner-up": -0.14,
+  "eyebrows-{}-extern-up": 0.06,
+  "eye-{}-closure": 0.17
+ },
+ "features": {
+  "cheek/l-cheek-volume-incr": 0.08,
+  "cheek/r-cheek-volume-incr": 0.08,
+  "eyes/l-eye-scale-incr": 0.05,
+  "eyes/r-eye-scale-incr": 0.05,
+  "mouth/mouth-upperlip-volume-incr": 0.2,
+  "mouth/mouth-lowerlip-volume-incr": 0.15,
+  "nose/nose-scale-horiz-decr": 0.25,
+  "head/head-fat-decr": 0.25,
+  "chin/chin-width-decr": 0.25,
+  "ears/l-ear-wing-incr": 0.38,
+  "ears/r-ear-wing-incr": 0.28,
+  "nose/nose-scale-vert-decr": 0.1,
+  "mouth/mouth-angles-up": 0.33,
+  "chin/chin-cleft-decr": 0.3,
+  "chin/chin-prominent-decr": 0.12
+ },
+ "clothes": {
+  "tunic": {
+   "half": 0.262,
+   "sleeve": 0.285,
+   "deep": 0.155,
+   "long": 0.715,
+   "slit": 0.06,
+   "neck": 0.052,
+   "throat": 0.862,
+   "nape": 0.896,
+   "belt": 0.376,
+   "at": 0.634,
+   "lowered": 240
+  },
+  "belt": false,
+  "roll": false,
+  "stripes": false,
+  "wool": "#6b5d4c",
+  "apart": true
+ },
+ "hands": {
+  "L": {
+   "like": "flat",
+   "wrist": [
+    30,
+    0,
+    -30
+   ],
+   "finger1": [
+    2,
+    8,
+    10
+   ],
+   "finger2": [
+    10,
+    16,
+    10,
+    3
+   ],
+   "finger3": [
+    11,
+    17,
+    10
+   ],
+   "finger4": [
+    12,
+    18,
+    11,
+    -2
+   ],
+   "finger5": [
+    12,
+    18,
+    11,
+    -5
+   ]
+  },
+  "R": "loose"
+ },
+ "wears": {
+  "hair": true,
+  "shoulder": "#6d6359",
+  "breast": "#72675d",
+  "hip": "#70655b",
+  "knee": "#7d7265",
+  "shin": "skin",
+  "feet": "sandals",
+  "belt": false,
+  "holds": []
+ },
+ "gaze": 1,
+ "ring": 0.7,
+ "cost": [
+  0.48,
+  0.36,
+  0.32
+ ],
+ "iris": 0.275,
+ "lid": 0.38,
+  "seen": "025842402794a8fddc205d68f38c1773d2695b05"
+}
