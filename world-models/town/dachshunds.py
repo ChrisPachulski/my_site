@@ -483,8 +483,9 @@ def curled(dog, W, D, foot):
     shin = path(curve([round_(6, 0.056, 0.026), round_(-20, 0.046, 0.018), round_(-52, 0.044, 0.016)], 4), sculpt.along([0.0220, 0.0170, 0.0140], 9))
     tail = path(curve([round_(*p) for p in ((-56, 0.112, 0.044), (-72, 0.122, 0.028), (-92, 0.128, 0.018), (-114, 0.134, 0.015), (-136, 0.146, 0.012), (-154, 0.158, 0.009))], 5), sculpt.along([0.0290, 0.0190, 0.0145, 0.0120, 0.0092, 0.0040], 26))
     lap = ell((float(RING[0]), D + 0.024, float(RING[1])), (0.0880, 0.0470, 0.0880))                            # its belly, drawn up into the ring: there is no hole in a dog
+    tucked = ell(round_(226, 0.092, 0.006), (0.0460, 0.0230, 0.0620), (0, 226, 0))                              # its forepaws, drawn in under the chin
     legs = blend(0.012, arm, shin)
-    whole = blend(0.010, blend(0.016, blend(0.016, back, neck), blend(0.022, haunch, knee, lap), shoulder, tail), legs)
+    whole = blend(0.010, blend(0.016, blend(0.016, back, neck), blend(0.022, haunch, knee, lap), shoulder, tail), legs, tucked)
 
     def common(P):
         """The spot of a dog that stands for each of one that lies on its side in a ring: along the back, and round the body from the ridge of it."""

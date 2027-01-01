@@ -18,7 +18,7 @@
 //   engine.setState(station, state)     one station's page state, as the bridge (bridge.js) emits it
 //   engine.setSnapshot(all)             every station's state at once (bridge.js snapshot())
 //   engine.setInput(pointer)            the pointer in -1..1 on both axes (unused since walk mode reads its own)
-//   engine.setView(view, ms)            walk mode's camera { pos, quat, fov, lamp } over the rail, eased in over ms; null
+//   engine.setView(view, ms)            walk mode's camera { pos, quat, fov, lamp, out } over the rail, eased in over ms; null
 //                                       eases back to the rail over ms
 //   engine.annex(make, { ahead })       what stands outside the door (src/world/village/, walk mode's alone): make(ctx)
 //                                       builds it for a register, now for those in memory and with every one built after;
@@ -424,12 +424,15 @@ function describeLight(light) {
 // Walking, the lights of the side of the door the visitor stands on come first: the annex's outdoors, the
 // room's inside. The other side's, seen only through the door, take the slots that are left.
 const DOOR_Z = 15.3;                                                 // in the door's reveal (shell.js ROOM.door)
+const TOWN_FROM = 9;                                                 // a visitor in the room and farther than this toward the south door may be through it by the time a switch is done
 const OTHER_SIDE = 0.05;
+const DUSK = 'brightness(0.34) sepia(1) hue-rotate(215deg) saturate(2.6)';   // the daylit picture held while the night comes up, so the lights go down with the click
+const DUSK_MS = 420;
 // The town's lamps that light the door's passage after hours, as village/index.js lights them (scripts/check-door.mjs holds the two to each other). They burn from
 // the start of a walk, so the bronze leaves are lit the same before the town stands and after it; it then takes them over (furnish()).
 export const PORCH = [['#cdb4ff', 160, 26, [0, 16.5, 34.5]], ['#ffa552', 48, 13, [-3.1, 5.3, 23.6]], ['#ffa552', 48, 13, [3.1, 5.3, 23.6]]];
 const outside = (color, intensity, distance, pos, lamp = null) => ({ kind: 'point', name: 'outside', color: rig.color(color), intensity, distance, decay: 2, pos, reach: distance, centre: pos, out: true, lamp });
-const walkScore = (d, pose) => lightScore(d, pose) * (pose.pos.z > DOOR_Z === !!d.out ? 1 : OTHER_SIDE);
+const walkScore = (d, pose) => lightScore(d, pose) * (pose.out === !!d.out ? 1 : OTHER_SIDE);
 
 // How much of a light a pose sees: nothing when its region is wholly outside a generous cone round
 // the view direction, else its intensity weighted by how much of the frame its region covers.
@@ -1257,6 +1260,11 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       if (advance(now) && room.mode === 'day') renderer.shadowMap.needsUpdate = true;  // the card casts the sun's one shadow and may be moving
       const moving = stepRail(now);
       if (place(now, moving) || moving) driven = true;
+      if (held) {                                                      // the held picture is over all of it: the thread and the card are the coming register's
+        for (const work of dots.splice(0)) work();
+        if (tweens.size || driven) request();
+        return;
+      }
       const turned = sharpen(now);
       if (!room.mirror.done) room.mirror.take();
       room.mirror.place(camera.position);
@@ -1454,10 +1462,11 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   const onRestored = () => {
     clearTimeout(recoveryTimer);
     lost = false;
+    held = false;
     for (const a of fade.getAnimations()) a.cancel();                  // a switch cut off by the loss leaves no held frame over the room
     fading = null;
     fade.style.opacity = '0';
-    roomFor(wanted).then((r) => {
+    roomFor(wanted, { town: true }).then((r) => {
       if (!r || disposed || lost) return;
       applyRoom(r);
       draw();
@@ -1496,6 +1505,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   let aheadMake = null;                                               // annexOf stays null meanwhile, so that a switch of the page's register does not wait for a town
   const furnishing = new Set();                                       // the paces of the annexes on their way
   let keen = false;                                                   // hurry() was called for the one being built ahead, perhaps before it began
+  let come = false;                                                   // and the visitor walks: a town whose chunk comes after them is theirs from the first, or a switch out there would bring a register without one
   function furnish(r, pace, ahead = null) {
     const make = ahead ?? annexOf;
     if (!make || r.annex) return Promise.resolve();
@@ -1503,7 +1513,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     if (r.furnishing) return r.furnishing;
     if (pace) furnishing.add(pace);
     r.furnishing = (async () => {
-      const gone = () => disposed || lost || gen !== generation || r.freed || (!!ahead && !freeTo && room !== r);
+      const gone = () => disposed || lost || gen !== generation || r.freed || (!!ahead && !freeTo && room !== r) || (!!freeTo && wanted !== r.mode && !nearTown());   // the last: a town for the register that is being left
       // For what the annex builds later, with a visitor out there: root's programs made off the thread and a dot drawn with each, before any of it is shown.
       const prime = async (root) => {
         if (gone()) return;
@@ -1543,6 +1553,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         await begun;
         return still();
       };
+      if (gone()) return;
       const annex = await make({ early, THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), yieldEach: pace?.yield, hush, prime });
       await begun;
       if (rooms[r.mode] === r && !gone()) {
@@ -1635,9 +1646,13 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   }
   const hung = (r) => hang(r).catch((e) => console.warn('world: the door shows the sky', e));
 
+  // A register for a switch waits for its town only where the visitor would miss it: outdoors, or on the way to the door. From anywhere else in the
+  // room it is shown as soon as it is ready, and the town is built into it behind the shut door (walk.js, on 'mode').
+  // Outdoors is what walk mode says it is (out): the town lies all round the rotunda, and the gallery is over the room.
+  const nearTown = () => freeTo === 1 && !!free && (free.out || free.pos.z > TOWN_FROM);
   const building = {};
-  function roomFor(m, { warm: ready = false, ahead = false, first = false } = {}) {
-    if (rooms[m] && annexOf && !rooms[m].annex) return furnish(rooms[m], pacer(!ahead)).then(() => rooms[m] ?? null);
+  function roomFor(m, { warm: ready = false, ahead = false, first = false, town = nearTown() } = {}) {
+    if (town && rooms[m] && annexOf && !rooms[m].annex) return furnish(rooms[m], pacer(!ahead)).then(() => rooms[m] ?? null);
     if (rooms[m]) return Promise.resolve(rooms[m]);
     if (building[m]) {
       if (!ahead && building[m].pace) building[m].pace.urgent = true;
@@ -1650,7 +1665,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       await Promise.all([loadFaces(), rig.loadStone(), rig.loadShade(), loadGround()]);
       const r = await buildRoom(renderer, m, { hour, state, yieldEach: pace?.yield, lightPool, tween, first });
       if (disposed || lost || gen !== generation) return null;          // dropped unfreed: its objects may belong to a lost context
-      if (annexOf) await furnish(r, pace);
+      if (annexOf && (town || nearTown())) await furnish(r, pace);
       if (pace && !first) await Promise.race([hung(r), new Promise((go) => setTimeout(go, DOOR_WAIT_MS))]);
       if (disposed || lost || gen !== generation) return null;
       if (pace && !(await warm(r, pace, gen, first))) return null;
@@ -1757,12 +1772,16 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // until the other register is drawn and follow's start is known (its first frame). Without follow,
   // FADE_EASE over FADE_MS from the call.
   let fading = null;
+  let held = false;                                                    // the fade canvas is opaque: nothing under it is drawn
+  let switchJob = null;                                                // the crossfade under way, for whoever waits for the register it brings (annex())
   let switching = null;                                                // the mode a setMode is bringing up
   async function setMode(next, follow = null) {
     if (next !== 'night' && next !== 'day') throw new Error('world: no mode ' + JSON.stringify(next));
     wanted = next;
     if (room?.mode === next) {
       if (switching) {                                                 // switched back before the other register came up
+        held = false;
+        draw();
         for (const a of fade.getAnimations()) a.cancel();
         fading = null;
         fade.style.opacity = '0';
@@ -1773,10 +1792,13 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     }
     if (switching === next) return;                                    // the theme observer and the storage event both call
     switching = next;
+    const job = crossfade(next, follow);
+    switchJob = job;
     try {
-      await crossfade(next, follow);
+      await job;
     } finally {
       if (switching === next) switching = null;
+      if (switchJob === job) switchJob = null;
     }
   }
   async function crossfade(next, follow) {
@@ -1792,20 +1814,31 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
       fade.getContext('2d').drawImage(canvas, 0, 0);
       for (const a of fade.getAnimations()) a.cancel();
       fading = null;
+      fade.style.transition = 'none';
+      fade.style.filter = 'none';
       fade.style.opacity = '1';
+      held = true;
+      if (next === 'night') {
+        fade.getBoundingClientRect();                                  // from the picture as it was
+        fade.style.transition = `filter ${DUSK_MS}ms ease-out`;
+        fade.style.filter = DUSK;
+      }
     }
     const r = await roomFor(next, { warm: true });
+    while (r && !r.freed && annexOf && !r.annex && nearTown() && !disposed && !lost && wanted === next) await furnish(r, pacer(true));      // they went out while it was built
     // Drawn on the page's next frame, the first of its own transition, not in the task of the click.
     if (r && !disposed && !lost && wanted === next && document.visibilityState === 'visible') await new Promise((go) => requestAnimationFrame(go));
-    if (!r || disposed || lost || wanted !== next) {
+    if (!r || r.freed || disposed || lost || wanted !== next) {         // freed: switched away and back meanwhile, and a later switch brings the one that took its place
       if (!disposed && !lost) trim();
       if (lost) {
+        held = false;
         for (const a of fade.getAnimations()) a.cancel();
         fading = null;
         fade.style.opacity = '0';
       }
       return;
     }
+    held = false;
     applyRoom(r);
     draw();
     const timing = follow?.effect?.getTiming?.();
@@ -1918,7 +1951,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     // in it, so the room must be in the new register, drawn, before its update callback returns.
     // Only a register prepare() has already built and warmed can be; any other switch crossfades.
     ready(next) {
-      return !disposed && !lost && !failed && !!room && room.mode !== next && !!rooms[next] && (!annexOf || !!rooms[next].annex) && switching === null;
+      return !disposed && !lost && !failed && !!room && room.mode !== next && !!rooms[next] && (!annexOf || !!rooms[next].annex || !nearTown()) && switching === null;
     },
     swap(next) {
       if (!this.ready(next)) return false;
@@ -1988,6 +2021,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         free.quat.copy(next.quat);
         free.fov = next.fov ?? free.fov;
         free.lamp = next.lamp ?? 1;
+        free.out = next.out ?? next.pos.z > DOOR_Z;                     // a script that sets a view of its own does not say
         freeScores = null;
       }
       const to = next ? 1 : 0;
@@ -2004,15 +2038,24 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     },
     async annex(make, { ahead = false } = {}) {
       aheadMake = ahead ? make : null;
-      if (!ahead) annexOf = make;
-      if (!make) keen = false;
+      if (!make) keen = come = false;
+      if (!ahead || come) annexOf = make;
       const ours = () => !disposed && (ahead ? aheadMake : annexOf) === make;
       // Asked for while the room is on its way back after a loss: there is nothing to build it into yet.
       if (make && !room && generation && (!(await standsAgain()) || !ours())) return !!room?.annex;
+      let tried = null;
       for (;;) {
         const gen = generation;
         if (ahead && room) await furnish(room, pacer(keen), make);
         else if (!ahead && make) await Promise.all(Object.values(rooms).map((r) => furnish(r, pacer(true))));
+        // A switch brings, or has brought, another register up without its town: that one's now.
+        if (gen === generation && make && !ahead && switchJob) {
+          await switchJob.catch(() => {});
+          if (ours() && room && !room.annex) continue;
+        } else if (gen === generation && make && !ahead && ours() && room && !room.annex && tried !== room) {
+          tried = room;
+          continue;
+        }
         if (gen === generation || !make || room?.annex) return !!room?.annex;
         // The context went while it was built, and what there was of it: once the room stands again it is built anew.
         if (!room && !(await standsAgain())) return false;
@@ -2022,7 +2065,10 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     // The visitor has come while it was being built ahead; or, walks false, is reaching for the button.
     hurry(walks = true) {
       keen = true;
-      if (walks) annexOf ??= aheadMake;
+      if (walks) {
+        come = true;
+        annexOf ??= aheadMake;
+      }
       for (const pace of furnishing) pace.want();
     },
     drive(fn) {
