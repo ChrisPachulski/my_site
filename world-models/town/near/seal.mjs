@@ -17,8 +17,10 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { MEASURED, hairShare } from '../../../src/world/village/one.js';
 
 export const SHEETS = ['cloth', 'cloth-n', 'skin', 'skin-n'];
+export const CARD = /Radeon/;      // the deathstar's: another card's milliseconds are others
 export const [MOST, DEAREST] = [800_000, 1.2];      // bytes, the file and its pictures; milliseconds at 0.6 m
 const HERE = new URL('./', import.meta.url);
 export const sum = (bytes) => createHash('sha1').update(bytes).digest('hex');
@@ -49,13 +51,15 @@ export function closed({ doc, data }) {
 
 // what was looked at: painted are the sums of the four sheets before they were squeezed
 export function look({ doc, data }, painted) {
-  const { made, cost, costFrom, ...head } = doc;
+  const { made, cost, costFrom, costHair, ...head } = doc;
   return sum([JSON.stringify(head), sum(data), ...SHEETS.map((n) => painted[n])].join(' '));
 }
 
 // how much there is of them to draw: triangles, and locks of hair
 const drawn = ({ meshes, hair }) => [meshes.reduce((n, m) => n + m.faces, 0), hair.locks];
 const like = (a, b) => drawn(a).every((n, i) => Math.abs(n - drawn(b)[i]) <= 0.02 * drawn(b)[i]);
+// what somebody costs is good for the hair that the page draws at each of the three distances, and for no other (shoot-cost.mjs says which it was)
+export const drawnWith = (hair) => hair?.length === 3 && MEASURED.every((d, i) => Math.abs(hair[i] - hairShare(d)) < 0.01);
 export const isSeen = (said, file) => typeof said === 'string' && said.length === 40 && said === file;
 
 // Why somebody in folder may not be there, as a list of words: none, if all is well
@@ -73,6 +77,7 @@ export function wrong(who, folder) {
     made && made.data !== sum(data) && 'its shape is not the one that passed',
     ...files.map((f, i) => (!existsSync(f) ? 'no ' + SHEETS[i] : made && made.sheets?.[SHEETS[i]] !== ofFile(f) && SHEETS[i] + ' is another picture than the one it was sealed with')),
     !(doc.cost?.length === 3) && 'nobody has measured what it costs',
+    doc.cost?.length === 3 && !drawnWith(doc.costHair) && 'timed with other hair than the page draws from there',
     doc.cost?.[0] > DEAREST && doc.cost[0] + ' ms at 0.6 m',
     size > MOST && Math.round(size / 1000) + ' kB',
   ].filter(Boolean);
@@ -141,8 +146,9 @@ function run([what, ...rest]) {
   } else if (what === 'put') {
     const [who, file, folder, there] = rest;
     const { doc, data } = opened(readFileSync(file));
-    const { cost, timed } = JSON.parse(readFileSync(new URL(`people/${who}/person.json`, HERE)));
+    const { cost, costHair, timed } = JSON.parse(readFileSync(new URL(`people/${who}/person.json`, HERE)));
     doc.cost = cost;
+    doc.costHair = costHair;
     doc.made.painted = doc.made.sheets;
     doc.made.seen = look({ doc, data }, doc.made.painted);
     const old = `${there}/${who}.near`;

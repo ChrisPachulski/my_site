@@ -11,7 +11,7 @@
 //   near.update(eye, camera)                 once a frame; eye { x, y, z } or null
 //   near.dispose()                           when its town is put away
 import { PARTS } from './material.js';
-import { FADE, amongFirst, closest, comesAndGoes, costs, fetching, risen } from './one.js';
+import { FADE, amongFirst, closest, comesAndGoes, costs, fetching, hairShare, risen } from './one.js';
 import { gaze } from './reads.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
@@ -979,9 +979,8 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       back.forEach((b, i) => h.multiplyMatrices(m.fromArray(f.turns, i * 16), b).toArray(turns, i * 16));
       rise.value = risen(angle([a.fromArray(turns, arm * 16), c.fromArray(turns, chest * 16)]), most);
     };
-    // Past a metre and a half fewer single hairs are drawn, and each a little thicker.
     const thinned = (far) => {
-      const part = Math.min(1, Math.max(0.22, (1.5 / Math.max(far, 0.1)) ** 1.5));
+      const part = hairShare(far);
       const { flat, all } = geometry.hair.userData;
       geometry.hair.setDrawRange(0, flat + Math.floor(((all - flat) * part) / 36) * 36);
       more.value = part ** -0.6;
