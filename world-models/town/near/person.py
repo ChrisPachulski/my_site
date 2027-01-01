@@ -9,6 +9,7 @@
 #   feet      "down": flat on the ground, however the town's bones hold them (within 6 cm and 15 degrees), as all have it but the old man; "posed": as the bones have them, for tiptoes
 #   rests     what they lean on, for their cloths to fall on: solid.py
 #   uneven    metres that the left corner of their mouth is higher than the right, 0 if it is not said: a thousandth or two is somebody's own
+#   cost      milliseconds they take to draw at 0.6, 0.9 and 2.2 m (shoot-cost.mjs, then set-cost.mjs): near.js draws two at once only where both have it and it fits
 #   targets   instead of all that: the whole list, [[name, weight], ...], as the old man by the fountain has it
 #   height    metres, and "fit": false, for him alone, who was made before bodies were fitted to their bones
 AGES = ((1, 'baby'), (10, 'child'), (25, 'young'), (90, 'old'))

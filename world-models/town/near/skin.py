@@ -54,7 +54,7 @@ def unfolded(R, V, F, times=40):
     return out
 
 
-def unturned(V, F, near):
+def unturned(V, F, near, say=''):
     """V with every bit of skin near a bent joint that still lies inside out eased with what is round it, until none does."""
     V, tri = V.copy(), wear.tris(F)
     link = wear.edges(F)
@@ -74,7 +74,21 @@ def unturned(V, F, near):
         for _ in range(3):
             on = np.maximum(on, 0.8 * (A @ on > 0) * (near > 0))
         V += 0.5 * on[:, None] * (A @ V / many - V)
-    print('TURNED IN', int(odd.sum()), 'left after', go)
+    print('TURNED IN' + say, int(odd.sum()), 'left after', go)
+    return V
+
+
+def pliable(V, F, W, act, near):
+    """V so that no skin near a bent joint lies inside out at the other end of what they do either, where an elbow may be bent further: what it is eased by there is taken back to the pose, to and fro."""
+    B = np.einsum('ij,jkl->ikl', W, act)
+    was = V
+    for _ in range(4):
+        then = (B[:, :3, :3] @ V[..., None])[..., 0] + B[:, :3, 3]
+        moved = unturned(then, F, near, ' as they move') - then
+        if np.abs(moved).max() < 1e-5:
+            break
+        V = unturned(V + np.linalg.solve(B[:, :3, :3], moved[..., None])[..., 0], F, near)
+    print('EASED for what they do, at most', round(float(np.linalg.norm(V - was, axis=1).max() * 1000), 1), 'mm')
     return V
 
 
@@ -310,7 +324,7 @@ def main(data, image, b, s, out, who=None):
             bent = np.maximum(bent, smooth(np.linalg.norm(V - at_, axis=1), *r_))
     V = np.where(bent[:, None] > 0, V + (unfolded(R, V, F) - V) * bent[:, None], V)
     if not his:
-        V = unturned(V, F, bent > 0)
+        V = pliable(unturned(V, F, bent > 0), F, W, b['act'], bent > 0)
     names = list(b['names'])
     if not his:
         moved, parted = shut(R, F, landmarks(R), who.get('uneven', 0.0))
@@ -423,7 +437,7 @@ def main(data, image, b, s, out, who=None):
     # lashes and the lids' edge; and the shade of hair not yet grown out on the lip, the cheeks and round the back
     lid = np.exp(-(((np.abs(x) - eye[0]) / 0.0165) ** 2 + ((y - eye[1]) / 0.0075) ** 2) ** 2) * smooth(z, eye[2] - 0.004, eye[2] + 0.004)
     col *= 1 - 0.16 * lid[:, None] * [0.7, 1.0, 1.0]
-    grey = np.maximum(beard(x, y, z, m), 0.85 * fringe(x, y, z, m)) if his else np.max([0.45 * beard(x, y, z, m) * (style.get('beard') == 'stubble'), 1.1 * hairs.kept(x, y, z, m) * (style.get('beard') == 'full'), 1.35 * crop(x, y, z), 0.85 * hairs.browed(x, y, z, m, style.get('brows', 1.0), style.get('tilt', 0.0))], axis=0) * smooth(ish, 0.3, 0.7)
+    grey = np.maximum(beard(x, y, z, m), 0.85 * fringe(x, y, z, m)) if his else np.max([0.45 * beard(x, y, z, m) * (style.get('beard') == 'stubble'), hairs.shaded(x, y, z, m) * (style.get('beard') == 'full'), 1.35 * crop(x, y, z), 0.85 * hairs.browed(x, y, z, m, style.get('brows', 1.0), style.get('tilt', 0.0))], axis=0) * smooth(ish, 0.3, 0.7)
     root = rgb('#85796b') if his else 0.55 * rgb(style.get('colour', '#3a2618')) + 0.10 * tone      # under hair one sees its roots
     dots = smooth(tiny + 0.4 * fine, -0.4, 1.0)
     dark = (0.62 * grey * ((0.5 + 0.5 * dots) if his else (0.88 + 0.12 * dots))).clip(0, 0.90)[:, None]

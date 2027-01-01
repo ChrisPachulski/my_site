@@ -697,14 +697,14 @@ async function build(ctx, world) {
 
   // Who is met in a body of their own, close by (near.js; a trial): its code is asked for with the first of them a visitor comes to.
   const NEAR = new Set(__NEAR_PEOPLE__);      // public/world/near is the list (vite.config.js)
-  const met = { list: null, asked: false };
+  const met = { list: null, asked: false, camera: null };
   function near(v) {
     if (!v) return;
     if (!met.asked && home.figures.some((f) => NEAR.has(f.id) && Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) < 16)) {
       met.asked = true;
-      import('./near.js').then(({ makeNear }) => { met.list = home.figures.filter((f) => NEAR.has(f.id)).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
+      import('./near.js').then(({ makeNear }) => { if (gone) return; met.list = home.figures.filter((f) => NEAR.has(f.id)).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
     }
-    for (const one of met.list ?? []) one.update(v);
+    for (const one of met.list ?? []) one.update(v, met.camera);
   }
 
   function update(t, dt, v) {
@@ -779,6 +779,7 @@ async function build(ctx, world) {
   const sight = makeSight(ctx, [...HIDES, ...DISTRICTS.flatMap((d) => d.hides)], mode);
   const hushed = [];
   function placeFrame({ eye, walking, camera, held, lampOf }) {
+    met.camera = camera;
     const round = Math.hypot(eye.x, eye.z) > 15.5 && world.at?.out !== false;      // past the rotunda's wall, on any side of it; the back of a bay is as far out, and indoors
     const out = eye.z > DOOR.to - 0.3 || round;
     if (walking) rest();
@@ -830,6 +831,7 @@ async function build(ctx, world) {
     place: placeFrame,
     dispose() {
       gone = true;
+      for (const one of met.list ?? []) one.dispose();
       indoors.dispose();
       for (const s of stages) {
         s.depth?.dispose();
