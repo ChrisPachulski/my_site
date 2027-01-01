@@ -54,7 +54,7 @@ def unfolded(R, V, F, times=40):
     return out
 
 
-def unturned(V, F, near):
+def unturned(V, F, near, say=''):
     """V with every bit of skin near a bent joint that still lies inside out eased with what is round it, until none does."""
     V, tri = V.copy(), wear.tris(F)
     link = wear.edges(F)
@@ -74,7 +74,21 @@ def unturned(V, F, near):
         for _ in range(3):
             on = np.maximum(on, 0.8 * (A @ on > 0) * (near > 0))
         V += 0.5 * on[:, None] * (A @ V / many - V)
-    print('TURNED IN', int(odd.sum()), 'left after', go)
+    print('TURNED IN' + say, int(odd.sum()), 'left after', go)
+    return V
+
+
+def pliable(V, F, W, act, near):
+    """V so that no skin near a bent joint lies inside out at the other end of what they do either, where an elbow may be bent further: what it is eased by there is taken back to the pose, to and fro."""
+    B = np.einsum('ij,jkl->ikl', W, act)
+    was = V
+    for _ in range(4):
+        then = (B[:, :3, :3] @ V[..., None])[..., 0] + B[:, :3, 3]
+        moved = unturned(then, F, near, ' as they move') - then
+        if np.abs(moved).max() < 1e-5:
+            break
+        V = unturned(V + np.linalg.solve(B[:, :3, :3], moved[..., None])[..., 0], F, near)
+    print('EASED for what they do, at most', round(float(np.linalg.norm(V - was, axis=1).max() * 1000), 1), 'mm')
     return V
 
 
@@ -310,7 +324,7 @@ def main(data, image, b, s, out, who=None):
             bent = np.maximum(bent, smooth(np.linalg.norm(V - at_, axis=1), *r_))
     V = np.where(bent[:, None] > 0, V + (unfolded(R, V, F) - V) * bent[:, None], V)
     if not his:
-        V = unturned(V, F, bent > 0)
+        V = pliable(unturned(V, F, bent > 0), F, W, b['act'], bent > 0)
     names = list(b['names'])
     if not his:
         moved, parted = shut(R, F, landmarks(R), who.get('uneven', 0.0))
