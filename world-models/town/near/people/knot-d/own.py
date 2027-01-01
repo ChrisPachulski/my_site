@@ -21,8 +21,8 @@ PURSE = ((0.05, 0.12), (0.30, 0.15))                          # on the sheet, me
 THONG = ((0.40, 0.12), (0.20, 0.03))
 BAND = ((0.40, 0.20), (0.24, 0.03))
 Y = np.array([0, 1.0, 0])
-BAG, SMALL, NARROW = -50.0, 0.72, 0.76                        # degrees round from his front; the purse and the belt to a man's
-PATCH = (0.088, 0.585, 0.040, 0.0475)                         # metres from his middle and down from the shoulder; half its width and height
+BAG, SMALL, NARROW = -66.0, 0.72, 0.76                        # degrees round from his front; the purse and the belt to a man's
+PATCH = (0.052, 0.590, 0.040, 0.0475)                         # metres from his middle and down from the shoulder; half its width and height
 
 
 ###############
@@ -143,17 +143,20 @@ def skin(P: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, on: 
     face = share('head') * smooth(P[:, 2], eye[2] - 0.05, eye[2] - 0.02)
     ball = lambda c, r, d=0.03: np.exp(-(((x - c[0]) / r[0]) ** 2 + ((P[:, 1] - eye[1] - c[1]) / r[1]) ** 2 + ((P[:, 2] - eye[2] - c[2]) / d) ** 2)) * face  # noqa: E731
     # the photographs' lids are red as from crying: his are not
-    lids = np.exp(-(((x - eye[0]) / 0.023) ** 2 + ((P[:, 1] - eye[1] - 0.002) / 0.019) ** 2) ** 2) * face
-    tint *= 1 + 0.95 * lids[:, None] * [0.0, 0.15, 0.20]
+    lids = np.exp(-(((x - eye[0] - 0.004) / 0.028) ** 2 + ((P[:, 1] - eye[1]) / 0.019) ** 2) ** 2) * face
+    tint *= 1 + lids[:, None] * ([-0.01, 0.07, 0.11] + smooth(x - eye[0], 0.006, 0.018)[:, None] * [0.0, 0.10, 0.11])
     # the sun: the nose's bridge and tip, the tops of the cheeks, a little on the brow
-    burnt = np.clip(0.9 * ball((0.0, -0.030, 0.035), (0.013, 0.020)) + 0.65 * ball((0.040, -0.030, 0.012), (0.019, 0.013)) + 0.25 * ball((0.0, 0.040, 0.02), (0.045, 0.014), 0.05), 0, 1) * (0.8 + 0.2 * smooth(fine, -1, 1))
+    burnt = np.clip(0.55 * ball((0.0, -0.030, 0.035), (0.013, 0.020)) + 0.34 * ball((0.040, -0.030, 0.012), (0.019, 0.013)) + 0.25 * ball((0.0, 0.040, 0.02), (0.045, 0.014), 0.05), 0, 1) * (0.8 + 0.2 * smooth(fine, -1, 1))
     tint *= 1 - burnt[:, None] * [0.01, 0.13, 0.12]
     where = np.clip(ball((0.0, -0.026, 0.035), (0.020, 0.016)) + ball((0.030, -0.030, 0.015), (0.026, 0.017)) + 0.35 * ball((0.0, 0.042, 0.02), (0.05, 0.016), 0.05), 0, 1)
-    spots = np.maximum(0.60 * smooth(noise(1.9, 6), 1.25, 2.05), 0.75 * smooth(noise(2.6, 7), 1.60, 2.40)) * smooth(where, 0.15, 0.65) * (0.55 + 0.45 * smooth(cloud, -1, 1))
+    spots = np.maximum(0.62 * smooth(noise(1.1, 6), 1.55, 2.15), 0.70 * smooth(noise(1.6, 7), 1.95, 2.55)) * smooth(where, 0.15, 0.65) * (0.55 + 0.45 * smooth(cloud, -1, 1))
     tint *= 1 - 0.95 * spots[:, None] * [0.20, 0.31, 0.37]
     cheek = np.exp(-((((P[:, 0] - 0.047) * 0.8 + (P[:, 1] - eye[1] + 0.052) * 0.6) / 0.020) ** 2 + (((P[:, 1] - eye[1] + 0.052) * 0.8 - (P[:, 0] - 0.047) * 0.6) / 0.009) ** 2)) * face
     flour = 0.50 * cheek * smooth(streak + 0.7 * fine, -0.6, 1.3)
     laid, much, dull = laid * (1 - flour[:, None]) + rgb('#dccfbb') * flour[:, None], np.maximum(much, flour), np.maximum(dull, 0.25 * flour)
+    # the mouth's corners are pale in the photographs, and the chin wet
+    tint *= 1 - 0.28 * ball((0.0245, -0.0735, 0.02), (0.0065, 0.0055))[:, None] * [0.7, 1.0, 1.0]
+    dull = np.maximum(dull, 0.16 * np.clip(ball((0.0, -0.090, 0.02), (0.022, 0.010)) + ball((0.026, -0.076, 0.02), (0.010, 0.010)), 0, 1))
     size = np.linalg.norm(J['wrist.R'] - J['lowerarm01.R']) / 0.262
     for g in 'LR':
         S, E, H = J['upperarm01.' + g], J['lowerarm01.' + g], J['wrist.' + g]
@@ -221,7 +224,7 @@ def marked(base: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     slow, fine, dry = grain(a.shape, 16, seed=311), grain(a.shape, 4, seed=312), grain(a.shape, (9, 1.3), seed=313)
     for x0, y0, long, much in ((-0.196, 0.496, 0.046, 0.42), (-0.179, 0.505, 0.056, 0.50), (-0.162, 0.505, 0.052, 0.46), (-0.147, 0.495, 0.038, 0.36)):
         u, v = a - x0 + 0.20 * (b - y0), (b - y0) / long
-        base = over(base, '#b3a58f', much * np.exp(-(u / (0.0058 * (1 - 0.25 * np.clip(v, 0, 1)))) ** 4) * smooth(v, -0.06, 0.04) * smooth(v, 1.0, 0.45) * smooth(dry + 0.6 * fine, -1.3, 0.9))
+        base = over(base, '#b3a58f', much * np.exp(-(u / (0.0070 * (1 - 0.25 * np.clip(v, 0, 1)))) ** 4) * smooth(v, -0.06, 0.04) * smooth(v, 1.0, 0.45) * smooth(dry + 0.6 * fine, -1.3, 0.9))
     base = over(base, '#b3a58f', 0.24 * np.exp(-(((a - 0.015) / 0.055) ** 2 + ((b - 0.245) / 0.035) ** 2)) * smooth(slow + 0.8 * fine, 0.0, 1.5))
     spot = np.hypot(a + 0.030, (b - 0.155) * 0.8) / 0.0125 + 0.16 * slow + 0.10 * fine
     return base * (1 - 0.09 * smooth(spot, 1.05, 0.8) - 0.08 * np.exp(-((spot - 1.0) / 0.10) ** 2))[..., None]
@@ -238,13 +241,14 @@ def tunic(s: dict, col: np.ndarray, high: np.ndarray, x: np.ndarray, y: np.ndarr
         wide = nd.gaussian_filter(col[r], (9, 9, 0)) / np.maximum(nd.gaussian_filter(there, 9), 0.05)[..., None]
         grey = (col[r] / np.maximum(wide, 0.02)).mean(-1).clip(0.6, 1.4)  # what is small stays: threads, seams, cords
         bar = nd.gaussian_filter1d(np.random.default_rng(324 + front).standard_normal(a.shape[0]), 2.4)[:, None] / 0.35
-        base = wool * (grey * (1 + 0.055 * cloud + 0.035 * fine + 0.016 * bar))[..., None]
+        base = wool * (grey * (1 + 0.055 * cloud + 0.035 * fine + 0.007 * bar))[..., None]
         base = over(base, '#7d7467', 0.30 * smooth(b, 0.16, 0.0) * smooth(cloud + 0.5 * fine, -1.2, 1.2))
         low = cut['long'] - b
         base = over(base, '#87765d', (0.34 * smooth(low, 0.13, 0.0) + 0.20 * smooth(low, 0.022, 0.004)) * (0.35 + 0.65 * smooth(fine + 0.7 * cloud, -1.0, 1.3)))
         neck = np.hypot(np.maximum(np.abs(a) - cut['slit'], 0), b)
         base = over(base, '#8e8372', 0.55 * smooth(neck, 0.0125, 0.0115) * smooth(neck, 0.0045, 0.0055))
-        up = high[r] * 0.60
+        broad = nd.gaussian_filter(high[r], 2.5)
+        up = 0.60 * (high[r] - broad) + 0.28 * broad  # a man's creases are too large for him
         if front:
             base, up = patched(marked(base, a, b), up, a, b)
         else:
@@ -257,7 +261,7 @@ def paint(s: dict, col: np.ndarray, high: np.ndarray, x: np.ndarray, y: np.ndarr
     """The sheet with his tunic, purse and wrist strap on it."""
     col, high = col.copy(), high.copy()
     tunic(s, col, high, x, y, k)
-    for spot, dye, seed in ((PURSE, '#6b4528', 331), (THONG, '#8b6b48', 334), (BAND, '#a58a66', 337)):
+    for spot, dye, seed in ((PURSE, '#6b4528', 331), (THONG, '#8b6b48', 334), (BAND, '#c4a985', 337)):
         r, a, b = place(spot, x, y, k)
         v = b / spot[1][1]
         ray = np.maximum(grain(a.shape, (16, 1.6), seed=seed) * smooth(v, 0.55, 0.1), 0) if spot is PURSE else 0.0

@@ -35,14 +35,15 @@
   "sleeve": 0.85
  },
  "face": {
-  "mouth-corner-puller": 0.16,
+  "mouth-corner-puller": 0.32,
   "eyebrows-{}-inner-up": -0.1,
-  "eyebrows-{}-extern-up": 0.14
+  "eyebrows-{}-extern-up": 0.14,
+  "eye-{}-slit": 0.1
  },
  "features": {
-  "cheek/l-cheek-volume-incr": 0.15,
-  "cheek/r-cheek-volume-incr": 0.15,
-  "head/head-round": 0.3,
+  "cheek/l-cheek-volume-incr": 0.05,
+  "cheek/r-cheek-volume-incr": 0.05,
+  "head/head-round": 0.18,
   "nose/nose-scale-horiz-decr": 0.1,
   "nose/nose-point-up": 0.25,
   "mouth/mouth-lowerlip-volume-incr": 0.05,
