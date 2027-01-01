@@ -50,6 +50,10 @@ def wrist(body_: str, tunic_: str, toga_: str, out: str) -> None:
     names, W, V = [str(n) for n in b['names']], b['W'], b['V'][:13380]
     J = dict(zip([str(n) for n in b['jnames']], b['J']))
     E, Wr, tip = J['lowerarm01.L'], J['wrist.L'], J['finger3-3.L']
+    # a smaller man has a smaller toga: the poet's shoulder is 1.412 m high
+    size = J['upperarm01.L'][1] / 1.412
+    at, middle = [np.multiply([float(q) for q in os.environ[k].split(',')] if k in os.environ else q, size) for k, q in (('AT', AT), ('MID', (MID,)))]
+    middle = float(middle[0])
     ids, rest, h = g['true'], g['rest'].copy(), float(g['h'])
     lap = np.arange(ids.size, len(rest))
     # its first end, which lies smaller on the sheet: here at its own size
@@ -75,7 +79,10 @@ def wrist(body_: str, tunic_: str, toga_: str, out: str) -> None:
     FR = np.concatenate([np.stack([k.ravel() for k in o], 1) for o in ((p, q, r), (p, r, s))])
     if (np.cross(tube[FR[:, 1]] - tube[FR[:, 0]], tube[FR[:, 2]] - tube[FR[:, 0]]) * (tube - core)[FR[:, 0]]).sum() < 0:
         FR = FR[:, ::-1]
+    if os.environ.get('ROLL') == '0':
+        tube, core, FR = tube[:0], core[:0], FR[:0]
     part = np.concatenate([(much[Fs] > 0.5).any(1).astype(int), np.full(len(FR), 2)])
+    bare = len(Vs)
     Fs, Vs, much = np.concatenate([Fs, FR + len(Vs)]), np.concatenate([Vs, tube]), np.concatenate([much, np.ones(len(tube))])
     print('ARM', int((part == 1).sum()), 'triangles')
 
@@ -88,7 +95,7 @@ def wrist(body_: str, tunic_: str, toga_: str, out: str) -> None:
             d = np.linalg.norm(P - s, axis=1)
             spot[d < best], best = s[d < best], np.minimum(d, best)
         return spot
-    axis_, way = np.concatenate([line(Vs[:-len(tube)]), core]), cloth_unit(Wr - E)
+    axis_, way = np.concatenate([line(Vs[:bare]), core]), cloth_unit(Wr - E)
     # to turn about it by more lifts the forearm
     hinge = cloth_unit(np.cross([0, -1.0, 0], way))
     # outward, to his left
@@ -114,7 +121,7 @@ def wrist(body_: str, tunic_: str, toga_: str, out: str) -> None:
         w, top = R @ way, np.cross(hinge, R @ way)
         top = top if top @ [0, 1.0, 0.3] > 0 else -top
         r = 0.050
-        a = (u - MID) / r
+        a = (u - middle) / r
         return E + w * FAR * np.linalg.norm(Wr - E) + r * (np.sin(a)[:, None] * side + np.cos(a)[:, None] * top)
 
     s0 = g['X'].copy()
@@ -126,10 +133,10 @@ def wrist(body_: str, tunic_: str, toga_: str, out: str) -> None:
         runs += [np.stack([p.ravel(), q.ravel(), r.ravel()], 1) for p, q, r in ((I[:-2], I[1:-1], I[2:]), (I[:, :-2], I[:, 1:-1], I[:, 2:]))]
     s = cloth.Sheet(s0, rest, np.concatenate(links), np.concatenate(runs), np.concatenate(across), h, weight=0.24, bend=float(os.environ.get('BEND', 7e-5)), skew=1.1e-2)
     s.L = np.linalg.norm(rest[s.S[:, 0]] - rest[s.S[:, 1]], axis=1)
-    far = np.where(rest[:, 2] > 0.5, 9, np.hypot(rest[:, 0] - AT[0], rest[:, 1] - AT[1]))
+    far = np.where(rest[:, 2] > 0.5, 9, np.hypot(rest[:, 0] - at[0], rest[:, 1] - at[1]))
     still = np.flatnonzero(far > FREE[0])
     firm = 0.35 * smooth(far[still], *FREE)
-    col = np.flatnonzero(np.abs(np.arange(len(ids)) * h - MID) <= HALF)
+    col = np.flatnonzero(np.abs(np.arange(len(ids)) * h - middle) <= HALF)
     edge = ids[col][:, -3:]
     u = np.repeat(col * h, 3)
     # its second and third row lie a little higher up the arm

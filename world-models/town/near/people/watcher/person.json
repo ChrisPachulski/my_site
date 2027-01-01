@@ -97,5 +97,15 @@
   "R": {
    "like": "talk"
   }
+ },
+ "clothes": {
+  "belt": false,
+  "roll": false,
+  "stripes": "#5b2440",
+  "uncrossed": [
+   "mantle",
+   "tunic"
+  ],
+  "wool": "#c9bb9c"
  }
 }
