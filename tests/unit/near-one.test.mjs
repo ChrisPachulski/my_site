@@ -48,7 +48,7 @@ test('who is fading does not come back while another stands there and both would
 // Six who stand as they do round the fountain, and a visitor who jumps from anywhere to close before anybody, or walks, at five frames a second: no frame may draw more than there is time for.
 test('however few the frames and however far the jump, all who are drawn stay under the time', () => {
   const people = [['talk-a', 0, 0, [1.16, 0.88, 0.5]], ['talk-b', 1.6, 0.3, [0.99, 0.73, 0.44]], ['knot-a', 4, 2, [0.77, 0.6, 0.35]], ['knot-b', 5.2, 2.4, [1.03, 0.63, 0.41]], ['dabble', 1.5, 3.5, [0.8, 0.53, 0.42]], ['water', 3, 4.5, [1.09, 0.83, 0.44]]];
-  let [frames, two, fading] = [0, 0, 0];
+  let [frames, two, three, fading] = [0, 0, 0, 0];
   const visit = (spots, dt) => {
     const place = closest();
     const all = people.map(([name, x, z, table]) => {
@@ -68,7 +68,7 @@ test('however few the frames and however far the jump, all who are drawn stay un
       }
       const seen = all.filter((one) => one.much > 0);
       const ms = seen.reduce((n, one) => n + costs(one.table, one.was), 0);
-      [frames, two, fading] = [frames + 1, two + (seen.length > 1), fading + seen.some((one) => one.much < 1)];
+      [frames, two, three, fading] = [frames + 1, two + (seen.length > 1), three + (seen.length > 2), fading + seen.some((one) => one.much < 1)];
       assert.ok(ms <= 1.2 + 1e-9, `${ms.toFixed(2)} ms: ${seen.map((one) => `${one.name} at ${one.was.toFixed(1)} m, ${one.much.toFixed(2)}`).join('; ')}`);
     });
   };
@@ -83,7 +83,42 @@ test('however few the frames and however far the jump, all who are drawn stay un
       visit(Array.from({ length: 30 }, (_, i) => before(bx, bz, Math.max(0.6, 5 - i * 0.9))), 0.6);
     }
   }
-  assert.ok(frames > 5000 && two > 500 && fading > 500, [frames, two, fading].join(' '));
+  assert.ok(frames > 5000 && two > 500 && three > 50 && fading > 500, [frames, two, three, fading].join(' '));
+});
+
+// Three at one table, and a visitor who stands before it at every distance, comes up to it and goes back: all three when their sum is within the time, and never when it is over.
+test('a third is drawn close too where all three together stay within the time, at every distance', () => {
+  let [all, fewer] = [0, 0];
+  for (const tables of [[[1.1, 0.7, 0.3], [0.9, 0.6, 0.35], [0.8, 0.5, 0.4]], [[1.16, 0.88, 0.5], [0.99, 0.73, 0.44], [0.77, 0.6, 0.35]], [[0.5, 0.4, 0.2], [0.45, 0.35, 0.2], [0.4, 0.3, 0.2]]]) {
+    const near = (i, d) => d + [0, 0.15, 0.3][i];
+    for (let d = 0.4; d < 9; d += 0.05) {
+      const place = closest();
+      const people = tables.map(() => person());
+      const here = settled(place, people.map((p, i) => [p, at([0.05, 0.3, 0.45][i], costs(tables[i], near(i, d)), near(i, d))]), 0);
+      const sum = tables.reduce((n, t, i) => n + costs(t, near(i, d)), 0);
+      const drawn = tables.reduce((n, t, i) => n + (here[i] ? costs(t, near(i, d)) : 0), 0);
+      assert.ok(drawn <= 1.2 + 1e-9, `${drawn.toFixed(2)} ms at ${d.toFixed(2)} m`);
+      if (sum <= 1.2 * 0.95) assert.deepEqual(here, [true, true, true], `${sum.toFixed(2)} ms at ${d.toFixed(2)} m`);
+      if (sum > 1.2) assert.ok(here.includes(false));
+      if (here.every(Boolean)) all += 1; else fewer += 1;
+    }
+    const place = closest();                                           // and in and out again, each fading as they come and go
+    const people = tables.map(() => { const fade = comesAndGoes(); const one = { much: 0, wake() {}, cut() { fade.drop(); one.much = 0; }, fade }; return one; });
+    for (let k = 0; k < 400; k += 1) {
+      const d = 0.5 + 3.5 * Math.abs(Math.cos(k * 0.03));
+      people.forEach((one, i) => { const cost = costs(tables[i], near(i, d)); one.much = one.fade.show(place.asks(one, at([0.05, 0.3, 0.45][i], cost, near(i, d)), k * 0.05, one.much), k * 0.05); });
+      const ms = people.reduce((n, one, i) => n + (one.much > 0 ? costs(tables[i], near(i, d)) : 0), 0);
+      assert.ok(ms <= 1.2 + 1e-9, `${ms.toFixed(3)} ms at ${d.toFixed(2)} m, frame ${k}`);
+    }
+  }
+  assert.ok(all > 100 && fewer > 30, [all, fewer].join(' '));
+});
+
+test('who was given a place a moment ago, in this very frame, counts for who asks after them', () => {
+  const place = closest({ time: 1.2 });
+  const [a, b] = [person(), person()];
+  assert.equal(place.asks(a, at(0.3, 0.9), 0), true);                  // a is drawn from this frame on,
+  assert.equal(place.asks(b, at(0, 0.9), 0), false);                   // so b, nearer the middle, waits until a has gone
 });
 
 test('who was given a place a moment ago, in this very frame, counts for who asks after them', () => {
@@ -99,10 +134,10 @@ test('whoever is outside the view does not count, however near', () => {
   assert.deepEqual(settled(place, [[a, at(2.5, 1.1, 0.5)], [b, at(0.3, 0.9)]], 0), [false, true]);
 });
 
-test('never more than two, and a third takes the place of the one furthest from the middle', () => {
+test('never more than three, and a fourth takes the place of the one furthest from the middle', () => {
   const place = closest();
-  const all = [person(), person(), person()];
-  assert.deepEqual(settled(place, all.map((p, i) => [p, at([0.2, 0.7, 0.4][i], 0.3)]), 0), [true, false, true]);
+  const all = [person(), person(), person(), person()];
+  assert.deepEqual(settled(place, all.map((p, i) => [p, at([0.2, 0.7, 0.4, 0.3][i], 0.2)]), 0), [true, false, true, true]);
 });
 
 test('two as far from the middle as each other do not change places at every breath', () => {
