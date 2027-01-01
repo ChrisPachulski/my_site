@@ -48,11 +48,10 @@
     "eyes/r-eye-corner2-up": 0.1
   },
   "face": {
-    "mouth-corner-puller": 0.64,
-    "eyebrows-{}-inner-up": -0.9,
-    "eyebrows-{}-down": 0.18,
+    "mouth-corner-puller": 0.57,
+    "eyebrows-{}-inner-up": -0.57,
     "eyebrows-{}-extern-up": 0.3,
-    "eye-{}-slit": 0.12
+    "eye-{}-slit": 0.15
   },
   "skin": [
     [
@@ -82,7 +81,7 @@
     "fat": 0.118,
     "long": 0.72,
     "line": 0.004,
-    "seed": 6
+    "seed": 12
   },
   "plain": {
     "cloth": "#5c6c76",
