@@ -102,9 +102,12 @@
       "long": 1.03,
       "lowered": 240
     },
+    "uncrossed": [
+      "tunic"
+    ],
     "belt": false,
     "stripes": false,
-    "wool": "#96702f"
+    "wool": "#8f6a3a"
   },
   "seat": {
     "kind": "square",
@@ -142,7 +145,17 @@
       ]
     },
     "R": {
-      "like": "talk"
+      "like": "talk",
+      "finger2": [
+        18,
+        34,
+        20
+      ],
+      "finger3": [
+        22,
+        36,
+        22
+      ]
     }
   },
   "face": {
@@ -153,13 +166,15 @@
   },
   "wears": {
     "hair": true,
-    "shoulder": "#96702f",
-    "breast": "#96702f",
-    "hip": "#96702f",
-    "knee": "#96702f",
+    "shoulder": "#8f6a3a",
+    "breast": "#8f6a3a",
+    "hip": "#8f6a3a",
+    "knee": "#8f6a3a",
     "shin": "skin",
     "feet": "sandals",
     "belt": false,
-    "holds": []
+    "holds": [
+      "R"
+    ]
   }
 }
