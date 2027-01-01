@@ -1,0 +1,71 @@
+{
+  "years": 19,
+  "sex": "male",
+  "muscle": 0.5,
+  "weight": 0.3,
+  "fair": 0.5,
+  "kin": {
+    "caucasian": 0.97,
+    "african": 0.03
+  },
+  "skin": [
+    [
+      "young_caucasian_female",
+      0.93
+    ],
+    [
+      "middleage_caucasian_female",
+      0.07
+    ]
+  ],
+  "eyes": "#8f9694",
+  "sun": 0.35,
+  "hair": {
+    "style": "curly",
+    "colour": "#a07c4a",
+    "grey": 0,
+    "arms": 0.12,
+    "brows": 0.8
+  },
+  "plain": {
+    "cloth": "#a8823f",
+    "hem": 0.45,
+    "sleeve": 0.5
+  },
+  "features": {
+    "head/head-oval": 0.3
+  },
+  "clothes": {
+    "tunic": {
+      "half": 0.47,
+      "sleeve": 0.5,
+      "deep": 0.235,
+      "long": 1.03,
+      "lowered": 200
+    },
+    "belt": false,
+    "stripes": false,
+    "wool": "#a8823f"
+  },
+  "hands": {
+    "L": {
+      "like": "flat"
+    },
+    "R": {
+      "like": "flat"
+    }
+  },
+  "wears": {
+    "hair": true,
+    "shoulder": "#a07c3c",
+    "breast": "#a07c3c",
+    "hip": "#a07c3c",
+    "knee": "#a07c3c",
+    "shin": "skin",
+    "feet": "sandals",
+    "belt": true,
+    "holds": [
+      "R"
+    ]
+  }
+}
