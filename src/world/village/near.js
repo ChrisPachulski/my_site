@@ -123,13 +123,13 @@ const TURN = `mat4 vlTurn = vlParts[int(nfWho.x + 0.5)] * nfMuch.x + vlParts[int
 // The town's daylight (material.js), as much of it as falls on somebody who stands in the open: the sun, the sky and the warm paving, the shade of what stands round them, and
 // their own. No lamps, no shops, no room. How much of the town's sun a corner has, and how much sunlit ground lies before it, is worked out at the corners.
 const LIGHT = `
-uniform vec3 nfSunOf; uniform vec3 vlSun; uniform vec3 vlSunDir; uniform vec3 vlSky; uniform vec3 vlEarth; uniform vec3 vlShut;
+uniform vec3 nfLight; uniform vec3 nfWarm; uniform vec3 nfCool; uniform vec3 vlSunDir; uniform vec3 vlSky; uniform vec3 vlEarth; uniform vec3 vlShut;
 uniform highp sampler2DShadow nfShade; uniform mat4 nfShadeM;
 vec3 nfAir(vec3 n, float open_, float sunny, float ground) {
   float seen = smoothstep(0.05, 0.75, open_);
   vec3 sum = 0.92 * mix(vlEarth, vlSky, 0.5 + 0.5 * n.y) * mix(vlShut, vec3(1.0), smoothstep(0.0, 0.95, open_));
-  vec3 back = nfSunOf * vlSun * vec3(0.40, 0.335, 0.255) * ((0.5 - 0.5 * n.y) * (0.26 + 0.90 * ground) * mix(0.42, 1.0, seen));
-  back += mix(vlSky, vec3(dot(vlSky, vec3(0.3, 0.6, 0.1))), 0.42) * ((0.62 * max(n.y, 0.0) + 0.11 * (1.0 - abs(n.y))) * mix(0.16, 1.0, seen));
+  vec3 back = nfWarm * ((0.5 - 0.5 * n.y) * (0.26 + 0.90 * ground) * mix(0.42, 1.0, seen));
+  back += nfCool * ((0.62 * max(n.y, 0.0) + 0.11 * (1.0 - abs(n.y))) * mix(0.16, 1.0, seen));
   return sum + back * (1.0 - 0.85 * sunny);
 }`;
 const CORNERS = `
@@ -232,7 +232,7 @@ void main() {
   vec3 ind = nfAir(n, 0.12 + 0.88 * open_, sunny, sunny > 0.97 || n.y > 0.97 ? 0.85 : nfGround(w.xyz, n)) * c * 0.3183;
   ind = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * vec3(1.12, 1.0, 0.86), ind, nfHue) * 1.38;
   vNfLit = ind;
-  if (sun > 0.0) { float g = sqrt(max(0.0, 1.0 - pow(dot(way, normalize(vlSunDir + to)), 2.0))); vNfLit += nfSunOf * vlSun * sun * (c * (0.3183 * 1.16 * max(ndl, 0.0)) + open_ * (one && of > 2.5 ? 0.12 : 1.0) * (0.055 * pow(g, 90.0) + c * (0.07 * pow(g, 14.0) + 0.10 * max(0.0, -ndl)))); }
+  if (sun > 0.0) { float g = sqrt(max(0.0, 1.0 - pow(dot(way, normalize(vlSunDir + to)), 2.0))); vNfLit += nfLight * sun * (c * (0.3183 * 1.16 * max(ndl, 0.0)) + open_ * (one && of > 2.5 ? 0.12 : 1.0) * (0.055 * pow(g, 90.0) + c * (0.07 * pow(g, 14.0) + 0.10 * max(0.0, -ndl)))); }
   // A hair is drawn at least a pixel and a half wide and as faint as it is thinner than that.
   #ifdef NF_ONE
     vec3 out_ = normalize(cross(mat3(viewMatrix) * way, mv.xyz) + 1e-7); float px = -mv.z * 2.0 / (projectionMatrix[1][1] * nfTall);
@@ -256,7 +256,7 @@ const SHARED = `
 varying vec2 vNf; varying vec2 vNfSort; varying vec3 vNfRest; varying vec3 vVlPos; varying vec3 vVlNormal; varying vec2 vNfTown;
 float nfGrit(vec2 p) { vec2 i = floor(p); vec2 f = p - i; f *= f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(i.x, i.x + 1.0, i.x, i.x + 1.0) * 127.1 + vec4(i.yy, i.yy + 1.0) * 311.7) * 4375.85); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 uniform float nfLips; uniform sampler2D nfColour; uniform sampler2D nfLean; uniform sampler2D nfFine; uniform sampler2D nfTwill; uniform sampler2D nfStreaks; uniform sampler2D nfNap; uniform vec2 nfSheet;
-float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; float nfOff = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0);
+float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; float nfOff = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0); vec2 nfAcross; vec2 nfDown;      // the last two: how the place on the sheet changes from pixel to pixel
 ${LIGHT}
 ${'' /* his own shadow on himself */}
 float nfOwn(vec3 n) {
@@ -270,7 +270,7 @@ float nfOwn(vec3 n) {
 // Along and down a sheet on the surface, as paint.py had them (frames()), from how the places on it change from pixel to pixel.
 const LEAN = `
 {
-  vec3 q0 = dFdx(vVlPos); vec3 q1 = dFdy(vVlPos); vec2 s0 = dFdx(vNf); vec2 s1 = dFdy(vNf);
+  vec3 q0 = dFdx(vVlPos); vec3 q1 = dFdy(vVlPos); vec2 s0 = nfAcross; vec2 s1 = nfDown;
   vec3 a = cross(q1, normal); vec3 b = cross(normal, q0);
   vec3 t = a * s0.x + b * s1.x; vec3 d = a * s0.y + b * s1.y;
   float l = max(dot(t, t), dot(d, d)); float k = l == 0.0 ? 0.0 : inversesqrt(l);
@@ -281,9 +281,9 @@ const CLOTH = `
 {
   vec4 c = texture2D(nfColour, vNf); vec4 l = texture2D(nfLean, vNf); vec2 m = vNf * nfSheet; float kind = floor(vNfSort.x + 0.5);
   vec2 stray = 0.0009 * vec2(sin(m.y * 37.0 + 2.0 * sin(m.x * 11.0)), sin(m.x * 41.0 + 2.0 * sin(m.y * 13.0)));      // no row of a hand loom is straight
-  bool wool = kind < 2.5; vec2 mx = dFdx(m); vec2 my = dFdy(m); vec4 broad = texture2D(nfStreaks, m / 0.5);
-  vec3 w = kind < 1.5 ? textureGrad(nfFine, (m + stray) / 0.0400, mx / 0.0400, my / 0.0400).xyz : textureGrad(nfTwill, m / 0.0400, mx / 0.0400, my / 0.0400).xyz;
-  float px = length(fwidth(m)); float near = 1.0 - smoothstep(0.0006, 0.0030, px);
+  bool wool = kind < 2.5; vec4 broad = texture2D(nfStreaks, m / 0.5);
+  vec3 w = kind < 1.5 ? texture2D(nfFine, (m + stray) / 0.0400).xyz : texture2D(nfTwill, m / 0.0400).xyz;
+  float px = length((abs(nfAcross) + abs(nfDown)) * nfSheet); float near = 1.0 - smoothstep(0.0006, 0.0030, px);
   nfOpen = wool ? l.b : vNfSort.y; vec2 lean = l.rg * 2.0 - 1.0;
   float down = m.y - 1.365;
   if (kind < 1.5 && abs(down - 0.055) < 0.065 && m.x < 2.07) {      // a tunic's front and back are painted apart and meet over the shoulders (shape.py, TUNIC_AT): there each goes over into the tone between the two
@@ -314,7 +314,7 @@ const CLOTH = `
     float heather = 2.0 * broad.g;      // and several together, of one fleece
     c.rgb *= 1.0 + (kind < 1.5 ? 0.05 : 0.50) * (heather - 1.10);
     if (kind > 1.5) {      // a nap of loose fibres lies over it, combed no way in particular
-      vec3 f0 = textureGrad(nfNap, m / 0.05, mx / 0.05, my / 0.05).xyz;
+      vec3 f0 = texture2D(nfNap, m / 0.05).xyz;
       lean += (f0.xy * 2.0 - 1.0) * 0.60 * near * fulled; c.rgb *= mix(1.0, 0.62 + 0.84 * f0.z, near * fulled);
     }
     nfRough = 0.94;
@@ -371,13 +371,13 @@ void main() {
 const LIT = `
   float side = gl_FrontFacing ? 1.0 : -1.0; vec3 face = normalize(vVlNormal) * side; vec3 normal = face;
   ${LEAN}
-  vec3 to = normalize(cameraPosition - vVlPos); vec3 light = nfSunOf * vlSun; float ndl = dot(normal, vlSunDir); float edge = 1.0 - clamp(dot(normal, to), 0.0, 1.0);
+  vec3 to = normalize(cameraPosition - vVlPos); vec3 light = nfLight; float ndl = dot(normal, vlSunDir); float edge = 1.0 - clamp(dot(normal, to), 0.0, 1.0);
   float sunny = vNfTown.x * smoothstep(-0.20, 0.08, dot(face, vlSunDir)) ; nfSun = sunny > 0.01 ? sunny * nfOwn(face) * smoothstep(0.02, 0.30, nfOpen + 0.06) : 0.0;
   sunny *= mix(0.45, 1.0, nfSun) * smoothstep(0.05, 0.50, dot(vVlNormal, vlSunDir));
-  float metal = abs(nfDeep - 4.0) < 0.5 ? 0.75 : 0.0; vec3 paint = diffuseColor.rgb; diffuseColor.rgb *= 1.0 - metal; vec3 glint = mix(vec3(0.04), paint, metal);
+  float metal = abs(nfDeep - 4.0) < 0.5 ? 0.75 : 0.0; vec3 paint = diffuseColor.rgb; vec3 glint = vec3(0.04); if (metal > 0.0) { diffuseColor.rgb *= 1.0 - metal; glint = mix(glint, paint, metal); }
   float open_ = 0.12 + 0.88 * nfOpen;
   vec3 ind = nfAir(normal, open_, sunny, sunny > 0.97 || normal.y > 0.97 ? 0.85 : vNfTown.y) * diffuseColor.rgb * 0.3183;
-  vec3 sum = light * (1.16 * nfSun * max(ndl, 0.0)) * diffuseColor.rgb * 0.3183;
+  vec3 sum = diffuseColor.rgb * light * (1.16 * 0.3183 * nfSun * max(ndl, 0.0));
   if (NF_GLINTS && nfSun * ndl > 0.0) {      // the sun's glint (GGX); wool has none to speak of
     vec3 h = normalize(vlSunDir + to); float a = nfRough * nfRough; float a2 = a * a; float nh = clamp(dot(normal, h), 0.0, 1.0); float nv = clamp(dot(normal, to), 0.001, 1.0); float d = nh * nh * (a2 - 1.0) + 1.0;
     float v = 0.5 / max(ndl * sqrt(a2 + (1.0 - a2) * nv * nv) + nv * sqrt(a2 + (1.0 - a2) * ndl * ndl), 1e-5); float f = exp2((-5.55473 * clamp(dot(to, h), 0.0, 1.0) - 6.98316) * clamp(dot(to, h), 0.0, 1.0));
@@ -391,7 +391,11 @@ const CLOTH_LIT = `
   if (nfDeep < 1.5) ind = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * mix(mix(vec3(1.10, 1.0, 0.80), vec3(1.05, 1.0, 0.86), nfOpen) * mix(vec3(1.30, 0.94, 0.72), vec3(1.0), smoothstep(0.08, 0.26, diffuseColor.g)), vNfDye.rgb, vNfDye.a), ind, 0.18) * (1.0 + 0.25 * (1.0 - nfOpen));
   else if (nfDeep < 2.5) ind = mix(vec3(dot(ind, vec3(0.45, 0.45, 0.10))) * mix(vec3(1.25, 0.92, 0.80), vNfDye.rgb, vNfDye.a), ind, 0.62) * 1.12;
   // wool has a down that catches what light there is along its edges
-  if (nfDeep < 2.5) sum += (light * nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0)) + vlSky * 0.45 * nfOpen * (nfDeep > 1.5 ? mix(vec3(1.1, 0.85, 0.62), vec3(0.95), vNfDye.a) : vec3(1.0))) * (diffuseColor.rgb * 0.7 + 0.05) * (edge * edge * edge * (nfDeep > 1.5 ? 1.7 : 1.0));`;
+  if (nfDeep < 2.5) {
+    float rim = edge * edge * edge; vec3 down = vlSky * (0.45 * nfOpen);
+    if (nfDeep > 1.5) { down *= mix(vec3(1.1, 0.85, 0.62), vec3(0.95), vNfDye.a); rim *= 1.7; }
+    sum += (light * (nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0))) + down) * (diffuseColor.rgb * (0.7 * rim) + 0.05 * rim);
+  }`;
 const SKIN_LIT = `
   // blood under it: light that went in where the sun is comes out a little way round the corner, red
   if (nfDeep < 0.5) sum += light * nfSun * diffuseColor.rgb * 0.3183 * (clamp((ndl + 0.35) / 1.35, 0.0, 1.0) - clamp(ndl, 0.0, 1.0)) * vec3(0.55, 0.17, 0.10);`;
@@ -411,7 +415,7 @@ function topOf({ attributes: { position } }) {
 function clad({ THREE }, uniforms, own, sort, first, dots, one) {
   const m = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}), ...(one ? { NF_ONE: '' } : {}), ...(own.nfGaze && !first ? { NF_GAZE: '' } : {}) }, vertexShader: CORNERS,
-    fragmentShader: first ? (dots ? DOTS : 'void main() {}') : sort === 'hair' ? HAIR : SHARED + (sort === 'cloth' ? '\nvarying vec4 vNfDye;' : '\nvarying vec3 vNfFace;') + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
+    fragmentShader: first ? (dots ? DOTS : 'void main() {}') : sort === 'hair' ? HAIR : SHARED + (sort === 'cloth' ? '\nvarying vec4 vNfDye;' : '\nvarying vec3 vNfFace;') + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0); nfAcross = dFdx(vNf); nfDown = dFdy(vNf);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
   });
   m.name = 'village-near-' + sort + (first ? '-first' : '');
   if (first) m.colorWrite = false;      // how far off he is and no more
@@ -496,7 +500,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     // the town's sun is a lamp of the scene's: its colour is asked for each time, for it goes over into the evening's
     let sun = null;
     ctx.scene.traverse((o) => { if (o.isDirectionalLight) sun ??= o; });
-    const light = { ...uniforms, vlParts: { value: turns }, nfSunOf: { value: new THREE.Color() }, nfShown: shown, nfLips: { value: Math.min(1.5, 0.84 * topOf(geometry.skin)) } };
+    const light = { ...uniforms, vlParts: { value: turns }, nfLight: { value: new THREE.Vector3() }, nfWarm: { value: new THREE.Vector3() }, nfCool: { value: new THREE.Vector3() }, nfShown: shown, nfLips: { value: Math.min(1.5, 0.84 * topOf(geometry.skin)) } };
     const group = new THREE.Group();
     const rise = { value: 0 };
     const [tall, more] = [{ value: 1000 }, { value: 1 }];               // pixels the picture is high; and how much thicker each hair is where fewer are drawn
@@ -558,7 +562,11 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       camera.lookAt(mid);
       camera.updateMatrixWorld(true);
       shadeM.value.copy(bias).multiply(camera.projectionMatrix).multiply(camera.matrixWorldInverse);
-      light.nfSunOf.value.copy(sun.color).multiplyScalar(sun.intensity);
+      // what no spot changes is worked out here once and not at every spot: the sunlight, what of it the paving gives back, and the sky a little greyer
+      const [s_, c_] = [uniforms.vlSun.value, uniforms.vlSky.value];
+      light.nfLight.value.set(sun.color.r * s_.r, sun.color.g * s_.g, sun.color.b * s_.b).multiplyScalar(sun.intensity);
+      light.nfWarm.value.set(0.40, 0.335, 0.255).multiply(light.nfLight.value);
+      light.nfCool.value.set(c_.r, c_.g, c_.b).multiplyScalar(0.58).addScalar(0.42 * (0.3 * c_.r + 0.6 * c_.g + 0.1 * c_.b));
       const was = renderer.getRenderTarget();
       const auto = renderer.autoClear;
       cast.children = [group.children[3], group.children[4]];          // lent, not moved
