@@ -384,7 +384,7 @@ async function build(ctx, world) {
   const table = randoms(ctx);
   const maps = await drawnMaps;
   const uniforms = {
-    vlTable: { value: table.texture }, vlCorners: { value: table.corners }, vlVeins: rig.FLOOR_MAPS, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
+    vlTable: { value: table.texture }, vlFine: { value: table.fine }, vlVeins: rig.FLOOR_MAPS, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
     vlShut: { value: rig.color(...OPEN[mode].shut) },
     vlTime: { value: 0 }, vlLift: { value: 1 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlBronze: { value: rig.color(TOWN['lit-line'][0]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlStucco: { value: rig.color(TOWN['stone-drum'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
     vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
@@ -1063,19 +1063,21 @@ async function detailMaps({ THREE }) {
   });
 }
 
-// Random numbers for the surfaces' noise (finish.js TABLED), drawn once. texture: the second channel is the first, shifted, and the card blends both.
-// corners: each spot's own number and those to the right of it, over it and over that, for a shader that blends them itself.
+// Random numbers for the surfaces' noise (finish.js TABLED), drawn once. texture: a number a spot, 256 each way; the second channel is the first, shifted, and the card blends both.
+// fine: the same field with its blend already in it, FINE spots to each of those, in half floats. A card blends in 256 steps between two spots and no finer: between these no step is as
+// wide as a pixel, and a shader reads once and works nothing out.
+const FINE = 4;                                                        // at 8, four times the memory, a frame cost 0.7 ms more
 function randoms({ THREE, renderer }) {
   const scene = new THREE.Scene();
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   m.frustumCulled = false;
   scene.add(m);
   const was = renderer.getRenderTarget();
-  const drawn = (four, filter) => {
-    const target = new THREE.WebGLRenderTarget(256, 256, { wrapS: 1000, wrapT: 1000, minFilter: filter, magFilter: filter, depthBuffer: false });   // three's RepeatWrapping
+  const drawn = (size, what, as) => {
+    const target = new THREE.WebGLRenderTarget(size, size, { wrapS: 1000, wrapT: 1000, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...as });   // three's RepeatWrapping
     m.material = new THREE.ShaderMaterial({
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `float h(vec2 p) { p = mod(p, 256.0); vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); } void main() { vec2 p = floor(gl_FragCoord.xy); gl_FragColor = vec4(${four}); }`,
+      fragmentShader: `float h(vec2 p) { p = mod(p, 256.0); vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); } void main() { ${what} }`,
       depthTest: false, depthWrite: false, toneMapped: false,
     });
     renderer.setRenderTarget(target);
@@ -1083,11 +1085,12 @@ function randoms({ THREE, renderer }) {
     m.material.dispose();
     return target;
   };
-  const table = drawn('h(p), h(p + vec2(37.0, 17.0)), 0.0, 1.0', THREE.LinearFilter);
-  const corners = drawn('h(p), h(p + vec2(1.0, 0.0)), h(p + vec2(0.0, 1.0)), h(p + 1.0)', 1003);      // three's NearestFilter
+  const table = drawn(256, 'vec2 p = floor(gl_FragCoord.xy); gl_FragColor = vec4(h(p), h(p + vec2(37.0, 17.0)), 0.0, 1.0);');
+  const halves = ['EXT_color_buffer_float', 'EXT_color_buffer_half_float'].some((e) => renderer.extensions.has(e));      // without them, eight bits
+  const fine = drawn(256 * FINE, `vec2 p = gl_FragCoord.xy / ${FINE}.0; vec2 i = floor(p); vec2 f = p - i; f *= f * (3.0 - 2.0 * f); gl_FragColor = vec4(mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + 1.0), f.x), f.y), 0.0, 0.0, 1.0);`, halves ? { type: THREE.HalfFloatType, format: 1028 } : {});      // three's RedFormat
   renderer.setRenderTarget(was);
   m.geometry.dispose();
-  return { texture: table.texture, corners: corners.texture, dispose() { table.dispose(); corners.dispose(); } };
+  return { texture: table.texture, fine: fine.texture, dispose() { table.dispose(); fine.dispose(); } };
 }
 
 // What the part of the town a visitor stands in is called. On a district's own way over something (the wall's walk) it is that district's;
