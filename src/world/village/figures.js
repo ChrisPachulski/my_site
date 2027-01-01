@@ -644,6 +644,25 @@ function built([broad, deep, belly, limb, neck = 1 + (limb - 1) * 0.6], own, s, 
   const by = part === 'forearm' ? 1 + (limb - 1) * (1 - 0.8 * down) : part === 'shin' ? 1 + (limb - 1) * (1 - 0.7 * Math.min(1, (at[1] - p.y) / (0.40 * s))) : limb;
   return p.set(at[0] + (p.x - at[0]) * by, p.y, at[2] + (p.z - at[2]) * by);
 }
+// like.bent: one who leans far over from the waist. A lender stands straight, with the blouse, the belt and the skirt each rigid to a bone of its own, and bent they stood open: the belt and the
+// blouse's edge go with the hips instead, and the cloth over them passes from there to the breast's place within a hand's breadth. Each corner is moved in its own bone's frame, to where that is in the pose held.
+const GIRT = [1.085, 1.235];                                           // from the blouse's edge to where it is all the breast's, at 1.72 m
+function girded({ THREE }, { position, normal, bone }, own, bones, pose) {
+  const size = own.get('pelvis').at[1] / 0.98; const at = []; const turn = [];
+  for (const [name, parent, [x, y, z]] of bones) {
+    const q = bentBy(THREE, pose[name]); const m = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
+    at.push(parent < 0 ? m : at[parent].clone().multiply(m)); turn.push(parent < 0 ? q : turn[parent].clone().multiply(q));
+  }
+  const [hips, spine, chest] = ['pelvis', 'spine', 'chest'].map((name) => own.get(name).i); const back = new Map([spine, chest].map((i) => [i, [at[i].clone().invert(), turn[i].clone().invert()]]));
+  const p = new THREE.Vector3(); const q = new THREE.Vector3(); const by = new THREE.Quaternion();
+  for (let i = 0; i < position.count; i += 1) {
+    const b = bone(i); if (!back.has(b)) continue;
+    p.fromBufferAttribute(position, i); const up = b === spine ? 0 : ramped(p.y / size, ...GIRT); if (up === 1) continue;
+    const [place, way] = back.get(b);
+    q.copy(p).applyMatrix4(at[hips]); p.applyMatrix4(at[b]).sub(q).multiplyScalar(up).add(q).applyMatrix4(place); position.setXYZ(i, p.x, p.y, p.z);
+    p.fromBufferAttribute(normal, i).applyQuaternion(by.slerpQuaternions(turn[hips], turn[b], up)).applyQuaternion(way); normal.setXYZ(i, p.x, p.y, p.z);
+  }
+}
 // mien: [how broad, how high, how deep, how much broader at the jaw] a head is against the one lent, so that two who wear one head are not twins. The shader undoes it before it draws the face (fgMien).
 const JAW = (y) => Math.min(1, Math.max(-0.6, (0.070 - y) / 0.09));
 // The cloth a figure's tunic is of, by the middle colour of its ramp: the one its right sleeve is made of, for a toga is over the left.
@@ -954,6 +973,7 @@ function lent({ THREE }, source, bones, joined) {
         ramp: shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
       };
       if (hangs) piece.was = held_;
+      if (like.bent && role === 'body') { if (!N) piece.normal = leant(piece.normal, () => new THREE.Quaternion()); girded({ THREE }, piece, own, bones, pose); }
       (piece.finish === 'pleat' ? cloth : out).push(piece);
     });
     if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : i === 3 && like.years !== undefined ? like.years : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size], mien: like.mien };

@@ -52,11 +52,18 @@ export const GRAINED = 124;
 export const SOWN = 128;
 const is = (...names) => '(' + names.map((n) => 'kind == ' + FINISH[n] + '.0').join(' || ') + ')';
 
-// Value noise out of a table of random numbers (index.js randoms(), drawn once by the card itself): one read a sample,
-// where working the numbers out took four hashes in the plane and eight in space.
+// Value noise out of tables of random numbers (index.js randoms(), drawn once by the card itself): one read a sample, where working the numbers out took four hashes in the
+// plane and eight in space. A card blends what it reads in 256 steps and no finer: seen from a metre a pixel is less than one, and a height made of them was a stair, whose slopes lay
+// on the stone in contour lines. So vlN2(), of which heights are made, has a finer table with the blend already in it; blended in the shader it cost 2.8 ms on the piazza.
+// Between the finer table's spots it still runs straight, which a mirror shows as squares and a tall thin run as a crease: the water and the fountain's drips blend their own, vlExact().
+// vlNoise() is colour, or finer than any pixel, and leaves it to the card.
 export const TABLED = `
-uniform sampler2D vlTable;
-float vlN2(vec2 p) { vec2 f = fract(p); return textureLod(vlTable, (floor(p) + f * f * (3.0 - 2.0 * f) + 0.5) / 256.0, 0.0).r; }
+uniform sampler2D vlTable; uniform sampler2D vlFine;
+float vlN2(vec2 p) { return textureLod(vlFine, p / 256.0, 0.0).r; }
+float vlExact(vec2 p) {
+  vec2 i = floor(p); vec2 f = p - i; f *= f * (3.0 - 2.0 * f); ivec2 a = ivec2(i) & 255; ivec2 b = (a + 1) & 255;
+  return mix(mix(texelFetch(vlTable, a, 0).r, texelFetch(vlTable, ivec2(b.x, a.y), 0).r, f.x), mix(texelFetch(vlTable, ivec2(a.x, b.y), 0).r, texelFetch(vlTable, b, 0).r, f.x), f.y);
+}
 float vlNoise(vec3 x) {
   vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
   vec2 two = textureLod(vlTable, (i.xy + vec2(37.0, 17.0) * i.z + f.xy + 0.5) / 256.0, 0.0).rg;
@@ -85,7 +92,10 @@ ${'' /* one slope for every four pixels and laid the relief in blocks. Far off, 
 vec2 vlLast = vec2(0.0); vec2 vlRise = vec2(0.0); float vlNear = 1.0;
 float vlMap(sampler2D map, vec3 which, vec2 p, vec2 dx, vec2 dy) {
   float a = dot(textureGrad(map, p, dx, dy).rgb, which);
-  if (vlNear > 0.0) vlLast = (vec2(dot(textureGrad(map, p + dx, dx, dy).rgb, which), dot(textureGrad(map, p + dy, dx, dy).rgb, which)) - a) * 0.9;
+  if (vlNear > 0.0) {
+    vec2 far_ = max(vec2(1.0), 1.0 / (512.0 * vec2(length(dx), length(dy))));                      ${'' /* over a texel at least: between two of them its slope is one, and lay on the stone in squares */}
+    vlLast = (vec2(dot(textureGrad(map, p + dx * far_.x, dx, dy).rgb, which), dot(textureGrad(map, p + dy * far_.y, dx, dy).rgb, which)) - a) / far_ * 0.9;
+  }
   return 0.72 * (a - 0.5) + 0.62 * (dot(textureGrad(map, p * 3.17 + 0.37, dx * 3.17, dy * 3.17).rgb, which) - 0.5);
 }
 float vlH2(vec2 p) { vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
@@ -1049,7 +1059,7 @@ export const SURFACE = `
         tide = (sin(near_ * 68.0 - t * 11.0) * exp(-lands * 2.6) * smoothstep(0.05, 0.20, lands) * gust_ + 0.75 * sin(next_ * 59.0 - t * 10.0 + 1.3) * exp(-next_ * 1.5)) * broken * 0.8 * wide;      ${'' /* the rings that go out from where it falls */}
       }
       float foam = smoothstep(q.x > 40.0 ? 0.17 : 0.30, 0.0, lands + 0.24 * (churn - 0.35)) * smoothstep(0.42, 0.72, churn);
-      float r1 = vlN2(w + vec2(t * 0.8, -t * 0.5)); float r2 = vlN2(w * 1.9 - vec2(t * 0.7, t * 0.9));
+      float r1 = vlExact(w + vec2(t * 0.8, -t * 0.5)); float r2 = vlExact(w * 1.9 - vec2(t * 0.7, t * 0.9));
       float rings = 0.0; vec2 push = vec2(0.0);                            ${'' /* each drop's own ring, going out */}
       for (int i = 0; i < 2; i++) {
         vec2 g = q.xz * (i == 0 ? 2.3 : 3.4) + float(i) * 5.3; vec2 id = floor(g); float h = vlH2(id + 3.0 * float(i)); float beat = t * 0.9 + h * 9.0;
@@ -1058,7 +1068,7 @@ export const SURFACE = `
         rings += wave; push += to / max(r, 0.02) * wave;
       }
       rings = (q.x > 40.0 ? 0.0 : rings * exp(-lands * 1.1) * wide * 1.5) + tide; if (q.x > 40.0) push = vec2(0.0);      ${'' /* in the tank nothing falls but the jets */}
-      float net = pow(1.0 - abs(2.0 * vlN2(q.xz * 2.6 + 0.45 * vec2(r1, r2) + t * 0.11) - 1.0), 2.6) * pow(1.0 - abs(2.0 * vlN2(q.xz * 3.7 - 0.40 * vec2(r2, r1) - t * 0.13 + 9.0) - 1.0), 1.6) * 1.5;      ${'' /* the light it throws on its floor */}
+      float net = pow(1.0 - abs(2.0 * vlExact(q.xz * 2.6 + 0.45 * vec2(r1, r2) + t * 0.11) - 1.0), 2.6) * pow(1.0 - abs(2.0 * vlExact(q.xz * 3.7 - 0.40 * vec2(r2, r1) - t * 0.13 + 9.0) - 1.0), 1.6) * 1.5;      ${'' /* the light it throws on its floor */}
       vec2 tile_ = q.xz * 1.9 + 0.10 * (vec2(r1, r2) - 0.5); vec2 cell_ = fract(tile_);
       float floor_ = (0.80 + 0.30 * vlH2(floor(tile_))) * mix(0.72, 1.0, smoothstep(0.0, 0.05, min(min(cell_.x, 1.0 - cell_.x), min(cell_.y, 1.0 - cell_.y))));
       #ifdef VL_DAY
@@ -1907,7 +1917,7 @@ export const SURFACE = `
     #endif
     k *= mix(vec3(1.0), vec3(0.50, 0.60, 0.46), 0.8 * (1.0 - smoothstep(0.02, 0.20, abs(q.y - 0.56))) * step(well, 3.4));
     float turn_ = atan(q.x, q.z - 55.0);
-    float drip = vlN2(vec2(turn_ * 26.0, q.y * 0.9)) * 0.65 + vlN2(vec2(turn_ * 61.0, q.y * 2.3)) * 0.35;
+    float drip = vlExact(vec2(turn_ * 26.0, q.y * 0.9)) * 0.65 + vlExact(vec2(turn_ * 61.0, q.y * 2.3)) * 0.35;
     float near_ = well < 2.3 ? smoothstep(1.9, 3.0, q.y) : smoothstep(0.75, 0.2, abs(q.y - 0.42)) * 0.8;                                              ${'' /* most at the lips it runs from */}
     float lime = smoothstep(0.50, 0.70, drip) * near_ * (side || wn.y < 0.2 ? 1.0 : 0.35);
     float slime = smoothstep(0.46, 0.66, vlN2(vec2(turn_ * 19.0 + 9.0, q.y * 0.7))) * near_ * (1.0 - lime);

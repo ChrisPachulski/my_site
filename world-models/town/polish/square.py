@@ -384,8 +384,9 @@ def one_side(profile, r, along, wear):
         for o, y in profile:
             half = (away + o) * math.tan(TAU / 16)
             p = np.array([(2 * t - 1) * half, y, away + o])
-            if t in (0.0, 1.0):                                       # the corner itself is knocked round
+            if t in (0.0, 1.0):                                       # the corner itself is knocked round, and goes a little way into the next side's: a built file's places are to a millimetre or two, and end to end the sides stood open there
                 p *= (1 - 0.012 / (away + o), 1, 1 - 0.012 / (away + o))
+                p[0] += 0.0012 * (2 * t - 1)
             ring.append(tuple(wear(p, o, t)))
         rings.append(ring)
     g = geo(loft(rings, caps=False))

@@ -31,6 +31,7 @@ import { DISTRICTS } from '../src/world/village/districts/index.js';
 import { unstep } from '../src/world/village/batch.js';
 import { terse } from '../src/world/terse.js';
 import { changed, goes, print, withList } from './village/buried.mjs';
+import { packed } from './village/packed.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'public', 'world', 'village');
@@ -95,7 +96,7 @@ function inspect(file) {
     else drawn += tris;
   }
   for (const m of json.materials ?? []) if (town ? !TOWN[m.name] : !PAINTED.test(m.name)) problems.push('material ' + JSON.stringify(m.name) + ' has no paint (paint.js)');
-  return { drawn, problems, names: (json.nodes ?? []).map((n) => n.name), wire: gzipSync(terse(new Uint8Array(buf).buffer) ?? buf, { level: 9 }).length };      // as vite.config.js sends it
+  return { drawn, problems, names: (json.nodes ?? []).map((n) => n.name), wire: packed(terse(new Uint8Array(buf).buffer) ?? buf).length };      // as vite.config.js sends it
 }
 
 // The ground of a shell that faces down: the site draws a face from its front alone, so a sheet of it turned over is a hole with the ground still in the file. Every face of
