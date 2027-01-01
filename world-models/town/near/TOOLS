@@ -1,9 +1,9 @@
 {
- "name": "near-tools-2",
+ "name": "near-tools-3",
  "files": {
   "apart.py": "d2e0470aa0368cf8cec8a6226902f2c93d2a3c2b",
   "body.py": "54f0f1357f5fa63435538aea3aedf93518f2ae96",
-  "check-person.py": "111fc4d9b399dffee8ffbc0513b384398c0424b4",
+  "check-person.py": "b88f3ea20a52cadfbe219edb9f777b3ee738e5b5",
   "check-plain.mjs": "bbf479bc329c99f58ff9affdf516b91be38396f9",
   "cloth.py": "8421fbd227dc9db9395bc054223673c7cb136f25",
   "figure.mjs": "704574b835a1e6bdaeeb99ad53b39174296d009a",
