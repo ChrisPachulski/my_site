@@ -159,6 +159,31 @@ export function fetching(load, { done, warn, wake, spare = () => {}, patience = 
   };
 }
 
+// What all of them share is made once, whoever asks first, and given to all. make(signal, ...what it needs) gives a promise. Should it fail, or not be there after patience seconds, twice as long each time and MAKING at most, all
+// who wait are told so, signal ends the work, and whoever asks next begins it again: kept after it hung, it would hold up everybody for good. of: what it is made for; for another it is made anew.
+export function together(make, { patience = PATIENCE, later = (f, s) => setTimeout(f, s * 1000), never = clearTimeout } = {}) {
+  let [now, tries] = [null, 0];
+  return (of, ...needs) => {
+    if (now?.of === of) return now.ready;
+    const stop = new AbortController();
+    const mine = now = { of };
+    const long = Math.min(MAKING, patience * 2 ** tries);
+    mine.ready = new Promise((done, failed) => {
+      let clock = 0;
+      const over = (e) => {
+        never(clock);
+        if (stop.signal.aborted) return;
+        if (now === mine) [now, tries] = [null, tries + 1];
+        failed(e);
+        stop.abort();
+      };
+      clock = later(() => over(new Error('what all share was not made in ' + long + ' s')), long);
+      make(stop.signal, ...needs).then((what) => { never(clock); if (now === mine) tries = 0; done(what); }, over);
+    });
+    return mine.ready;
+  };
+}
+
 // How far an arm has risen toward the end of what it does, for the cloth that follows it: 0 to 1.1. One that never moves has gone no part of the way: by dividing by nothing here
 // all of somebody's clothes once went undrawn.
 export const risen = (now, most) => (most > 0.02 ? Math.min(1.1, now / most) : 0);

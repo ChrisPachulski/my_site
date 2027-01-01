@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TIME, amongFirst, closest, comesAndGoes, costs, fetching, risen, total } from '../../src/world/village/one.js';
+import { TIME, amongFirst, closest, comesAndGoes, costs, fetching, risen, together, total } from '../../src/world/village/one.js';
 
 const person = () => ({ woken: 0, wake() { this.woken += 1; } });
 // somebody so many radians from the middle of a view one radian wide to each side
@@ -352,4 +352,51 @@ test('whoever goes away while their files are worked on ends that work', () => {
   t.loads[0].arrived();
   t.it.drop();
   assert.deepEqual([t.loads[0].signal.aborted, t.warned], [true, 0]);
+});
+
+// what all share, made by hand, on the same clock
+function common() {
+  const t = trial();
+  t.made = [];
+  const opts = { patience: 30, later: (f, s) => { const d = { f, at: t.now + s }; t.due.push(d); return d; }, never: (d) => { if (t.due.includes(d)) t.due.splice(t.due.indexOf(d), 1); } };
+  t.ask = together((signal) => new Promise((ok, no) => { t.made.push({ ok, no, signal }); }), opts);
+  return t;
+}
+const fate = (p) => p.then((w) => w, (e) => 'no: ' + e.message);
+
+test('what all share is made once for all who ask, and anew for another renderer', async () => {
+  const t = common();
+  const [a, b] = [t.ask('one'), t.ask('one')];
+  t.made[0].ok('kit');
+  assert.deepEqual([await a, await b, await t.ask('one'), t.made.length], ['kit', 'kit', 'kit', 1]);
+  t.pass(999);
+  assert.equal(t.made[0].signal.aborted, false);
+  t.ask('two');
+  assert.equal(t.made.length, 2);
+});
+
+test('what all share hangs: all are told, the work is ended, and who asks next begins it again with twice the patience', async () => {
+  const t = common();
+  const both = [fate(t.ask('one')), fate(t.ask('one'))];
+  t.pass(30);
+  for (const w of await Promise.all(both)) assert.match(w, /^no: what all share was not made in 30 s/);
+  assert.equal(t.made[0].signal.aborted, true);
+  const next = t.ask('one');
+  t.pass(59);                                                          // slow, and in time
+  assert.equal(t.made[1].signal.aborted, false);
+  t.made[0].ok('late');                                                // nobody is given what comes of the first
+  t.made[1].ok('kit');
+  assert.equal(await next, 'kit');
+  assert.equal(await t.ask('one'), 'kit');
+  assert.equal(t.made.length, 2);
+});
+
+test('what all share fails: it is begun again at the next asking', async () => {
+  const t = common();
+  const a = fate(t.ask('one'));
+  t.made[0].no(new Error('broken'));
+  assert.equal(await a, 'no: broken');
+  const b = t.ask('one');
+  t.made[1].ok('kit');
+  assert.equal(await b, 'kit');
 });
