@@ -213,10 +213,15 @@ def main(figure, shape_, sheets, out):
     sort = np.argsort(d['hair.sort'], kind='stable')
     h = {k[5:]: d[k][sort] for k in d.files if k.startswith('hair.')}
     doc['hair'] = dict(locks=len(sort), who=row(h['who'][:, None], 1), ends=row(np.round((np.concatenate([h['root'], h['mid'], h['tip']], 1) - np.tile(start, 3)) / step), 2), side=row(square(unit(h['side'])), 1), up=row(square(unit(h['up'])), 1), sort=row(np.stack([np.round(h['wide'] * 10000), h['sort']], 1), 1))
+    if 'cost' in fig.get('person', {}):                       # milliseconds at 0.6, 0.9 and 2.2 m (shoot-cost.mjs): by them near.js knows whether two can be drawn at once
+        doc['cost'] = fig['person']['cost']
     if 'table' in d.files:                                    # hair that is not the old man's (hair.py)
         doc['hair'].update(json.loads(str(d['table'])))
-    if fig.get('person', {}).get('relief'):                   # one relief for all of an age (layout.json)
-        doc['relief'] = fig['person']['relief']
+        grown_ = doc['hair']['grown']
+        kind, level = h['sort'].astype(int) & 7, (h['sort'].astype(int) >> 3) & 3
+        thick = np.round(h['wide'] * 10000) > np.where(kind == 2, np.where(level > 0, 60, 85), 55)      # as near.js has it
+        many = {k: int(sum((16 * g['flat'] * thick + 2 * g['hairs'] * g['steps'])[kind == k])) for k, g in enumerate(grown_) if (kind == k).any()}
+        print('HAIR', sum(many.values()), 'triangles, by kind', many, '' if sum(many.values()) <= 100000 else 'OVER 100000')
     head = json.dumps(doc, separators=(',', ':')).encode()
     head += b' ' * (-len(head) % 4)
     raw = len(head).to_bytes(4, 'little') + head + b''.join(blobs)

@@ -136,6 +136,8 @@ HAND = {'L': {'finger1': (18, 26, 34), 'finger2': (58, 74, 46), 'finger3': (62, 
 # "hands" in person.json, for either side or both: {"L": "flat", "R": {"grip": 0.034, "finger1": [10, 20, 20]}}.
 #   a name      fist and talk (the old man's left and right), loose (hanging, or laid on a hip), flat (laid against something)
 #   "grip"      closed round a handle so many metres thick, the thumb over it     "like"   one of the names, for the fingers that are not said
+#   "up"        metres the whole hand is higher than the town's bones hold it, the forearm going along: a palm laid on stone is thicker than the plain figure's
+#   "wrist"     degrees the hand is bent at the wrist from how the town's bones have it: toward its back, toward the thumb's side, and round its own length, the thumb toward the palm
 #   "fingerN"   its three joints, and if there is a fourth number, how many degrees it is spread toward the thumb's side (below 0: away from it)
 HANDS = {'fist': HAND['L'], 'talk': HAND['R'],
          'loose': {'finger1': (6, 14, 14), 'finger2': (14, 22, 12), 'finger3': (18, 26, 14), 'finger4': (22, 30, 16), 'finger5': (26, 32, 18)},
@@ -159,7 +161,7 @@ def fingers(who, s, H, E):
             out[f] = (min(88.0, half[0] + 22), min(105.0, half[0] + half[1]), min(75.0, half[1] + half[2]))
         far = 0.4 + 0.6 * said['grip'] / 0.034 * 0.045 / long('finger2-1')
         out['finger1'] = [(0.55, 0.50 * far, 0.45), (0.50, 0.70 * far, -0.30), (0.45, 0.02, -0.90)]
-    known = {'grip', 'like', *HAND[s]}
+    known = {'grip', 'like', 'up', 'wrist', *HAND[s]}
     if set(said) - known:
         raise SystemExit(f'hands {s}: {sorted(set(said) - known)} is not one of {sorted(known)}')
     out.update({f: tuple(v) for f, v in said.items() if f in HAND[s]})
@@ -235,6 +237,22 @@ def posed(data, fig, act=0.0, clear=0.0, share=1.0):
         fore = F0 @ at(turn2, L_, b) @ slide2
         Hd = F0 @ np.linalg.inv(T['forearm.' + s]) @ T['hand.' + s]
         hand = Hd @ at(turn2, Wr, c)
+        rise = who.get('hands', {}).get(s)
+        rise = rise.get('up', 0) * share if isinstance(rise, dict) and not clear else 0
+        if rise:
+            elbow, wrist, to = (F0 @ [*b, 1])[:3], (hand @ [*Wr, 1])[:3], np.array([0, rise, 0])
+            long = np.eye(4)
+            d3 = unit(wrist - elbow)
+            long[:3, :3] = np.eye(3) + (np.linalg.norm(wrist + to - elbow) / np.linalg.norm(wrist - elbow) - 1) * np.outer(d3, d3)
+            long[:3, 3] = elbow - long[:3, :3] @ elbow
+            fore = at(between(wrist - elbow, wrist + to - elbow), elbow) @ long @ fore
+            hand = hand.copy()
+            hand[:3, 3] += to
+        bent = who.get('hands', {}).get(s)
+        if isinstance(bent, dict) and 'wrist' in bent:
+            long_, wide_ = unit(H['finger3-1.' + s] - Wr), unit(H['finger2-1.' + s] - H['finger5-1.' + s])
+            back, aside, turn = [v * RAD * share for v in bent['wrist']]
+            hand = hand @ at(about(np.cross(long_, wide_), aside) @ about(wide_, far * back) @ about(long_, far * turn), Wr)      # one hand is the other's mirror
         for b_ in ('upperarm01.', 'upperarm02.'):
             M[b_ + s], own[b_ + s] = up_, 'upperarm.' + s
         M['lowerarm01.' + s], own['lowerarm01.' + s] = fore, 'forearm.' + s
@@ -293,6 +311,23 @@ def posed(data, fig, act=0.0, clear=0.0, share=1.0):
             M['lowerleg' + n + s], own['lowerleg' + n + s] = leg(K, A_, b, c, 'shin.' + s), 'shin.' + s
         low = np.array([c[0], A_[1] - sole + 0.010, c[2]])   # an ankle is where the foot has it, over a sandal's sole
         foot = T['foot.' + s] @ at(np.eye(3), A_, low)
+        # where the pose leaves it: the lowest of its sole over the ground, and how far its toes are turned up
+        tread = [p[0] for p in W['foot.' + s] if p[1] > 0.9]
+        off, tip = (V[tread] @ foot[:3, :3].T + foot[:3, 3])[:, 1].min() - 0.010, math.degrees(math.asin(-foot[1, 2]))
+        if who.get('feet', 'down' if who.get('fit', True) else 'posed') == 'down' and share == 1 and abs(off) < 0.06 and abs(tip) < 15:
+            ankle = (foot @ [*A_, 1])[:3]
+            foot = at(between(foot[:3, :3] @ [0, 0, 1], foot[:3, :3] @ [0, 0, 1] * [1, 0, 1]) @ foot[:3, :3], A_, ankle)      # flat, whatever a bent knee did to it
+            down = np.array([0, (V[tread] @ foot[:3, :3].T + foot[:3, 3])[:, 1].min() - 0.010 + 0.006 * min(1.0, H['head'][1] / 1.6), 0])      # flesh gives: a foot that only touches has light under it
+            foot[:3, 3] -= down
+            knee = (T['shin.' + s] @ [*b, 1])[:3]
+            d_, g_ = unit(ankle - knee), np.linalg.norm(ankle - down - knee) / np.linalg.norm(ankle - knee)
+            sl = np.eye(4)
+            sl[:3, :3] = np.eye(3) + (g_ - 1) * np.outer(d_, d_)
+            sl[:3, 3] = knee - sl[:3, :3] @ knee
+            for n in ('01.', '02.'):                          # the shin reaches after it from the knee
+                M['lowerleg' + n + s] = at(between(ankle - knee, ankle - down - knee), knee) @ sl @ M['lowerleg' + n + s]
+        if share == 1 and not act and not clear:
+            print('FOOT', s, 'posed', round(off * 1000, 1), 'mm over the ground, toes up', round(tip, 1), 'degrees; now', round(((V[tread] @ foot[:3, :3].T + foot[:3, 3])[:, 1].min() - 0.010) * 1000, 1))
         for b_ in rig:
             if b_ == 'foot.' + s or (b_.startswith('toe') and b_.endswith('.' + s)):
                 M[b_], own[b_] = foot, 'foot.' + s
@@ -325,7 +360,9 @@ def main(data, figure, out, look=None):
     fig = json.load(open(figure))
     b = posed(data, fig)
     F, FT = np.array(b['F']), np.array(b['FT'])
-    np.savez_compressed(out, V=b['V'], rest=b['rest'], W=b['W'], F=F, FT=FT, uv=b['uv'], names=b['names'], jnames=list(b['bones']), J=np.array([(b['bones'][n] @ [*b['head'][n], 1])[:3] for n in b['bones']]), JM=np.array([b['bones'][n] for n in b['bones']]))
+    s = posed(data, fig, share=0)                             # and where their joints are when they stand straight: measures.py
+    held, then = town_bones(fig), town_bones(fig, 1.0)        # and what turns each bone from the pose to the other end of what they do: skin.py
+    np.savez_compressed(out, act=np.stack([then[n] @ np.linalg.inv(held[n]) for n in b['names']]), straight=np.array([(s['bones'][n] @ [*s['head'][n], 1])[:3] for n in b['bones']]), V=b['V'], rest=b['rest'], W=b['W'], F=F, FT=FT, uv=b['uv'], names=b['names'], jnames=list(b['bones']), J=np.array([(b['bones'][n] @ [*b['head'][n], 1])[:3] for n in b['bones']]), JM=np.array([b['bones'][n] for n in b['bones']]))
     print('BODY', b['V'][:13380].min(axis=0).round(3), b['V'][:13380].max(axis=0).round(3))
     if look:
         import show

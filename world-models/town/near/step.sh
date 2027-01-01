@@ -9,5 +9,5 @@ plainly() { name=$1; made=$2; shift 2; touch $O/$name.begun
   if grep -q "Traceback\|Error" $O/$name.log || [ ! $made -nt $O/$name.begun ]; then tail -30 $O/$name.log; echo "FAILED $name"; exit 3; fi; }
 falls() { slots=/tmp/my-site-heavy-locks; mkdir -p $slots
   command -v lockf > /dev/null || { "$@"; return; }
-  lockf -k -s -t 0 $slots/fall "$@"; rc=$?
-  [ $rc -ne 75 ] || lockf -k $slots/fall2 "$@"; }
+  wait_=0; while :; do for slot in fall fall2; do      # whichever is given back first
+    lockf -k -s -t $wait_ $slots/$slot "$@"; rc=$?; [ $rc -eq 75 ] || return $rc; done; wait_=15; done; }

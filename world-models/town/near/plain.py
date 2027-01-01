@@ -257,7 +257,7 @@ def main(data, skins, figure, body_, out):
     sheets = out + '/sheets'
     os.makedirs(sheets, exist_ok=True)
     rows = {f'{n_}.{k}': getattr(p, k) for n_, p in pieces.items() for k in ('V', 'T', 'uv', 'N', 'W', 'kind', 'open')}
-    s = dict(names=np.array(names), skin=F[keep], skinT=b['FT'][keep], sb=sb, NB=NB, sink=np.zeros(len(V)), **rows)
+    s = dict(who=fig.get('who', ''), names=np.array(names), skin=F[keep], skinT=b['FT'][keep], sb=sb, NB=NB, sink=np.zeros(len(V)), **rows)
     np.savez_compressed(out + '/shape.npz', **s)
     # the sheet: undyed wool, the veil's own colour under it, leather in the right-hand column
     h, w = int(PX * SHEET[1] / SHEET[0]), PX

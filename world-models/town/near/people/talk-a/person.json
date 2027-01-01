@@ -3,6 +3,7 @@
   "sex": "male",
   "height": 1.80,
   "fit": false,
+  "feet": "down",
   "clothes": {
     "size": 1,
     "broad": 1,
@@ -37,5 +38,6 @@
     ["mouth/mouth-laugh-lines-in", 0.4],
     ["ears/l-ear-scale-incr", 0.35],
     ["ears/r-ear-scale-incr", 0.35]
-  ]
+  ],
+  "cost": [1.16, 0.88, 0.5]
 }

@@ -5,6 +5,8 @@
 #   pieces(b, J, share, X, Q, folder, size) -> {name: wear.Piece}      b: BODY.npz; J: {joint: place}; share('hand.R', ...): how much each corner goes with those bones; X, Q: the fallen tunic and its
 #       squares; folder: where BODY.npz lies; size: 1 for one as tall as the old man. Each piece is light already, with V, T, uv (metres of the sheet, as they are to stand there), N, W and kind; how open
 #       it lies is worked out here
+#   skin(R, N, W, names, J, here) -> more, tint, laid, much, dull      marks on their skin, for each texel of it that is drawn: R, N, W: where it is on them at rest, which way it faces, its bones; more: relief in
+#       metres; tint: multiplies the colour; laid, much: a colour laid over it and how much of it; dull: how much less it shines
 #   paint(s, col, high, x, y, k) -> col, high[, blue]      paint.py's sheet after everything of the clothes is on it: x, y: metres of the sheet, k: texels to a metre, high: relief in metres; blue: the
 #       second picture's third colour, how open it lies or, for kind 7, how it shines
 # With no mantle its place on the sheet is free: 0 to 2.07 across and 0 to 1.32 down.
@@ -273,8 +275,13 @@ def sandal(bvh, foot, yaw, W):
     hoop(spot(0.53, 0, 0.024), way + side * 0.50, Y, 112, 0.0095)
     hoop(spot(0.53, 0, 0.024), way - side * 0.50, Y, 112, 0.0095, over_=0.0020)
     hoop(spot(0.27, 0, 0.040), way * 0.75 - Y * 0.62, Y + way, 126, 0.0105)
-    ank = foot[(foot[:, 1] > 0.10) & (foot[:, 1] < 0.115)].mean(0)
-    shin = foot[(foot[:, 1] > 0.140) & (foot[:, 1] < 0.160)].mean(0)
+
+    def about(low_, high_):
+        """The middle of the leg between two heights; wider apart where a stretched shin has no corner there."""
+        while not (on_ := (foot[:, 1] > low_) & (foot[:, 1] < high_)).any():
+            low_, high_ = low_ - 0.004, high_ + 0.004
+        return foot[on_].mean(0)
+    ank, shin = about(0.10, 0.115), about(0.140, 0.160)
     hoop(ank + [0, -0.004, 0], Y + way * 0.20, way, 180, 0.0110, closed=True, over_=0.0008)
     hoop(shin, Y - way * 0.10 + side * 0.06, way, 180, 0.0090, closed=True)
     # the thong: up through the sole between the first two toes, and over the foot to the strap round the ankle
@@ -446,7 +453,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     has = {'belt': True, 'roll': 'targets' in who, **who.get('clothes', {})}
     names, W, V, F = list(b['names']), b['W'].astype(float), b['V'], b['F']
     J = dict(zip(b['jnames'], b['J']))
-    size, broad, made, _ = measures(who, J)      # the heights and breadths below are the old man's, at their size
+    size, broad, made, _ = measures(who, J, dict(zip(b['jnames'], b['straight'])) if 'straight' in b else None)      # the heights and breadths below are the old man's, at their size
     share = lambda *who: W[:, [names.index(w) for w in who]].sum(1)      # noqa: E731
     skin = np.arange(len(V)) < 13380
     X = wear.eased(t['X'], wear.edges(t['quads']), 10)
@@ -519,7 +526,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         return (y > long - 0.004) | (x > wide - 0.004) | ((y < 0.003) & (x < made['slit'] + 0.002))
     ends = ends / room
     small = lambda uv: (uv[:, 0] < 0.004 + 0.01) | (uv[:, 0] > ends[0] + 0.01 - 0.004) | (uv[:, 1] < 0.014) | (uv[:, 1] > ends[1] + 0.006)      # noqa: E731
-    pieces = {'tunic': cloth(X, t['quads'], flat, sx, ix, 0.8 * ((X[:, 1] < 0.45 * size) | (np.abs(rest[:, 0]) > 0.40 * broad)), WX, MANY['tunic'], TABBY, hem)}
+    pieces = {'tunic': cloth(X, t['quads'], flat, sx, ix, 0.8 * ((X[:, 1] < (0.45 * size if 'targets' in who else max(0.45 * size, X[rest[:, 1] < -long + 0.6 * h][:, 1].max() + 0.05))) | (np.abs(rest[:, 0]) > 0.40 * broad)), WX, MANY['tunic'], TABBY, hem)}
     if m is not None:
         pieces['mantle'] = cloth(M, m['quads'], m['rest'][m['quads']][..., :2] / room + 0.01, sm, im, 0.8, WM, MANY['mantle'], TWILL, small)
 
@@ -566,15 +573,37 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         pieces[n] = p
 
     # his skin where it shows
-    see = share('head', 'neck') > 0.02
-    see |= (V[:, 1] > 1.43 * size) & (np.abs(V[:, 0]) < 0.115 * broad)
-    see |= (V[:, 1] > 1.20 * size) & (np.abs(V[:, 0]) < 0.17 * broad) & (V[:, 2] > 0.0)      # his breast, down into the sagging neck
-    see |= share('forearm.R', 'hand.R', 'forearm.L', 'hand.L') > 0.05
-    see |= (V[:, 1] > 1.10 * size) & (V[:, 1] < 1.40 * size) & (V[:, 0] < -0.07 * broad)               # his side, through the open sleeve
     arm = (share('upperarm.R', 'forearm.R', 'hand.R') > 0.3) & (np.linalg.norm(V - J['upperarm01.R'], axis=1) > 0.13 * size)      # as he talks it comes further out of its sleeve
-    see |= arm | ((share('upperarm.L') > 0.3) & (np.linalg.norm(V - J['upperarm01.L'], axis=1) > 0.08 * size))
-    see |= V[:, 1] < 0.50 * size
-    see &= ~((V[:, 1] > 1.38 * size) & (V[:, 0] < -0.115 * broad) & (V[:, 0] > -0.30 * broad) & (share('forearm.R', 'hand.R') < 0.02))      # on top of the shoulder that moves the tunic lies on him whatever he does
+    if 'targets' in who:
+        see = share('head', 'neck') > 0.02
+        see |= (V[:, 1] > 1.43 * size) & (np.abs(V[:, 0]) < 0.115 * broad)
+        see |= (V[:, 1] > 1.20 * size) & (np.abs(V[:, 0]) < 0.17 * broad) & (V[:, 2] > 0.0)      # his breast, down into the sagging neck
+        see |= share('forearm.R', 'hand.R', 'forearm.L', 'hand.L') > 0.05
+        see |= (V[:, 1] > 1.10 * size) & (V[:, 1] < 1.40 * size) & (V[:, 0] < -0.07 * broad)               # his side, through the open sleeve
+        see |= arm | ((share('upperarm.L') > 0.3) & (np.linalg.norm(V - J['upperarm01.L'], axis=1) > 0.08 * size))
+        see |= V[:, 1] < 0.50 * size
+        see &= ~((V[:, 1] > 1.38 * size) & (V[:, 0] < -0.115 * broad) & (V[:, 0] > -0.30 * broad) & (share('forearm.R', 'hand.R') < 0.02))      # on top of the shoulder that moves the tunic lies on him whatever he does
+    else:                                                    # of others what no cloth lies over, as plain.py asks, whatever they wear
+        from skin import landmarks                           # skin.py reads this file, so not before
+        cover = wear.tree((X, t['quads']), *([] if m is None else [(M, m['quads'])]), *[(p.V, p.T) for p in theirs.values() if p.kind[0] in (TABBY, TWILL)])
+        see = np.zeros(len(V), bool)
+        far = lambda i, long_: cover.ray_cast(Vector(V[i] - NB[i] * 0.020), Vector(NB[i]), long_ * size)[0] is None      # noqa: E731      from a little inside: cloth drawn tight lies in the skin as often as on it
+        see[:13380] = [far(i, 0.10) for i in range(13380)]
+        see |= share('hand.L', 'hand.R') > 0.5               # a palm on a hip has cloth before it
+        see |= (share('head') > 0.5) & (b['rest'][:, 2] > landmarks(b['rest'])['ear'][2] - 0.01) | (share('neck') > 0.4)      # the face and the neck turn in what is over them
+        trunk = np.flatnonzero((share('chest', 'spine') > 0.5) & skin & (V[:, 1] < J['neck01'][1] - 0.08 * size))
+        bare = np.mean([far(i, 0.6) for i in trunk])
+        print('BARE', round(float(bare), 3), 'of the breast and the back has no cloth before it, near or far')
+        if who.get('years', 30) < 18 and bare > 0.12:
+            raise SystemExit('Error: a child\'s tunic has fallen off, or fell on another body: nothing is written')
+        deep_ = (share('chest', 'spine', 'pelvis', 'thigh.L', 'thigh.R') < 0.2) | (V[:, 1] > J['neck01'][1] - (0.10 if who.get('years', 30) < 18 else 0.18) * size)
+        see &= deep_
+        if fig.get('act'):
+            see |= arm
+        low = X[rest[:, 1] < -long + 0.6 * h]                # and the legs up to a hand over the hem
+        see |= (share('thigh.L', 'thigh.R', 'shin.L', 'shin.R') > 0.5) & (V[:, 1] < low[cKDTree(low[:, [0, 2]]).query(V[:, [0, 2]])[1], 1] + 0.10 * size)
+        see[:13380] |= [bool(sb[i] > 0.03 and deep_[i]) and far(i, 0.026) for i in range(13380)]  # what light reaches past the cloth a visitor sees too, down an open neck; not where the cloth lies on the skin
+        see[F[(see & skin)[F].any(1)]] = True                                                     # one square in under every edge: on a shoulder that is 2 cm, and three came through the tunic
     see &= skin
     # what is well under the tunic is drawn in a little, or it comes through as he breathes and talks
     under, i = cKDTree(X).query(V)

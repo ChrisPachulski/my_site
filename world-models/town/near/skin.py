@@ -20,6 +20,7 @@ import wear
 from limbs import BROWN, limbs
 from limbs import feet as trodden
 from paint import SKIN_PX, frames, grain, laid, opened, rgb, saved, spread      # noqa: F401
+from shape import own as own_of
 from wear import smooth, unit
 
 EYE_AT = (0.950, 0.950, 0.045)                               # the eye's round on the sheet, and half its size
@@ -53,38 +54,7 @@ def unfolded(R, V, F, times=40):
     return out
 
 
-def bared(b, W, names, uv, n):
-    """The pieces of the sheet for arms, lower legs and head as bare as they can be: where they lie on it goes by MakeHuman's mesh, which is one for everybody."""
-    out = []
-    for size, q in ((1.0, ('head', 'neck')), (1.1, ('hand.L',)), (1.1, ('hand.R',)), (0.95, ('upperarm.L', 'forearm.L')), (0.95, ('upperarm.R', 'forearm.R')), (0.6, ('shin.L',)), (0.6, ('shin.R',)), (0.68, ('foot.L',)), (0.68, ('foot.R',))):
-        on = W[b['F']][..., [names.index(i) for i in q]].sum(-1).min(1) > 0.5
-        F, FT = b['F'][on], b['FT'][on]
-        lab = connected(FT, len(uv))[FT[:, 0]]
-        for i in np.unique(lab):
-            t = np.unique(FT[lab == i])
-            if (lab == i).sum() > (900 if 'head' in q else 60):
-                out.append([*np.round(uv[t].min(0) * n - 2).tolist(), *np.round(uv[t].max(0) * n + 2).tolist(), size])
-    return out
-
-
-def placed_(boxes):
-    """Every piece in the place layout.json keeps for it, so that one relief does for all of an age; or nothing, when one has no room there."""
-    file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'layout.json')
-    if not os.path.isfile(file):
-        return boxes, None
-    kept, spots, out = json.load(open(file)), {}, []
-    for i, a, b, size, many in boxes:
-        room = next((q for q in kept if (np.array(q['from']) <= a + 0.6).all() and (np.array(q['to']) >= b - 0.6).all()), None)
-        if room is None:
-            print('NO ROOM', np.round(a).tolist(), np.round(b).tolist())
-            return boxes, None
-        a, b = np.array(room['from'], float), np.array(room['to'], float)
-        spots[i] = (*room['at'], room['turn'], room['scale'], a)
-        out.append([i, a, b, size, many])
-    return out, spots
-
-
-def unturned(V, F, near):
+def unturned(V, F, near, say=''):
     """V with every bit of skin near a bent joint that still lies inside out eased with what is round it, until none does."""
     V, tri = V.copy(), wear.tris(F)
     link = wear.edges(F)
@@ -104,7 +74,21 @@ def unturned(V, F, near):
         for _ in range(3):
             on = np.maximum(on, 0.8 * (A @ on > 0) * (near > 0))
         V += 0.5 * on[:, None] * (A @ V / many - V)
-    print('TURNED IN', int(odd.sum()), 'left after', go)
+    print('TURNED IN' + say, int(odd.sum()), 'left after', go)
+    return V
+
+
+def pliable(V, F, W, act, near):
+    """V so that no skin near a bent joint lies inside out at the other end of what they do either, where an elbow may be bent further: what it is eased by there is taken back to the pose, to and fro."""
+    B = np.einsum('ij,jkl->ikl', W, act)
+    was = V
+    for _ in range(4):
+        then = (B[:, :3, :3] @ V[..., None])[..., 0] + B[:, :3, 3]
+        moved = unturned(then, F, near, ' as they move') - then
+        if np.abs(moved).max() < 1e-5:
+            break
+        V = unturned(V + np.linalg.solve(B[:, :3, :3], moved[..., None])[..., 0], F, near)
+    print('EASED for what they do, at most', round(float(np.linalg.norm(V - was, axis=1).max() * 1000), 1), 'mm')
     return V
 
 
@@ -233,6 +217,45 @@ def shut(R, F, m, uneven=0.0):
     return go, far
 
 
+def lidded(R, F, m):
+    """How far each corner goes for the lids to lie over the ball, whatever a face or its years did to them: a low lid or a bag under it let the ball through as a dark spot."""
+    go, seen = np.zeros_like(R), np.unique(F)
+    out = wear.normals(R, wear.tris(F))[seen]
+    for sg in (1, -1):
+        d = R[seen] - m['eye'] * [sg, 1, 1]
+        far = np.linalg.norm(d, axis=1)
+        a = np.arccos(np.clip(d[:, 2] / np.maximum(far, 1e-9), -1, 1))
+        ball = m['r'] * 0.985 + 0.0007 * np.exp(-(a / math.radians(28)) ** 4) + 0.0011      # as it is made below, and the lid's own thickness
+        # only the lid's outside and its edge: its lining stays where it is, or the two lie in one
+        faces = (out * d).sum(1) / np.maximum(far, 1e-9)
+        on = (a < math.radians(88)) & (far < ball) & (far > 0.60 * m['r']) & (faces > -0.10)
+        go[seen[on]] = (d / np.maximum(far, 1e-9)[:, None] * (ball - far)[:, None])[on]
+        print('LIDS', 'L' if sg > 0 else 'R', int(on.sum()), 'corners out, at most', round(float((ball - far)[on].max() * 1000) if on.any() else 0.0, 2), 'mm')
+    return go
+
+
+def covered(R, V, N, W, names, s, J, young):
+    """How much of each corner is under the clothes and no concern of anybody's, 0 to 1. What lies within 35 mm of bare skin is let be, for cloth moves; of a child nothing of the trunk is kept from a hand's
+    breadth under the neck down, covered or not."""
+    share = lambda *q: W[:, [names.index(i) for i in q]].sum(1)      # noqa: E731
+    size = J['head'][1] / 1.60
+    cloths = [n[:-2] for n in s if n.endswith('.V') and n[:-2] not in ('cord', 'fringe') and np.isin(s[n[:-2] + '.kind'], (1, 2)).mean() > 0.5]
+    over = wear.tree(*[(s[n + '.V'], s[n + '.T']) for n in cloths])
+    trunk = share('pelvis', 'spine', 'chest', 'thigh.L', 'thigh.R', 'upperarm.L', 'upperarm.R') > 0.5
+    under = np.zeros(len(V), bool)
+    for i in np.flatnonzero(trunk[:13380]):
+        under[i] = over.ray_cast(Vector(V[i] + N[i] * -0.004), Vector(N[i]), 0.14 * size)[0] is not None
+    bare = np.zeros(len(V), bool)
+    bare[:13380] = ~under[:13380]
+    much = np.zeros(len(V))
+    much[under] = smooth(cKDTree(V[bare]).query(V[under])[0], 0.015 * size, 0.035 * size)
+    if young:
+        body = smooth(share('pelvis', 'spine', 'chest', 'thigh.L', 'thigh.R'), 0.05, 0.35)
+        neck = R[:13380][share('neck')[:13380] > 0.5][:, 1].min()
+        much = np.maximum(much, body * smooth(R[:, 1], neck - 0.055, neck - 0.085))
+    return much
+
+
 def jawed(R, m, much):
     """A child's jaw stands clear of its neck: what is under it goes up a little behind its edge, and the neck below the ears goes in. How far each corner goes."""
     ear, chin = m['ear'], m['chin']
@@ -301,11 +324,12 @@ def main(data, image, b, s, out, who=None):
             bent = np.maximum(bent, smooth(np.linalg.norm(V - at_, axis=1), *r_))
     V = np.where(bent[:, None] > 0, V + (unfolded(R, V, F) - V) * bent[:, None], V)
     if not his:
-        V = unturned(V, F, bent > 0)
+        V = pliable(unturned(V, F, bent > 0), F, W, b['act'], bent > 0)
     names = list(b['names'])
     if not his:
         moved, parted = shut(R, F, landmarks(R), who.get('uneven', 0.0))
         moved = moved + jawed(R, landmarks(R), 1 - grown_)
+        moved = moved + lidded(R + moved, F, landmarks(R))
         R = R + moved
         V = V + moved @ b['JM'][[str(q) for q in b['jnames']].index('head')][:3, :3].T * less
         N = np.where((np.abs(moved).max(1) > 1e-5)[:, None], wear.normals(V, wear.tris(F)), N)
@@ -331,7 +355,7 @@ def main(data, image, b, s, out, who=None):
     col = img[on].copy()
     cloud, fine, tiny = [grain((n, n), *q, seed=i)[on] for i, q in enumerate(((60, 30), (9, 4), (1.2,)), 31)]
     if not his:                                               # what a photograph has of somebody's cheeks is not theirs
-        near_lip = np.hypot(np.abs(x) / 0.030, (y - mouth[1]) / 0.0125) * smooth(z, mouth[2] - 0.045, mouth[2] - 0.030) + 9 * (z < mouth[2] - 0.045)
+        near_lip = np.hypot(np.abs(x) / 0.030, (y - mouth[1]) / 0.0125) + 9 * smooth(z, mouth[2] - 0.030, mouth[2] - 0.045)
         cheek = np.exp(-(((np.abs(x) - 0.047) / 0.026) ** 2 + ((y - nose[1] + 0.012) / 0.034) ** 2) ** 2) * smooth(z, ear[2] + 0.005, ear[2] + 0.03) * smooth(eye[1] - y, 0.012, 0.022)
         around = smooth(eye[1] - y, 0.016, 0.028) * smooth(y, chin[1] - 0.045, chin[1] - 0.015) * smooth(z, ear[2] - 0.01, ear[2] + 0.02) * (1 - np.exp(-((x / 0.017) ** 2 + ((y - nose[1]) / 0.014) ** 2) ** 2))
         even_ = np.maximum(cheek * (0.35 + 0.62 * min(1.0, 2 * aged)), around * max(1 - grown_, 0.95 * min(1.0, 2 * aged))) * smooth(near_lip, 1.0, 1.5) * smooth(ish, 0.3, 0.7)
@@ -413,7 +437,7 @@ def main(data, image, b, s, out, who=None):
     # lashes and the lids' edge; and the shade of hair not yet grown out on the lip, the cheeks and round the back
     lid = np.exp(-(((np.abs(x) - eye[0]) / 0.0165) ** 2 + ((y - eye[1]) / 0.0075) ** 2) ** 2) * smooth(z, eye[2] - 0.004, eye[2] + 0.004)
     col *= 1 - 0.16 * lid[:, None] * [0.7, 1.0, 1.0]
-    grey = np.maximum(beard(x, y, z, m), 0.85 * fringe(x, y, z, m)) if his else np.max([0.45 * beard(x, y, z, m) * (style.get('beard') == 'stubble'), 1.1 * hairs.kept(x, y, z, m) * (style.get('beard') == 'full'), 1.35 * crop(x, y, z), 0.85 * hairs.browed(x, y, z, m, style.get('brows', 1.0), style.get('tilt', 0.0))], axis=0) * smooth(ish, 0.3, 0.7)
+    grey = np.maximum(beard(x, y, z, m), 0.85 * fringe(x, y, z, m)) if his else np.max([0.45 * beard(x, y, z, m) * (style.get('beard') == 'stubble'), hairs.shaded(x, y, z, m) * (style.get('beard') == 'full'), 1.35 * crop(x, y, z), 0.85 * hairs.browed(x, y, z, m, style.get('brows', 1.0), style.get('tilt', 0.0))], axis=0) * smooth(ish, 0.3, 0.7)
     root = rgb('#85796b') if his else 0.55 * rgb(style.get('colour', '#3a2618')) + 0.10 * tone      # under hair one sees its roots
     dots = smooth(tiny + 0.4 * fine, -0.4, 1.0)
     dark = (0.62 * grey * ((0.5 + 0.5 * dots) if his else (0.88 + 0.12 * dots))).clip(0, 0.90)[:, None]
@@ -441,13 +465,7 @@ def main(data, image, b, s, out, who=None):
         print('ISLAND', i, boxes[-1][4], np.round(boxes[-1][2] - boxes[-1][1]).tolist(), size)
     px = SKIN_PX
     k = 1.6
-    if not his:
-        told_ = [[*np.round(q[1]).tolist(), *np.round(q[2]).tolist(), q[3]] for q in boxes] + bared(b, W, names, uv, n)
-        json.dump(told_, open(out + '/islands.json', 'w'))
-        boxes, set_ = placed_(boxes)
-        if who.get('relief') and not set_:
-            raise SystemExit('Error: shows more skin than layout.json has room for, so it must have its own relief')
-    while his or not set_:                                              # shelves, the tallest first, turned on their side where that is lower
+    while True:                                               # shelves, the tallest first, turned on their side where that is lower
         spots, X, Y, high_, ok = {}, 2, 2, 0, True
         for i, a_, b_, size, _ in sorted(boxes, key=lambda q: -max(q[2] - q[1]) * q[3]):
             wh = (b_ - a_) * size * k + 4
@@ -463,8 +481,6 @@ def main(data, image, b, s, out, who=None):
         if ok:
             break
         k *= 0.97
-    if not his and set_:
-        spots, k = set_, 0.0                                   # 0: by the layout all share
     print('LAID at', round(k, 3))
     new = np.zeros_like(uv)
     sheet, hs, ss, full = np.zeros((px, px, 3)), np.zeros((px, px)), np.full((px, px), 0.4), np.zeros((px, px), bool)
@@ -512,9 +528,37 @@ def main(data, image, b, s, out, who=None):
     hs[here] += more
     sheet[here] = sheet[here] * tint
     ss[here] -= dull
+    theirs = own_of(str(s.get('who', '')))
+    if callable(getattr(theirs, 'skin', None)):               # marks of their own (shape.py's first lines)
+        more, tint, laid_, much, dull = theirs.skin(spot_(R), unit(spot_(wear.normals(R, tri))), spot_(W), names, J, here)
+        hs[here] += more
+        sheet[here] = sheet[here] * tint * (1 - much[:, None]) + laid_ * much[:, None]
+        ss[here] = np.clip(ss[here] - dull, 0, 1)
     gy, gx = np.gradient(hs)
     lean = np.stack([-gx / step, -gy / step], -1).clip(-0.8, 0.8)
     lean[G < 0] = 0
+    if not his:                                               # what the clothes cover is one even tone on the sheet, which anybody can open: nothing of a body under its clothes is sent
+        places = {str(n_): np.asarray(j_) for n_, j_ in zip(b['jnames'], b['J'])}
+        hide = covered(R, V, N, W, names, s, places, who.get('years', 30) < 18)
+        much = np.zeros((px, px))
+        much[here] = np.clip(spot_(hide[:, None])[:, 0], 0, 1)
+        near_ = np.zeros((px, px), bool)
+        near_[here] = (much[here] < 0.02) & (spot_(W)[:, [names.index(q) for q in ('neck', 'chest', 'upperarm.L', 'upperarm.R')]].sum(1) > 0.5)
+        tone = np.median(sheet[near_ if near_.sum() > 500 else here & (much < 0.02)], 0)
+        sheet = sheet * (1 - much[..., None]) + tone * much[..., None]
+        ss, lean = ss * (1 - much) + 0.35 * much, lean * (1 - much[..., None])
+        out_ = ~here                                          # and what goes on past its edges
+        _, by = nd.distance_transform_edt(out_, return_indices=True)
+        past = np.maximum(smooth(nd.distance_transform_edt(out_), 48, 90), much[by[0], by[1]])[..., None]
+        sheet = np.where(out_[..., None], sheet[by[0], by[1]] * (1 - past) + tone * past, sheet)
+        print('COVERED', round(float((much[here] > 0.5).mean()), 3), 'of the skin that is sent is one tone')
+        if who.get('years', 30) < 18:                         # of a child this has to be so, or nothing is written
+            deep = np.zeros((px, px), bool)
+            deep[here] = (spot_(W)[:, [names.index(q) for q in ('pelvis', 'spine', 'chest', 'thigh.L', 'thigh.R')]].sum(1) > 0.55) & (spot_(R)[:, 1] < R[:13380][W[:13380, names.index('neck')] > 0.5][:, 1].min() - 0.090)
+            rough_ = float(np.ptp(sheet[deep], 0).max()) if deep.any() else 0.0
+            print('CHILD: skin of the trunk on the sheet', int(deep.sum()), 'texels, which differ by', round(rough_, 4))
+            if rough_ > 0.02:
+                raise SystemExit('Error: skin under a child\'s clothes is on the sheet')
     # the eye: white with its vessels, a grey-blue ring of fibres with a dark rim, the hole
     ex, ey, half = EYE_AT
     r = (slice(int((ey - half) * px), int((ey + half) * px)), slice(int((ex - half) * px), int((ex + half) * px)))
@@ -561,18 +605,28 @@ def main(data, image, b, s, out, who=None):
     a = 1 / (far + 1e-4)
     a /= a.sum(1, keepdims=True)
     W2, S2 = (W[old][i] * a[..., None]).sum(1), (s['sb'][old][i] * a).sum(1)
-    near = cKDTree(P2)
+    drawn_ = np.unique(Q2)                                    # only corners a triangle has: one that has none faces nowhere, and where one was the nearest a shin had a blue wedge that faced the sky
+    near = cKDTree(P2[drawn_])
     main_ = lambda *q: W2[Q2][..., [names.index(i) for i in q]].sum((1, 2)) / 4      # noqa: E731
     head_, hands_, feet_ = main_('head') > 0.5, main_('hand.L', 'hand.R', 'forearm.L', 'forearm.R') > 0.5, main_('foot.L', 'foot.R') > 0.5
     parts = []
-    for on_, many in ((head_, 5400), (hands_, 4700), (feet_, 2500), (~(head_ | hands_ | feet_), 1500)):
+    legs_ = ~(head_ | hands_ | feet_) & (main_('shin.L', 'shin.R', 'thigh.L', 'thigh.R') > 0.5) & (not his)      # bare to the knee they want triangles of their own, or light breaks along the few long ones
+    for on_, many in ((head_, 5400), (hands_, 4700), (feet_, 2500), (legs_, int(0.9 * legs_.sum())), (~(head_ | hands_ | feet_ | legs_), 1500)):
+        if not on_.any():
+            continue
         fv = np.unique(Q2[on_])
         shared = np.zeros(len(P2), bool)                      # where it meets the next part its corners are kept, the same for both: no gap, and no flap laid over another
         shared[np.intersect1d(fv, np.unique(Q2[~on_]))] = True
         to = np.zeros(len(P2), int)
         to[fv] = np.arange(len(fv))
-        p, t, u_, _ = wear.thin(P2[fv], to[Q2[on_]], U2[on_], many, shared[fv])
-        i = near.query(p)[1]
+        p, t, u_, n_ = wear.thin(P2[fv], to[Q2[on_]], U2[on_], many, shared[fv])
+        if his:
+            i = drawn_[near.query(p)[1]]
+        else:                                                 # a lid is thin: of what lies there its lining may be nearer than its outside, and has its light from the other side
+            off_, i = near.query(p, k=8)
+            i = drawn_[i[np.arange(len(p)), (off_ + 0.003 * (1 - (N2[drawn_[i]] * n_[:, None]).sum(2))).argmin(1)]]
+        if (np.linalg.norm(N2[i], axis=1) < 0.5).any():
+            raise SystemExit('Error: skin that faces nowhere')
         parts.append(wear.Piece(p, t, u_, N2[i], W2[i], 0, np.clip(S2[i], 0, 1)))
     skin_ = wear.joined(parts)
     M = np.vstack([b['JM'][list(b['jnames']).index('head')][:3], [0, 0, 0, 1]]) @ back      # M goes on from the grown head's size

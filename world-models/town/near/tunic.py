@@ -1,5 +1,5 @@
 # A tunic: two lengths of wool sewn at the shoulders and the sides, let down over him with his arms out, belted, and left to hang as he takes up his pose.
-#   python3.11 tunic.py -- MAKEHUMAN FIGURE.json OUT.npz MESH_MM      not in Blender; make-cloths.sh runs it, look.py draws it;     its measures: measures.py and person.json's "clothes"
+#   python3.11 tunic.py -- MAKEHUMAN FIGURE.json OUT.npz MESH_MM      not in Blender; make-cloths.sh runs it, look.py draws it;     its measures: measures.py and person.json's "clothes"; what they lean on: solid.py
 import json
 import math
 import os
@@ -14,6 +14,7 @@ from scipy.spatial import cKDTree                            # noqa: E402
 import body                                                  # noqa: E402
 import cloth                                                 # noqa: E402
 from measures import measures                                # noqa: E402
+from solid import rests                                      # noqa: E402
 
 
 def smooth(x, a=0.0, b=1.0):
@@ -109,6 +110,15 @@ def pierced(B, F, on, X, quads):
     return len(np.unique(j[through(arm[i], cut_[j]) | through(cut_[j], arm[i])] % len(quads)))
 
 
+def apart(asked, F, faces, W, names, many):
+    """"apart": true in person.json's "clothes", for whoever holds an arm against the breast: once the cloth is down it meets each arm, the rest of him and what he leans on one by one (cloth.py's parts), and
+    comes out of the fold between them. Not sooner: on its way down a sleeve met so slips up the arm. None: all as one."""
+    if not asked:
+        return None
+    arm = [W[F][..., [names.index(b + n) for b in ('upperarm.', 'forearm.', 'hand.')]].sum(-1).mean(1) > 0.5 for n in 'RL']
+    return np.concatenate([np.where(arm[0], 1, np.where(arm[1], 2, 0)), np.full(len(faces), 3)]), np.ones((4, many), bool)
+
+
 def main(data, figure, out, mm):      # mm 0: only say the way his arms go
     h = float(mm) / 1000
     fig = json.load(open(figure))
@@ -123,8 +133,10 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
     spot = lambda p, b: (p['bones'][b] @ [*p['head'][b], 1])[:3].round(2).tolist()      # noqa: E731
     for i, p in enumerate(poses):
         print('PATH', i, *[spot(p, b) for b in ('upperarm01.R', 'lowerarm01.R', 'wrist.R', 'lowerarm01.L', 'wrist.L')])
-    J = {b: (poses[-1]['bones'][b] @ [*poses[-1]['head'][b], 1])[:3] for b in ('upperarm01.L', 'upperarm01.R', 'upperleg01.L', 'upperleg01.R', 'lowerarm01.L', 'neck01')}
-    size, broad, c, _ = measures(fig['person'], J)
+    J, straight = [{b: (p['bones'][b] @ [*p['head'][b], 1])[:3] for b in ('upperarm01.L', 'upperarm01.R', 'upperleg01.L', 'upperleg01.R', 'lowerarm01.L', 'neck01')} for p in (poses[-1], body.posed(data, fig, share=0))]
+    size, broad, c, _ = measures(fig['person'], J, straight)
+    stone, faces, off = rests(fig['person'])
+    round_him = np.concatenate([F, faces + len(at[0])])       # he and what he leans on
     print('MEASURES', round(size, 4), round(broad, 4), {k: round(v, 4) for k, v in c.items()})
     HALF, SLEEVE, DEEP, SLIT, AT, NECK = (c[k] for k in ('half', 'sleeve', 'deep', 'slit', 'at', 'neck'))      # noqa: N806
     fine = min(1.0, size)                                     # a child's cloth is woven finer by as much as they are smaller, or an arm goes between two threads
@@ -136,7 +148,7 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
     def collider(f):
         k = np.clip((f - begin) / long, 0, 1) * (keys - 1)
         i = min(int(k), keys - 2)
-        return at[i] + (at[i + 1] - at[i]) * (k - i), F
+        return np.concatenate([at[i] + (at[i + 1] - at[i]) * (k - i), stone + off * (1 - float(smooth(f / begin)))]), round_him
     rest, ids, nx, ny = cut(h, c)
     links, runs, across, quads, of = sewn(ids)
     low = at[0]
@@ -162,6 +174,7 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
         X[:, 2] = X[:, 2] * (1 - k) + k * (np.interp(ax, xs, mid) + np.sign(rest[:, 2]) * (np.interp(ax, xs, half) + 0.014) * full)
         print('SLEEVE', n, 'arm at', xs[[0, -1]].round(2), 'middle', mid[[0, -1]].round(3), 'top', tall[[0, -1]].round(3), 'elbow', (poses[0]['bones']['lowerarm01.' + n] @ [*poses[0]['head']['lowerarm01.' + n], 1])[:3].round(3), 'pierced', pierced(low, F, ARM[n], X, quads))
     print('TUNIC', len(X), 'corners', len(quads), 'squares')
+    parts = apart(fig['person'].get('clothes', {}).get('apart'), F, faces, poses[0]['W'], names, len(rest))
     s = cloth.Sheet(X, rest, links, runs, across, h, weight=0.24, bend=float(os.environ.get('BEND', 1.2e-5)), skew=9e-3)
     # the belt: three threads round him drawn in to his waist, their slack in small pleats, no two alike
     rows = [round(c['belt'] / h) + k for k in range(-round(0.012 / h), round(0.012 / h) + 1)]
@@ -213,7 +226,7 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
             return np.concatenate([pin, mid]), np.concatenate([np.zeros((len(pin) - len(ends), 3)), held, led]), np.concatenate([np.zeros(len(pin) - len(ends)), np.full(len(ends), 0.6), np.full(len(mid), hold)])
         if 'X' not in start:
             start['X'] = s.X[pin[:-len(ends)]].copy()
-        g, r, axis = round_(V, trunk, AT)
+        g, r, axis = round_(V[:len(trunk)], trunk, AT)
         goal = []
         for j in rows:
             a = (turn + math.pi) % (2 * math.pi) - math.pi
@@ -225,17 +238,21 @@ def main(data, figure, out, mm):      # mm 0: only say the way his arms go
     grip = 0.08 + 0.47 * smooth(np.hypot(np.maximum(np.abs(rest[:, 0]) - SLIT, 0), rest[:, 1]), 0.05, 0.16)      # about the neck it slides
     s.run(begin + long + cinch, collider, belt, lift=0.0045 * fine, mu=grip, say=15, steps=30)
     after = begin + long + cinch
-    s.run(140, lambda f: collider(f + after), lambda f: belt(f + after), lift=0.0045 * fine, mu=0.55, say=15, steps=30, damp=0.994)
+    s.run(140, lambda f: collider(f + after), lambda f: belt(f + after), lift=0.0045 * fine, mu=0.55, say=15, steps=30, damp=0.994, parts=parts)
     # and as it hangs at the other end of what he does with his right hand as he talks: near.js goes between the two
     X = s.X.copy()
     told = body.posed(data, fig, act=1.0)['V']
+    if parts:                                                 # his skin as the page moves it: a shoulder that is part arm, part breast lies up to 2 cm elsewhere there
+        held, then = body.town_bones(fig), body.town_bones(fig, 1.0)
+        go = np.stack([then[b[0]] @ np.linalg.inv(held[b[0]]) for b in fig['bones']])
+        told = np.einsum('ij,jkl,il->ik', poses[-1]['W'], go, np.c_[at[-1], np.ones(len(at[-1]))])[:, :3]
     rise = lambda f: at[-1] + (told - at[-1]) * float(smooth(f / 45))      # noqa: E731
     pinned = belt(9999)
-    s.run(110, lambda f: (rise(f), F), lambda f: pinned, lift=0.0045 * fine, mu=0.45, say=15, steps=30, damp=0.998)
+    s.run(110, lambda f: (np.concatenate([rise(f), stone]), round_him), lambda f: pinned, lift=0.0045 * fine, mu=0.45, say=15, steps=30, damp=0.998, parts=parts)
     done, s.X = s.X, X
     for n in 'RL':
         print('PIERCED', n, pierced(at[-1], F, ARM[n], X, quads), 'and as he talks', pierced(told, F, ARM[n], done, quads))
-    np.savez_compressed(out, act=done, X=s.X, rest=rest, quads=quads, of=of, ids=ids, nx=nx, h=h, pin=pin, cut=json.dumps(c))
+    np.savez_compressed(out, act=done, X=s.X, rest=rest, quads=quads, of=of, ids=ids, nx=nx, h=h, pin=pin, cut=json.dumps(c), stone=stone, faces=faces)
 
 
 if __name__ == '__main__':
