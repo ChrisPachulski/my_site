@@ -11,7 +11,7 @@
 //   near.update(eye, camera)                 once a frame; eye { x, y, z } or null
 //   near.dispose()                           when its town is put away
 import { PARTS } from './material.js';
-import { amongFirst, closest, comesAndGoes, costs, fetching, risen } from './one.js';
+import { FADE, amongFirst, closest, comesAndGoes, costs, fetching, risen } from './one.js';
 import { gaze } from './reads.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
@@ -991,9 +991,11 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   }
 
   const me = { shown, wake };
+  const walk = { far: null, at: 0, speed: 0 };                         // how fast the visitor comes nearer, metres a second: somebody is as dear as they will be once another has faded
   const load = fetching(fetched, { done: (they) => { state = they; f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => console.warn('world: nobody nearer', e), wake });
   const forgotten = () => {
     load.drop();
+    fade.drop();
     shown.value = 0;
     f.worn = false;
     state?.free();
@@ -1017,7 +1019,9 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       if (first.asks(me, far < FETCH ? far : Infinity)) load.ask();
       if (far > FORGET) forgotten();                                  // the files are still in the browser's own store
       const at = performance.now() / 1000;
-      const here = place.asks(me, state && far < SHOWN ? { ...inView(camera), far, cost: costs(state.cost, far) } : null, at);
+      if (walk.far !== null && at > walk.at) walk.speed += (Math.min(3, Math.max(0, (walk.far - far) / (at - walk.at))) - walk.speed) * (1 - Math.exp((walk.at - at) / 0.1));
+      Object.assign(walk, { far, at });
+      const here = place.asks(me, state && far < SHOWN ? { ...inView(camera), far, cost: costs(state.cost, far - walk.speed * 2 * FADE) } : null, at, shown.value);
       if (!state) return;
       shown.value = fade.show(here, at);
       if (fade.busy) wake();
