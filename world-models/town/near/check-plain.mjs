@@ -8,7 +8,7 @@
 // person.json, for what is not made yet:
 //   "wears"    {"hair": true (seen on the upper half of their head; not if they are bald or veiled), "shoulder": "#8a4f36", "breast": ..., "hip": ..., "knee": ..., "shin": "skin", "feet": "sandals" (or "shoes", "bare"), "belt": true, "holds": ["L"], "small": ["R"]}      a colour each, or "skin"; small: a thing held that is under SMALL across, a coin: it may be in "holds" too, and is not counted
 //   "differs"  {"hair": "why", ...}: a part that is to be another; its line is written, and does not fail. Only the lead writes one.
-// The plain one is put together by the site's own figures.js and the near one read by the site's own near.js, so neither can be told here otherwise than a visitor has it.
+// The plain one is put together by the site's own figures.js and the near one read by the site's own near-shapes.js, so neither can be told here otherwise than a visitor has it.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -17,6 +17,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { unstep } from '../../../src/world/village/batch.js';
 import { DISTRICTS } from '../../../src/world/village/districts/index.js';
 import { makeFigure } from '../../../src/world/village/figures.js';
+import { grown, rows, walked } from '../../../src/world/village/near-shapes.js';
 import { CAST } from '../../../src/world/village/plan.js';
 
 const ROOT = new URL('../../../', import.meta.url);
@@ -77,19 +78,12 @@ async function plainOf(id) {
   return null;
 }
 
-// near.js keeps how it reads a file to itself: its own words are taken, not written again here
-function reader() {
-  const text = readFileSync(new URL('src/world/village/near.js', ROOT), 'utf8');
-  const take = (name) => { const from = text.indexOf('\nfunction ' + name + '('); const to = text.indexOf('\n}\n', from); if (from < 0 || to < 0) throw new Error('near.js has no ' + name + '() any more: check-plain.mjs reads by it'); return text.slice(from, to + 3); };
-  return new Function(['rows', 'walked', 'grown'].map(take).join('') + 'return { rows, walked, grown };')();
-}
 const picture = (file) => {                                           // small: each of its spots is the mean of some
   const size = 512;
   const raw = execFileSync('ffmpeg', ['-v', 'fatal', '-i', file, '-vf', 'scale=' + size + ':' + size + ':flags=area', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1e8 });
   return (u, v) => { const i = (Math.min(size - 1, Math.floor(v * size)) * size + Math.min(size - 1, Math.floor(u * size))) * 3; return [raw[i] / 255, raw[i + 1] / 255, raw[i + 2] / 255]; };
 };
 function nearOf(file, folder) {
-  const { rows, walked, grown } = reader();
   let bytes = readFileSync(file); if (bytes[0] === 0x1f) bytes = gunzipSync(bytes);
   const long = bytes.readUInt32LE(0); const doc = JSON.parse(bytes.subarray(4, 4 + long)); const data = new Uint8Array(bytes.subarray(4 + long));
   const sheet = (name) => { const found = (folder ? [folder + '/' + name + '.png'] : [file.replace(/\.near$/, '-' + name + '.avif')]).find((f) => existsSync(f)); if (!found) throw new Error('no picture ' + name + ' beside ' + file); return picture(found); };
