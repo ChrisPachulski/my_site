@@ -5,6 +5,8 @@ const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright
 const [who = 'talk-a'] = process.argv.slice(2);
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
 let failed = 0;
+// They alone are met close by: with less patience the neighbours too take longer than it on a busy machine, and what the page said of them was once counted here (7 for 1).
+const alone = (p) => p.route('**/src/world/village/index.js*', async (r) => { const res = await r.fetch(); const was = await res.text(); const body = was.replace(/const NEAR = new Set\([^;]*\);/, () => 'const NEAR = new Set(' + JSON.stringify([who]) + ');'); say(body !== was, 'they alone'); await r.fulfill({ response: res, body }); });
 const say = (ok, what) => { if (!ok) failed += 1; console.log(ok ? 'ok  ' : 'FAIL', what); };
 async function entered(prepare = () => {}) {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
@@ -36,19 +38,21 @@ const close = (page, ms) => page.waitForFunction((id) => {
   return n === 1;
 }, who, { timeout: ms }).then(() => true, () => false);
 try {
-  let page = await entered(async (p) => { let n = 0; await p.route('**/world/near/' + who + '-skin.avif', (r) => { n += 1; return n === 1 ? r.abort() : r.continue(); }); });
+  let n = 0;
+  let page = await entered(async (p) => { await alone(p); await p.route('**/world/near/' + who + '-skin.avif', (r) => { n += 1; return n === 1 ? r.abort() : r.continue(); }); });
   await stand(page);
   say(await close(page, 40000), 'a file fails once: they come all the same');
-  say(page.warned.length === 1, 'and the page said so: ' + page.warned.length);
+  say(n > 1 && page.warned.length === n - 1, 'and the page said so: asked ' + n + ' times, said ' + page.warned.length);
   await page.close();
   page = await entered(async (p) => {
     await p.route('**/src/world/village/one.js*', async (r) => { const res = await r.fetch(); const was = await res.text(); const body = was.replace('PATIENCE = 30', 'PATIENCE = 3'); say(body !== was, 'less patience'); await r.fulfill({ response: res, body }); });
-    let n = 0;
+    await alone(p);
+    n = 0;
     await p.route('**/world/near/' + who + '.near', (r) => { n += 1; if (n > 1) return r.continue(); return undefined; });      // never answered
   });
   await stand(page);
   say(await close(page, 40000), 'a file never comes: they come all the same');
-  say(page.warned.length === 1, 'and the page said so: ' + page.warned.length);
+  say(n > 1 && page.warned.length === n - 1, 'and the page said so: asked ' + n + ' times, said ' + page.warned.length);
   await page.close();
   page = await entered();
   await stand(page);
