@@ -204,7 +204,7 @@ test('a slow frame does not jump over the fade', () => {
 function trial(opts = {}) {
   const t = { now: 0, due: [], loads: [], got: [], warned: 0, spare: [], woken: 0 };
   t.pass = (s) => { t.now += s; for (const d of t.due.filter((q) => q.at <= t.now)) { t.due.splice(t.due.indexOf(d), 1); d.f(); } };
-  t.it = fetching((signal) => new Promise((ok, no) => { t.loads.push({ ok, no, signal }); }), {
+  t.it = fetching((signal, arrived) => new Promise((ok, no) => { t.loads.push({ ok, no, signal, arrived }); }), {
     done: (w) => t.got.push(w), warn: () => { t.warned += 1; }, spare: (w) => t.spare.push(w), wake: () => { t.woken += 1; }, patience: 30, pauses: [4, 12],
     later: (f, s) => { const d = { f, at: t.now + s }; t.due.push(d); return d; }, never: (d) => { if (t.due.includes(d)) t.due.splice(t.due.indexOf(d), 1); }, ...opts });
   return t;
@@ -244,4 +244,56 @@ test('a load that hangs is given up with a word, and what comes of it later is l
   t.pass(500);
   t.it.ask();
   assert.deepEqual([t.loads.length, t.warned], [2, 1]);
+});
+
+test('files that are in time may be worked on for two minutes: no second try beside the first', async () => {
+  const t = trial();
+  t.it.ask();
+  t.pass(29);
+  t.loads[0].arrived();
+  t.pass(119);
+  t.it.ask();
+  assert.deepEqual([t.loads.length, t.warned, t.loads[0].signal.aborted], [1, 0, false]);
+  t.loads[0].ok('slow');
+  await told();
+  assert.deepEqual([t.got, t.spare], [['slow'], []]);
+});
+
+test('files of a try already given up do not stop the clock of the next one', () => {
+  const t = trial();
+  t.it.ask();
+  t.pass(30);
+  t.pass(4);
+  t.it.ask();
+  t.loads[0].arrived();
+  t.pass(60);
+  assert.deepEqual([t.loads.length, t.warned, t.loads[1].signal.aborted], [2, 2, true]);
+});
+
+test('files that came and are never made into anything: each try is ended, two more are made, and then the plain figure stays', () => {
+  const t = trial({ pauses: [4, 12, 30] });
+  for (const [i, pause] of [4, 12, 30].entries()) {
+    t.it.ask();
+    assert.equal(t.loads.length, i + 1);
+    t.loads[i].arrived();
+    t.pass(119);
+    assert.equal(t.loads[i].signal.aborted, false);
+    t.pass(1);
+    assert.deepEqual([t.loads[i].signal.aborted, t.warned], [true, i + 1]);
+    t.pass(pause);
+  }
+  t.pass(999);
+  t.it.ask();
+  assert.deepEqual([t.loads.length, t.woken, t.due.length], [3, 2, 0]);
+  t.it.drop();                                                         // who goes away and comes back may hope again
+  t.it.ask();
+  assert.equal(t.loads.length, 4);
+});
+
+test('whoever goes away while their files are worked on ends that work', () => {
+  const t = trial();
+  t.it.ask();
+  t.loads[0].arrived();
+  t.it.drop();
+  assert.deepEqual([t.loads[0].signal.aborted, t.warned], [true, 0]);
 });

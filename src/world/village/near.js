@@ -45,12 +45,18 @@ function beside(message, give = []) {
   return new Promise((done, failed) => { waiting.set(id, { done, failed }); worker.postMessage({ ...message, id }, give); });
 }
 // And what only the page can do is done a piece a frame. A page that is hidden has no frames: it waits no longer than a moment.
-const breath = () => new Promise((done) => { const t = setTimeout(done, 200); requestAnimationFrame(() => { clearTimeout(t); setTimeout(done); }); });      // after that frame is drawn, not in it
+const frame = () => new Promise((done) => { const t = setTimeout(done, 200); requestAnimationFrame(() => { clearTimeout(t); setTimeout(done); }); });      // after that frame is drawn, not in it
+// signal: what this is a piece of is given up, and ends here.
+const breath = async (signal) => { await frame(); signal?.throwIfAborted(); };
 
-async function opened({ THREE }, path, signal) {
+async function brought(path, signal) {
   const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low', signal });
   if (!res.ok) throw new Error('near: ' + path + ' ' + res.status);
-  const file = await res.arrayBuffer();
+  return res.blob();
+}
+
+async function opened({ THREE }, blob) {
+  const file = await blob.arrayBuffer();
   const { doc, shapes } = await beside({ file }, [file]);
   const geometry = {};
   for (const [name, { attributes, index, groups, userData }] of Object.entries(shapes)) {
@@ -65,29 +71,29 @@ async function opened({ THREE }, path, signal) {
 
 // ---- pictures ----
 
-async function picture({ THREE, renderer }, path, signal, colour) {
-  const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low', signal });
-  if (!res.ok) throw new Error('near: ' + path + ' ' + res.status);
-  const bitmap = await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+async function picture({ THREE, renderer }, blob, colour, undo) {
+  const bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const map = new THREE.FramebufferTexture(bitmap.width, bitmap.height);      // the one sort three makes room for and puts nothing in: laid() does
   Object.assign(map, { generateMipmaps: true, minFilter: 1008, magFilter: 1006, anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()), colorSpace: colour ? THREE.SRGBColorSpace : THREE.NoColorSpace });
+  undo.push(() => { bitmap.close(); map.dispose(); });
   return { map, bitmap };
 }
 // A picture goes to the card in strips, one a frame: whole it holds the page for twenty milliseconds.
 const STRIP = 256;
-async function laid({ renderer }, { map, bitmap }) {
+async function laid({ renderer }, { map, bitmap }, signal) {
   const { width, height } = bitmap;
   const gl = renderer.getContext();
   const onMap = (work) => { renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(map).__webglTexture); work(); renderer.state.unbindTexture(); };
-  await breath();
+  await breath(signal);
   renderer.initTexture(map);
   for (let y = 0; y < height; y += STRIP) {
     const strip = await createImageBitmap(bitmap, 0, y, width, Math.min(STRIP, height - y), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-    await breath();
-    onMap(() => gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, strip));
-    strip.close();
+    try {
+      await breath(signal);
+      onMap(() => gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, strip));
+    } finally { strip.close(); }
   }
-  await breath();
+  await breath(signal);
   onMap(() => gl.generateMipmap(gl.TEXTURE_2D));
   bitmap.close();
 }
@@ -498,15 +504,22 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const turns = new Float32Array(PARTS * 16);
   for (let i = 0; i < PARTS; i += 1) turns[i * 16 + 15] = 1;
 
-  async function fetched(signal) {
-    const file = (part) => 'world/near/' + name + part;
-    const [what, ...pictures] = await Promise.all([opened(ctx, file('.near'), signal), picture(ctx, file('-cloth.avif'), signal, true), picture(ctx, file('-cloth-n.avif'), signal), picture(ctx, file('-skin.avif'), signal, true), picture(ctx, file('-skin-n.avif'), signal)]);
+  // One try: undo has how to let go of what it made so far, for when it ends before they are there.
+  async function fetched(signal, arrived) {
+    const undo = [];
+    try { return await made(signal, arrived, undo); } catch (e) { for (const f_ of undo) f_(); throw e; }
+  }
+  async function made(signal, arrived, undo) {
+    const [body, ...sheets] = await Promise.all(['.near', '-cloth.avif', '-cloth-n.avif', '-skin.avif', '-skin-n.avif'].map((part) => brought('world/near/' + name + part, signal)));
+    arrived();
+    const [what, ...pictures] = await Promise.all([opened(ctx, body), ...sheets.map((sheet, i) => picture(ctx, sheet, i % 2 === 0, undo))]);      // colours first of each two
+    signal.throwIfAborted();
     const back = heldBack(THREE, what.doc);
     const { geometry } = what;
     const { skull } = geometry.skin.userData;
     const { looks, tabby, twill, broad, fluff, pores: pore, hairs: strands } = await shared(ctx);
     const [cloth, clothN, skin, skinN] = pictures.map(({ map }) => map);
-    for (const one of pictures) await laid(ctx, one);
+    for (const one of pictures) await laid(ctx, one, signal);
     const shadeM = { value: new THREE.Matrix4() };
     const look = { value: looks[0].map };
     const own = (colour, lean, fine) => ({ nfStreaks: { value: broad }, nfNap: { value: fluff }, nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: look, nfShadeM: shadeM });
@@ -615,19 +628,21 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       for (const mesh of group.children) { mesh.geometry.dispose(); for (const one of [mesh.material, ...Object.values(mesh.userData)].flat()) one.dispose?.(); }
       for (const one of [cloth, clothN, skin, depth, skinN]) one.dispose();
     };
+    undo.push(free);
     // Their shaders, and then their shapes one by one, before anybody sees them.
     const all = [...group.children];
     const extra = all.filter((q) => q.userData.dotted).map((q) => new THREE.Mesh(q.geometry, q.userData.dotted));
     const ask = async (list, scene) => { const some = new THREE.Group(); some.children = list; await renderer.compileAsync(some, camera, scene); };      // lent, as above
     await ask([...all, ...extra], ctx.scene);
+    signal.throwIfAborted();
     const now = renderer.getRenderTarget();
     renderer.setRenderTarget(looks[2].target);                         // a shader is made for where it is drawn
     const last = ask([new THREE.Mesh(geometry.cloth, depth)], cast);
     renderer.setRenderTarget(now);
     await last;
-    for (const q of [...all, ...extra]) for (const one of [q.material].flat()) { await breath(); renderer.properties.get(one).currentProgram?.getUniforms(); }
+    for (const q of [...all, ...extra]) for (const one of [q.material].flat()) { await breath(signal); renderer.properties.get(one).currentProgram?.getUniforms(); }
     for (const q of all) {
-      await breath();
+      await breath(signal);
       const was = renderer.getRenderTarget();
       cast.children = [q];
       q.frustumCulled = false;
