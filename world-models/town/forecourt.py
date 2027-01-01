@@ -120,16 +120,34 @@ def chin(p):
 
 # -- Office hours
 
-def old_player(M):
-    p = Person('player-d1', lift=layout.where('tavern-table', 'seat1')[1] - 0.845)
+def reaching(p, M):
+    """Across a board game on the table, a counter in the right hand, the left round a cup."""
     seated(p, ((7, 10), (-9, -16)), (17, 0, 0))
     p.pose.update({'chest': (9, 0, 0), 'head': (4, 0, 0)})
     rests(p, 'L', spot(M, 'tavern-table', (0.5, 0.835, 0.2)), (-0.062, -0.088, 0.006), [((-1, 0, 0), (-0.95, 0, -0.3), 0.9), ((0, -1, 0), (-0.30, -0.15, 0.93), 0.7)], elbow=(0.34, 0.86, 0.28))      # round his cup
     aim = [((0, -1, 0), (0.05, -0.80, 0.60), 0.7), ((1, 0, 0), (0.3, -0.5, -0.4), 0.3)]
     both_ends(p, 'R', (((-0.06, 0.93, 0.80), (0.066, -0.122, 0.036), aim), {}), (((0.03, 0.80, 0.84), (0.066, -0.122, 0.036), aim), {}))
+
+
+def old_player(M):
+    """He lends his body and his bald head, and is not seen himself: who sits there is player-a-d (grey_player()), with a head of hair."""
+    p = Person('player-d1', lift=layout.where('tavern-table', 'seat1')[1] - 0.845)
+    reaching(p, M)
     person(p, ('human', dict(skin='d', hair='grey', cut='fringe', beard='full', years=66, iris='grey', nose=1.25, look=(0, -8))), {'L': 'cup', 'R': 'pinch'}, 'lap', 'ochre', girth=0.94, belly=0.35)
+    counter_in_hand(p)
+    return p
+
+
+def counter_in_hand(p):
     c = geo(counter()).xf(np.array([[0, 1, 0, 0], [1, 0, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1.0]]))
     held(p, 'R', 'stone-fur-white', c, CREAM, at=(-0.064, -0.124, 0.036), tint=1.0)
+
+
+def grey_player(M):
+    p = Person('player-a-d', lift=layout.where('tavern-table', 'seat1')[1] - 0.845)
+    reaching(p, M)
+    like(p, 'player-d1', 'caster', skin='d', hair=IRON_GREY, years=0.85, mien=(1.0, 0.97, 1.0, 0.05))
+    counter_in_hand(p)
     return p
 
 
@@ -490,6 +508,7 @@ def ramp_of(cloth):
 # the reader's: a skin darker than the five, and black hair gone grey, cropped
 DARK = [('#1f1613', '#2a1f26'), ('#402d25', '#48353a'), ('#38211d', '#40292f')]
 PEPPER = [('#1d1a17', '#1a1820'), ('#5f5a52', '#4c4a56')]
+IRON_GREY = [('#2c2b2a', '#26252e'), ('#85827c', '#6a6874')]           # player-a's
 
 PLUMB = {'client-n': 'brown'}                                        # whose cloak was draped on one who bends over a table: on another it is turned to hang as it did (figures.js, lent())
 
@@ -1099,6 +1118,7 @@ ON_IT = SEAT + 0.028          # the day's two sit on the stone, which is 0.52 hi
 COMPANY = {
     'day': {
         'water-d': (4.34, 55.85, (2.0, 53.6), water_woman),
+        'player-a-d': (-23.6, 46.3, (-23.6, 47.4), grey_player),
         'dabble-d': (3.66, 54.15, (0.0, 54.15), somebody('dabble-d', 1.20, 1.0, dabbling, dict(body='caster-boy', head='caster-boy', skin='b', hair='black', dye={'red': 'dun', 'ochre': 'linen', 'cream': 'flax'}, size=1.12, build=(1.0, 1.08, 0.020, 1.0, 0.80), bent=True, hem=(0.54, 0.40)), 0.34, calm=0.35)),
         'talk-a-d': (3.4, 46.6, (4.5, 45.4), somebody('talk-a-d', 1.80, 0.95, saying, dict(body='client-d', head='player-d1', limbs='caster', less=('feet',), skin='a', hair='white', dye={'blue': 'rust', 'cream': 'linen'}, hem=(0.16, 0.50, 0.9, 0.20), build=(0.90, 0.90, 0.0, 0.88), mien=(0.95, 1.04, 1.0, -0.04)), body='client-d', up=0.05, turn_=4, frame=(0.018, 0.012))),
         'talk-b-d': (4.5, 45.4, (3.4, 46.6), somebody('talk-b-d', 1.72, 1.12, leaning, dict(body='caster', head='client-d', skin='b', hair='brown', dye={'cream': 'flax', 'brown': 'dun'}, less=('#6a6a70', '#8a5f38'), build=(1.10, 1.14, 0.050, 1.05), mien=(1.05, 0.97, 1.02, 0.06)))),
