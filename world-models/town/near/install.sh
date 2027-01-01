@@ -1,5 +1,5 @@
 # The only way into public/world/near: sh world-models/town/near/install.sh WHO [FOLDER], on a machine with git and avifenc. FOLDER, hd-out/WHO if it is not said, has near/WHO.near and sheets/ as make-person.sh left them.
-# It refuses a trial, what no gate has passed, tools that are not those of the tag, somebody nobody has timed (person.json, "cost"), more than 800 kB and more than 1.2 ms (seal.mjs). The pictures go in
+# It refuses a trial, what no gate has passed, tools that are not those of the tag, a file the lead has not looked at ("seen"), somebody nobody has timed (person.json, "cost"), more than 800 kB and more than 1.2 ms (seal.mjs). The pictures go in
 # without what a camera or a program writes beside them, so that nothing takes it out afterwards and breaks their sums. Nothing is put there before all of it is right.
 # KEEP=1: who was accepted before there were gates. Their pictures stay as they are, if the .near there has the shape that was made in FOLDER.
 WHO=${1:?WHO}; cd "$(git rev-parse --show-toplevel)" || exit 2
@@ -17,5 +17,5 @@ else
   q -q 48 $FROM/sheets/skin.png $W/$WHO-skin.avif
   q -q 42 -y 444 $FROM/sheets/skin-n.png $W/$WHO-skin-n.avif
 fi
-node $T/seal.mjs put $WHO $FROM/near/$WHO.near $W || exit 3
+node $T/seal.mjs put $WHO $FROM/near/$WHO.near $W "$PWD/$N" || exit 3
 mkdir -p $N; cp $W/$WHO.near $W/$WHO-*.avif $N/; ls -l $N/$WHO*
