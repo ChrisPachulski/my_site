@@ -1,5 +1,5 @@
 {
-  "years": 51,
+  "years": 57,
   "sex": "male",
   "muscle": 0.5,
   "weight": 1.0,
@@ -10,7 +10,7 @@
   "features": {
     "head/head-round": 0.55,
     "head/head-fat-incr": 0.8,
-    "head/head-age-incr": 0.65,
+    "head/head-age-incr": 1.0,
     "head/head-scale-horiz-incr": 0.2,
     "forehead/forehead-scale-vert-incr": 0.15,
     "nose/nose-volume-incr": 0.45,
@@ -23,10 +23,10 @@
     "eyes/r-eye-scale-decr": 0.25,
     "eyes/l-eye-eyefold-down": 0.2,
     "eyes/r-eye-eyefold-down": 0.15,
-    "eyes/l-eye-bag-incr": 0.3,
-    "eyes/r-eye-bag-incr": 0.3,
+    "eyes/l-eye-bag-incr": 0.6,
+    "eyes/r-eye-bag-incr": 0.55,
     "mouth/mouth-lowerlip-volume-incr": 0.35,
-    "mouth/mouth-laugh-lines-in": 0.35,
+    "mouth/mouth-laugh-lines-in": 0.6,
     "neck/neck-double-incr": 0.9,
     "neck/neck-scale-horiz-incr": 0.6,
     "neck/neck-scale-vert-decr": 0.3,
@@ -43,19 +43,19 @@
     "ears/r-ear-lobe-incr": 0.3
   },
   "skin": [
-    ["middleage_caucasian_male", 0.75],
-    ["old_caucasian_male", 0.25]
+    ["middleage_caucasian_male", 0.45],
+    ["old_caucasian_male", 0.55]
   ],
   "eyes": "#5b6a5e",
   "sun": 0.55,
   "hair": {
     "style": "short",
-    "hairs": 7,
-    "fat": 0.095,
+    "hairs": 6,
+    "fat": 0.105,
     "colour": "#46311f",
-    "grey": 0.22,
+    "grey": 0.27,
     "beard": "full",
-    "beard_long": 0.032,
+    "beard_long": 0.036,
     "brows": 1.5,
     "line": 0.017,
     "arms": 0.7,
@@ -75,7 +75,7 @@
   "clothes": {
     "belt": false,
     "uncrossed": ["mantle", "tunic"],
-    "mantle": {"wide": 1.15, "hem": 0.2, "over": 0.4, "edge": [[64, 1.279], [72, 1.331], [84, 1.387], [100, 1.404], [118, 1.365], [140, 1.287], [165, 1.218], [190, 1.175], [225, 1.104], [270, 1.07], [320, 1.049], [360, 1.053], [380, 1.07]]},
+    "mantle": {"wide": 0.98, "hem": 0.24, "pleats": 2, "rope": 0.24, "over": 0.3, "edge": [[64, 1.279], [72, 1.331], [84, 1.387], [100, 1.404], [118, 1.365], [140, 1.287], [165, 1.218], [190, 1.175], [225, 1.104], [270, 1.07], [320, 1.049], [360, 1.053], [380, 1.07]]},
     "wool": "#a39576",
     "stripes": "#43292c",
     "tunic": {

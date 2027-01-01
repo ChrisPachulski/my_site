@@ -184,6 +184,20 @@ def soiled(s, col, x, y, k):
         col[r] = col[r] * (1 - on[..., None]) + rgb(hue) * on[..., None]
 
 
+def features(R, J):
+    """Where his mouth, chin, ear and nose are, from the spots of his skin alone: skin.py has the whole body to find them by, and here there is none."""
+    eye, lips = J['eye.L'], np.array([J[n] for n in J if n.startswith('oris')])
+    mid, y, z = np.abs(R[:, 0]) < 0.012, R[:, 1], R[:, 2]
+    mouth = np.array([0.0, lips[:, 1].mean(), 0.0])
+    mouth[2] = z[mid & (np.abs(y - mouth[1]) < 0.01)].max()
+    under = R[mid & (z > mouth[2] - 0.028) & (y < mouth[1]) & (y > mouth[1] - 0.08)]
+    head = R[(y > mouth[1]) & (y < eye[1] + 0.04) & (np.abs(z - eye[2]) < 0.16)]
+    front = R[mid & (y > mouth[1] + 0.010) & (y < eye[1])]
+    m = dict(eye=eye, mouth=mouth, chin=under[under[:, 1].argmin()], ear=head[head[:, 0] > head[:, 0].max() - 0.010].mean(0), nose=front[front[:, 2].argmax()])
+    print('FEATURES', {k: v.round(3).tolist() for k, v in m.items()})
+    return m
+
+
 def skin(R, N, W, names, J, here):
     """A man who eats and drinks well: red over nose and cheeks with fine veins, a shine on brow and nose, and a pale dent of his other ring. Measures are a grown head's (skin.py)."""
     n = len(R)
@@ -196,9 +210,16 @@ def skin(R, N, W, names, J, here):
     nose, cheek = ball((0.0, -0.040, 0.04), (0.016, 0.014)), ball((0.043, -0.032, 0.01), (0.020, 0.016), 0.04)
     red = np.clip(0.9 * nose + 0.8 * cheek, 0, 1) * (0.75 + 0.25 * smooth(mid, -1, 1))
     tint *= 1 - red[:, None] * [0.02, 0.15, 0.14]
+    lids = ball((0.033, 0.016, 0.0), (0.021, 0.010))            # the sheet's lids are as orange as a burn
+    tint *= 1 + lids[:, None] * [-0.03, 0.12, 0.17]
     vein = smooth(np.abs(grain(here.shape, 3.2, seed=243)[here]), 0.07, 0.01) * np.clip(nose + 0.7 * cheek, 0, 1)
     tint *= 1 - vein[:, None] * [0.05, 0.20, 0.17]
     dull -= 0.07 * nose + 0.06 * ball((0.0, 0.045, 0.02), (0.040, 0.018), 0.05) + 0.02 * fine * nose
+    from hair import shaded
+    from skin import beard
+    m = features(R, J)                                        # the hair of his beard that is too fine and too deep down to be drawn singly
+    under = np.clip(0.55 * shaded(x, y, z, m) + 0.35 * beard(x, y, z, m), 0, 0.75) * (0.85 + 0.15 * smooth(fine, -1, 1))
+    laid[:], much = rgb('#3d2b20'), np.maximum(much, under)
     return more, tint, laid, much, dull
 
 
@@ -210,8 +231,8 @@ def paint(s, col, high, x, y, k):
     ray = grain(a.shape, (16, 1.6), seed=232) * smooth(b, 0.080, 0.015)
     coins = smooth(grain(a.shape, 9, seed=233), 0.5, 1.6) * smooth(b, 0.065, 0.100)
     grime = smooth(b, 0.070, 0.015) * 0.55
-    c = rgb('#5b3c24') * (1 + 0.05 * grain(a.shape, 1.1, seed=231) + 0.10 * grain(a.shape, 16, seed=234) - 0.10 * np.maximum(ray, 0))[..., None]
-    c = c * (1 - 0.35 * coins[..., None]) + rgb('#8d6843') * 0.35 * coins[..., None]
+    c = rgb('#4b3526') * (1 + 0.05 * grain(a.shape, 1.1, seed=231) + 0.10 * grain(a.shape, 16, seed=234) - 0.10 * np.maximum(ray, 0))[..., None]
+    c = c * (1 - 0.35 * coins[..., None]) + rgb('#7b6047') * 0.35 * coins[..., None]
     col[r] = c * (1 - 0.60 * grime)[..., None]
     high[r] = 0.00010 * grain(a.shape, 1.3, seed=235) - 0.00050 * np.maximum(ray, 0) + 0.0005 * coins
     r, a, b = place(THONG, x, y, k)
