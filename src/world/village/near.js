@@ -8,9 +8,9 @@
 // What is finer than those is worked out here and not fetched: the thread of the two weaves, the skin's grain, and the hairs of a lock.
 //
 //   const near = makeNear(ctx, f, name)      f: the figure (makeFigure()), whose district's light it has
-//   near.update(eye)                         once a frame; eye { x, y, z } or null
+//   near.update(eye, camera)                 once a frame; eye { x, y, z } or null
 import { PARTS } from './material.js';
-import { amongFirst, comesAndGoes, oneAtATime, risen } from './one.js';
+import { amongFirst, closest, comesAndGoes, costs, risen } from './one.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
 const FORGET = 28;                                                    // further off than which it is let go again
@@ -837,7 +837,7 @@ function shapes(THREE, { doc, data }) {
   return out;
 }
 
-const place = oneAtATime();
+const place = closest();
 const first = amongFirst(3);
 
 // What all of them use and none has for their own: the weaves, the wool's nap, the pores, the hairs, and, as only one is drawn at a time, the map of their own shadow.
@@ -845,8 +845,8 @@ let kit = null;
 function shared(ctx) {
   if (kit?.renderer === ctx.renderer) return kit;
   const { THREE, renderer } = ctx;
-  // two maps for their shadow on themselves: while one goes and another comes both are drawn
-  const looks = [0, 1].map(() => {
+  // maps for their shadow on themselves: for two, and for a third who comes while one of them goes
+  const looks = [0, 1, 2].map(() => {
     const map = new THREE.DepthTexture(SHADE, SHADE, THREE.UnsignedIntType);
     map.compareFunction = 515;
     map.minFilter = map.magFilter = THREE.LinearFilter;
@@ -963,21 +963,31 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       for (const mesh of group.children) { mesh.geometry.dispose(); for (const one of [mesh.material, ...Object.values(mesh.userData)].flat()) one.dispose?.(); }
       for (const one of [cloth, clothN, skin, depth, skinN]) one.dispose();
     };
-    state = { group, follow, shade, thinned, free };
+    state = { group, follow, shade, thinned, free, cost: what.doc.cost };
   }
 
-  const me = { shown, leave() {} };                                    // another has the place: the next update() begins to let them go
+  const me = { shown, wake };
+  // How far from the middle of the view they are, and how wide that is, level with the ground: { off, half } in radians. The breadth of a body is taken off: close by they fill the view though its middle is past them.
+  const inView = (camera) => {
+    if (!camera) return { off: 0, half: Math.PI };
+    const { elements: e } = camera.matrixWorld;
+    const [x, z] = [f.mesh.position.x - e[12], f.mesh.position.z - e[14]];
+    const turn = Math.abs(Math.atan2(-e[8] * z + e[10] * x, -e[8] * x - e[10] * z));
+    return { off: Math.max(0, turn - Math.atan2(0.3, Math.hypot(x, z))), half: Math.atan(1 / camera.projectionMatrix.elements[0]) };
+  };
 
   return {
     get ready() { return !!state; },
-    update(eye) {
+    // eye { x, y, z } or null; camera: what the visitor sees with
+    update(eye, camera) {
       const { x, y, z } = f.mesh.position;
       const far = eye ? Math.hypot(eye.x - x, Math.max(0, Math.abs((eye.y ?? y) - y) - 1.8), eye.z - z) : 99;      // along the ground: height counts from a wall down
       if (first.asks(me, far < FETCH ? far : Infinity)) coming ??= fetched().catch((e) => console.warn('world: nobody nearer', e));
       if (state && far > FORGET) { shown.value = 0; f.worn = false; state.free(); state = coming = null; }      // the files are still in the browser's own store
-      const here = place.asks(me, state && far < SHOWN ? far : Infinity);
+      const at = performance.now() / 1000;
+      const here = place.asks(me, state && far < SHOWN ? { ...inView(camera), far, cost: costs(state.cost, far) } : null, at);
       if (!state) return;
-      shown.value = fade.show(here, performance.now() / 1000);
+      shown.value = fade.show(here, at);
       if (fade.busy) wake();
       f.worn = shown.value === 1;                                     // only then the throng leaves the plain figure out: until then it stands behind
       state.group.visible = shown.value > 0;
