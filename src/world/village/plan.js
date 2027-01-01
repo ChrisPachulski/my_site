@@ -146,6 +146,9 @@ export const HIDES = [
 // keeper: the project they keep, by which the companion knows whom to lead to; the post they open is in posts.js.
 // pose names what figures.js moves; the pose itself is the model's.
 const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
+// Who keeps the visitor further off than the others do: the radius they take up on the ground, metres (ground.js, BODY, is everybody else's). For one who fills so much of the view from arm's reach that
+// drawing them takes too long there (world-models/town/near/shoot-cost.mjs). tests/unit/village-people.test.mjs says how far it may go, and that no way between two of them is shut by it.
+export const ROOM = { 'talk-a': 0.5 };
 export const CAST = [
   { id: 'companion', at: [-0.95, 34.5], faces: [-0.61, 33.56], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-1' }, night: { kind: 'wyrmling', figure: 'wyrmling-wait' } },
   // Its two friends, by Office hours: friend is which of companion.js's friends each is. F on either calls the one that answers.
@@ -168,11 +171,11 @@ export const CAST = [
     ['buyer-b', [-12.75, 65.45], [-14.5, 65.55], 0.5], ['seller-c', [13.08, 66.95], [12.05, 64.13], 0.3], ['buyer-c', [15.08, 64.36], [14.6, 66.1], 0.5],
     // At the library, one speaking from its porch, after hours an owl with a light over its hand, and three who listen.
     ['speaker', [-16.7, 77.2], [-19.5, 73.6], 0], ['listen-a', [-20.2, 72.8], [-16.7, 77.2], 0.5], ['listen-b', [-18.2, 73], [-16.7, 77.2], 0.5], ['listen-c', [-16.4, 73.7], [-16.7, 77.2], 0.5],
-  ].map(([id, at, faces, shade = 0.62]) => ({ id, at, faces, pose: 'stand', shade, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
+  ].map(([id, at, faces, shade = 0.62]) => ({ id, at, faces, pose: 'stand', shade, verb: null, keeper: null, ...(ROOM[id] ? { room: ROOM[id] } : {}), ...who(id + '-d', id + '-n') })),
   // On the bench, one telling and one hearing.
-  ...[['teller', [-7.5, 54.42], [0, 54.42]], ['hearer', [-7.5, 55.03], [0, 55.03]]].map(([id, at, faces]) => ({ id, at, faces, pose: 'sit', shade: 0.5, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
-  { id: 'player-a', at: [-23.6, 46.3], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-d1', 'player-n1') },
-  { id: 'watcher', at: [-22.2, 47.4], faces: [-23.6, 47.4], pose: 'stand', shade: 0.4, verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
+  ...[['teller', [-7.4, 54.42], [0, 54.42]], ['hearer', [-7.4, 55.03], [0, 55.03]]].map(([id, at, faces]) => ({ id, at, faces, pose: 'sit', shade: 0.5, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
+  { id: 'player-a', at: [-23.6, 46.3], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-a-d', 'player-n1') },
+  { id: 'watcher', at: [-22.2, 47.4], faces: [-22.9, 46.2], pose: 'stand', shade: 0.4, verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
   { id: 'player-b', at: [-23.6, 48.5], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-d0', 'player-n0') },
   { id: 'smith', at: [23.7, 48.1], faces: [23.7, 49.1], pose: 'strike', shade: 0.3, verb: 'ask', keeper: 'recask', ...who('caster', 'badger-smith') },
   { id: 'apprentice', at: [25.2, 51.5], faces: [25.2, 50.5], pose: 'hold', shade: 0, verb: 'ask', keeper: 'recask', ...who('caster-boy', 'bellows-mouse') },
