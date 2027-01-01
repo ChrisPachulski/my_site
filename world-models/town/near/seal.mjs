@@ -4,7 +4,7 @@
 //   node seal.mjs tools                          exit 1 if a maker is not as TOOLS has it: changed since, or a new one. Nothing else may make anybody (TRIAL=1 in make-person.sh does, and says so in the file)
 //   node seal.mjs freeze NAME                    writes TOOLS; then commit it and set the tag NAME on that commit
 //   node seal.mjs made FILE.near SHEETS GATE.json        after pack.py, by make-person.sh: TRIAL=1 is written in too, and BEFORE=1 that they were made before there was a tag, by scripts of their own
-//   node seal.mjs fit WHO FILE.near SHEETS       may it be installed: no trial, both gates passed, the sheets its own, the tools those of the tag, and looked at
+//   node seal.mjs fit WHO FILE.near SHEETS       may it be installed: no trial, both gates passed, the sheets its own, made with the tools of one of the tags that are taken (TAKEN), and looked at
 //   node seal.mjs look FILE.near SHEETS          the sum that "seen" has to be
 //   node seal.mjs same A.near B.near             whether two files have the same shape, pose and colours, whatever their seals: for KEEP=1 in install.sh
 //   node seal.mjs carry WHO FILE.near SHEETS     who was looked at when "seen" was the sum of the whole file: if it is that of this one, "seen" and the seal of who is installed are put into the new form
@@ -55,6 +55,24 @@ export function look({ doc, data }, painted) {
   return sum([JSON.stringify(head), sum(data), ...SHEETS.map((n) => painted[n])].join(' '));
 }
 
+// Whose seals are taken, by name: the order in which the tags were merged does not decide who is let in. A new tag is written in here.
+export const TAKEN = ['near-tools-3', 'near-tools-4', 'near-tools-5', 'near-tools-6'];
+// the makers of a list in one sum, for the seal: a name alone says nothing of what stood in the files
+export const listed = (files) => sum(JSON.stringify(Object.entries(files).filter(([f]) => isMaker(f)).sort(([a], [b]) => (a < b ? -1 : 1))));
+// Why somebody made so is not taken, or null. made: their seal; tree: tools(); listOf: the files of the TOOLS that a tag has, or null if there is no such tag.
+// The makers here have to be those of the tag that TOOLS here is called by, whichever that is, and the seal has to be of a tag that is taken: a changed maker under an old name is refused, in the tree and in the seal.
+export function untaken(made, { name, now, other }, listOf) {
+  if (other.length) return 'the makers here are not those of ' + (name ?? 'any freeze') + ': ' + other.join(', ');
+  for (const [tag, whose] of [[name, 'the makers here are called'], [made.tools, 'they are made with']]) {
+    if (!TAKEN.includes(tag)) return whose + ' ' + (tag ?? 'nothing') + ', and only ' + TAKEN.join(', ') + ' are taken';
+    if (!listOf(tag)) return 'there is no tag ' + tag + ' here to compare with';
+  }
+  const not = differ(now, listOf(name));
+  if (not.length) return 'TOOLS here is called ' + name + ', but these are not the makers of that tag: ' + not.join(', ');
+  if (made.by && made.by !== listed(listOf(made.tools))) return 'sealed as ' + made.tools + ', but with other makers than that tag has';
+  return null;
+}
+
 // how much there is of them to draw: triangles, and locks of hair
 const drawn = ({ meshes, hair }) => [meshes.reduce((n, m) => n + m.faces, 0), hair.locks];
 const like = (a, b) => drawn(a).every((n, i) => Math.abs(n - drawn(b)[i]) <= 0.02 * drawn(b)[i]);
@@ -102,7 +120,7 @@ function run([what, ...rest]) {
     const trial = Boolean(process.env.TRIAL);
     if (!trial && other.length) fail('tools changed while they were made:', other.join(', '));
     const before = Boolean(process.env.BEFORE);
-    doc.made = { tools: trial || before ? null : name, ...(trial && { trial }), ...(before && { before }), passed: JSON.parse(readFileSync(gate)).passed, data: sum(data), sheets: Object.fromEntries(SHEETS.map((n) => [n, ofFile(`${sheets}/${n}.png`)])) };
+    doc.made = { tools: trial || before ? null : name, ...(!trial && !before && { by: listed(now) }), ...(trial && { trial }), ...(before && { before }), passed: JSON.parse(readFileSync(gate)).passed, data: sum(data), sheets: Object.fromEntries(SHEETS.map((n) => [n, ofFile(`${sheets}/${n}.png`)])) };
     writeFileSync(file, closed({ doc, data }));
     console.log('SEALED', file, trial ? 'on trial' : name);
   } else if (what === 'fit') {
@@ -115,9 +133,9 @@ function run([what, ...rest]) {
       if (!process.env.KEEP) fail(who + ': made before there was a tag: only who is there already may stay so (KEEP=1)');
     } else {
       const path = execFileSync('git', ['ls-files', '--full-name', 'TOOLS'], { cwd: fileURLToPath(HERE), encoding: 'utf8' }).trim();
-      const tagged = JSON.parse(execFileSync('git', ['show', made.tools + ':' + path], { cwd: fileURLToPath(HERE), encoding: 'utf8' }));
-      const not = [...other, ...differ(now, tagged.files)];
-      if (not.length) fail(who + ': what makes people here is not what it was at the tag', made.tools + ':', not.join(', '));
+      const listOf = (tag) => { try { return JSON.parse(execFileSync('git', ['show', 'refs/tags/' + tag + ':' + path], { cwd: fileURLToPath(HERE), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).files; } catch { return null; } };
+      const why = untaken(made, { name, now, other }, listOf);
+      if (why) fail(who + ':', why);
     }
     for (const n of SHEETS) if (made.sheets[n] !== ofFile(`${sheets}/${n}.png`)) fail(who + ': ' + n + '.png is not the one it was made with');
     const { seen } = JSON.parse(readFileSync(new URL(`people/${who}/person.json`, HERE)));

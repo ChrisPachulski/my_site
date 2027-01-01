@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TIME } from '../../src/world/village/one.js';
-import { DEAREST, opened, closed, drawnWith, isSeen, look, mayCost, sum, wrong } from '../../world-models/town/near/seal.mjs';
+import { DEAREST, TAKEN, opened, closed, drawnWith, isSeen, listed, look, mayCost, sum, tools, untaken, wrong } from '../../world-models/town/near/seal.mjs';
 
 const folder = new URL('../../public/world/near/', import.meta.url);
 for (const who of readdirSync(folder).filter((f) => f.endsWith('.near')).map((f) => f.slice(0, -5))) {
@@ -28,6 +28,31 @@ test('a look holds for the same shape and sheets under another seal or cost, and
   assert.notEqual(look({ ...one, doc: { ...one.doc, pose: { head: [1, 2, 4] } } }, sheets), was);
   assert.notEqual(look({ ...one, data: Buffer.from([1, 2, 4]) }, sheets), was);
   assert.notEqual(look(one, { ...sheets, skin: 'e' }), was);
+});
+
+test('who was made with a tag that is taken is let in whichever of them stands here, and a changed maker under an old name is not', () => {
+  const tags = Object.fromEntries(TAKEN.map((tag, i) => [tag, { 'body.py': 'same', 'hair.py': 'of ' + i }]));
+  const listOf = (tag) => tags[tag] ?? null;
+  const here = (name, files = tags[name], other = []) => ({ name, now: files, other });
+  for (const tree of TAKEN) for (const made of TAKEN) {
+    assert.equal(untaken({ tools: made }, here(tree), listOf), null, made + ' in a tree of ' + tree);
+    assert.equal(untaken({ tools: made, by: listed(tags[made]) }, here(tree), listOf), null);
+  }
+  const changed = { ...tags['near-tools-4'], 'hair.py': 'changed' };
+  // changed since the freeze; frozen again under the old name; sealed elsewhere by such makers
+  assert.match(untaken({ tools: 'near-tools-4' }, here('near-tools-4', changed, ['hair.py']), listOf), /not those of near-tools-4: hair\.py/);
+  assert.match(untaken({ tools: 'near-tools-4' }, here('near-tools-4', changed), listOf), /not the makers of that tag: hair\.py/);
+  assert.match(untaken({ tools: 'near-tools-3' }, here('near-tools-4', { ...tags['near-tools-4'], 'new.py': 'x' }), listOf), /new\.py/);
+  assert.match(untaken({ tools: 'near-tools-4', by: listed(changed) }, here('near-tools-6'), listOf), /other makers than that tag/);
+  // no other names, and no tag that is not there
+  for (const name of ['near-tools-2', 'near-tools-99', undefined, null]) {
+    assert.match(untaken({ tools: name }, here('near-tools-6'), listOf), /are taken/);
+    assert.match(untaken({ tools: 'near-tools-4' }, here(name, tags['near-tools-4']), listOf), /are taken/);
+  }
+  assert.match(untaken({ tools: 'near-tools-3' }, here('near-tools-4'), (tag) => (tag === 'near-tools-3' ? null : listOf(tag))), /no tag near-tools-3/);
+  // the door's own files are no makers
+  assert.equal(listed({ ...changed, 'seal.mjs': 'a', 'check-skin.mjs': 'b' }), listed(changed));
+  assert.ok(TAKEN.includes(tools().name));
 });
 
 test('no more than one person is allowed to cost more than the others', () => {
