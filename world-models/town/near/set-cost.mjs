@@ -20,6 +20,7 @@ for (const { f, ...it } of all) {
   if (JSON.stringify(it.at) !== JSON.stringify(MEASURED) || !(it.cost?.length === 3 && it.cost.every((c) => c > 0 && c < 9))) fail(f + ': not three numbers, at ' + MEASURED.join(', ') + ' m');
   if (!it.hair) fail(f + ': it does not say how many of the hairs were drawn');
   if (!(it.wide?.length === 3 && it.wide.every((w) => w <= 10))) fail(f + ': not timed by turns, or its quickest quarter is over 10 % wide: ' + it.wide);
+  if (!(it.fills?.[0] >= 0.10)) fail(f + ': they fill ' + it.fills?.[0] + ' of the picture at the nearest: under 0.10 the clock did not look at them');
   if (!drawnWith(it.hair)) fail(f + ': timed with ' + it.hair.join(', ') + ' of the hairs, which is not what the page draws from there');
   if (it.near !== timed) fail(f + ': another file was timed than ' + (built ?? 'is installed'));
   if (!CARD.test(it.card)) fail(f + ': not timed on the deathstar: ' + it.card);

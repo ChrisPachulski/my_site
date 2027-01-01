@@ -18,6 +18,7 @@ const [who, like = who, folder] = process.argv.slice(2);
 if (!who) { console.error('shoot-cost.mjs WHO [LIKE FOLDER], or WHO+OTHER: more than one person is in public/world/near'); process.exit(1); }
 const names = like.split('+');
 const WIDE = 10;
+const FILLS = 0.10;      // of the picture, at the nearest (the fair child fills 0.129, and 0.049 when the clock looked over his head): who is not in the view costs nothing, and up to 1 Jan 2027 the clock looked over a child's head
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -150,6 +151,18 @@ try {
         return { d, ms, wide, before, deg, toward, places: all.length };
       });
     }
+    // how much of the picture they fill: what is another with them than without
+    const filled = () => {
+      const shot = (on) => {
+        const auto = renderer.autoClear; renderer.autoClear = true; group.children = on ? own[0] : [];
+        renderer.setRenderTarget(big); renderer.render(scene, cam);
+        const all = new Uint8Array(big.width * big.height * 4); gl.readPixels(0, 0, big.width, big.height, gl.RGBA, gl.UNSIGNED_BYTE, all);
+        renderer.setRenderTarget(null); renderer.autoClear = auto; return all;
+      };
+      const [w, o] = [shot(false), shot(true)]; let n = 0;
+      for (let i = 0; i < w.length; i += 4) if (Math.abs(w[i] - o[i]) + Math.abs(w[i + 1] - o[i + 1]) + Math.abs(w[i + 2] - o[i + 2]) > 3) n += 1;
+      return +((n * 4) / w.length).toFixed(3);
+    };
     // how high their eyes are, in the pose they hold
     const eyes = (g) => {
       const mesh = g.children.find((m) => m.name === 'near-skin'); const e = mesh.matrixWorld.elements; const parts = mesh.material.uniforms.vlParts.value;
@@ -188,7 +201,7 @@ try {
       for (const g of groups) for (let o = g; o; o = o.parent) if (!o.visible) { seen.push(o); o.visible = true; }
       const mine = (drawn, tries) => turns(() => renderer.render(scene, cam), big, (on) => { group.children = on ? drawn : []; }, 60, tries);
       const whole = mine(own[0], 4);
-      const row = { look: +high.toFixed(2), hair: share, empty: whole.empty, all: whole.ms, wide: whole.wide, tries: whole.tries };
+      const row = { look: +high.toFixed(2), fills: filled(), hair: share, empty: whole.empty, all: whole.ms, wide: whole.wide, tries: whole.tries };
       for (const m of children.filter((c) => !/first/.test(c.name))) row[m.name] = mine([...children.filter((c) => c.name === m.name.replace('near-', 'near-first-')), m], 1).ms;
       groups.forEach((g, i) => { g.children = own[i]; });
       for (const [o, mask] of hid) o.layers.mask = mask;
@@ -200,6 +213,8 @@ try {
   }, [Number(process.env.SIZE ?? 1), process.env.AT ? process.env.AT.split(',').map(Number) : names.length > 1 ? [0.6, 0.75, 0.9, 1.2, 1.5, 2.2, 4] : [0.6, 0.9, 2.2], WIDE]);
   console.log(JSON.stringify(said, null, 1));
   const wide = said.pair ? said.pair.map((p) => p.wide) : Object.values(said).filter((v) => v?.all !== undefined).map((v) => v.wide);
+  const fills = said.pair ? null : Object.values(said).filter((v) => v?.all !== undefined).map((v) => v.fills);
+  if (fills && !process.env.AT && !(fills[0] >= FILLS)) { console.log('REFUSED ' + like + ': they fill ' + fills[0] + ' of the picture at the nearest, under ' + FILLS + ': the clock does not look at them'); process.exitCode = 3; delete process.env.SAY; }
   if (wide.some((w) => !(w <= WIDE))) { console.log('REFUSED ' + like + ': the quickest quarter is ' + wide.join(', ') + ' % wide, over ' + WIDE + ': others were drawing on the card'); process.exitCode = 3; delete process.env.SAY; }
   if (said.pair && process.env.SAY) {
     const ms = said.pair.map((p) => p.ms);      // nearer is never cheaper: between two distances the page goes by the nearer
@@ -208,7 +223,7 @@ try {
   if (!said.pair && process.env.SAY) {
     const at = Object.keys(said).filter((k) => said[k].all !== undefined).map(Number).sort((p, q) => p - q);
     const file = folder ? folder + '/' + who + '.near' : new URL('../../../public/world/near/' + who + '.near', import.meta.url);
-    writeFileSync(process.env.SAY, JSON.stringify({ who, near: createHash('sha1').update(readFileSync(file)).digest('hex'), at, cost: at.map((k) => said[k].all), hair: at.map((k) => said[k].hair), wide, card: said.card }) + '\n');
+    writeFileSync(process.env.SAY, JSON.stringify({ who, near: createHash('sha1').update(readFileSync(file)).digest('hex'), at, cost: at.map((k) => said[k].all), hair: at.map((k) => said[k].hair), fills, wide, card: said.card }) + '\n');
   }
   if (errors.length) console.log('ERRORS', errors);
 } finally { await browser.close(); }
