@@ -67,7 +67,15 @@ def pieces(b, J, share, X, Q, folder, size):
     veil.W = veil.W * (1 - go[:, None]) + row('head') * go[:, None]
     # the girdle goes with the waist, its ends with the hips
     mid = np.array([0.0, float(was[np.abs(was[:, 1] - at) < 0.02][:, 2].mean())])
-    tie = girdle.band(X, Q, girdle.lies(was, mid, at), mid)
+    (high, out), (a, r) = girdle.lies(was, mid, at), girdle.about(X, mid)      # as she wears it now the tunic stands a little further out in places: the band lies over it, all round, but for what hangs over the band
+    rows = np.abs(X[:, 1] - np.interp(a, girdle.DEG, high, period=360)) < 0.016
+    past = np.interp(a, girdle.DEG, out, period=360) + 0.020
+    for k, d in enumerate(girdle.DEG):
+        on = rows & (np.abs((a - d + 180) % 360 - 180) < 5) & (r < past)
+        out[k] = max(out[k], np.percentile(r[on], 95) + 0.0035) if on.any() else out[k]
+    for _ in range(2):
+        out = np.maximum(out, np.convolve(np.pad(out, 7, 'wrap'), girdle.K, 'valid'))
+    tie = girdle.band(X, Q, (high, out), mid)
     N = wear.normals(f['P'], wear.tris(f['Q']))
     for _ in range(6):                                        # behind her it lies under the head cloth
         far, i = cKDTree(f['P']).query(tie.V)

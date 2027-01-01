@@ -52,11 +52,13 @@
   "sun": 0.6,
   "hair": {
     "style": "covered",
-    "colour": "#78706a",
-    "grey": 0.6,
+    "colour": "#7c6f61",
+    "grey": 0.5,
     "arms": 0.08,
     "brows": 0.75,
-    "part": 0.004
+    "part": 0.004,
+    "edge": 1,
+    "away": 0.4
   },
   "plain": {
     "veil": "#4c4534",
