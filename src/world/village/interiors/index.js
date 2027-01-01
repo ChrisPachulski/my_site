@@ -221,6 +221,8 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
     has: (id) => !!own(id),
     here: heres,
     ready: ({ x, z }) => Promise.all(all.filter((r) => r.home && within(r.plan, x, z, 0.6)).map(begin)),
+    // the shader all of them share, before anybody is near one: called once the town's own are made
+    ahead: () => Promise.all([import('./inside.js'), maps]).then(([{ ahead }, two]) => ahead(ctx, { plan: INTERIORS[0], mode, maps: two })).catch((e) => console.warn('world: no inside made ready', e)),
     probe: () => Object.fromEntries(all.map((r) => [r.plan.id, { state: r.ready ? (r.state.open >= 1 ? 'open' : r.state.open > 0 ? 'opening' : 'shut') : r.job ? 'coming' : 'far', open: r.state.open, far: r.far ?? null, triangles: r.it?.triangles ?? 0, shown: !!r.it?.group.visible }])),
     dispose() {
       gone = true;

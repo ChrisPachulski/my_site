@@ -661,6 +661,7 @@ async function build(ctx, world) {
     await filled();
     if (day && !fur) fur = await import('./fur.js').then(({ makeFur }) => makeFur(ctx, roamers.map((f) => ({ f, drawn: f.drawn })))).catch((e) => void console.warn('world: no fur', e));      // a trial
     world.wake();
+    await indoors.ahead();
     for (let left = [...DISTRICTS]; left.length; left = left.slice(1)) {
       left.sort((p, q) => far(p) - far(q));
       await land(left[0]);

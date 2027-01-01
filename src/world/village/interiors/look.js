@@ -2,7 +2,7 @@
 // tints and turns up and down, so a fire flickers and a bellows floods the room without a lamp being worked out. What moves with the
 // eye is worked out here: the highlights of its few sources, and what polished metal, wet stone and glass show of the room.
 //
-//   lookOf(ctx, o)        the material for everything solid; o: { mode, plan, maps, set }. set: the room's own tuning (smithy.js LOOK). lit(file): what its
+//   lookOf(ctx, o)        what everything solid is drawn with: material, the room's own, and shared, which has the same text in every room (below); split(mesh) gives each triangle to one of the two; o: { mode, plan, maps, set }. set: the room's own tuning (smithy.js LOOK). lit(file): what its
 //                         file brought (inside.js read()), set once it is there: the shaders are made without it
 //   set                   fire: [x, y, z, half its width], the hearth, no width where a room has none (its first source is then a lamp); trodden: [x, z],
 //                         where feet have been most, besides the way in from the door; lid: how high the ceiling is, for what metal shows
@@ -12,10 +12,34 @@
 //   uniforms.glow         the three sources' strengths now; .hot: how hot the worked iron is; .fire: the hearth's place and size
 //   flames(ctx, ...), sparks(ctx, ...), shaft(ctx, ...)   what is in the air
 import { KIND, PAINTS } from './paints.js';
+import { FURNITURE } from './sets.js';
 
 const LIST = Object.values(PAINTS);
 const f = (v) => Number(v).toFixed(4);
 const v3 = (a) => 'vec3(' + a.map(f).join(', ') + ')';
+
+// Two shaders to a room. At its first draw the card makes its own code of a shader, and the page stands still for that: as long as the shader is, 0.25 to 0.64 s for each of fifteen houses when each had one of its own
+// with everything in it. So what nearly every room has, furniture of sets.js's wood and stone and the kinds in SHARED, is drawn by one shader for all of them, day and night, made once while the town comes in
+// (inside.js ahead()): a room's numbers are uniforms there. What is left to a room's own is what it alone has, and no more than that: OWN, by room, what pictures.js draws with it. A kind that is in neither would be drawn as plain paint, and is said in the console.
+const SHARED = 'plain stone wood forged polished clay coal weave ember hot flame glass scale skin veined joinery'.split(' ');
+const OWN = {
+  smithy: 'brick plaster flag water boards carved',
+  tavern: 'plaster water boards mosaic fresco card back glaze gem carved',
+  assay: 'brick boards mosaic fresco glaze gem gilt carved',
+  'counting-house': 'plaster boards cubes carved',
+  library: 'glaze gilt starred carved libraryfloor librarystack librarylid libraryroll librarybook librarygiallo librarywall',
+  shrine: 'stone veined sectile starred carved',
+  domus: 'brick plaster water boards glaze gem carved domusGarden domusFloor domusRug domusDay domusSky domusJar',
+  tenement: 'boards card back glaze gem carved tenementwall tenementfloor tenementsky tenementwood tenementplume tenementpaint tenementcrumple',
+  gatehouse: 'brick glaze gem carved gatehouseWall gatehouseFloor gatehouseVault gatehouseVista gatehouseLamp gatehousePane gatehouseShade gatehouseCloth',
+  bakery: 'glaze carved bakeryfloor bakerywall bakeryvault bakerycrust bakerylava bakeryflour bakerysack bakerytile',
+  odeon: 'card carved odeonwall odeonfloor odeonceiling odeonvelvet odeonrug odeongloss odeonfur odeonmask',
+  post: 'boards carved bakerysack tenementwood tenementpaint postwall postfloor posthull postplume postglow postplanet postclay postchart',
+  bellhall: 'carved bellhallwall bellhallfloor bellhallpaint bellhallvoice bellhallsky bellhallbell bellhallwood bellhallfur',
+  watch: 'brick gilt carved watchwall watchfloor watchvault watchview watchmap watchglass watchslate',
+  customs: 'brick carved bakerysack watchwall watchfloor watchvault watchview watchslate customsgem customspeg customsfur',
+};
+const MOST = 7;                                                        // sources a room may have
 
 const VERTEX = `
 attribute vec3 aLight; attribute vec4 aOwn;
@@ -275,6 +299,19 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+// FRAGMENT with the branches of these kinds alone: each begins on a line of its own, two spaces in.
+function cut(text, kinds) {
+  const keep = new Set(kinds.map((k) => KIND[k]));
+  const [first, ...rest] = text.split(/\n(?= {2}\} else (?:if \(kind == \d+|\{))/);
+  return [first, ...rest.filter((b) => { const line = b.slice(0, b.indexOf('{', 4) + 1); return !/kind ==/.test(line) || [...line.matchAll(/kind == (\d+)/g)].some(([, n]) => keep.has(Number(n))); })].join('\n');
+}
+const pieces = (text, { head = '', made = 'const bool made = false;', colours = '', leans = '', kinds = '' }) => text.replace('/* COLOURS */', () => colours).replace('/* MADE */', () => made).replace('/* LEANS */', () => leans).replace('/* PICTURES */', () => head).replace('/* KINDS */', () => kinds);
+const worded = (text, fill) => Object.entries(fill).reduce((t, [k, v]) => t.replaceAll(new RegExp('\\b' + k + '\\b', 'g'), String(v)), text);
+let common = null;                                                     // the shared one's text
+const commonText = () => (common ??= worded(cut(pieces(FRAGMENT, FURNITURE), SHARED)
+  .replace('const vec3 LO = LOW; const vec3 HI = HIGH;', 'uniform vec3 uLow; uniform vec3 uHigh; uniform vec2 uOut; uniform int uMany; uniform float uHearth; uniform vec3 uPatina; uniform float uDeeper; uniform float uShown;')
+  .replace('const vec2 OUT = OUTWARD; const vec2 ALONG = SIDEWAYS;', '').replaceAll('[SOURCES]', '[' + MOST + ']'), { LO: 'uLow', HI: 'uHigh', OUT: 'uOut', ALONG: 'abs(uOut.yx)', SOURCES: 'uMany', HEARTH: '(uHearth > 0.5)', PATINA: 'uPatina', DEEPER: 'uDeeper', SHOWN: 'uShown', RELIEF: f(1.0) }));
+
 export function lookOf({ THREE, rig }, { mode, plan, maps, set }) {
   const { out } = plan.door;
   const day = mode === 'day';
@@ -295,9 +332,52 @@ export function lookOf({ THREE, rig }, { mode, plan, maps, set }) {
     ...set.photos?.uniforms(),
   };
   const fill = { SOURCES: set.sources.length, LOW: v3([plan.room.x[0], 0, plan.room.z[0]]), HIGH: v3([plan.room.x[1], set.lid ?? plan.room.top - 1.2, plan.room.z[1]]), OUTWARD: 'vec2(' + out.map(f).join(', ') + ')', SIDEWAYS: 'vec2(' + [Math.abs(out[1]), Math.abs(out[0])].map(f).join(', ') + ')', HEARTH: String(set.hearth !== false && set.fire[3] > 0), ...Object.fromEntries(Object.entries(set.pictures?.inks ?? {}).map(([k, css]) => [k, v3(c(css).toArray())])), ...set.pictures?.words, TRODDEN: 'vec2(' + (set.trodden ?? [32, 43.6]).map(f).join(', ') + ')', DADO_BRICK: v3(c(day ? '#9a5638' : '#7a4a48').toArray()), DADO: v3(c(...set.dado).toArray()), BAND: v3(c(...set.band).toArray()), PATINA: v3(c(day ? '#4f7560' : '#3f7c78').toArray()), TUB: 'vec2(' + f(set.tub[0]) + ', ' + f(set.tub[1]) + ')', RELIEF: f(1.0), BARE: f(set.bare ?? 0), WORN: f(set.worn ?? 0.55), WHOLE: f(set.whole ?? 0), RIM: f(set.rim ?? 0.643), LINES: f(set.lines ?? 0), PLAINAT: f(set.plainAt ?? -1000), SHOWN: f(set.shown ?? 1), DEEPER: f(set.deeper ?? 0.35) };
-  const m = new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: Object.entries(fill).reduce((t, [k, v]) => t.replaceAll(new RegExp('\\b' + k + '\\b', 'g'), String(v)), FRAGMENT.replace('/* COLOURS */', () => set.photos?.colours ?? '').replace('/* MADE */', () => set.photos?.made ?? 'const bool made = false;').replace('/* LEANS */', () => set.photos?.leans ?? '').replace('/* PICTURES */', () => (set.photos?.head ?? '') + (set.pictures?.head ?? '')).replace('/* KINDS */', () => set.pictures?.kinds ?? '')) });
-  m.name = 'interior';
+  // What a room lays over a kind (sets.js laid) is in its own shader alone, so that kind is its own too.
+  const named = Object.fromEntries(Object.entries(KIND).map(([name, k]) => [k, name]));
+  const kinds = [...new Set([...OWN[plan.id].split(' '), ...[...(set.photos?.laid ?? '').matchAll(/kind == (\d+)/g)].map(([, k]) => named[k])])];
+  const text = cut(pieces(FRAGMENT, { ...set.photos, head: (set.photos?.head ?? '') + (set.pictures?.head ?? ''), kinds: set.pictures?.kinds }), kinds);
+  const four = (v) => Number(f(v));
+  const vec = (a) => new THREE.Vector3(...a.map(four));
+  const full = (list) => [...list, ...Array.from({ length: MOST - list.length }, () => new THREE.Vector4())];
+  const ours = () => Object.assign(new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: worded(text, fill) }), { name: 'interior' });
+  const theirs = () => Object.assign(new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: commonText(), uniforms: {
+    ...uniforms, uSource: { value: full(uniforms.uSource.value) }, uSourceOf: { value: full(uniforms.uSourceOf.value) }, uMany: { value: set.sources.length },      // the same vectors: a room turns some of them
+    uLow: { value: vec([plan.room.x[0], 0, plan.room.z[0]]) }, uHigh: { value: vec([plan.room.x[1], set.lid ?? plan.room.top - 1.2, plan.room.z[1]]) }, uOut: { value: new THREE.Vector2(...out) },
+    uHearth: { value: set.hearth !== false && set.fire[3] > 0 ? 1 : 0 }, uPatina: { value: vec(c(day ? '#4f7560' : '#3f7c78').toArray()) }, uDeeper: { value: four(set.deeper ?? 0.35) }, uShown: { value: four(set.shown ?? 1) },
+  } }), { name: 'interior-shared' });
+  // Of two pieces in one plane the one drawn later is seen, and three draws first what was made first. A plate or a letter of the shared kinds lies on a wall of the room's own: its own first. But the face of a tavern's card, its own, lies on a card of shared wood.
+  const [m, shared] = plan.id === 'tavern' ? [theirs(), ours()].reverse() : [ours(), theirs()];
+  // Each triangle of a mesh to the shader that has its kind: two groups of one mesh, or one where all of it is of one sort.
+  const mine = Object.values(PAINTS).map((p) => kinds.includes(p[3]));
+  const over = Object.values(PAINTS).map((p) => set.photos?.over.includes(p[3]));
+  const known = Object.values(PAINTS).map((p) => kinds.includes(p[3]) || SHARED.includes(p[3]));
+  const rules = Object.keys(PAINTS).map((name) => set.photos?.rule[name] ?? 0);
+  const done = new WeakSet();
+  const split = (mesh) => {
+    const { geometry: g } = mesh;
+    const { aOwn, uv } = g.attributes;
+    if (!done.has(g)) {
+      done.add(g);
+      const index = g.index.array;
+      const [room, all] = [[], []];
+      for (let i = 0; i < index.length; i += 3) {
+        const three = [index[i], index[i + 1], index[i + 2]];
+        const id = Math.round(aOwn.getX(three[0]));
+        if (!known[id]) console.error('world: ' + plan.id + ' has ' + Object.keys(PAINTS)[id] + ', whose kind look.js OWN does not name');
+        const made = !over[id] && rules[id] > 0 && three.every((k) => set.photos.sort(rules[id], aOwn.getZ(k), uv.getX(k)));
+        (made || !mine[id] ? all : room).push(...three);
+      }
+      g.index.array.set([...room, ...all]);
+      g.index.needsUpdate = true;
+      if (room.length && all.length) {
+        g.addGroup(0, room.length, 0);
+        g.addGroup(room.length, all.length, 1);
+      }
+      g.userData.sort = room.length ? 0 : 1;
+    }
+    mesh.material = g.groups.length ? [m, shared] : [m, shared][g.userData.sort];
+  };
   // What came in its file: the light map, and how bright each of its three is where it is brightest.
   const lit = ({ map, top }) => { uniforms.uMap.value = map; uniforms.uTop.value.set(...top.map((v, i) => v * set.gain[i])); };
-  return { material: m, uniforms, lit };
+  return { material: m, shared, split, uniforms, lit };
 }

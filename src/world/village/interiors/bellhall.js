@@ -191,7 +191,7 @@ const photos = (day) => photographed({
     { paints: ['verde'], ...STONES.verde },
     { paints: ['giallo'], ...STONES.giallo },
   ],
-  day, painting: 'red-panels', scans: [BUST], head: outline(EDGE, [0.12, 0.15, 0.66, 1.34]), laid: LAID,
+  day, painting: 'red-panels', scans: [BUST], head: outline(EDGE, [0.12, 0.15, 0.66, 1.34]), laid: LAID, over: ['bellhallwood'],
 });
 const painted = (day) => ({ head: HEAD, kinds: KINDS, inks: INK[day ? 'day' : 'night'], words: {
   NIGHTLY: String(!day), DULL: day ? '0.10' : '0.04', GLOWS: day ? '0.05' : '0.12',

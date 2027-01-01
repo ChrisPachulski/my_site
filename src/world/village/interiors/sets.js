@@ -16,6 +16,7 @@
 //                otherwise with it than HEAD below has it. at: where its foot is over the floor, for one that has no mesh of its own to be the middle of. bust_ is true on a head, in laid
 //     photo      in the shader, how much of a set shows on a spot: 1, unless the room's own code has lowered it there (a white cube in a floor)
 //     head, laid   shader code of the room's own: functions; and where colour and roughness are done, after all the above
+//     over       kinds (paints.js) of which laid changes boards or blocks too: those pieces are then drawn by the room's own shader and not the one all share
 //   .grained(parts)   finds the boards and blocks of a room's meshes: the first line of its make()
 //   .load({ THREE, renderer }, uniforms)   fetches them all, and turns uPhotos to 1 once they are there. One that does not come leaves the room as it is painted
 //
@@ -180,12 +181,14 @@ const STUFF = `
 vec3 wayOf(float k) { vec2 e = vec2(mod(k, 63.0), floor(k / 63.0)) / 31.0 - 1.0; vec3 g = vec3(e, 1.0 - abs(e.x) - abs(e.y)); if (g.z < 0.0) g.xy = (1.0 - abs(g.yx)) * vec2(g.x >= 0.0 ? 1.0 : -1.0, g.y >= 0.0 ? 1.0 : -1.0); return normalize(g); }
 `;
 const pair = (v, now) => (Array.isArray(v) ? v[now] : v);
-const dyed = (v, now) => v3(Array.isArray(v[0]) ? v[now] : v);
-const ofWood = (rules) => rules.map(([k]) => 'rule == ' + k).join(' || ');
-const timber = (rules, now) => `
-  if (${ofWood(rules)}) {
-    vec3 tint_; float spread_, year_, ring_, figure_, trunk_, wave_, lay_, wide_, rough_, coat_, worn_, dirt_;
-    ${rules.map(([k, o]) => `if (rule == ${k}) { tint_ = ${dyed(o.tint, now)}; spread_ = ${f(o.spread)}; year_ = ${f(o.year)}; ring_ = ${f(o.ring)}; figure_ = ${f(o.figure)}; trunk_ = ${f(o.trunk)}; wave_ = ${f(o.wave)}; lay_ = ${f(o.photo)}; wide_ = ${f(o.metres)}; rough_ = ${o.rough === null ? 'vPaint.a' : f(pair(o.rough, now))}; coat_ = ${f(pair(o.coat, now))}; worn_ = ${f(o.worn)}; dirt_ = ${f(o.dirt)}; }`).join('\n    else ')}
+// What a room set for each of its rules stands in numbers (settings() below) and not in the text, so that all of them have one shader for it: seven times four a rule, the last of them which sort it is.
+const [RULES, EACH] = [10, 7];
+const at = (k) => 'uRule[rule * ' + EACH + ' - ' + (EACH - k) + ']';
+const MADE_OF = `int rule = int(vKind.w + 0.5); vec4 sort_ = rule > 0 ? ${at(6)} : vec4(0.0); bool wooden_ = sort_.x == 1.0; bool blocked_ = !mapped && !toned && sort_.x == 2.0 && (sort_.y == 0.0 || vUv2.x > 4000.0); bool made = wooden_ || blocked_;`;
+const TIMBERED = `
+  if (wooden_) {
+    vec4 a0_ = ${at(0)}; vec4 a1_ = ${at(1)}; vec4 a2_ = ${at(2)}; vec4 a3_ = ${at(3)};
+    vec3 tint_ = a0_.rgb; float spread_ = a0_.a; float year_ = a1_.x; float ring_ = a1_.y; float figure_ = a1_.z; float trunk_ = a1_.w; float wave_ = a2_.x; float lay_ = a2_.y; float wide_ = a2_.z; float rough_ = a2_.w < 0.0 ? vPaint.a : a2_.w; float coat_ = a3_.x; float worn_ = a3_.y; float dirt_ = a3_.z;
     float sd_ = seed; vec3 look_ = normalize(vNo); float al; vec2 q; vec2 da; vec2 qx; vec2 qy; float end_ = 0.0; float turned_ = 0.0; vec3 g_ = vec3(0.0); vec3 b_ = vec3(0.0); vec3 c_ = vec3(0.0);
     if (mapped || vUv2.x > 4000.0) {
       g_ = !mapped ? wayOf(floor(vUv2.x - 4095.5)) : vOwn.y < 0.7 ? vec3(1.0, 0.0, 0.0) : vOwn.y < 0.9 ? vec3(0.0, 1.0, 0.0) : vOwn.y > 1.1 || (an.x > an.z && an.x > an.y) ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
@@ -218,11 +221,10 @@ const timber = (rules, now) => `
     rough = rough_ * (1.0 - 0.22 * worn_ * max(hand_, edge)) + 0.12 * foul_ + 0.20 * pore_ + 0.18 * end_ + 0.05 * (0.5 - late_); coat = coat_ * (1.0 - 0.55 * pore_) * (1.0 - 0.7 * end_) * (1.0 - 0.5 * foul_);
     tilt_ = (mix(b_, c_, step(0.5, turned_)) * clamp(-slope_ * 0.30 * lay_, -0.35, 0.35) * uPhotos * (1.0 - smoothstep(0.0010, 0.0040, px)) + g_ * 0.055 * (broad_ - 0.5)) * (1.0 - end_);
   }`;
-const ofStone = (rules) => '!mapped && !toned && (' + rules.map(([k, o]) => 'rule == ' + k + (o.near ? ' && vUv2.x > 4000.0' : '')).join(' || ') + ')';
-const marble = (rules, now) => `
-  if (${ofStone(rules)}) {
-    vec3 tint_, vein_, pale_, chips_; float spread_, scale_, low_, high_, strong_, wide_, hair_, fleck_, under_, rough_, coat_, dirt_;
-    ${rules.map(([k, o]) => `if (rule == ${k}) { tint_ = ${dyed(o.tint, now)}; vein_ = ${v3(o.vein)}; pale_ = ${v3(o.pale)}; chips_ = ${v3(o.chips)}; spread_ = ${f(o.spread)}; scale_ = ${f(o.scale)}; low_ = ${f(o.cloud[0])}; high_ = ${f(o.cloud[1])}; strong_ = ${f(o.strong)}; wide_ = ${f(o.wide)}; hair_ = ${f(o.hair)}; fleck_ = ${f(o.fleck)}; under_ = ${f(o.deep)}; rough_ = ${f(pair(o.rough, now))}; coat_ = ${f(pair(o.coat, now))}; dirt_ = ${f(o.dirt)}; }`).join('\n    else ')}
+const BLOCKED = `
+  if (blocked_) {
+    vec4 a0_ = ${at(0)}; vec4 a1_ = ${at(1)}; vec4 a2_ = ${at(2)}; vec4 a3_ = ${at(3)}; vec4 a4_ = ${at(4)}; vec4 a5_ = ${at(5)};
+    vec3 tint_ = a0_.rgb; float spread_ = a0_.a; float scale_ = a1_.x; float low_ = a1_.y; float high_ = a1_.z; float strong_ = a1_.w; vec3 vein_ = a2_.rgb; float wide_ = a2_.w; vec3 pale_ = a3_.rgb; float hair_ = a3_.w; vec3 chips_ = a4_.rgb; float fleck_ = a4_.w; float under_ = a5_.x; float rough_ = a5_.y; float coat_ = a5_.z; float dirt_ = a5_.w;
     float dot_ = max(length(ox_), length(oy_)); px = dot_ + 1e-5; float blur_ = dot_ * scale_; float sd_ = seed; vec3 in_ = vO + refract(way, n0, 0.66) * under_;      // where the eye meets what lies under the polish
     vec3 top_ = vO * scale_ + sd_ * vec3(37.0, 91.0, 53.0); vec3 m_ = in_ * scale_ + sd_ * vec3(37.0, 91.0, 53.0); s = vec2(vO.x + 0.7 * vO.z, vO.y + 0.4 * vO.z);
     float cloud_ = 0.65 * solid(m_ * 1.3 + 5.0) + 0.35 * noise(m_.xz * 2.9 + m_.y * vec2(2.1, 1.7)); float other_ = solid(m_ * 1.2 + 8.0); float jag_ = noise(m_.xy * 5.3 + m_.z * vec2(3.1, 4.7)) - 0.5;
@@ -245,6 +247,30 @@ const marble = (rules, now) => `
     own_ *= mix(vec3(1.0), vec3(0.50, 0.43, 0.35), foul_); own_ = mix(own_, own_ * 1.16 + 0.012, edge * 0.8);
     col = own_; metal = 0.0; h = 0.0; deep = 1.0; rough = rough_ + 0.30 * foul_ + 0.05 * (patch_ - 0.5) + 0.06 * big_; coat = coat_ * (1.0 - 0.7 * foul_);
   }`;
+
+// The text of both, for the shader all rooms share (look.js): the same letters whatever a room set. uHeld: a room that lays sets besides holds its slopes (photographed() below), and its boards go by those.
+const HOLD = '{ float lx = 1.6 * length(dFdx(vP)) + 1e-6; float ly = 1.6 * length(dFdy(vP)) + 1e-6; sx *= min(1.0, lx / (length(sx) + 1e-9)); sy *= min(1.0, ly / (length(sy) + 1e-9)); }';
+export const FURNITURE = {
+  head: 'uniform sampler2D uColour_wood; uniform float uPhotos; uniform float uHeld; uniform vec4 uRule[' + RULES * EACH + '];\n' + STUFF + SOLID,
+  made: MADE_OF,
+  colours: '\n  vec3 tilt_ = vec3(0.0); vec3 ox_ = dFdx(vO); vec3 oy_ = dFdy(vO); vec2 sx = dFdx(s); vec2 sy = dFdy(s); if (uHeld > 0.5) ' + HOLD + TIMBERED + BLOCKED + '\n',
+  leans: '\n  n = normalize(n + tilt_);\n',
+};
+const round = (v) => Number(f(v));                                     // as they stood in the text once: four places
+function settings(lay, wood, stone, now) {
+  const out = new Float32Array(RULES * EACH * 4);
+  const three = (v) => (Array.isArray(v[0]) ? v[now] : v);
+  const put = (rule, rows) => rows.forEach((row, k) => out.set(row.map(round), ((rule - 1) * EACH + k) * 4));
+  wood.forEach((own, i) => {
+    const o = { ...TIMBER, ...own };
+    put(lay.length + i + 1, [[...three(o.tint), o.spread], [o.year, o.ring, o.figure, o.trunk], [o.wave, o.photo, o.metres, o.rough === null ? -1 : pair(o.rough, now)], [pair(o.coat, now), o.worn, o.dirt, 0], [], [], [1, 0, 0, 0]]);
+  });
+  stone.forEach((own, i) => {
+    const o = { ...BLOCK, ...own };
+    put(lay.length + wood.length + i + 1, [[...three(o.tint), o.spread], [o.scale, ...o.cloud, o.strong], [...o.vein, o.wide], [...o.pale, o.hair], [...o.chips, o.fleck], [o.deep, pair(o.rough, now), pair(o.coat, now), o.dirt], [2, o.near ? 1 : 0, 0, 0]]);
+  });
+  return out;
+}
 
 // What the furniture of a room is: each board by itself, whichever way it was cut, and each block of stone. A piece whose own grain is known goes by that (room.py laid()); of one that has none it runs the long way.
 // It is written where such a corner kept its place on its piece, which nothing else reads: 4096 and more, the way of the grain (wayOf above) and the board's middle across it; of a stone, its foot and its top.
@@ -362,7 +388,7 @@ function grained(parts, wood, stone, near) {
   }
 }
 
-export function photographed({ day = true, lay = [], wood = [], stone = [], painting = null, scans = [], head: own = '', laid = '' }) {
+export function photographed({ day = true, lay = [], wood = [], stone = [], painting = null, scans = [], head: own = '', laid = '', over = [] }) {
   const names = [...new Set([...lay.map((l) => l.set), ...(wood.length ? ['wood'] : []), ...scans.map((s) => s.stone).filter(Boolean)])];
   const files = { ...(painting && { uPainting: { file: painting + '/color.webp', srgb: true } }), ...Object.fromEntries(scans.map((s, i) => ['uScan' + i, { file: s.scan + '/relief.webp', round: true }])) };
   for (const n of names) {
@@ -373,10 +399,13 @@ export function photographed({ day = true, lay = [], wood = [], stone = [], pain
   const known = (p) => { if (!(p in PAINTS)) throw new Error('no paint is called ' + p); return p; };
   [...lay, ...wood, ...stone].forEach((l, i) => { for (const p of l.paints) rule[known(p)] = i + 1; });
   const now = day ? 0 : 1;
-  const timbers = wood.map((o, i) => [lay.length + i + 1, { ...TIMBER, ...o }]);
-  const blocks = stone.map((o, i) => [lay.length + wood.length + i + 1, { ...BLOCK, ...o }]);
+  if (lay.length + wood.length + stone.length > RULES) throw new Error('more than ' + RULES + ' rules');
+  // Of such pieces the room's own shader has the code of wood, of stone, or of both: what is among them.
+  const among = (list) => list.some((o) => o.paints.some((p) => over.includes(PAINTS[p][3])));
+  const [boards, blocks] = [among(wood), among(stone)];
+  const mixed = boards || blocks;
   const heads = scans.map((s, i) => scanned(s, i, day)).join('');
-  const head = Object.keys(files).map((u) => 'uniform sampler2D ' + u + ';').join(' ') + ' uniform float uPhotos; float photo = 1.0;\n' + GIVEN + (wood.length ? STUFF : '') + (stone.length ? SOLID : '') + own;
+  const head = Object.keys(files).map((u) => 'uniform sampler2D ' + u + ';').join(' ') + ' uniform float uPhotos; float photo = 1.0;\n' + GIVEN + (mixed ? 'uniform vec4 uRule[' + RULES * EACH + '];\n' + (boards ? STUFF : '') + (blocks ? SOLID : '') : '') + own;
   const read = (l) => {
     const [c, r] = ['uColour_' + l.set, 'uRelief_' + l.set];
     const { mean, rough, pores, apart } = SETS[l.set];
@@ -398,15 +427,15 @@ export function photographed({ day = true, lay = [], wood = [], stone = [], pain
   const instead = INSTEAD.map(([kinds, code]) => [kinds.filter((k) => worn.has(k)), code]).filter(([kinds]) => kinds.length)
     .map(([kinds, code]) => 'if (rule > 0 && rule <= ' + lay.length + ' && (' + kinds.map((k) => 'kind == ' + KIND[k]).join(' || ') + ')) { ' + code() + ' }').join('\n  else ');
   // Where a spot's place on its piece jumps (a corner, a board's end) its slope on the screen is not the piece's: held to what the piece itself does there.
-  // Which spots are all of the shared wood or stone: look.js draws nothing of its own there.
-  const made = 'int rule = int(vKind.w + 0.5); bool made = ' + ([timbers.length && ofWood(timbers), blocks.length && ofStone(blocks)].filter(Boolean).map((t) => '(' + t + ')').join(' || ') || 'false') + ';';
+  // The boards and blocks are drawn by the shader all rooms share (FURNITURE), but in a room that lays something of its own over some of them too.
+  const made = mixed ? MADE_OF : 'int rule = int(vKind.w + 0.5); const bool made = false;';
   const colours = (!lay.length ? '' : ' vec3 phC = vec3(1.0); vec3 phR = vec3(0.5); float phRough = 1.0; vec2 phLean = vec2(0.0); vec3 phTint = vec3(1.0); vec2 sx = dFdx(s); vec2 sy = dFdy(s);'
-    + ' { float lx = 1.6 * length(dFdx(vP)) + 1e-6; float ly = 1.6 * length(dFdy(vP)) + 1e-6; sx *= min(1.0, lx / (length(sx) + 1e-9)); sy *= min(1.0, ly / (length(sy) + 1e-9)); }\n  '
+    + ' ' + HOLD + '\n  '
     + lay.map((l, i) => 'if (rule == ' + (i + 1) + ') ' + read(l)).join('\n  else ')
     + '\n  photo *= uPhotos; if (rule > 0 && rule <= ' + lay.length + ') { col *= mix(vec3(1.0), phC, photo); rough *= mix(1.0, phRough, photo); }\n  ' + instead + '\n')
-    + (timbers.length || blocks.length ? '\n  vec3 tilt_ = vec3(0.0); vec3 ox_ = dFdx(vO); vec3 oy_ = dFdy(vO);' : '') + (timbers.length ? (lay.length ? '' : ' vec2 sx = dFdx(s); vec2 sy = dFdy(s);') + timber(timbers, now) : '') + (blocks.length ? marble(blocks, now) : '') + '\n'
+    + (mixed ? '\n  vec3 tilt_ = vec3(0.0); vec3 ox_ = dFdx(vO); vec3 oy_ = dFdy(vO);' + (lay.length ? '' : ' vec2 sx = dFdx(s); vec2 sy = dFdy(s);') + (boards ? TIMBERED : '') + (blocks ? BLOCKED : '') : '') + '\n'
     + (heads && '  bool bust_ = false; vec3 cast_ = n0; float true_ = 0.0; vec3 ex_ = dFdx(vP); vec3 ey_ = dFdy(vP);      // these outside of every branch, or hairlines show along the triangles' + heads) + laid;
-  const leans = (!lay.length ? '' : '\n  if (rule > 0 && rule <= ' + lay.length + ') { vec3 pt = r1 * sx.x + r2 * sy.x; vec3 pb = r1 * sx.y + r2 * sy.y; n = normalize(n + (pt * phLean.x + pb * phLean.y) * photo * inversesqrt(max(max(dot(pt, pt), dot(pb, pb)), 1e-20))); }\n') + (timbers.length ? '\n  n = normalize(n + tilt_);\n' : '') + (heads && '  if (bust_) n = normalize(mix(n, cast_, true_));\n');
+  const leans = (!lay.length ? '' : '\n  if (rule > 0 && rule <= ' + lay.length + ') { vec3 pt = r1 * sx.x + r2 * sy.x; vec3 pb = r1 * sx.y + r2 * sy.y; n = normalize(n + (pt * phLean.x + pb * phLean.y) * photo * inversesqrt(max(max(dot(pt, pt), dot(pb, pb)), 1e-20))); }\n') + (mixed ? FURNITURE.leans : '') + (heads && '  if (bust_) n = normalize(mix(n, cast_, true_));\n');
 
   async function load({ THREE, renderer }, uniforms) {
     const come = async ([name, { file, srgb, round }]) => {
@@ -430,9 +459,11 @@ export function photographed({ day = true, lay = [], wood = [], stone = [], pain
     uniforms.uPhotos.value = 1;
   }
   return {
-    rule, head, made, colours, leans, load,
+    rule, head, made, colours, leans, load, over, laid,
+    // whether a corner of a rule's paint is of the shared wood (1) or stone (2), by its numbers in the file, as MADE_OF has it
+    sort: (k, flag, u) => (k > lay.length && k <= lay.length + wood.length ? 1 : k > lay.length + wood.length && flag <= 0.5 && (!stone[k - 1 - lay.length - wood.length].near || u > 4000) ? 2 : 0),
     grained: (parts) => grained(Object.values(parts), new Set(wood.flatMap((o) => o.paints)), new Set(stone.flatMap((o) => o.paints)), Object.fromEntries(stone.flatMap((o) => (o.near ? o.paints.map((p) => [p, o.near]) : [])))),
-    uniforms: () => ({ uPhotos: { value: 0 }, ...Object.fromEntries(Object.keys(files).map((u) => [u, { value: null }])) }),
+    uniforms: () => ({ uPhotos: { value: 0 }, uHeld: { value: lay.length ? 1 : 0 }, uRule: { value: settings(lay, wood, stone, now) }, ...Object.fromEntries(Object.keys(files).map((u) => [u, { value: null }])) }),
     dispose(uniforms) { for (const u of Object.keys(files)) uniforms[u].value?.dispose(); },
   };
 }
