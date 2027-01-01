@@ -19,6 +19,8 @@ from scipy.spatial import cKDTree
 UNDER = 0.040
 # and never goes nearer to his skin
 SKIN = 0.004
+# with his arm up it stays so far off it, for shape.py evens that shape out
+CLEAR = 0.010
 # the strip the toga begins with, and what is thrown over it, in its rows
 BEGUN, THROWN = 46, 200
 # how high over the ground that stops, and where it is whole: below his elbow both hang free
@@ -39,10 +41,12 @@ def outward(P: np.ndarray, X: np.ndarray, tree: cKDTree, mid: float, near: float
     return way, np.where(far < near, np.maximum(out, 0), 0).max(-1)
 
 
-def surface(body: str) -> tuple[np.ndarray, np.ndarray]:
-    """His skin's corners, and which way each looks."""
+def surface(body: str, lifted: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """His skin's corners, and which way each looks; lifted: with his arm up."""
     b = np.load(body)
     V, F = b['V'][:13380], b['F'][(b['F'] < 13380).all(1)]
+    if lifted:
+        V = np.einsum('ij,jkl,il->ik', b['W'][:13380], b['act'], np.c_[V, np.ones(len(V))])[:, :3]
     n = np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]])
     N = np.stack([sum(np.bincount(F[:, k], n[:, c], len(V)) for k in range(4)) for c in range(3)], 1)
     N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
@@ -75,6 +79,16 @@ def pressed(tunic: str, toga: str, body: str) -> None:
     # as he lifts his arm it has a second shape: pressed in as much, and under the toga it stays where it is
     k = np.clip((cKDTree(X).query(t['X'])[0] - 0.010) / 0.040, 0, 1)
     t['act'] = t['X'] + (t['act'] - was) * (k * k * (3 - 2 * k))[:, None]
+    V, N = surface(body, lifted=True)
+    skin, moves, back = cKDTree(V), np.linalg.norm(t['act'] - t['X'], axis=1) > 0.004, np.zeros(len(t['X']))
+    for _ in range(6):
+        far, i = skin.query(t['act'])
+        go = np.where((far < 0.06) & moves, np.maximum(CLEAR - ((t['act'] - V[i]) * N[i]).sum(1), 0), 0)
+        for _ in range(3):
+            go = np.maximum(go, 0.9 * (np.bincount(a, go[b], len(go)) + np.bincount(b, go[a], len(go))) / np.maximum(many, 1)) * moves
+        t['act'] = t['act'] + N[i] * go[:, None]
+        back = np.maximum(back, go)
+    print('TUNIC with the arm up let out', int((back > 0.001).sum()), 'corners, at most', back.max().round(3))
     np.savez_compressed(tunic, **t)
 
 

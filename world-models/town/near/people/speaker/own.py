@@ -4,6 +4,7 @@ which paint.py knows only in the old man's red. Shoes and their paint are the mu
 # imports
 ###############
 import math
+import sys
 
 import numpy as np
 import shoe as shoes
@@ -127,26 +128,81 @@ def pieces(b: dict, J: dict, share, X: np.ndarray, Q: np.ndarray, folder: str, s
 ###############
 # his skin
 ###############
+def photographed(R: np.ndarray, on: np.ndarray) -> np.ndarray:
+    """Pores and fine lines of the old man's photograph (MakeHuman's, which the man by the fountain has too) at each spot of the face that is on: how much lighter or darker than round it."""
+    import skin as sheets
+    from scipy import ndimage as nd
+    from scipy.spatial import cKDTree
+    b = np.load(next(a for a in sys.argv if a.endswith('body.npz')))
+    img = sheets.mixed(next(a for a in sys.argv if a.rstrip('/').endswith('skins')), {'skin': [['old_caucasian_male', 1.0]]})
+    n, names = img.shape[0], [str(q) for q in b['names']]
+    skull = b['W'][:, [names.index(q) for q in ('head', 'neck')]].sum(1)
+    use = (b['F'] < 13380).all(1) & (skull[b['F']].min(1) > 0.3)
+    m = sheets.landmarks(b['rest'])
+    less = float(m['eye'][0] / 0.030 + (m['crown'][1] - m['eye'][1]) / 0.114) / 2
+    uv, T, U = b['uv'] * [1, -1] + [0, 1], tris(b['F'][use]), tris(b['FT'][use])
+    G, B = sheets.laid(uv[U].reshape(-1, 2), np.arange(len(T) * 3).reshape(-1, 3), n, n, 2.0)
+    there = G >= 0
+    P = (b['rest'][T[G[there]]] / less * B[there].reshape(-1, 3, 1)).sum(1)
+    lum = np.where(there, img @ [0.3, 0.6, 0.1], 0)
+    round_ = nd.gaussian_filter(lum, 5) / np.maximum(nd.gaussian_filter(there.astype(float), 5), 1e-3)
+    fine = ((lum - round_) / np.maximum(round_, 0.1))[there]
+    far, i = cKDTree(P).query(R[on], k=3)
+    near = 1 / (far + 1e-5)
+    out = np.zeros(len(R))
+    out[on] = (fine[i] * near).sum(1) / near.sum(1) * (far[:, 0] < 0.004)
+    print('PHOTOGRAPH', n, 'spots', int(on.sum()), 'of which near one', int((far[:, 0] < 0.004).sum()), 'spread', out[on].std().round(4))
+    return out
+
+
 def skin(R: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, here: np.ndarray) -> tuple:
-    """Pale, for he lives indoors; lids and brow bone without the red of the photographs and cooler against the paving's light; ink on two fingers. Measures are a grown head's (skin.py)."""
+    """Pale, for he lives indoors, and of one tone from brow to jaw, a little red in cheeks and nose; the old man's pores and lines; lids without the red of the photographs; ink on two fingers.
+    Measures are a grown head's (skin.py)."""
     n = len(R)
     share = lambda *q: W[:, [names.index(i) for i in q]].sum(1)  # noqa: E731
-    cloud, fine = grain(here.shape, 22, seed=471)[here], grain(here.shape, 4, seed=472)[here]
-    more, tint, dull = np.zeros(n), np.ones((n, 3)), np.zeros(n)
-    eye, x = J['eye.L'], np.abs(R[:, 0])
+    cloud, fine, tiny = [grain(here.shape, q, seed=p)[here] for q, p in ((22, 471), (4, 472), (1.3, 473))]
+    tint, dull = np.ones((n, 3)), np.zeros(n)
+    eye, x, y = J['eye.L'], np.abs(R[:, 0]), R[:, 1]
     face = share('head') * smooth(R[:, 2], eye[2] - 0.06, eye[2] - 0.03)
-    oval = lambda cx, cy, rx, ry: np.exp(-(((x - eye[0] - cx) / rx) ** 2 + ((R[:, 1] - eye[1] - cy) / ry) ** 2) ** 2) * face  # noqa: E731
-    lips = np.exp(-((R[:, 0] / 0.030) ** 2 + ((R[:, 1] - eye[1] + 0.066) / 0.011) ** 2) ** 2) * face
-    lids = oval(0.0, 0.004, 0.030, 0.022)
-    laid = np.tile(rgb('#d2ae94'), (n, 1)) * (1 + 0.02 * cloud + 0.02 * fine)[:, None]
-    much = (0.32 * share('head', 'neck', 'hand.L', 'hand.R', 'forearm.L', 'forearm.R') * (1 - lips)).clip(0, 0.32)
-    much = np.maximum(much, 0.58 * lids)
-    tint *= 1 + oval(-0.004, 0.013, 0.031, 0.014)[:, None] * [-0.03, 0.02, 0.24]
+    oval = lambda cx, cy, rx, ry: np.exp(-(((x - eye[0] - cx) / rx) ** 2 + ((y - eye[1] - cy) / ry) ** 2) ** 2) * face  # noqa: E731
+    ball = lambda cx, cy, rx, ry: np.exp(-(((x - cx) / rx) ** 2 + ((y - eye[1] - cy) / ry) ** 2)) * face  # noqa: E731
+    lips = np.exp(-((R[:, 0] / 0.030) ** 2 + ((y - eye[1] + 0.066) / 0.011) ** 2) ** 2) * face
+    laid, much = np.tile(rgb('#cfa78f'), (n, 1)) * (1 + 0.02 * cloud + 0.02 * fine)[:, None], np.zeros(n)
+    much = (0.32 * share('neck', 'hand.L', 'hand.R', 'forearm.L', 'forearm.R') + (0.32 + 0.28 * face) * share('head')) * (1 - lips)
+
+    def over(hue: str, w: np.ndarray) -> None:
+        """Another colour over what is laid already."""
+        nonlocal laid, much
+        rest = much * (1 - w)
+        laid = (laid * rest[:, None] + rgb(hue) * (1 + 0.03 * fine)[:, None] * w[:, None]) / np.maximum(rest + w, 1e-9)[:, None]
+        much = rest + w
+    # the light in the sockets is thrown back by skin and comes out orange: cooler paint there, as the dealer has it (people/chat-a), in a paler man's tones
+    for up, r, hue, most in ((0.0150, (0.0246, 0.0118), '#c9a48c', 0.80), (0.0070, (0.0226, 0.0068), '#b79d8a', 0.80), (-0.0080, (0.0200, 0.0050), '#c29c86', 0.55)):
+        over(hue, most * oval(0.0, up, *r))
+    # what looks down has the paving's light and comes out yellow, what looks up the sky's
+    down = np.clip(-N[:, 1], -1, 1) * share('head', 'neck')
+    tint *= 1 + down[:, None] * [-0.02, 0.01, 0.12]
+    some = (0.8 + 0.2 * smooth(cloud, -1, 1))[:, None]
+    tint *= 1 - 0.32 * some * ball(0.042, -0.034, 0.021, 0.017)[:, None] * [0.01, 0.14, 0.14]
+    # the nose, which has the sky's light in the porch and came out violet there
+    tint *= 1 - 0.60 * some * ball(0.0, -0.038, 0.017, 0.017)[:, None] * [0.0, 0.10, 0.15]
+    tint *= 1 - ball(0.0, -0.018, 0.013, 0.026)[:, None] * [-0.03, 0.01, 0.07]
+    # measured in the porch: the brow came out paler and greyer than the cheeks, the jaw yellower
+    tint *= 1 - (face * smooth(y, eye[1] + 0.012, eye[1] + 0.030))[:, None] * [0.0, 0.035, 0.065]
+    tint *= 1 + (face * smooth(y, eye[1] - 0.070, eye[1] - 0.090))[:, None] * [0.0, -0.01, 0.03]
+    # the photograph's pores and lines, less where its own brows, lips and lids were
+    clear = (1 - lips) * (1 - oval(0.0, 0.001, 0.021, 0.011)) * (1 - 0.6 * oval(0.002, 0.024, 0.030, 0.008))
+    on = (share('head', 'neck') > 0.3) & (R[:, 2] > eye[2] - 0.11)
+    old = photographed(R, on) * clear
+    pits = smooth(tiny, 0.7, 2.0) * (0.35 * face + 0.65 * np.clip(ball(0.0, -0.036, 0.020, 0.022) + ball(0.036, -0.032, 0.022, 0.020), 0, 1)) * clear
+    more = 0.0019 * np.clip(old, -0.16, 0.10) - 0.00005 * pits
+    tint *= (1 + 0.55 * np.clip(old, -0.16, 0.10) - 0.035 * pits)[:, None] ** [0.8, 1.0, 1.05]
     for f in ('1', '2'):
         d = np.linalg.norm(R - J[f'finger{f}-3.R'], axis=1)
         ink = 0.34 * smooth(d, 0.010, 0.003) * smooth(cloud + fine, -0.6, 0.8) * share('hand.R')
         laid, much = laid * (1 - smooth(ink, 0, 0.1)[:, None]) + rgb('#1d1a22') * smooth(ink, 0, 0.1)[:, None], np.maximum(much * (1 - smooth(ink, 0, 0.1)), ink)
-    return more, tint, laid, much, dull
+    # paint under tint: what is laid over hides the tint too, so it is tinted as well
+    return more, tint, laid * tint, much.clip(0, 0.92), dull
 
 
 ###############
