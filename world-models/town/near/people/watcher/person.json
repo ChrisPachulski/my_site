@@ -72,7 +72,7 @@
   "style": "short",
   "seed": 61,
   "colour": "#56351f",
-  "grey": 0.17,
+  "grey": 0.27,
   "beard": "none",
   "brows": 1.25,
   "arms": 0.6,
@@ -101,12 +101,12 @@
  "clothes": {
   "belt": false,
   "roll": false,
-  "stripes": "#5b2440",
+  "stripes": "#5a1c48",
   "uncrossed": [
    "mantle",
    "tunic"
   ],
-  "wool": "#c9bb9c"
+  "wool": "#c2b594"
  },
  "wears": {
   "hair": true,
@@ -118,5 +118,46 @@
   "feet": "shoes",
   "belt": false,
   "holds": []
+ },
+ "toga": {
+  "deep": [
+   [
+    0,
+    1.31
+   ],
+   [
+    0.5,
+    1.43
+   ],
+   [
+    1.1,
+    1.49
+   ],
+   [
+    1.65,
+    1.42
+   ],
+   [
+    1.95,
+    1.26
+   ],
+   [
+    2.25,
+    1.12
+   ],
+   [
+    2.6,
+    0.98
+   ],
+   [
+    3.1,
+    0.72
+   ]
+  ],
+  "hold": [
+   8,
+   0.8,
+   0.07
+  ]
  }
 }

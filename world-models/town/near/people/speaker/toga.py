@@ -54,10 +54,11 @@ def toga(figure: str, body_: str, tunic_: str, out: str, mm: str) -> None:
     J = dict(zip([str(n) for n in b['jnames']], b['J']))
     person = json.load(open(figure))['person']
     size, broad, _, _ = measures(person, J)
-    down, mostly, wide_ = person.get('toga', {}).get('sweep', SWEEP)
+    own_ = person.get('toga', {})
+    down, mostly, wide_ = own_.get('sweep', SWEEP)
     hip, shoulder = [(J[k + '.L'][1] + J[k + '.R'][1]) / 2 for k in ('upperleg01', 'upperarm01')]
     on = lambda y: hip + (y - 0.973) * (shoulder - hip) / (1.4615 - 0.973)      # noqa: E731    a height on the old man, on him
-    edge, hem, deep = [np.array(q, float).T for q in (EDGE, HEM, DEEP)]
+    edge, hem, deep = [np.array(q, float).T for q in (EDGE, HEM, own_.get('deep', DEEP))]
     edge[1], hem[1] = on(edge[1]), hem[1] * size
     fine = np.arange(-0.5, 3.4, 0.01)                        # its round edge is one curve
     k = np.exp(-0.5 * (np.arange(-45, 46) / 18.0) ** 2)
@@ -270,10 +271,15 @@ def toga(figure: str, body_: str, tunic_: str, out: str, mm: str) -> None:
         firm.append(0.08 if d < 245 else 0.05)
     low = [j for j in range(1, nv - 1) if (l_ := np.linalg.norm(lift, axis=1))[j] <= l_[j - 1] and l_[j] < l_[j + 1]]
     # and on across the breast, its straight edge with them: left free there the band rose by a hand and gathered in one point
+    # on a stout man few of the folds' hollows lie where it rises: he says "hold": every so many threads, down to where, how firmly, and the whole breast is held
+    hold = own_.get('hold')
+    if hold:
+        low = sorted({*low, *range(0, round(hold[1] * nv), hold[0])})
+    print('HELD across the breast', len(low), 'rows, down to', max(low), 'of', nv)
     for along_ in np.arange(0.12, 0.90, 0.13):
         rows = n0 + np.round(along_ * long / h).astype(int)
         held.append(np.array([ids[min(rows[j] + e, nu), j] for j in [0, 1, *low] for e in (-1, 0, 1)]))
-        firm.append(0.05)
+        firm.append(hold[2] if hold else 0.05)
     held.append(idl[:, :2].ravel())
     firm.append(0.5)
     pin = np.concatenate(held).astype(int)

@@ -29,6 +29,8 @@ LOW = (0.98, 1.10)
 DRAWN = (0.015, 0.030)
 # so near the line of his forearm it is let be, and so far from it moved in full, metres
 ARM = (0.065, 0.120)
+# the lifted right forearm has so much room before the band, metres
+ROOM = 0.008
 # the first end lies so far behind the toga, and heeds it from so near, metres
 BEHIND, HEED = 0.008, 0.045
 
@@ -148,7 +150,28 @@ def over_begun(toga: str, body: str | None = None) -> None:
     gone = np.linalg.norm(P - was, axis=-1)
     print('THROWN let out', int((gone > 0.001).sum()), 'of', gone.size, 'corners, at most', gone.max().round(3))
     t['X'][grid] = P
+    if body:
+        cleared(t, body)
     np.savez_compressed(toga, **t)
+
+
+def cleared(t: dict, body: str) -> None:
+    """The band makes room for his right arm as he lifts it: what lies in it then goes out of it by the shortest way, and its neighbours with it."""
+    b, grid = np.load(body), t['true']
+    names = [str(n) for n in b['names']]
+    V, N = surface(body, lifted=True)
+    arm = b['W'][:13380][:, [names.index(n) for n in ('forearm.R', 'hand.R')]].sum(1) > 0.5
+    tree, n, P = cKDTree(V[arm]), N[arm], t['X'][grid].copy()
+    was = P.copy()
+    for _ in range(6):
+        far, i = tree.query(P)
+        go = np.where(far < 0.05, np.maximum(ROOM - ((P - V[arm][i]) * n[i]).sum(-1), 0), 0)
+        go[far > 0.05] = 0
+        go = np.stack([eased(np.maximum(go * n[i][..., c] * s, 0), 8) * s for c in range(3) for s in (1, -1)], -1)
+        P = P + go[..., ::2] + go[..., 1::2]
+    gone = np.linalg.norm(P - was, axis=-1)
+    print('BAND makes room for the lifted arm', int((gone > 0.001).sum()), 'corners, at most', gone.max().round(3))
+    t['X'][grid] = P
 
 
 def tucked(toga: str) -> None:

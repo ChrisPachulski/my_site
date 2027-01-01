@@ -20,6 +20,8 @@ CELL, UNDER = 0.010, 0.052
 LEFT = (0.02, 0.07)
 # the cloth's first millimetres keep their height; 95 of them become 31
 SOFT = 0.016
+# the row from which the toga is thrown over, as in under.py
+THROWN = 200
 
 
 ###############
@@ -50,6 +52,13 @@ def shoulder(body_: str, tunic_: str, toga_: str) -> None:
     on = (over > 0.010) & (k > 0.5)
     print('FOLD', int(on.sum()), 'corners stood', [round(float(q) * 1000) for q in np.percentile(over[on], (50, 90, 100))], 'mm over him, lie', [round(float(q) * 1000) for q in np.percentile(now[on], (50, 90, 100))], 'mm; highest', round(float((X[:, 1] + (now - over) * k)[on].max()), 3))
     g['X'] = X + np.outer((now - over) * k, [0, 1.0, 0])
+    # EVEN: so many rounds the throw is evened out where it lies on the shoulder, for a fold squeezed flat may leave a three-cornered flap
+    grid = g['true'][THROWN:]
+    P, much = g['X'][grid], 0.5 * (k * np.clip(over / 0.02, 0, 1))[grid][..., None]
+    for _ in range(int(os.environ.get('EVEN', 0))):
+        q = np.pad(P, ((1, 1), (1, 1), (0, 0)), 'edge')
+        P = P * (1 - much) + much * (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) / 4
+    g['X'][grid] = P
     np.savez_compressed(toga_, **g)
 
 

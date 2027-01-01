@@ -1,5 +1,5 @@
 # The magistrate's toga, let fall over their tunic by the poet's steps (people/speaker), which take their measures from the body; no roll in the left hand. Call with MANTLE=1 only when FALLEN=1.
-export ROLL=0
+export ROLL=0 EVEN=14
 touch $O/toga.begun
 NUMBA_NUM_THREADS=6 falls $(ls -d $HOME/.local/share/uv/python/cpython-3.11*/bin/python3.11 | head -1) -u people/speaker/toga.py -- $O/fig.json $O/body.npz $O/tunic.npz $O/mantle.npz 10 > $O/toga.log 2>&1
 if grep -q "Traceback\|Error" $O/toga.log || [ ! $O/mantle.npz -nt $O/toga.begun ]; then tail -30 $O/toga.log; echo "FAILED toga"; exit 3; fi
