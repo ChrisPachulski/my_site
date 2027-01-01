@@ -302,10 +302,10 @@ varying vec2 vNf;
 varying vec3 vNfFace;
 #endif
 #ifdef NF_GAZE
-uniform vec3 nfEyes[2]; uniform mat3 nfGaze; uniform vec3 nfEyeAt;
+uniform vec3 nfEyes[2]; uniform vec3 nfGaze[3]; uniform vec3 nfEyeAt;
 // The balls stay as they are, and the lids' shade with them: what goes is where on the sheet's round each corner reads.
 vec2 nfSeen(vec3 p) {
-  bool left = distance(p, nfEyes[0]) < distance(p, nfEyes[1]); vec3 d = normalize(p - (left ? nfEyes[0] : nfEyes[1])) * nfGaze; vec2 s = vec2(left ? d.x : -d.x, -d.y);
+  bool left = distance(p, nfEyes[0]) < distance(p, nfEyes[1]); vec3 e = normalize(p - (left ? nfEyes[0] : nfEyes[1])); vec3 d = vec3(dot(e, nfGaze[0]), dot(e, nfGaze[1]), dot(e, nfGaze[2])); vec2 s = vec2(left ? d.x : -d.x, -d.y);
   return nfEyeAt.xy + s / max(length(s), 0.0001) * (nfEyeAt.z * min(1.0, acos(clamp(d.z, -1.0, 1.0)) / 1.8325957));
 }
 #endif
@@ -901,16 +901,14 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     // the eyes of who reads (skin.py, "reads"): mid, their two middles; frame, which way is left, up and ahead of them; at, where the sheet has the eye
     const book = what.doc.eyes;
     const [aside, up, ahead] = (book?.frame ?? []).map((v) => new THREE.Vector3(...v));
-    const turned = new THREE.Matrix3();
-    const eyed = book ? { nfEyes: { value: book.mid.map((v) => new THREE.Vector3(...v)) }, nfGaze: { value: turned }, nfEyeAt: { value: new THREE.Vector3(...book.at) } } : {};
     const [s, u, a_] = [0, 1, 2].map(() => new THREE.Vector3());
+    const eyed = book ? { nfEyes: { value: book.mid.map((v) => new THREE.Vector3(...v)) }, nfGaze: { value: [s, u, a_] }, nfEyeAt: { value: new THREE.Vector3(...book.at) } } : {};
     const reads = book && ((t) => {
       const [down, off] = gaze(t, f.attends(), book);
       s.copy(aside).multiplyScalar(Math.cos(off)).addScaledVector(ahead, -Math.sin(off));
       a_.copy(ahead).multiplyScalar(Math.cos(off)).addScaledVector(aside, Math.sin(off));
       u.copy(up).multiplyScalar(Math.cos(down)).addScaledVector(a_, Math.sin(down));
       a_.multiplyScalar(Math.cos(down)).addScaledVector(up, -Math.sin(down));
-      turned.set(s.x, u.x, a_.x, s.y, u.y, a_.y, s.z, u.z, a_.z);
     });
     const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: { ...own(skin, skinN, pore), ...eyed }, hair: { ...own(null, null, strands), nfTall: tall, nfMore: more, nfDye: { value: (what.doc.hair.dye ?? DYES).map((v) => new THREE.Vector3(...v)) }, nfHue: { value: what.doc.hair.dye ? 0.45 : 0.18 } } };
     const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { vlParts: { value: turns } }, vertexShader: `attribute vec4 nfWho; attribute vec4 nfMuch; uniform mat4 vlParts[${PARTS}]; void main() { ${TURN} gl_Position = projectionMatrix * modelViewMatrix * vlTurn * vec4(position, 1.0); }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
