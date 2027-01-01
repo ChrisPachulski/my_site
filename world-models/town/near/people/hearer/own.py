@@ -1,19 +1,23 @@
 # What the young shepherd on the bench has of his own: a narrow belt, a small purse of hide behind his right hip, and the stick his hands lie on. The belt, the purse and the way leather and wood are
 # painted are the smith's (people/talk-b).
 import importlib.util
+import json
 import math
 import os
 import sys
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 SMITH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'talk-b')
 sys.path.append(SMITH)
 import gear                                                  # noqa: E402
+import hair as hair_                                         # noqa: E402
+import skin as skin_                                         # noqa: E402
 import wear                                                  # noqa: E402
 from gear import BELT, PURSE, STAFF, THONG                   # noqa: E402
 from shape import ROLL, lent                                 # noqa: E402
-from wear import TAU, rod, unit                              # noqa: E402
+from wear import TAU, rod, smooth, unit                      # noqa: E402
 
 spec = importlib.util.spec_from_file_location('smith', os.path.join(SMITH, 'own.py'))
 smith = importlib.util.module_from_spec(spec)
@@ -54,7 +58,7 @@ def pieces(b, J, share, X, Q, folder, size):
     V, W, names = b['V'], b['W'].astype(float), [str(n) for n in b['names']]
     hips = np.eye(len(names))[names.index('pelvis')]
     skin = np.arange(len(V)) < 13380
-    tie = float(__import__('json').loads(str(np.load(folder + '/tunic.npz')['cut']))['at'])
+    tie = float(json.loads(str(np.load(folder + '/tunic.npz')['cut']))['at'])
     out = {}
     out['belt'], on = gear.belt(X[np.abs(X[:, 0]) < 0.235 * size], tie)
     cloth = wear.tree((X, Q))
@@ -66,6 +70,37 @@ def pieces(b, J, share, X, Q, folder, size):
     for n, p in out.items():
         print('HIS', n, p.V.min(0).round(3), p.V.max(0).round(3), len(p.T))
     return out
+
+
+def skin(R, N, W, names, J, here):
+    """Brown skin where his hair and brows grow, so that neither stands on white; the first down on lip and jaw; freckles and burnt cheeks, for he is out all day; the red outside his eyes taken back; dirt on hands and shins."""
+    n, share = len(R), lambda *q: W[:, [names.index(i) for i in q]].sum(1)      # noqa: E731
+    rest = np.load(sys.argv[sys.argv.index('--') + 3])['rest']      # paint.py's BODY.npz
+    m = skin_.landmarks(rest)
+    m = skin_.landmarks(rest / (float(m['eye'][0] / 0.030 + (m['crown'][1] - m['eye'][1]) / 0.114) / 2))
+    how = json.loads(str(np.load(sys.argv[sys.argv.index('--') + 4])['person']))['hair']
+    eye, nose, x, head = m['eye'], m['nose'], np.abs(R[:, 0]), share('head')
+    ball = lambda at, *r: np.exp(-(((x - at[0]) / r[0]) ** 2 + ((R[:, 1] - at[1]) / r[1]) ** 2 + ((R[:, 2] - at[2]) / r[2]) ** 2)) * head      # noqa: E731
+    fine, cloud = [smith.grain(here.shape, s, seed=350 + i)[here] for i, s in enumerate((1.6, 14))]
+    grows = hair_.scalp(*R.T, m, how.get('line', 0.0)) * head
+    brow = hair_.browed(*R.T, m, how['brows'], how.get('tilt', 0.0)) * head
+    lip = ball((0.0, (nose[1] + m['mouth'][1]) / 2 - 0.002, m['mouth'][2]), 0.024, 0.0065, 0.030)
+    down = np.maximum(0.75 * lip, 0.55 * hair_.jaw(*R.T, m) * head) * (0.75 + 0.25 * fine.clip(-1, 1))
+    much = np.stack([0.72 * smooth(grows + 0.10 * fine, 0.25, 0.85), 0.62 * brow, 0.20 * down, 0.30 * share('hand.L', 'hand.R') * smooth(cloud + 0.5 * fine, 0.1, 1.8) + 0.26 * share('shin.L', 'shin.R') * smooth(cloud, 0.0, 1.8)], 1).clip(0, 0.8)
+    most = much.argmax(1)
+    laid = np.stack([smith.rgb(c) for c in ('#76552f', '#5c4022', '#8a6a42', '#8a7050')])[most]
+    spots, near = np.zeros(n), np.maximum.reduce([ball((0.026, eye[1] - 0.026, eye[2]), 0.026, 0.016, 0.05), ball((0.0, nose[1] + 0.014, nose[2]), 0.016, 0.020, 0.04), 0.4 * ball((0.0, eye[1] + 0.036, eye[2] + 0.02), 0.045, 0.022, 0.05)])
+    q, on = np.random.default_rng(360), np.flatnonzero(near > 0.03)
+    at = on[q.random(len(on)) < 0.014 * near[on]]
+    at = at[np.unique(np.floor(R[at] / 0.0032).astype(int), axis=0, return_index=True)[1]]
+    d, i = cKDTree(R[at]).query(R[on], k=3)
+    size, dark = 0.0004 + 0.0008 * q.random(len(at)) ** 2, 0.10 + 0.36 * q.random(len(at)) ** 1.6
+    spots[on] = (dark[i] * np.exp(-(d / size[i]) ** 2)).max(1)
+    burnt = ball((0.036, eye[1] - 0.030, eye[2] - 0.01), 0.018, 0.014, 0.04) - 1.2 * ball((0.0, nose[1] + 0.004, nose[2]), 0.016, 0.016, 0.024)
+    corner = np.maximum(ball((eye[0] + 0.017, eye[1] - 0.001, eye[2] - 0.008), 0.011, 0.010, 0.018), 0.55 * ball((eye[0], eye[1], eye[2]), 0.024, 0.014, 0.020))
+    tint = (1 - 0.035 * burnt[:, None] * [0.1, 1.0, 1.0]) * (1 - spots[:, None] * [0.22, 0.38, 0.50]) * (1 + corner[:, None] * [0.03, 0.24, 0.28])
+    print('SKIN his own: freckles', len(at), 'hair grows on', round(float((grows > 0.5).mean()), 3))
+    return 0.00002 * fine * brow, tint, laid, much.max(1), 0.10 * share('hand.L', 'hand.R')
 
 
 def paint(s, col, high, x, y, k):
