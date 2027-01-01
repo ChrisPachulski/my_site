@@ -1,6 +1,6 @@
 // Puts what somebody costs to draw into their person.json and their finished .near file, which need not be packed again for it:
-//   node world-models/town/near/set-cost.mjs WHO SAID.json [SAID.json ...] [BUILT.near]      SAID.json: what shoot-cost.mjs wrote (SAY=SAID.json) on the deathstar; of several the least at each distance, for
-// other programs can only add time. Numbers by hand are not taken: it refuses what does not say how many of the hairs were drawn, or says others than the page draws there, another file than the one that is
+//   node world-models/town/near/set-cost.mjs WHO SAID.json [SAID.json ...] [BUILT.near]      SAID.json: what shoot-cost.mjs wrote (SAY=SAID.json) on the deathstar; of several the largest at each distance: near
+// the limit the doubt counts against them. Numbers by hand are not taken: it refuses what does not say how many of the hairs were drawn, or says others than the page draws there, another file than the one that is
 // there, and another card.
 // BUILT.near: the file that was timed, if it is not installed yet: then only person.json is written, with its sum ("timed"), and install.sh (seal.mjs) does the rest.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -19,11 +19,12 @@ for (const { f, ...it } of all) {
   if (it.who !== who) fail(f + ': it is ' + it.who + ' who was timed');
   if (JSON.stringify(it.at) !== JSON.stringify(MEASURED) || !(it.cost?.length === 3 && it.cost.every((c) => c > 0 && c < 9))) fail(f + ': not three numbers, at ' + MEASURED.join(', ') + ' m');
   if (!it.hair) fail(f + ': it does not say how many of the hairs were drawn');
+  if (!(it.wide?.length === 3 && it.wide.every((w) => w <= 10))) fail(f + ': not timed by turns, or its quickest quarter is over 10 % wide: ' + it.wide);
   if (!drawnWith(it.hair)) fail(f + ': timed with ' + it.hair.join(', ') + ' of the hairs, which is not what the page draws from there');
   if (it.near !== timed) fail(f + ': another file was timed than ' + (built ?? 'is installed'));
   if (!CARD.test(it.card)) fail(f + ': not timed on the deathstar: ' + it.card);
 }
-const cost = MEASURED.map((_, i) => +Math.min(...all.map((it) => it.cost[i])).toFixed(3));
+const cost = MEASURED.map((_, i) => +Math.max(...all.map((it) => it.cost[i])).toFixed(3));
 const costHair = all[0].hair;
 const said = (q) => JSON.stringify(q).replaceAll(',', ', ');
 const text = readFileSync(person, 'utf8').replace(/,?\s*"cost(Hair)?": \[[^\]]*\]/g, '').replace(/,?\s*"timed": "[^"]*"/, '').replace(/\s*\}\s*$/, () => ',\n  "cost": ' + said(cost) + ',\n  "costHair": ' + said(costHair) + (built ? ',\n  "timed": "' + timed + '"' : '') + '\n}\n');
