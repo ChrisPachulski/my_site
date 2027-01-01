@@ -646,6 +646,16 @@ function built([broad, deep, belly, limb, neck = 1 + (limb - 1) * 0.6], own, s, 
   const by = part === 'forearm' ? 1 + (limb - 1) * (1 - 0.8 * down) : part === 'shin' ? 1 + (limb - 1) * (1 - 0.7 * Math.min(1, (at[1] - p.y) / (0.40 * s))) : limb;
   return p.set(at[0] + (p.x - at[0]) * by, p.y, at[2] + (p.z - at[2]) * by);
 }
+// like.hem: [where the skirt or cloak lent ends, where it ends here, how much higher that is a metre to the left, and where the tunic under a cloak ends], metres at 1.72 m. What hangs is drawn out
+// or up below the thigh. A cloak's lender has no tunic under it down there: the cloak's own foot, a little drawn in, is that too (under).
+const HANGS = 0.80;
+const FOOT = [0.50, 0.41];                                             // of a cloak: from here down it is its foot alone, and not what hangs from the forearm; and where its first row of corners below that is
+function hemmed([was, to, left = 0, tunic = 0], s, p, under) {
+  const y = p.y / s; const ends = Math.min(0.70, to + left * (p.x / s));
+  if (under) { p.x *= 0.94; p.z *= 0.94; p.y = (tunic + ((y - was) / (FOOT[1] - was)) * (ends + 0.04 - tunic)) * s; return p; }      // no higher than is seen: it came through over a thigh
+  if (y < HANGS) p.y = (HANGS - ((HANGS - y) / (HANGS - was)) * (HANGS - ends)) * s;
+  return p;
+}
 // like.bent: one who leans far over from the waist. A lender stands straight, with the blouse, the belt and the skirt each rigid to a bone of its own, and bent they stood open: the belt and the
 // blouse's edge go with the hips instead, and the cloth over them passes from there to the breast's place within a hand's breadth. Each corner is moved in its own bone's frame, to where that is in the pose held.
 const GIRT = [1.085, 1.235];                                           // from the blouse's edge to where it is all the breast's, at 1.72 m
@@ -884,7 +894,7 @@ function lent({ THREE }, source, bones, joined) {
     const twins = role === 'body' && tunic ? ['L', 'R'].filter((side) => { const on = euler(pose, side); const same = euler(s.userData.pose, side).angleTo(on); const { x, y, z, w } = euler(s.userData.pose, side === 'L' ? 'R' : 'L'); return same > 0.6 && new THREE.Quaternion(x, -y, -z, w).angleTo(on) < same - 0.2; }) : [];
     const palm = role === 'body' && like.palm;                         // the lender's left hand is closed round something: its right one, in a mirror, instead
     const reach = (side) => { const [a, b] = ['upperarm.', 'forearm.'].map((n) => theirs.find((q) => q.name === n + side).at); return v.toArray().reduce((n, x, k) => n + (x - a[k]) * (b[k] - a[k]), 0) / a.reduce((n, x, k) => n + (b[k] - x) ** 2, 0); };      // how far down the upper arm the spot in v is
-    s.traverse((o) => {
+    const laidOn = (o, under = false) => {
       if (!o.isMesh) return;
       const { ramp, finish } = o.geometry.userData;
       const middle = ramp[Math.min(1, ramp.length - 1)][0];
@@ -898,7 +908,8 @@ function lent({ THREE }, source, bones, joined) {
       const took = (i) => (asked[i] ||= takes(i) ? 1 : -1) > 0;
       const takes = (i) => {
         const { name } = theirs[partOf(o, i)];
-        if (/^(shin|foot)/.test(name) && role === 'body' && like.less.includes('feet') && (own_ || middle === '#cfc2b0')) return false;
+        if (/^(shin|foot)/.test(name) && role === 'body' && like.less.includes('feet') && (own_ || middle === '#cfc2b0' || finish === 'hide')) return false;      // and its boots
+        if (/^(upperarm|forearm|hand)/.test(name) && role === 'limbs' && like.less.includes('feet') && !like.less.includes('arms')) return false;
         if (/^tail/.test(name) && like.less.includes('tail')) return false;
         if (palm && name === 'hand.L') return false;
         if ((name === 'head' || /^tail/.test(name) || (name === 'pelvis' && finish === 'skin')) !== top || !own.has(name)) return false;      // the tail is the head's
@@ -915,6 +926,7 @@ function lent({ THREE }, source, bones, joined) {
       for (let t = 0; t < index.count; t += 3) {
         const three = [0, 1, 2].map((k) => index.getX(t + k));
         if (!(took(three[0]) && took(three[1]) && took(three[2]))) continue;
+        if (under && !three.every((i) => theirs[partOf(o, i)].name === 'spine' && spot(i).y * times < FOOT[0] * size)) continue;
         const add = (list) => { for (const i of list) { if (!kept.has(i)) kept.set(i, kept.size); at.push(kept.get(i)); } };
         const { name } = theirs[partOf(o, three[0])]; const side = hangs && /arm/.test(name) && name.at(-1);
         if (!twins.includes(side)) add(three);
@@ -923,6 +935,7 @@ function lent({ THREE }, source, bones, joined) {
       if (!at.length) return;
       const from = [...kept.keys()];
       const hung = hang && middle === like.plumb;                      // a cloak draped on one who bends over a table
+      const draws = like.hem && role === 'body' && finish === 'weave';
       const P = new Float32Array(from.length * 3);
       const N = !top && (like.build || hangs || (palm && from.some((i) => i >= MIRROR))) ? new Float32Array(from.length * 3) : top && like.mien ? new Float32Array(from.length * 3) : null;
       from.forEach((i, k) => {
@@ -938,7 +951,7 @@ function lent({ THREE }, source, bones, joined) {
           v.multiplyScalar(times).add(new THREE.Vector3(...to));
           const shape = !like.build ? PLAIN : hangs || finish !== 'weave' ? like.build : like.build.map((x, k) => (k === 3 ? Math.max(1, x) : x));      // a mantle's sleeve is no thinner for a thin arm: it stood off from what hangs over it
           const moved = like.build || bone === 'neck'; const e = 0.004 * size;      // one of the lender's own build is where the lender is
-          const go = (d) => { const q = v.clone(); if (d) q[d] += e; return built(shape, own, size, bone, q); };
+          const go = (d) => { const q = v.clone(); if (d) q[d] += e; built(shape, own, size, bone, q); return draws && /^(pelvis|spine)$/.test(bone) ? hemmed(like.hem, size, q, under) : q; };
           const here = moved ? go() : v;
           if (hung) n.applyQuaternion(hang);
           (moved && !quick ? turned_(n, here, go, e) : n.normalize()).toArray(N, k * 3);
@@ -972,12 +985,14 @@ function lent({ THREE }, source, bones, joined) {
       const piece = {
         finish: shut || (own_ && finish === flesh_) ? skin.finish : hangs ? 'pleat' : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: N ? new THREE.BufferAttribute(N, 3) : hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
         bone: (k) => own.get(whose(from[k]).name).i,
-        ramp: shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
+        ramp: under ? dye.get(tunic) : shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
       };
       if (hangs) piece.was = held_;
       if (like.bent && role === 'body') { if (!N) piece.normal = leant(piece.normal, () => new THREE.Quaternion()); girded({ THREE }, piece, own, bones, pose); }
       (piece.finish === 'pleat' ? cloth : out).push(piece);
-    });
+      if (!under && role === 'body' && like.hem?.[3] && finish === 'weave' && !hangs) laidOn(o, true);      // and the tunic under a cloak
+    };
+    s.traverse((o) => laidOn(o));
     if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : i === 3 && like.years !== undefined ? like.years : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size], mien: like.mien };
   }
   out.push(...tailored({ THREE }, cloth, bones, pose, quick, joined));
