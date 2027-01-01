@@ -121,8 +121,8 @@ def skin(R, N, W, names, J, here):
     grows = hair_.scalp(*R.T, m, how.get('line', 0.0)) * head
     brow = hair_.browed(*R.T, m, how['brows'], how.get('tilt', 0.0)) * head
     hand, shin = share('hand.L', 'hand.R'), share('shin.L', 'shin.R', 'foot.L', 'foot.R')
-    much = np.stack([0.60 * smooth(grows + 0.10 * fine, 0.25, 0.85), 0.45 * brow, 0.24 * hand * smooth(cloud + 0.5 * fine, 0.1, 1.8) + 0.22 * shin * smooth(cloud, 0.0, 1.8), 0.85 * face.corners(R, ends) * head], 1).clip(0, 0.85)
-    laid = np.stack([rgb(c) for c in ('#4a4038', '#3a2c22', '#6a5138', '#7c4c3c')])[much.argmax(1)]
+    much = np.stack([0.60 * smooth(grows + 0.10 * fine, 0.25, 0.85), 0.45 * brow, 0.24 * hand * smooth(cloud + 0.5 * fine, 0.1, 1.8) + 0.22 * shin * smooth(cloud, 0.0, 1.8), 0.85 * face.corners(R, ends) * head, 0.88 * face.speaking(R, ends) * head], 1).clip(0, 0.88)
+    laid = np.stack([rgb(c) for c in ('#4a4038', '#3a2c22', '#6a5138', '#7c4c3c', '#2a130f')])[much.argmax(1)]
     burnt = np.maximum.reduce([ball((0.0, eye[1] + 0.045, eye[2] + 0.02), 0.050, 0.022, 0.05), ball((0.0, nose[1] + 0.012, nose[2]), 0.015, 0.024, 0.035), ball((0.038, eye[1] - 0.026, eye[2] - 0.01), 0.022, 0.014, 0.04)])
     thread = smooth(np.abs(veins), 0.10, 0.02) * ball((0.036, eye[1] - 0.032, eye[2] - 0.01), 0.018, 0.014, 0.04)
     tint = np.array([0.95, 1.05, 1.06]) ** (head[:, None] * 0.8) * (1 - 0.08 * (burnt * (0.8 + 0.2 * cloud.clip(-1, 1)))[:, None] * [0.55, 1.0, 1.1]) * (1 - 0.10 * thread[:, None] * [0.2, 1.0, 1.0])

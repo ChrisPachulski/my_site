@@ -26,6 +26,8 @@ spec.loader.exec_module(smith)
 
 KNOB, AT, FOOT = 0.0255, (0.015, 1.196, 0.588), 0.337        # the knob's half thickness and its middle, under his right palm; the ground, in his frame: he sits, and it is that much over nought
 
+MOUTH, LIPS = ((-0.0238, 1.4891, 0.1418), (0.0238, 1.4891, 0.1418)), (0.60, 0.10, 0.05)      # the corners of his mouth, as face.measured() prints them; and a place on the cloths' sheet
+
 
 def stick():
     """A cut branch with the knot it grew from left on as its head."""
@@ -68,6 +70,8 @@ def pieces(b, J, share, X, Q, folder, size):
     out['belt'].W = lent(out['belt'].V, None, V, W, skin & (share('pelvis', 'spine', 'chest') > 0.9), 12)
     for n in ('purse', 'stick'):
         out[n].W = np.tile(hips, (len(out[n].V), 1))
+    out['lips'] = face.plugs(b, MOUTH, 0.987, LIPS)
+    out['lips'].W, out['lips'].kind[:] = np.tile(np.eye(len(names))[names.index('head')], (len(out['lips'].V), 1)), ROLL
     for n, p in out.items():
         print('HIS', n, p.V.min(0).round(3), p.V.max(0).round(3), len(p.T))
     return out
@@ -112,4 +116,6 @@ def paint(s, col, high, x, y, k):
     r = (slice(int(PURSE[1] * k), int((PURSE[1] + 0.31) * k)), slice(int((PURSE[0] - 0.004) * k), int((PURSE[0] + 0.364) * k)))
     c, up, _ = smith.ground(col[r].shape[:2], k * 1.7, 330, 0.06, smith.rgb('#8a6645'))
     col[r], high[r] = c, up * 1.7
+    r = tuple(slice(int((LIPS[i] - 0.006) * k), int((LIPS[i] + LIPS[2] + 0.006) * k)) for i in (1, 0))
+    col[r], high[r] = smith.rgb('#c98275'), 0
     return smith.staff(col, high, k)
