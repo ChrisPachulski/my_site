@@ -22,10 +22,14 @@
   "sun": 0.35,
   "hair": {
     "style": "curly",
-    "colour": "#a07c4a",
+    "colour": "#9a7442",
     "grey": 0,
     "arms": 0.12,
-    "brows": 0.8
+    "brows": 1.2,
+    "hairs": 3,
+    "fat": 0.105,
+    "curl": 0.0205,
+    "lock": 0.0088
   },
   "plain": {
     "cloth": "#a8823f",
@@ -34,20 +38,27 @@
   },
   "features": {
     "head/head-oval": 0.12,
-    "head/head-scale-vert-incr": 0.15,
-    "nose/nose-hump-incr": 0.3,
+    "head/head-scale-vert-incr": 0.25,
+    "nose/nose-hump-incr": 0.4,
     "nose/nose-scale-horiz-decr": 0.25,
     "cheek/l-cheek-volume-decr": 0.2,
     "cheek/r-cheek-volume-decr": 0.17,
     "chin/chin-prominent-incr": 0.1,
-    "neck/neck-scale-horiz-decr": 0.05,
-    "eyes/l-eye-scale-incr": 0.2,
-    "eyes/r-eye-scale-incr": 0.2,
+    "eyes/l-eye-scale-incr": 0.1,
+    "eyes/r-eye-scale-incr": 0.1,
     "ears/l-ear-wing-incr": 0.2,
     "ears/r-ear-wing-incr": 0.15,
     "head/head-square": 0.22,
     "chin/chin-width-incr": 0.15,
-    "eyebrows/eyebrows-trans-down": 0.2
+    "eyebrows/eyebrows-trans-down": 0.3,
+    "eyebrows/eyebrows-trans-forward": 0.35,
+    "chin/chin-jaw-drop-incr": 0.2,
+    "chin/chin-bones-incr": 0.25,
+    "chin/chin-height-incr": 0.15,
+    "nose/nose-scale-vert-incr": 0.15,
+    "mouth/mouth-upperlip-volume-decr": 0.25,
+    "mouth/mouth-lowerlip-volume-decr": 0.15,
+    "neck/neck-scale-horiz-incr": 0.1
   },
   "clothes": {
     "tunic": {
@@ -59,7 +70,7 @@
     },
     "belt": false,
     "stripes": false,
-    "wool": "#a8823f"
+    "wool": "#8c6c40"
   },
   "hands": {
     "L": {
@@ -76,16 +87,14 @@
   },
   "wears": {
     "hair": true,
-    "shoulder": "#a07c3c",
-    "breast": "#a07c3c",
-    "hip": "#a07c3c",
-    "knee": "#a07c3c",
+    "shoulder": "#8a6c44",
+    "breast": "#8a6c44",
+    "hip": "#8a6c44",
+    "knee": "#8a6c44",
     "shin": "skin",
     "feet": "sandals",
-    "belt": true,
-    "holds": [
-      "R"
-    ]
+    "belt": false,
+    "holds": []
   },
   "face": {
     "mouth-corner-puller": 0.15,
