@@ -35,4 +35,4 @@ drape.girdle.beneath = lambda P, hand, mid, gap: beneath(P, hand, mid, gap) if l
 drape.girdle.CLOTH, drape.girdle.TIED = 0.012, 3.0          # as own.py has them
 drape.main(figure, mine, tunic, out)
 steady.steadied(tunic)
-still.stilled(tunic)
+still.stilled(tunic, body_)
