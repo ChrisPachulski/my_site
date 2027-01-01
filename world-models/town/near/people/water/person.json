@@ -91,5 +91,7 @@
       "finger5": [20, 24, 14]
     }
   },
-  "cost": [1.09, 0.83, 0.44]
+  "wears": {"hair": false, "shoulder": "#9e906d", "breast": "#9d9271", "hip": "#b39f7a", "knee": "#b6a57f", "shin": "#a99774", "feet": "sandals", "belt": false, "holds": []},
+  "cost": [1.09, 0.83, 0.44],
+  "seen": "a0e79fb7960214d8f7a11bb59e451d9fa6fd848f"
 }
