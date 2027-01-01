@@ -28,7 +28,8 @@ TURN = 1.15                                                   # radians a head t
 WIDE, DOTS = 0.70, 360                                        # metres across a picture of the neck and breast, and its dots
 # The first five are square millimetres, the largest spot seen from any place. YOUNG: of a child, who is half as broad; bits of skin stood out along the inside of a boy's neckline.
 LIMITS = {'into the body, neck': 420, 'into the body, elsewhere': 1700, 'inside of the skin, neck': 230, 'inside of the skin, elsewhere': 520, 'skin through cloth, elsewhere': 190,
-          'child, trunk on the colour sheet': 0, 'child, trunk on the relief sheet': 0, 'nose redder than the cheeks': 3.4, 'hair, triangles': 100000, 'lone tufts in a beard': 10, 'laces on the other leg': 0}
+          'child, trunk on the colour sheet': 0, 'child, trunk on the relief sheet': 0, 'nose redder than the cheeks': 3.4, 'hair, triangles': 100000, 'lone tufts in a beard': 10, 'laces on the other leg': 0,
+          'cloth through a bare arm, mm': 90}
 YOUNG = {'into the body, neck': 240, 'inside of the skin, neck': 85}
 DEEP = 0.010                                                  # metres under the body's own skin from which a look goes into it
 
@@ -77,6 +78,49 @@ def unfiltered(raw: np.ndarray, high: int, row: int, step: int) -> np.ndarray:
             guess = 0 if kind == 0 else a if kind == 1 else b if kind == 2 else (a + b) // 2 if kind == 3 else (a if pa <= pb and pa <= pc else b if pb <= pc else c)
             out[y, x] = (int(raw[y * (row + 1) + 1 + x]) + guess) & 255
     return out
+
+
+@njit(cache=True)
+def crossed(P: np.ndarray, A: np.ndarray, B: np.ndarray) -> np.ndarray:
+    """Where triangles A and B of corners P go through each other: the middle of each short line, and how long it is."""
+    low, high = np.zeros((len(B), 3)), np.zeros((len(B), 3))
+    for t in range(len(B)):
+        for k in range(3):
+            low[t, k], high[t, k] = min(P[B[t, 0], k], P[B[t, 1], k], P[B[t, 2], k]), max(P[B[t, 0], k], P[B[t, 1], k], P[B[t, 2], k])
+    found = []
+    ends = np.zeros((6, 3))
+    for s in range(len(A)):
+        a = [min(P[A[s, 0], k], P[A[s, 1], k], P[A[s, 2], k]) for k in range(3)]
+        b = [max(P[A[s, 0], k], P[A[s, 1], k], P[A[s, 2], k]) for k in range(3)]
+        for t in range(len(B)):
+            if a[0] > high[t, 0] or b[0] < low[t, 0] or a[1] > high[t, 1] or b[1] < low[t, 1] or a[2] > high[t, 2] or b[2] < low[t, 2]:
+                continue
+            many = 0
+            for one, other in ((A[s], B[t]), (B[t], A[s])):
+                o = P[other[0]]
+                u, v = P[other[1]] - o, P[other[2]] - o
+                n = np.cross(u, v)
+                for k in range(3):
+                    p, e = P[one[k]], P[one[(k + 1) % 3]] - P[one[k]]
+                    d = (e * n).sum()
+                    if abs(d) < 1e-18:
+                        continue
+                    w = ((o - p) * n).sum() / d
+                    if w < 0 or w > 1:
+                        continue
+                    q = p + e * w - o
+                    nn = (n * n).sum()
+                    x, y = (np.cross(q, v) * n).sum() / nn, (np.cross(u, q) * n).sum() / nn
+                    if x >= 0 and y >= 0 and x + y <= 1 and many < 6:
+                        ends[many] = q + o
+                        many += 1
+            if many > 1:
+                long_ = 0.0
+                for k in range(1, many):
+                    long_ = max(long_, np.sqrt(((ends[k] - ends[0]) ** 2).sum()))
+                m = (ends[0] + ends[1]) / 2
+                found.append((m[0], m[1], m[2], long_))
+    return np.array(found) if len(found) else np.zeros((0, 4))
 
 
 def picture(path: str) -> np.ndarray:
@@ -198,6 +242,34 @@ def looked_through(body: dict, under: np.ndarray, d: dict, pieces: dict, fig: di
     return {f'{n}, {p}': out.get(f'{n}, {p}', (0.0, '')) for n in ('into the body', 'inside of the skin', 'skin through cloth') for p in ('neck', 'elsewhere')}
 
 
+def through_a_limb(body: dict, d: dict, pieces: dict, names: list) -> dict:
+    """Cloth that goes through a bare forearm or hand: how many millimetres of the line where they cross are seen at once, from any place, as they stand."""
+    V = np.concatenate([d['skin.V'], *[p['V'] for p in pieces.values()]]).astype(float)
+    off = np.cumsum([len(d['skin.V'])] + [len(p['V']) for p in pieces.values()])
+    T = np.concatenate([d['skin.T'], *[p['T'] + o for p, o in zip(pieces.values(), off)]]).astype(np.int64)
+    arm = [names.index(n) for n in ('forearm.L', 'hand.L', 'forearm.R', 'hand.R')]
+    limb = (d['skin.W'][:, arm].sum(1) > 0.5)[d['skin.T']].all(1)
+    cloth = [(p['T'] + o).astype(np.int64) for p, o in zip(pieces.values(), off) if p['cloth'] and p['W'][:, arm].sum(1).mean() < 0.5]      # not a thread worn round the wrist
+    lines = crossed(V, np.concatenate(cloth), d['skin.T'][limb].astype(np.int64))
+    J = dict(zip([str(n) for n in body['jnames']], body['J']))
+    to = (J['neck01'] + J['pelvis.L' if 'pelvis.L' in J else 'root']) / 2
+    best = (0.0, '')
+    for high in EYES:
+        for far in OFF[1:]:
+            for side in range(SIDES):
+                a = 2 * math.pi * side / SIDES
+                eye = np.array([to[0] + far * math.sin(a), high, to[2] + far * math.cos(a)])
+                z, _ = drawn(seen_from(eye, to, 1.2, 600, V), T, 600)
+                at = seen_from(eye, to, 1.2, 600, lines[:, :3])
+                x, y = at[:, 0].round().astype(int), at[:, 1].round().astype(int)
+                ok = (x > 0) & (x < 599) & (y > 0) & (y < 599) & (at[:, 2] > 0)
+                shown = ok.copy()
+                shown[ok] = 1 / at[ok, 2] < z[y[ok], x[ok]] + 0.003
+                long_ = float(lines[shown, 3].sum() * 1000)
+                best = (long_, f'rest, eye at {high}, {far} m, {45 * side} degrees') if long_ > best[0] else best
+    return {'cloth through a bare arm, mm': best}
+
+
 def regions(body: dict, V: np.ndarray, W: np.ndarray, names: list) -> dict:
     """Corners of the skin on the cheeks and the nose, by where MakeHuman's own corners are at rest."""
     R = body['rest'][:BODY]
@@ -266,7 +338,7 @@ def measured(figure: str, body_: str, shape: str, sheets: str) -> dict:
     fig, body, s, d = json.load(open(figure)), dict(np.load(body_)), np.load(shape, allow_pickle=True), dict(np.load(sheets + '/dressed.npz', allow_pickle=True))
     names = [str(n) for n in body['names']]
     pieces = {n[:-2]: {k: s[n[:-1] + k] for k in ('V', 'T', 'W', 'uv')} | {'cloth': bool(np.isin(s[n[:-1] + 'kind'], (1, 2)).mean() > 0.5) and n[:-2] not in ('cord', 'fringe')} for n in s.files if n.endswith('.V')}
-    return {**looked_through(body, (body['V'] - s['NB'] * s['sink'][:, None])[:BODY], d, pieces, fig),
+    return {**looked_through(body, (body['V'] - s['NB'] * s['sink'][:, None])[:BODY], d, pieces, fig), **through_a_limb(body, d, pieces, names),
             **(trunk_of(body, d, sheets, names) if fig['person'].get('years', 30) < 18 else {}), **face_of(body, d, picture(sheets + '/skin.png'), names), **hair_of(d), 'laces on the other leg': laces_of(body, pieces, names)}
 
 
