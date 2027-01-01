@@ -122,6 +122,9 @@
     "eyebrows-{}-down": 0.2,
     "eye-{}-opened-up": 0.3
   },
+  "shown": [
+    "head"
+  ],
   "wears": {
     "hair": true,
     "shoulder": "#7c2a20",
