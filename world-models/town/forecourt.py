@@ -152,7 +152,7 @@ def grey_player(M):
 
 
 def young_player(M):
-    p = Person('player-d0', calm=0.3, lift=layout.where('tavern-table', 'seat0')[1] - 0.845)
+    p = Person('player-d0', calm=0.5, lift=layout.where('tavern-table', 'seat0')[1] - 0.845)
     seated(p, ((9, -20), (-6, 6)), (29, 0, 0))
     p.pose.update({'chest': (13, 4, 0), 'head': (-6, 6, 3)})
     # his elbow on the table, his chin on the back of his fingers: looked for in the joints themselves, with the near one's chin and hand (reach() would have the hand so only with the elbow under the table)

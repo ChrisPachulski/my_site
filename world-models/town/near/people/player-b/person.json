@@ -113,10 +113,10 @@
     }
   },
   "face": {
-    "mouth-corner-puller": 0.04,
+    "mouth-corner-puller": 0.1,
     "eyebrows-{}-inner-up": -0.45,
-    "eyebrows-{}-down": 0.3,
-    "eye-{}-slit": 0.04
+    "eyebrows-{}-down": 0.2,
+    "eye-{}-opened-up": 0.3
   },
   "wears": {
     "hair": true,
