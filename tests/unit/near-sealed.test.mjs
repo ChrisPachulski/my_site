@@ -67,10 +67,10 @@ test('who was made with a tag that is taken is let in whichever of them stands h
   assert.ok(TAKEN.includes(tools().name));
 });
 
-test('no more than one person is allowed to cost more than the others', () => {
+test('nobody is allowed to cost more than the others', () => {
   const people = new URL('../../world-models/town/near/people/', import.meta.url);
   const more = readdirSync(people).filter((who) => existsSync(new URL(who + '/person.json', people)) && 'allowed' in JSON.parse(readFileSync(new URL(who + '/person.json', people))));
-  assert.ok(more.length <= 1, more.join(', '));
+  assert.deepEqual(more, []);
 });
 
 test('over the page\'s own limit at any of the three distances is refused', () => {
