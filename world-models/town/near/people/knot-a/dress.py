@@ -20,6 +20,7 @@ import skin as skin_                                         # noqa: E402
 import wear                                                  # noqa: E402
 from measures import measures                                # noqa: E402
 from paint import grain, opened, rgb, saved                  # noqa: E402
+from apart import apart                                      # noqa: E402
 from shape import DROP, ROLL, SHEET, SIDE, TABBY, TUNIC_AT, TWILL, cords, evened, given, lent, lines, roll      # noqa: E402
 from shoe import EDGE, UPPER, shoe                           # noqa: E402
 from wear import Piece, joined, smooth, tris, unit           # noqa: E402
@@ -27,7 +28,7 @@ from wear import Piece, joined, smooth, tris, unit           # noqa: E402
 AT = 0.01                                                    # where on the sheet the toga's corner is
 LAP = (1.36, 1.90)                                           # and its first end's: over the back of the tunic's skirt, which nobody sees
 SEEN = 0.66                                                  # so far down from the shoulder the tunic is kept, metres on a grown man; the rest is under the toga
-MANY = dict(toga=15500, tunic=5200)
+MANY = dict(toga=18000, tunic=5200)
 CREAM, DUN, HIDE_, PAPYRUS = '#b8ab8f', '#6f5d45', '#5a3d28', '#cdb98c'
 
 
@@ -48,6 +49,7 @@ def shaped(figure, b, t, g, out):
     row = lambda n: np.eye(len(names))[names.index(n)]        # noqa: E731
     skin = np.arange(len(V)) < 13380
     X, M = wear.eased(t['X'], wear.edges(t['quads']), 10), wear.eased(g['X'], wear.edges(g['quads']), 8)
+    M = apart(M, tris(g['quads']), g['rest'] * [1, 1, 5.0], rounds=450, step=0.004, say='toga')      # its folds had gone through each other on his shoulder and breast: seen from near their edges were teeth
     # the two were let fall one after the other: where the tunic still stands out through the toga it is pressed in under it
     N_ = wear.normals(M, tris(g['quads']))
     mid = np.array([0, 0, float(X[:, 2].mean())])
@@ -79,6 +81,9 @@ def shaped(figure, b, t, g, out):
             near[Q[near[Q].any(1)].ravel()] = True
         keep = near[Q].all(1) & (True if kept is None else kept[Q].all(1))
         p, T, uv, N = wear.thin(P, Q[keep], uvq[keep], many, dear)
+        if kind == TABBY:                                     # and with fewer corners they do it again
+            p = apart(p, T, np.c_[uv, 0 * uv[:, :1]], rounds=250, step=0.004, say='toga as sent')
+            N = wear.normals(p, T)
         far, i = cKDTree(P).query(p, k=4)
         a = 1 / (far + 1e-4)
         a /= a.sum(1, keepdims=True)
