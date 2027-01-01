@@ -41,6 +41,7 @@
     "eyebrows-{}-inner-up": -0.22,
     "eyebrows-{}-extern-up": 0.12,
     "eye-{}-slit": 0.1,
+    "eye-{}-closure": 0.2,
     "mouth-compression": 0.1
   },
   "skin": [
@@ -77,20 +78,18 @@
   "hands": {
     "L": {
       "grip": 0.034,
-      "up": 0.05,
       "wrist": [
-        35,
+        0,
         -30,
-        -10
+        -20
       ]
     },
     "R": {
       "grip": 0.042,
-      "up": 0.05,
       "wrist": [
-        -10,
-        -5,
-        -120
+        0,
+        -20,
+        -50
       ]
     }
   },

@@ -10,7 +10,7 @@ from wear import Piece, TAU, joined, normals, rod, smooth, unit
 
 TALL, THICK = 0.236, 0.0005                                  # the sheet from edge to edge, metres, and its own thickness
 LEFT, RIGHT, STICK = 0.0170, 0.0150, 0.0052                  # how thick what he has read and what is still to come are wound, and the rods in them
-SLIDE = np.array([-0.0055, -0.039, -0.0075])                 # half the way his right hand goes as he follows the lines (the pose's act)
+SLIDE = np.array([-0.0055, -0.050, -0.0020])                 # half the way his right hand goes as he follows the lines (the pose's act)
 PAGE = (SIDE + 0.004, 1.889 + DROP, 0.797, 0.452)            # the written side's place on the sheet: x, y, across, down
 BACK = (SIDE + 0.004, 2.346 + DROP, 0.797, 0.110)            # the side without writing, and the rolls' outside
 WOOD, ENDS = (SIDE + 0.004, 1.175 + DROP, 0.500, 0.045), (SIDE + 0.560, 1.172 + DROP, 0.120, 0.120)
