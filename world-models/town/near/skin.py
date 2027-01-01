@@ -1,6 +1,7 @@
 # Somebody's own skin, eyes and hair, for paint.py and plain.py: MakeHuman's skins with the shaven scalp painted out, the lines of their years pressed in, laid out again without what
 # the clothes cover; and where each lock grows. The old man's beard and fringe are here, everybody else's hair is in hair.py.
 #   person.json: "skin": [["young_caucasian_female", 0.6], ["young_african_female", 0.4]]   how much of which of MakeHuman's; "eyes": "#5d7480"; "sun": 0 to 1; "years" says the rest
+#   "gaze": 1.0   metres before them where their two eyes meet; side by side into the distance if it is not said        "ring": 0.3   how dark the iris is at its edge, 0 to 1, 0.70 if it is not said
 #   "reads": {"down": 28, "aside": 7}   who has a book before them: how many degrees the lines lie under where the head points, and half a line; their eyes then move (reads.js)
 import json
 import math
@@ -575,13 +576,18 @@ def main(data, image, b, s, out, who=None):
     q = np.stack([(xx + 0.5) / px - ex, (yy + 0.5) / px - ey], -1) / half
     d, a = np.hypot(q[..., 0], q[..., 1]), np.arctan2(q[..., 1], q[..., 0])
     iris = 0.300                                               # of the round, whose edge is 105 degrees off the middle
+    # both eyes are this one round, one of them its mirror: nearer the nose on it is inward for both
+    if 'gaze' in who:
+        toward = math.degrees(math.atan2(eye[0] * less, who['gaze'])) / 105
+        q = q + [toward, 0]
+    d_, a_ = np.hypot(q[..., 0], q[..., 1]), np.arctan2(q[..., 1], q[..., 0])
     white = rgb('#a8988c') * (1 - 0.20 * smooth(d, 0.45, 0.8)[..., None] * [0.2, 1.0, 1.0]) * (1 - 0.10 * smooth(np.sin(a * 13 + 3 * np.sin(d * 14)), 0.93, 1.0) * smooth(d, 0.36, 0.5))[..., None]
-    fib = 0.5 + 0.5 * np.sin(a * 46 + 2 * np.sin(a * 7)) * smooth(d, 0.07, 0.16)
-    ir = rgb(who.get('eyes', '#5d7480')) * (0.62 + 0.55 * fib)[..., None] * (1 - 0.70 * smooth(d, iris * 0.80, iris * 0.98)[..., None]) + rgb('#9a7a4a') * (0.30 * np.exp(-((d - 0.13) / 0.035) ** 2))[..., None]
-    eyes = np.where((d < iris)[..., None], ir, white)
-    blend = smooth(d, iris * 0.93, iris * 1.07)[..., None]
-    eyes = np.where((np.abs(d - iris) < iris * 0.07)[..., None], ir * (1 - blend) + white * blend, eyes)
-    eyes = eyes * (1 - 0.96 * smooth(d, 0.115, 0.095)[..., None])
+    fib = 0.5 + 0.5 * np.sin(a_ * 46 + 2 * np.sin(a_ * 7)) * smooth(d_, 0.07, 0.16)
+    ir = rgb(who.get('eyes', '#5d7480')) * (0.62 + 0.55 * fib)[..., None] * (1 - who.get('ring', 0.70) * smooth(d_, iris * 0.80, iris * 0.98)[..., None]) + rgb('#9a7a4a') * (0.30 * np.exp(-((d_ - 0.13) / 0.035) ** 2))[..., None]
+    eyes = np.where((d_ < iris)[..., None], ir, white)
+    blend = smooth(d_, iris * 0.93, iris * 1.07)[..., None]
+    eyes = np.where((np.abs(d_ - iris) < iris * 0.07)[..., None], ir * (1 - blend) + white * blend, eyes)
+    eyes = eyes * (1 - 0.96 * smooth(d_, 0.115, 0.095)[..., None])
     # what the lids do to it: where they stand over the ball, seen from before him; the upper one's shade, and the wet line along the lower
     ray = wear.tree((R[:13380], F))
     th_, front = np.minimum(d, 1) * math.radians(105), wear.unit(np.array([0.0, -0.03, 1.0]))
