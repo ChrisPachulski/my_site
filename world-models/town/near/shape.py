@@ -531,7 +531,6 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         pieces['mantle'] = cloth(M, m['quads'], m['rest'][m['quads']][..., :2] / room + 0.01, sm, im, 0.8, WM, MANY['mantle'], TWILL, small)
 
     # leather, bronze, papyrus
-    bvh = wear.tree((V[:13380], F))
     side_ = [share('foot.L', 'shin.L') > 0.5, share('foot.R', 'shin.R') > 0.5]
     row = lambda n: np.eye(len(names))[names.index(n)]        # noqa: E731
     for s, on, yaw in (('L', side_[0], math.radians(12)), ('R', side_[1], math.radians(-12))):
@@ -541,7 +540,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         way = np.linalg.svd(c, full_matrices=False)[2][0]
         yaw = math.atan2(way[0], way[1]) if way[1] > 0 else math.atan2(-way[0], -way[1])
         print('FOOT', s, round(math.degrees(yaw), 1))
-        pieces['sandal' + s] = sandal(bvh, foot, yaw, row('foot.' + s))
+        pieces['sandal' + s] = sandal(wear.tree((V[:13380], F[on[F].all(1)])), foot, yaw, row('foot.' + s))      # its laces are drawn round this leg alone: a child's two stand closer than they reach
     mid = np.array([0.0, float(X[np.abs(X[:, 1] - made['at']) < 0.02][:, 2].mean())])
     if has['belt']:
         pieces['belt'] = belt(X, mid, made['at'])
