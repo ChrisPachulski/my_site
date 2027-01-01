@@ -175,7 +175,7 @@ export const CAST = [
   // On the bench, one telling and one hearing.
   ...[['teller', [-7.4, 54.42], [0, 54.42]], ['hearer', [-7.4, 55.03], [0, 55.03]]].map(([id, at, faces]) => ({ id, at, faces, pose: 'sit', shade: 0.5, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
   { id: 'player-a', at: [-23.6, 46.3], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-a-d', 'player-n1') },
-  { id: 'watcher', at: [-22.2, 47.4], faces: [-23.6, 47.4], pose: 'stand', shade: 0.4, verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
+  { id: 'watcher', at: [-22.2, 47.4], faces: [-22.9, 46.2], pose: 'stand', shade: 0.4, verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
   { id: 'player-b', at: [-23.6, 48.5], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-d0', 'player-n0') },
   { id: 'smith', at: [23.7, 48.1], faces: [23.7, 49.1], pose: 'strike', shade: 0.3, verb: 'ask', keeper: 'recask', ...who('caster', 'badger-smith') },
   { id: 'apprentice', at: [25.2, 51.5], faces: [25.2, 50.5], pose: 'hold', shade: 0, verb: 'ask', keeper: 'recask', ...who('caster-boy', 'bellows-mouse') },
