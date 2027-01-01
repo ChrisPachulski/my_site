@@ -6,6 +6,7 @@ cd world-models/town/near; I=$ROOM_WORK/in; O=$ROOM_WORK/people/$WHO; export NEA
 mkdir -p $O/sheets $O/near
 . ./step.sh
 node figure.mjs $LIKE $O/fig.json $WHO || exit 3
+LOOK=1
 step body $O/body.npz $I/data $O/fig.json $O/body.npz
 if grep -q '"veil"' $O/fig.json; then plainly veil $O/veil.npz $O/fig.json $O/body.npz $O/veil.npz; fi
 step plain $O/sheets/dressed.npz $I $I/skins $O/fig.json $O/body.npz $O
