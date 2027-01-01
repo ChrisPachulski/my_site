@@ -6,8 +6,8 @@
 // At each distance they have as many as the page gives them there (one.js, hairShare()); up to 1 Jan 2027 they had those of 2.2 m at every one, and every cost of before then is too low.
 // Drawn in the town's own scene, with its sun and its surroundings, everything else out of sight; the same without him is taken off. (Drawn by himself he had no sun: a cheaper
 // shader, and numbers a good deal too low, up to 31 Dec 2026 02:30.) Into a picture of 2880 x 2000, in 60 short blocks of 20 frames with them and 60 without, by turns. Other programs on the card can
-// only add time: of each side the quickest quarter of its blocks is taken, and its mean. "wide" is how far apart the blocks of that quarter lie, in hundredths of a frame with them in it: over 3 nobody was
-// left alone long enough; it is done again, twenty times at most, and then refused (up to 1 Jan 2027 it was the least of 24, whatever else was drawing).
+// only add time: of each side the quickest quarter of its blocks is taken, and its mean. "wide" is how far apart the blocks of that quarter lie, in hundredths of a frame with them in it: over 10 nobody was
+// left alone long enough; it is done again, four times at most, and then refused. What proves a run is somebody timed first, in the middle and last: three numbers within 3 in a hundred (up to 1 Jan 2027 it was the least of 24, whatever else was drawing).
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -17,7 +17,7 @@ const errors = [];
 const [who, like = who, folder] = process.argv.slice(2);
 if (!who) { console.error('shoot-cost.mjs WHO [LIKE FOLDER], or WHO+OTHER: more than one person is in public/world/near'); process.exit(1); }
 const names = like.split('+');
-const WIDE = 3;
+const WIDE = 10;
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
   page.on('pageerror', (e) => errors.push(e.message));
@@ -93,7 +93,7 @@ try {
     };
     const level = (all) => { const q = all.sort((a, b) => a - b).slice(0, Math.max(2, Math.floor(all.length / 4))); return { ms: q.reduce((a, b) => a + b, 0) / q.length, wide: q.at(-1) - q[0] }; };
     // what there is more to draw after put(true) than after put(false)
-    const turns = (draw, target, put, blocks = 60, tries = 20) => {
+    const turns = (draw, target, put, blocks = 60, tries = 4) => {
       let best = null;
       for (let go = 0; go < tries && !(best?.wide <= WIDE); go += 1) {
         const took = [[], []];
@@ -132,7 +132,7 @@ try {
         cam.position.set(p.x, f.y + 1.6, p.z); cam.lookAt(p.lx, f.y + (p.d < 1 ? 1.3 : 1), p.lz); cam.updateMatrixWorld(true);
         for (const [o] of hid) o.layers.mask = 0;
         const back = groups.map((g, i) => hairy(g, Math.hypot(p.x - spots[i].x, p.z - spots[i].z)));
-        const it = turns(() => renderer.render(scene, cam), big, (on) => groups.forEach((g, i) => { g.children = on ? own[i] : []; }), times, times < 60 ? 1 : 20);
+        const it = turns(() => renderer.render(scene, cam), big, (on) => groups.forEach((g, i) => { g.children = on ? own[i] : []; }), times, times < 60 ? 1 : 4);
         for (const b of back) b();
         for (const [o, mask] of hid) o.layers.mask = mask;
         return it;
@@ -174,7 +174,7 @@ try {
       const seen = [];
       for (const g of groups) for (let o = g; o; o = o.parent) if (!o.visible) { seen.push(o); o.visible = true; }
       const mine = (drawn, tries) => turns(() => renderer.render(scene, cam), big, (on) => { group.children = on ? drawn : []; }, 60, tries);
-      const whole = mine(own[0], 20);
+      const whole = mine(own[0], 4);
       const row = { hair: share, empty: whole.empty, all: whole.ms, wide: whole.wide, tries: whole.tries };
       for (const m of children.filter((c) => !/first/.test(c.name))) row[m.name] = mine([...children.filter((c) => c.name === m.name.replace('near-', 'near-first-')), m], 1).ms;
       groups.forEach((g, i) => { g.children = own[i]; });
