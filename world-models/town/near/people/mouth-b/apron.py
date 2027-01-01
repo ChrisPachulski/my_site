@@ -17,7 +17,7 @@ sys.path.append(os.environ['NEAR_LIBS'])
 sys.modules.update({name: MagicMock() for name in ('bpy', 'mathutils', 'mathutils.bvhtree')})  # wear.py asks for them; nothing used of it here does
 
 import numpy as np  # noqa: E402
-from scipy.ndimage import gaussian_filter1d  # noqa: E402
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, maximum_filter  # noqa: E402
 from scipy.spatial import ConvexHull, cKDTree  # noqa: E402
 
 import cloth  # noqa: E402
@@ -157,7 +157,7 @@ def fallen(flat: np.ndarray, ids: np.ndarray, tie: int, G: np.ndarray, him: dict
     corner = ids[:3, 4:-4].ravel()  # all its upper edge: a hide as stiff as this does not fold between two straps
     pin = np.concatenate([waist, corner])
     drawn = G.reshape(-1, 3)[waist] - [0, 0, 0.003]
-    up = G.reshape(-1, 3)[corner] - [0, 0.009, 0.002]  # let down half a finger's breadth, so that the bib bows a little over the belly
+    up = G.reshape(-1, 3)[corner] + [0, 0.005, 0.002]  # drawn up by its straps: let down as the smith's is, it buckled inward over this man's chest
     strap = np.tile(np.abs(np.arange(ids.shape[1])[4:-4] - ids.shape[1] // 2) > 22, 3)
     firm = np.concatenate([np.full(len(waist), 0.5), np.where(strap, 0.35, 0.12)])
     held = lambda f: (pin, np.concatenate([drawn, up]), firm)  # noqa: E731
@@ -184,17 +184,26 @@ def set_in(X: np.ndarray, flat: np.ndarray, quads: np.ndarray, tie: int) -> np.n
     return X + n * np.maximum(out, 0).reshape(-1, 1)
 
 
-def over_wool(X: np.ndarray, quads: np.ndarray, him: dict) -> np.ndarray:
-    """The hide eased out wherever a fold of the tunic still comes through it."""
+def rough(X: np.ndarray, ids: np.ndarray, tie: int) -> float:
+    """How sharply the bib is broken: of its corners the worst hundredth, millimetres off the middle of their neighbours."""
+    G = X.reshape(*ids.shape, 3)[:tie]
+    off = [np.linalg.norm(G[1:-1, 1:-1] - (a + b) / 2, axis=2) for a, b in ((G[2:, 1:-1], G[:-2, 1:-1]), (G[1:-1, 2:], G[1:-1, :-2]))]
+    return round(float(np.quantile(np.maximum(*off), 0.99)) * 1000, 2)
+
+
+def over_wool(X: np.ndarray, quads: np.ndarray, him: dict, shape: tuple[int, int]) -> np.ndarray:
+    """The hide swelling out, broadly and never corner by corner, wherever a fold of the tunic still comes through it."""
     wool, out = him['X'], wear.normals(him['X'], him['Q'])
-    n = wear.normals(X, wear.tris(quads))
-    n = n * np.sign(n[:, 2].mean())
-    links, moved = wear.edges(quads), np.zeros_like(X)
-    for _ in range(8):
+    links, moved, swell = wear.edges(quads), np.zeros_like(X), np.zeros(shape)
+    n = wear.eased(wear.normals(X, wear.tris(quads)), links, 12)
+    n = n / np.linalg.norm(n, axis=1, keepdims=True) * np.sign(n[:, 2].mean())
+    for _ in range(5):
         far, i = cKDTree(wool).query(X + moved, k=6)
         facing = (out[i] * n[:, None]).sum(2) > 0.2  # not the far side of a fold
-        need = np.where((far < 0.022) & facing, ((wool[i] - (X + moved)[:, None]) * n[:, None]).sum(2) + OFF - 0.001, 0).max(1)
-        moved = wear.eased(moved + n * np.maximum(need, 0)[:, None], links, 2)
+        need = np.where((far < 0.022) & facing, ((wool[i] - (X + moved)[:, None]) * n[:, None]).sum(2) + OFF - 0.001, 0)
+        need = np.sort(need, axis=1)[:, -3].clip(0, 0.006)     # a single edge of a fold asks for nothing
+        swell = swell + gaussian_filter(maximum_filter(need.reshape(shape), 3), 3.0, mode='nearest')
+        moved = n * gaussian_filter(swell, (6.0, 3.0), mode='nearest').reshape(-1, 1)      # it runs out over a hand's breadth, with no step
     print('LIFTED', int((np.linalg.norm(moved, axis=1) > 0.001).sum()), 'corners, at most', np.linalg.norm(moved, axis=1).max().round(4))
     return X + moved
 
@@ -207,6 +216,10 @@ FLAT, IDS, TIE = flat_hide()
 HIM = worn(FIGURE, BODY, TUNIC)
 LAID = laid(FLAT, HIM, TIE) + rumpled(FLAT, TIE)
 HUNG, QUADS = fallen(FLAT, IDS, TIE, LAID, HIM)
-FELL = over_wool(set_in(HUNG, FLAT, QUADS, TIE), QUADS, HIM)
-np.savez_compressed(OUT, X=FELL, laid=LAID.reshape(-1, 3), flat=FLAT.reshape(-1, 2), quads=QUADS, ids=IDS, tie=TIE, bib=BIB, at=HIM['tie'])
+BENT = set_in(HUNG, FLAT, QUADS, TIE)
+FELL = over_wool(BENT, QUADS, HIM, IDS.shape)
+if rough(FELL, IDS, TIE) > 5:
+    raise SystemExit(f'Error: the bib is broken into ragged folds, {rough(FELL, IDS, TIE)} mm, limit 5')
+print('APRON rough, mm: laid', rough(LAID, IDS, TIE), 'fallen', rough(HUNG, IDS, TIE), 'set', rough(BENT, IDS, TIE), 'lifted', rough(FELL, IDS, TIE))
+np.savez_compressed(OUT, X=FELL, hung=HUNG, laid=LAID.reshape(-1, 3), flat=FLAT.reshape(-1, 2), quads=QUADS, ids=IDS, tie=TIE, bib=BIB, at=HIM['tie'])
 print('APRON', len(QUADS), 'squares, tied at', round(float(HIM['tie']), 3), 'from', FELL[:, 1].min().round(3), 'to', FELL[:, 1].max().round(3), 'wide', np.ptp(FELL[:, 0]).round(3), 'moved at most', np.linalg.norm(FELL - LAID.reshape(-1, 3), axis=1).max().round(3))
