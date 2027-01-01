@@ -1,0 +1,35 @@
+{
+  "years": 9,
+  "sex": "male",
+  "muscle": 0.45,
+  "weight": 0.45,
+  "fair": 0.5,
+  "kin": {
+    "caucasian": 1
+  },
+  "skin": [
+    [
+      "young_caucasian_male",
+      0.35
+    ],
+    [
+      "young_caucasian_female",
+      0.65
+    ]
+  ],
+  "eyes": "#5b6f63",
+  "sun": 0.4,
+  "hair": {
+    "style": "short",
+    "colour": "#6b4524",
+    "arms": 0,
+    "brows": 0.6,
+    "tilt": 0.0035
+  },
+  "plain": {
+    "cloth": "#a8784f",
+    "hem": 0.6,
+    "sleeve": 0.85
+  },
+  "face": "smile"
+}

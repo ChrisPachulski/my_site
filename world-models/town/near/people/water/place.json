@@ -1,0 +1,91 @@
+{
+ "out": "shots/place",
+ "modes": [
+  "day"
+ ],
+ "w": 900,
+ "shots": [
+  {
+   "name": "front",
+   "id": "water",
+   "d": 2.2,
+   "deg": 178,
+   "look": 1,
+   "eye": 1.6,
+   "fov": 54,
+   "wait": 4000
+  },
+  {
+   "name": "left",
+   "id": "water",
+   "d": 1.5,
+   "deg": 285,
+   "look": 1.2,
+   "eye": 1.6,
+   "fov": 58
+  },
+  {
+   "name": "behind",
+   "id": "water",
+   "d": 2.2,
+   "deg": 45,
+   "look": 1.05,
+   "eye": 1.6,
+   "fov": 54
+  },
+  {
+   "name": "near",
+   "id": "water",
+   "d": 0.9,
+   "deg": 212,
+   "look": 1.45,
+   "eye": 1.6,
+   "fov": 55
+  },
+  {
+   "name": "face",
+   "id": "water",
+   "d": 0.45,
+   "deg": 212,
+   "look": 1.62,
+   "eye": 1.62,
+   "fov": 44
+  },
+  {
+   "name": "jar",
+   "id": "water",
+   "d": 0.9,
+   "deg": 275,
+   "look": 1.65,
+   "eye": 1.6,
+   "fov": 50
+  },
+  {
+   "name": "right",
+   "id": "water",
+   "d": 0.9,
+   "deg": 140,
+   "look": 1.35,
+   "eye": 1.6,
+   "fov": 55
+  },
+  {
+   "name": "back",
+   "id": "water",
+   "d": 0.9,
+   "deg": 40,
+   "look": 1.4,
+   "eye": 1.6,
+   "fov": 55
+  },
+  {
+   "name": "high",
+   "id": "water",
+   "d": 0.5,
+   "deg": 262,
+   "look": 1.72,
+   "eye": 1.75,
+   "fov": 50
+  }
+ ]
+}

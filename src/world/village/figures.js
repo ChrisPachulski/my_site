@@ -14,9 +14,11 @@ import { gather, painter, rows } from './batch.js';
 import { PARTS, villageMaterial } from './material.js';
 import { height, makeGround } from './ground.js';
 import { levelsOf } from './bundle.js';
+import { glances } from './reads.js';
 
 const TURN = 1.15;                                                    // how far a head turns to a visitor, radians
 const NOTICE = [4.5, 6.5];                                             // and from how near: each has their own, and how long they take to (heeds())
+const READS = new Set(['reader']);                                     // who has a book before them, and looks up from it only now and then (reads.js)
 const LOOKERS = new WeakMap();                                        // a village's: who might look at the visitor, how near each is, and when the last of them began to
 const RAD = Math.PI / 180;
 const FEET = 16;                                                       // how far off the soft shade under a pigeon is still told
@@ -644,6 +646,45 @@ function built([broad, deep, belly, limb, neck = 1 + (limb - 1) * 0.6], own, s, 
   const by = part === 'forearm' ? 1 + (limb - 1) * (1 - 0.8 * down) : part === 'shin' ? 1 + (limb - 1) * (1 - 0.7 * Math.min(1, (at[1] - p.y) / (0.40 * s))) : limb;
   return p.set(at[0] + (p.x - at[0]) * by, p.y, at[2] + (p.z - at[2]) * by);
 }
+// like.hem: [where the skirt or cloak lent ends, where it ends here, how much higher that is a metre to the left, and where the tunic under a cloak ends], metres at 1.72 m. What hangs is drawn out
+// or up below the thigh. A cloak's lender has no tunic under it down there: the cloak's own foot, a little drawn in, is that too (under).
+const HANGS = 0.80;
+const FOOT = [0.50, 0.41];                                             // of a cloak: from here down it is its foot alone, and not what hangs from the forearm; and where its first row of corners below that is
+function hemmed([was, to, left = 0, tunic = 0], s, p, under) {
+  const y = p.y / s; const ends = Math.min(0.70, to + left * (p.x / s));
+  if (under) { p.x *= 0.94; p.z *= 0.94; p.y = (tunic + ((y - was) / (FOOT[1] - was)) * (ends + 0.04 - tunic)) * s; return p; }      // no higher than is seen: it came through over a thigh
+  if (y < HANGS) p.y = (HANGS - ((HANGS - y) / (HANGS - was)) * (HANGS - ends)) * s;
+  return p;
+}
+// like.low: [how high a toga's upper edge is at the right hip, before the belly and at the left forearm, and how far to the left of the middle the end over the shoulder lies], metres at 1.72 m. A toga is
+// lent as it was laid, across the breast; worn low, round the waist and over the left arm, what of it is above that edge in front is the tunic: cut along the edge, its folds laid flatter, a little nearer the body.
+const LOW = [0.014, 0.030, 0.6];                                       // how much nearer, from how far above the edge, and how flat
+function lowered({ THREE }, piece, [right, middle, left, strip], own, size, tunic) {
+  const { position, normal, color, index, bone } = piece; const on = new Set(['spine', 'chest', 'neck'].map((name) => own.get(name)?.i)); const [, , deep] = own.get('spine').at;
+  const spots = Array.from({ length: position.count }, (_, k) => ({ p: new THREE.Vector3().fromBufferAttribute(position, k), n: new THREE.Vector3().fromBufferAttribute(normal, k), c: [color.getX(k), color.getY(k), color.getZ(k)], b: bone(k) }));
+  for (const s of spots) {                                             // over the edge, or beside the end that is over the shoulder: how far, metres at 1.72 m
+    const [x, y, z] = [s.p.x / size, s.p.y / size, (s.p.z - deep) / size]; const a = Math.min(1, Math.max(0, (x + 0.17) / 0.29));
+    const edge = (1 - a) * (1 - a) * right + 2 * a * (1 - a) * (2 * middle - (right + left) / 2) + a * a * left;
+    const back = right + 0.02 + (1.45 - right) * Math.min(1, Math.max(0, (x + 0.17) / 0.24)) ** 2.2;      // behind it goes up to that shoulder, hanging a little
+    s.over = on.has(s.b) ? Math.min(y - edge - (back - edge) * ramped(-z, 0, 0.05), strip + 0.10 * Math.max(0, 1.45 - y) - x) : -1;
+  }
+  const cuts = new Map();
+  const cut = (i, j) => { const [a, b] = i < j ? [i, j] : [j, i]; const key = a * 1e6 + b; if (!cuts.has(key)) { const [s, q] = [spots[a], spots[b]]; const t = s.over / (s.over - q.over); cuts.set(key, spots.push({ p: s.p.clone().lerp(q.p, t), n: s.n.clone().lerp(q.n, t).normalize(), c: s.c.map((x, k) => x + (q.c[k] - x) * t), b: on.has(s.b) ? s.b : q.b, over: 0 }) - 1); } return cuts.get(key); };
+  const sides = [[], []];
+  for (let t = 0; t < index.count; t += 3) {
+    const at = [0, 1, 2].map((k) => index.getX(t + k)); const up = at.map((i) => spots[i].over > 0); const many = up.filter(Boolean).length;
+    if (many % 3 === 0) { sides[many / 3].push(...at); continue; }
+    const k = up.indexOf(many === 1); const [a, b, c] = [at[k], at[(k + 1) % 3], at[(k + 2) % 3]]; const [ab, ca] = [cut(a, b), cut(c, a)];      // a: the one that is alone on its side
+    sides[many === 1 ? 1 : 0].push(a, ab, ca); sides[many === 1 ? 0 : 1].push(ab, b, c, ab, c, ca);
+  }
+  return sides.flatMap((list, upper) => {
+    if (!list.length) return [];
+    const kept = new Map(); for (const i of list) if (!kept.has(i)) kept.set(i, kept.size);
+    const got = [...kept.keys()].map((i) => { const s = spots[i]; if (!upper) return s; const by = ramped(s.over, 0, LOW[1]); const out = new THREE.Vector3(s.p.x, 0, s.p.z - deep).normalize(); return { ...s, p: s.p.clone().addScaledVector(out, -LOW[0] * size * by), n: s.n.clone().addScaledVector(out, LOW[2] * by).normalize() }; });
+    const flat = (q) => new THREE.BufferAttribute(new Float32Array(got.flatMap((s) => s[q].toArray())), 3);
+    return [{ ...piece, ...(upper ? tunic : {}), position: flat('p'), normal: flat('n'), index: new THREE.BufferAttribute(new Uint32Array(list.map((i) => kept.get(i))), 1), color: { itemSize: 4, count: got.length, getX: (k) => got[k].c[0], getY: (k) => got[k].c[1], getZ: (k) => got[k].c[2] }, bone: (k) => got[k].b }];
+  });
+}
 // like.bent: one who leans far over from the waist. A lender stands straight, with the blouse, the belt and the skirt each rigid to a bone of its own, and bent they stood open: the belt and the
 // blouse's edge go with the hips instead, and the cloth over them passes from there to the breast's place within a hand's breadth. Each corner is moved in its own bone's frame, to where that is in the pose held.
 const GIRT = [1.085, 1.235];                                           // from the blouse's edge to where it is all the breast's, at 1.72 m
@@ -840,6 +881,7 @@ function lent({ THREE }, source, bones, joined) {
   const mine = stance(bones, pose);
   const quick = !!source.kin;                                          // of the coarse copy, seen from eighteen metres: no folds, no shoulders put right, no normals of a build
   const tunic = body && !quick && tunicOf(body);
+  const under_ = body && like.hem?.[3] && tunicOf(body);               // what a cloak drawn up shows, in the coarse copy too
   const cloth = [];                                                    // the tunic, for tailored()
   const plumb = (s) => { const theirs = stance(s.userData.bones, s.userData.pose ?? {}); return (name) => mine.get(name).clone().invert().multiply(theirs.get(name)); };
   const pelvis = (list) => list.find(([name]) => name === 'pelvis')[2][1];
@@ -882,7 +924,7 @@ function lent({ THREE }, source, bones, joined) {
     const twins = role === 'body' && tunic ? ['L', 'R'].filter((side) => { const on = euler(pose, side); const same = euler(s.userData.pose, side).angleTo(on); const { x, y, z, w } = euler(s.userData.pose, side === 'L' ? 'R' : 'L'); return same > 0.6 && new THREE.Quaternion(x, -y, -z, w).angleTo(on) < same - 0.2; }) : [];
     const palm = role === 'body' && like.palm;                         // the lender's left hand is closed round something: its right one, in a mirror, instead
     const reach = (side) => { const [a, b] = ['upperarm.', 'forearm.'].map((n) => theirs.find((q) => q.name === n + side).at); return v.toArray().reduce((n, x, k) => n + (x - a[k]) * (b[k] - a[k]), 0) / a.reduce((n, x, k) => n + (b[k] - x) ** 2, 0); };      // how far down the upper arm the spot in v is
-    s.traverse((o) => {
+    const laidOn = (o, under = false, legs = false) => {
       if (!o.isMesh) return;
       const { ramp, finish } = o.geometry.userData;
       const middle = ramp[Math.min(1, ramp.length - 1)][0];
@@ -890,13 +932,15 @@ function lent({ THREE }, source, bones, joined) {
       const hangs = role === 'body' && finish === 'weave' && middle === tunic;
       const { position, normal, color } = o.geometry.attributes;
       const own_ = !top && JSON.stringify(ramp) === bare;               // arms, hands and feet: a frog's are a frog's, whoever the body is of
+      const washed = like.clean && role === 'limbs' && own_;           // the street's dust (the shader's, on skin) is paler than a dark man: on him from far off it was pale feet
       const at = [];
       const kept = new Map();
       const asked = new Int8Array(position.count);                     // each corner is asked once: it is in half a dozen faces
       const took = (i) => (asked[i] ||= takes(i) ? 1 : -1) > 0;
       const takes = (i) => {
         const { name } = theirs[partOf(o, i)];
-        if (/^(shin|foot)/.test(name) && role === 'body' && like.less.includes('feet') && (own_ || middle === '#cfc2b0')) return false;
+        if (/^(shin|foot)/.test(name) && role === 'body' && like.less.includes('feet') && (own_ || middle === '#cfc2b0' || finish === 'hide')) return false;      // and its boots
+        if (/^(upperarm|forearm|hand)/.test(name) && role === 'limbs' && like.less.includes('feet') && !like.less.includes('arms')) return false;
         if (/^tail/.test(name) && like.less.includes('tail')) return false;
         if (palm && name === 'hand.L') return false;
         if ((name === 'head' || /^tail/.test(name) || (name === 'pelvis' && finish === 'skin')) !== top || !own.has(name)) return false;      // the tail is the head's
@@ -913,14 +957,18 @@ function lent({ THREE }, source, bones, joined) {
       for (let t = 0; t < index.count; t += 3) {
         const three = [0, 1, 2].map((k) => index.getX(t + k));
         if (!(took(three[0]) && took(three[1]) && took(three[2]))) continue;
+        if (washed && /^(shin|foot)/.test(theirs[partOf(o, three[0])].name) !== legs) continue;
+        if (under && !three.every((i) => theirs[partOf(o, i)].name === 'spine' && spot(i).y * times < FOOT[0] * size)) continue;
         const add = (list) => { for (const i of list) { if (!kept.has(i)) kept.set(i, kept.size); at.push(kept.get(i)); } };
         const { name } = theirs[partOf(o, three[0])]; const side = hangs && /arm/.test(name) && name.at(-1);
         if (!twins.includes(side)) add(three);
         if ((palm && name === 'hand.R') || (side && twins.includes(side === 'L' ? 'R' : 'L'))) add([three[0], three[2], three[1]].map((i) => i + MIRROR));
       }
+      if (washed && !legs) laidOn(o, under, true);
       if (!at.length) return;
       const from = [...kept.keys()];
       const hung = hang && middle === like.plumb;                      // a cloak draped on one who bends over a table
+      const draws = like.hem && role === 'body' && finish === 'weave';
       const P = new Float32Array(from.length * 3);
       const N = !top && (like.build || hangs || (palm && from.some((i) => i >= MIRROR))) ? new Float32Array(from.length * 3) : top && like.mien ? new Float32Array(from.length * 3) : null;
       from.forEach((i, k) => {
@@ -936,7 +984,7 @@ function lent({ THREE }, source, bones, joined) {
           v.multiplyScalar(times).add(new THREE.Vector3(...to));
           const shape = !like.build ? PLAIN : hangs || finish !== 'weave' ? like.build : like.build.map((x, k) => (k === 3 ? Math.max(1, x) : x));      // a mantle's sleeve is no thinner for a thin arm: it stood off from what hangs over it
           const moved = like.build || bone === 'neck'; const e = 0.004 * size;      // one of the lender's own build is where the lender is
-          const go = (d) => { const q = v.clone(); if (d) q[d] += e; return built(shape, own, size, bone, q); };
+          const go = (d) => { const q = v.clone(); if (d) q[d] += e; built(shape, own, size, bone, q); return draws && /^(pelvis|spine)$/.test(bone) ? hemmed(like.hem, size, q, under) : q; };
           const here = moved ? go() : v;
           if (hung) n.applyQuaternion(hang);
           (moved && !quick ? turned_(n, here, go, e) : n.normalize()).toArray(N, k * 3);
@@ -968,15 +1016,17 @@ function lent({ THREE }, source, bones, joined) {
       const laid = { ...pick(color, 4), getX: (k) => Math.max(least[k][0], color.getX(from[k] % MIRROR)), getY: (k) => Math.max(least[k][1], color.getY(from[k] % MIRROR)), getZ: (k) => Math.max(finish === 'weave' && least[k][0] > 0.7 ? 0.27 : 0, color.getZ(from[k] % MIRROR)) };
       const shut = top && like.shut && (finish === 'eye' || finish === 'glow');      // asleep: the ball of the eye is the lid's
       const piece = {
-        finish: shut || (own_ && finish === flesh_) ? skin.finish : hangs ? 'pleat' : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: N ? new THREE.BufferAttribute(N, 3) : hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
+        finish: washed && legs ? 'nail' : shut || (own_ && finish === flesh_) ? skin.finish : hangs ? 'pleat' : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: N ? new THREE.BufferAttribute(N, 3) : hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
         bone: (k) => own.get(whose(from[k]).name).i,
-        ramp: shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
+        ramp: under ? dye.get(under_) : shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
       };
       if (hangs) piece.was = held_;
       if (like.bent && role === 'body') { if (!N) piece.normal = leant(piece.normal, () => new THREE.Quaternion()); girded({ THREE }, piece, own, bones, pose); }
-      (piece.finish === 'pleat' ? cloth : out).push(piece);
-    });
-    if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : i === 3 && like.years !== undefined ? like.years : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size], mien: like.mien };
+      if (like.low && role === 'body' && finish === 'weave' && !under && middle !== tunicOf(body)) { out.push(...lowered({ THREE }, piece, like.low, own, size, { ramp: dye.get(tunicOf(body)), finish: quick ? 'weave' : 'pleat' })); } else (piece.finish === 'pleat' ? cloth : out).push(piece);
+      if (!under && role === 'body' && under_ && finish === 'weave' && middle !== under_) laidOn(o, true);      // and the tunic under a cloak
+    };
+    s.traverse((o) => laidOn(o));
+    if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : i === 3 && like.years !== undefined ? like.years : i === 5 && like.beard !== undefined ? like.beard : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size], mien: like.mien };
   }
   out.push(...tailored({ THREE }, cloth, bones, pose, quick, joined));
   // What is in the hands, if another has the same.
@@ -1091,7 +1141,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const seen = [];
     all.forEach((f, i) => {
-      if (!f.mesh.visible) return;
+      if (!f.mesh.visible || f.worn) return;                           // worn: they stand there in a body of their own (near.js)
       const { center, radius } = f.geometry.boundingSphere;
       if (!outside(eye.elements, mid.copy(center).applyMatrix4(f.mesh.matrixWorld), radius)) seen.push([mid.distanceToSquared(camera.position), i]);
     });
@@ -1438,7 +1488,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const mid = new THREE.Vector3();
 
   // The head toward the visitor (eye { x, y, z }), or back to what the figure does.
-  function regard(eye, facing, up, dt, reach, share = 1) {
+  function regard(eye, facing, up, dt, reach, share = 1, slow = 0.22) {
     let ty = 0;
     let tp = 0;
     let on = 0;
@@ -1453,7 +1503,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
         on = 1;
       }
     }
-    const k = 1 - Math.exp(-dt / 0.22);
+    const k = 1 - Math.exp(-dt / slow);
     look.yaw += (ty - look.yaw) * k;
     look.pitch += (tp - look.pitch) * k;
     look.on += (on - look.on) * k;
@@ -1471,9 +1521,11 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const lookers = LOOKERS.get(ctx) ?? LOOKERS.set(ctx, { all: [], last: -1 }).get(ctx);
   const mine = { d: 99, since: 0, from: -1 };                          // since: seconds since the visitor came near; from: how far into that they began to look
   lookers.all.push(mine);
+  const glance = READS.has(actor.id) ? glances(own(13)) : null;
   function heeds(t, dt, eye) {
     const [dx, dz] = eye ? [eye.x - mesh.position.x, eye.z - mesh.position.z] : [99, 99];
     const d = Math.hypot(dx, dz);
+    if (glance) return glance(t, d) && Math.abs(wrap(Math.atan2(dx, dz) - yaw)) < 2.3;
     if (d > ways.near + (mine.since ? 0.4 : 0) || Math.abs(wrap(Math.atan2(dx, dz) - yaw)) > 2.3) { Object.assign(mine, { d: 99, since: 0, from: -1 }); return false; }
     mine.d = d;
     mine.since += dt;
@@ -1491,7 +1543,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const s = t + phase;
     const breath = Math.sin(s * 1.5);
     const sway = Math.sin(s * 0.43);
-    regard(heeds(t, dt, eye) ? eye : null, yaw, headY, dt, 99, ways.share);
+    regard(heeds(t, dt, eye) ? eye : null, yaw, headY, dt, 99, glance ? 1 : ways.share, glance ? 0.33 : 0.22);
     const give = actor.touch || actor.stirs || calm === 0 ? giving(t, dt, eye) : 0;
     const swell = give * Math.sin(Math.PI * clamp((given.s - 0.5) / 1.9, 0, 1));             // a deep breath,
     const snort = give * Math.sin(Math.PI * clamp((given.s - 2.1) / 0.55, 0, 1));            // and out with it
@@ -1854,7 +1906,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     settle();                                                          // it has joints the coarse one had not
     this.fill = null;
   }
-  return { id: actor.id, actor, mesh, turns, nap, geometry, fill, take, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, turns, nap, geometry, fill, take, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, attends: () => look.on, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // A path of [x, z] each and back to the first, its corners rounded: every spot of it is the middle of what lies ROUND metres either side.

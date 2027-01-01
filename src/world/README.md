@@ -800,6 +800,9 @@ Its things are worked before they are read: `verb()` in `interiors/<id>.js` answ
 puts the thing's own word for it by the F key (`verb` in `interiors/plan.js`: strike, pour, turn), or Work.
 Its programs are made while its file is on the way: `engine.js` gives the annex `ctx.prime(root)`, which has them compiled off the thread and draws a dot with each, first over one bare corner in
 the room's material, then over all that came. Before that, the frame that first showed an inside held a first visit's page for a third of a second; `node scripts/measure-interior.mjs` times it.
+What comes once the town stands goes the same way before it is put in the scene: the dogs' fur (`fur.js`), and each later district's people, glows and roosting beasts (`land()` in
+`index.js`). The ribbons of the fur are first drawn from 5 m off, and held a first visit's page for 0.13 to 0.23 s in the porch's mouth. `node scripts/measure-first-use.mjs` walks the
+whole town twice and names every program that is made or first drawn on the way.
 
 **Into the room and out of it.** `engine.annex(make)` has the village built into the register on screen, and
 into each one built after it while walk mode is on, so a register switch, by the wipe or the crossfade, carries it as it

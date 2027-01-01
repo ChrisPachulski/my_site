@@ -1,0 +1,28 @@
+{
+  "years": 40,
+  "sex": "male",
+  "muscle": 0.75,
+  "weight": 0.95,
+  "fair": 0.3,
+  "taller": 1.08,
+  "kin": {
+    "caucasian": 0.7,
+    "african": 0.3
+  },
+  "skin": [
+    [
+      "young_caucasian_male",
+      1
+    ]
+  ],
+  "hair": {
+    "style": "short",
+    "colour": "#2a1d14"
+  },
+  "hands": {"R": {"grip": 0.032}},
+  "clothes": {"belt": false, "stripes": false, "wool": "#a99d84"},
+  "plain": {
+    "cloth": "#b9ab8d",
+    "hem": 0.3
+  }
+}

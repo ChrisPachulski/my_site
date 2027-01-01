@@ -361,6 +361,39 @@ SHA-256 of the raw files, as they were downloaded:
 | KAS2373, 3D model.stl | ef4cd40731e0dc1f73bd08f68043dcd805290ef755aa68aac83d07a58ffe2dfa |
 | DP145600.jpg | f019c8b6226c329fd80ee0ee9d9c848b165dfef1d98f7e0e0539eb3f51d99ca6 |
 
+## The old man near by
+
+The old man who talks by the fountain, as he is from close by (`near/`, `src/world/village/near.js`). Both read on 30 Dec 2026. His clothes, sandals, belt, book roll and hair, and every weave, seam and pore, are made by the scripts in `near/` and by `near.js`.
+
+| File here | What it is, and where it is used | Its page | What the page says | What was done to it |
+|---|---|---|---|---|
+| `public/world/near/talk-a.near`, his head, arms and feet | MakeHuman's base mesh (hm08), its targets for age, weight, height and features, its default bones and their weights, as they lie in the MPFB repository at 894957c | https://github.com/makehumancommunity/mpfb2, and its `LICENSE.ASSETS.md` | The licence there is CC0 1.0. MakeHuman's own page, https://static.makehumancommunity.org/about/license.html: "All core assets are shared under Creative Commons, CC0. The effective consequence of this is that you are free to do as you see fit with the asset or derivates of the assets. You do not need to pay anything, include any copyright notices nor give attribution." | `near/body.py`: made old and lean, given the town's bones and his pose. `near/skin.py`: what the clothes cover left out, the rest thinned |
+| `public/world/near/talk-a-skin.avif`, `talk-a-skin-n.avif` | `skins/old_caucasian_male/old_lightskinned_male_diffuse.png` of the MakeHuman system assets | https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html | The pack is listed as CC0, and its file is named `makehuman_system_assets_cc0.zip` | `near/skin.py`: laid out anew at 2048 px, less red, with its small forms read off it into the second picture, and shade, dust and age spots added |
+| nothing in `public/` yet: skins for the people still to come (`near/people/`) | `skins/{young,middleage,old}_{caucasian,african}_{female,male}` and `skins/young_asian_{female,male}` of the same MakeHuman system assets | the same page | the same CC0 pack | `near/skin.py`: two or more laid over one another in the shares a `person.json` gives, then as for the old man, less the marks of age |
+
+SHA-256 of the raw files, as they were downloaded:
+
+| Raw file | SHA-256 |
+|---|---|
+| makehuman_system_assets_cc0.zip | b542127a8e25547c7c29c19f2d1d2adb9a664c80396ecd694095dbc8028a0107 |
+| old_lightskinned_male_diffuse.png | dfb2310ed3e0ad024ea7a3ad321215e2e9e2994cca64043d9f3d07c6543ec847 |
+| young_lightskinned_female_diffuse.png | b2a6ac8cd4f9febdb447368e29c76cd68410bb66e46d9dcfa2d5f75126eea8fc |
+| young_lightskinned_male_diffuse.png | 862a26e335e958b70534cb5f0d7c47ef30ab148a56c42b3e9da969cf76f12963 |
+| young_darkskinned_female_diffuse.png | 96aa4a96b247fc90d371587bb88e6ae3bfc77e83f5126f17e6bbb713aa200470 |
+| young_darkskinned_male_diffuse.png | e3f0dbb634e4c68561338f0087f7a122444e84ec56df102212f1222aa12e4d50 |
+| middleage_lightskinned_female_diffuse.png | bcb9c2c8ace23880bc4407602a249abbcf4608b6ba0894e423b031913012a363 |
+| middleage_lightskinned_male_diffuse.png | 3f94f3f6a5cab92dedf5cce392a87332312fc435f1cb44c6e7b897daef9a5fbb |
+| middleage_darkskinned_female_diffuse.png | c3c9ab972ad46fbda64cedfd1d0a626c2a8e739fd345c4c349102eaacc947699 |
+| middleage_darkskinned_male_diffuse.png | ced478cfdd2b86391f0f92a4408b287ad70adb0dd0e9271ba606d0b028b47c6b |
+| old_lightskinned_female_diffuse.png | 00c45246c145562b917371e92de44a1fe394bc5f4bd91418addf24b6adff5e9d |
+| old_darkskinned_female_diffuse.png | 816103ffe714803ca577e39eeceaadb9e9c67595dc12ee6df0b602d9cf59d158 |
+| old_darkskinned_male_diffuse.png | 4bcc74baf88f28a0ac4887f22d3cf395bbcb60810121697dafbf0bf3293d0e72 |
+| young_lightskinned_female_diffuse3.png | 1d82f782b7d2da732229633bd2d14754d873fff53cdb1d088977bcf67ae19dde |
+| young_lightskinned_male_diffuse3.png | f50016a5507fc687dc8df06599c8ea48de950cd185de33a71cafc1319ddab4d5 |
+| base.obj | 8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c |
+| rig.default.json | 8b949de35c2dd70dbb5094e57a8586c3b9a9f650775a293212581a8f67be6797 |
+| weights.default.json | 154b866774a8c2b055a8e86419f22a87b76c60440fdcb70bcb78345f00924e89 |
+
 ## Before taking another set
 
 Look at "Technique" on its page. Most of ambientCG's plasters, marbles, travertines and terrazzos say "Prodedural" (so spelled): a program drew them, and nobody photographed anything. They are just as free, but they are not what a photograph is laid over a drawn wall for. "Surface Photogrammetry", "Photometric Stereo" and "Approximation" begin from a camera.

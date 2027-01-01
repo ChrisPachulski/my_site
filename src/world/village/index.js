@@ -89,7 +89,7 @@ const UNSEEN = 1 << 6;                                                // the lay
 const FAR = ['backdrop'];                                            // what is behind the houses, painted by paint-<key>
 const COUNTRY = /^paint-(hill|grass)$/;                       // and what of that is past the wall: the rest stands in for the districts until they are here
 const files = (mode) => ['town-shell', 'town-' + mode, ...FAR];      // a visitor in one register fetches nothing of the other's dressing
-/* global __VILLAGE_MODELS__ */
+/* global __NEAR_PEOPLE__, __VILLAGE_MODELS__ */
 const rawOf = (name) => 'world/village/' + name + '.glb';
 // In a build only the models it found are fetched; in development any may turn up while the server runs.
 const pathOf = (name) => __VILLAGE_MODELS__[name] ?? (import.meta.env.DEV ? rawOf(name) : null);
@@ -635,11 +635,19 @@ async function build(ctx, world) {
       s.depth?.dispose();
       return;
     }
+    // What no other district had: drawn at once, each kind held the frame that first saw it.
+    const halo = !day && shine.some((l) => HALO[l.kind]) ? [halos(ctx, shine)] : [];
+    await ctx.prime?.(Object.assign(new THREE.Group(), { children: [...s.people, ...flyers.come, ...halo] }));      // lent, not moved
+    if (gone) {
+      s.depth?.dispose();
+      return;
+    }
     // In one task: it stands, and what stood for it is gone.
+    flyers.enter();
     stages.push(s);
     relight(stages);
     group.add(s.stood, ...s.people);
-    if (!day && shine.some((l) => HALO[l.kind])) group.add(halos(ctx, shine));
+    if (halo.length) group.add(...halo);
     for (const m of until[d.id] ?? []) m.userData.gone = true;
     for (const m of home.stood.children) if (m.userData.lent === d.id) m.material = s.materials[m.userData.sort];
     things.push(...d.things.map(footed));
@@ -699,6 +707,18 @@ async function build(ctx, world) {
     return slots;
   }
 
+  // Who is met in a body of their own, close by (near.js; a trial): its code is asked for with the first of them a visitor comes to.
+  const NEAR = new Set(__NEAR_PEOPLE__);      // public/world/near is the list (vite.config.js)
+  const met = { list: null, asked: false, camera: null };
+  function near(v) {
+    if (!v) return;
+    if (!met.asked && home.figures.some((f) => NEAR.has(f.id) && Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) < 16)) {
+      met.asked = true;
+      import('./near.js').then(({ makeNear }) => { if (gone) return; met.list = home.figures.filter((f) => NEAR.has(f.id)).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
+    }
+    for (const one of met.list ?? []) one.update(v, met.camera);
+  }
+
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
     uniforms.vlLift.value = less.matches ? 0 : mode === 'day' ? 1 : 0.5;      // after hours the air is nearly still
@@ -706,6 +726,7 @@ async function build(ctx, world) {
     flyers.update(dt, v);
     indoors.update(t, dt, v);
     for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);
+    if (day) near(v);
     fur?.update(v);
     for (const f of roamers) {
       const s = stageAt(f.mesh.position.x, f.mesh.position.z);
@@ -771,6 +792,7 @@ async function build(ctx, world) {
   const sight = makeSight(ctx, [...HIDES, ...DISTRICTS.flatMap((d) => d.hides)], mode);
   const hushed = [];
   function placeFrame({ eye, walking, camera, held, lampOf }) {
+    met.camera = camera;
     const round = Math.hypot(eye.x, eye.z) > 15.5 && world.at?.out !== false;      // past the rotunda's wall, on any side of it; the back of a bay is as far out, and indoors
     const out = eye.z > DOOR.to - 0.3 || round;
     if (walking) rest();
@@ -822,6 +844,7 @@ async function build(ctx, world) {
     place: placeFrame,
     dispose() {
       gone = true;
+      for (const one of met.list ?? []) one.dispose();
       indoors.dispose();
       for (const s of stages) {
         s.depth?.dispose();

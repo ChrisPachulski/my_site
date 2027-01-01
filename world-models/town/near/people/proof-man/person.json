@@ -1,0 +1,38 @@
+{
+  "years": 25,
+  "sex": "male",
+  "muscle": 0.68,
+  "weight": 0.45,
+  "fair": 0.4,
+  "kin": {
+    "caucasian": 0.45,
+    "african": 0.55
+  },
+  "features": {
+    "head/head-rectangular": 0.2
+  },
+  "skin": [
+    [
+      "young_caucasian_male",
+      0.4
+    ],
+    [
+      "young_african_male",
+      0.6
+    ]
+  ],
+  "eyes": "#4a2f1c",
+  "sun": 0.6,
+  "hair": {
+    "style": "curly",
+    "colour": "#1d1410",
+    "beard": "stubble",
+    "arms": 0.8
+  },
+  "plain": {
+    "cloth": "#b9ab8d",
+    "hem": 0.25,
+    "sleeve": 0.7
+  },
+  "face": "amused"
+}

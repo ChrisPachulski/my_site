@@ -30,6 +30,12 @@ const VILLAGE_MODELS = (existsSync(VILLAGE_DIR) ? readdirSync(VILLAGE_DIR) : [])
   .map((f) => f.slice(0, -'.glb'.length))
   .sort()
 
+// Who has a body of their own from close by (src/world/village/near.js): public/world/near is the one list, by the figure's own id.
+const NEAR_DIR = new URL('./public/world/near/', import.meta.url)
+const NEAR_PEOPLE = (existsSync(NEAR_DIR) ? readdirSync(NEAR_DIR) : [])
+  .filter((f) => f.endsWith('.near'))
+  .map((f) => f.slice(0, -'.near'.length))
+  .sort()
 // The dogs' fur (src/world/village/fur.js), fetched once the town stands.
 const FUR_DIR = new URL('./public/world/fur/', import.meta.url)
 const FUR_MODELS = (existsSync(FUR_DIR) ? readdirSync(FUR_DIR) : []).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -'.glb'.length)).sort()
@@ -152,7 +158,7 @@ export default defineConfig(({ command }) => {
   const villageUrls = Object.fromEntries(VILLAGE_MODELS.map((name) => [name, gzVillage ? gzVillage[name].fileName : `world/village/${name}.glb`]))
   return {
     plugins: [react(), shadersBare(), splitGuess(modelUrls), ...(gz ? [worldModelsGz([gz, gzVillage, gzFur]), buildStamp(buildSha())] : []), writingPrerender()],
-    define: { __WORLD_MODELS__: JSON.stringify(modelUrls), __VILLAGE_MODELS__: JSON.stringify(villageUrls), __FUR_MODELS__: JSON.stringify(Object.fromEntries(FUR_MODELS.map((name) => [name, gzFur ? gzFur[name].fileName : `world/fur/${name}.glb`]))) },
+    define: { __WORLD_MODELS__: JSON.stringify(modelUrls), __NEAR_PEOPLE__: JSON.stringify(NEAR_PEOPLE), __VILLAGE_MODELS__: JSON.stringify(villageUrls), __FUR_MODELS__: JSON.stringify(Object.fromEntries(FUR_MODELS.map((name) => [name, gzFur ? gzFur[name].fileName : `world/fur/${name}.glb`]))) },
     // A worktree may link node_modules from another checkout: the dev server may read the fonts' real
     // files there too (render-world-stills.mjs does the same).
     server: { fs: { allow: [ROOT, ...(existsSync(MODULES) ? [realpathSync(MODULES)] : [])] } },
