@@ -19,6 +19,7 @@ import { CAST, COLUMNS, FOUNTAIN, GROUND, PASSAGE, PROPS, THINGS } from '../src/
 import { postOf } from '../src/world/village/posts.js';
 import { DISTRICTS } from '../src/world/village/districts/index.js';
 import { INTERIORS } from '../src/world/village/interiors/plan.js';
+import { COMING, clocked, own, rest, told, until as comes } from './village/clock.mjs';
 import { DISTRICT_CHECKS } from './village/index.mjs';
 import { survey } from './village/survey.mjs';
 import { switches } from './village/switch.mjs';
@@ -39,6 +40,7 @@ function check(what, ok, seen = '') {
   if (ok) passed += 1;
   else failed += 1;
   console.log((ok ? '  ok      ' : '  FAILED  ') + what + (seen === '' ? '' : ' (' + seen + ')'));
+  if (!ok) for (const line of told()) console.log('          ' + line);
 }
 const f2 = (v) => Number(v).toFixed(2);
 const WHOLE = { x: [-64, 58.5], z: [-35, 156] };                      // the survey's ground: a little past the walls
@@ -46,7 +48,7 @@ const few = (list) => list.slice(0, 4).map((g) => g.n + ' at ' + g.at.map((v) =>
 
 async function run(browser, mode) {
   console.log(mode);
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const page = await clocked(await browser.newPage({ viewport: { width: 1440, height: 900 } }));
   const errors = [];
   const asked = [];
   page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text() + ' ' + (m.location()?.url ?? '')); });
@@ -56,7 +58,7 @@ async function run(browser, mode) {
 
   const state = () => page.evaluate(() => { const s = window.__walk.state(); return { x: s.x, z: s.z, yaw: s.yaw, level: s.level, stair: s.stair, eye: s.eyeY, near: s.near, speed: s.speed, gliding: s.gliding, panel: s.panel }; });
   const probe = () => page.evaluate(() => window.__village.probe());
-  const until = (fn, arg = null, ms = 30000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+  const until = (fn, arg = null, ms = 30000) => comes(page, fn, arg, ms);
   // Set down somewhere, looking at a point at a height over the ground there.
   const put = (x, z, to, up = 1.1) => page.evaluate(([px, pz, lx, lz, y]) => {
     const g = window.__village.ground.height;
@@ -71,14 +73,15 @@ async function run(browser, mode) {
       await page.evaluate(() => document.querySelector('.world-stage canvas').dispatchEvent(new PointerEvent('pointerleave')));
       await page.mouse.move(720 - px / 2, 500);
       await page.mouse.move(720 + px / 2, 500, { steps: 4 });
-      await page.waitForTimeout(60);
+      await rest(page, 60);
     }
   }
   // W held until the visitor is past a line, or stops getting nearer to it.
   async function walk(there) {
     await page.keyboard.down('KeyW');
     let mark = null;                                                  // a place, and the frame it was seen on: stopped is eight frames in one place
-    for (let i = 0; i < 1200; i += 1) {
+    const [from, began] = [await own(page), Date.now()];
+    while ((await own(page)) - from < 30000 && Date.now() - began < 240000) {
       await page.waitForTimeout(25);
       const s = { ...(await state()), frame: await page.evaluate(() => window.__world.stats().frames) };
       if (there(s)) break;
@@ -92,10 +95,10 @@ async function run(browser, mode) {
 
   await page.addInitScript(() => Object.defineProperty(navigator, 'connection', { configurable: true, value: { saveData: true } }));  // who saves data gets no town ahead of the walk (World.jsx): the first entry is measured here
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  if (!(await until(() => document.documentElement.getAttribute('data-world') === 'live', null, 180000))) throw new Error('the room never came up');
+  await page.waitForFunction(() => document.documentElement.getAttribute('data-world') === 'live', null, { timeout: COMING });
   // The whole page read, as a visitor who never walks would.
   await page.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } window.scrollTo(0, 0); });
-  await page.waitForTimeout(1500);
+  await rest(page, 1500);
   check('a page load without walk mode asks for nothing of the village', asked.length === 0, asked.length + ' requests');
   await page.locator('.walk-enter').click();
   const built = await until(() => window.__village?.probe().built, null, 180000);
@@ -115,7 +118,7 @@ async function run(browser, mode) {
   check('entering walk mode loads its chunk and its models', built && asked.some((p) => p.endsWith('/village/index.js')) && glbs.length > 0, glbs.length + ' models, stand-ins for ' + ((await probe()).missing.join(' ') || 'none'));
   check('the register is ' + mode, (await probe()).mode === mode);
   await until(() => !window.__walk.state().gliding);
-  await page.waitForTimeout(1200);
+  await rest(page, 1200);
 
   await town({ page, mode, state, probe, until, put, face, asked, glbs, first });
   if (TOWN_ONLY) {
@@ -172,16 +175,16 @@ async function run(browser, mode) {
     send('keydown', 'KeyW', 'w');
     const walks = window.__walk.state().moving;
     send('keydown', 'MetaLeft', 'Meta', true);                         // and the release of W never comes
-    await new Promise((r) => setTimeout(r, 400));
+    await window.__rest(400);
     return { walks, still: !window.__walk.state().moving };
   });
   check('Command pressed over a held W stops the walk, for a Mac never says that the W was let go', command.walks && command.still);
   const slant = await push((3 * Math.PI) / 4, -26, 40, 110);
   check('along a wall at 45 degrees a jog is kept', slant.speed > 17.5, f2(slant.speed) + ' m/s');
   const over = await page.evaluate(() => { const d = window.__walk.debug(); d.run({ from: { x: 5, z: 40, level: 'town', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 }); return window.__walk.state().eyeY; });
-  await page.waitForTimeout(300);
+  await rest(page, 300);
   await page.keyboard.press('Space');
-  const top = await page.evaluate(async () => { let y = 0; for (let i = 0; i < 40; i += 1) { y = Math.max(y, window.__walk.state().eyeY); await new Promise((r) => setTimeout(r, 25)); } return y; });
+  const top = await page.evaluate(async () => { let y = 0; for (const end = window.__own + 1000; window.__own < end;) { y = Math.max(y, window.__walk.state().eyeY); await new Promise((r) => { requestAnimationFrame(r); }); } return y; });
   check('Space jumps outdoors', top - over > 0.4, f2(top - over) + ' m');
   // The jump itself, by the walker's own frames: as high and as long at any rate, and a Space pressed just before the ground is another.
   const hops = await page.evaluate(() => [30, 60, 144].map((fps) => {
@@ -198,7 +201,7 @@ async function run(browser, mode) {
   // Frames at rest: outdoors the figures idle, inside with the door behind only the halo breathes.
   const rate = (ms) => page.evaluate(async (t) => { const a = window.__world.stats().frames; const t0 = performance.now(); await new Promise((r) => setTimeout(r, t)); return ((window.__world.stats().frames - a) * 1000) / (performance.now() - t0); }, ms);
   await put(0, 40, [0, 60]);
-  await page.waitForTimeout(1200);
+  await rest(page, 1200);
   const outside = await rate(3000);
   check('at rest outdoors at most 30 frames a second are drawn', outside > 3 && outside <= 31, f2(outside) + ' a second');
 
@@ -367,7 +370,7 @@ async function run(browser, mode) {
   const held = async () => {
     await put(house.door.front + house.door.out[0] * 2, house.door.mid, [house.door.front - house.door.out[0] * 3, house.door.mid]);
     const open = await until((id) => { const all = window.__village.probe().interiors; return all[id].state === 'open' && Object.values(all).every((r) => r.state !== 'coming'); }, house.id, 90000);
-    await page.waitForTimeout(1500);
+    await rest(page, 1500);
     return page.evaluate((opened) => {
       const { scene, renderer } = window.__world.inspect();
       const now = new Map();
@@ -384,23 +387,25 @@ async function run(browser, mode) {
   for (const [round, next] of [[0, mode === 'day' ? 'night' : 'day'], [0, mode], [1, mode === 'day' ? 'night' : 'day'], [1, mode]]) {
     if (round && !before) before = await held();
     await put(6, 45, [20, 60]);
-    await page.waitForTimeout(400);
+    await rest(page, 400);
     const was = await state();
     await page.getByRole('radio', { name: next === 'day' ? 'Office hours' : 'After hours' }).click({ force: true });
+    const pressed = Date.now();
     const swapped = await until((m) => window.__village.probe().mode === m && window.__village.probe().built, next, 90000);
-    await page.waitForTimeout(900);
+    const took = f2((Date.now() - pressed) / 1000) + ' s by the clock';
+    await rest(page, 900);
     const now = await state();
     const v = await probe();
-    check('switched to ' + next + ' outdoors, the visitor stays put', swapped && now.level === 'town' && Math.hypot(now.x - was.x, now.z - was.z) < 0.01 && Math.abs(now.yaw - was.yaw) < 0.35 && v.seen, 'at ' + f2(now.x) + ', ' + f2(now.z) + (swapped ? '' : ', not built in 90 s') + (v.seen ? '' : ', the town not drawn') + ', turned ' + f2(Math.abs(now.yaw - was.yaw)));
+    check('switched to ' + next + ' outdoors, the visitor stays put', swapped && now.level === 'town' && Math.hypot(now.x - was.x, now.z - was.z) < 0.01 && Math.abs(now.yaw - was.yaw) < 0.35 && v.seen, 'at ' + f2(now.x) + ', ' + f2(now.z) + (swapped ? ', built in ' : ', not built in 90 s of its own frames, ') + took + (v.seen ? '' : ', the town not drawn') + ', turned ' + f2(Math.abs(now.yaw - was.yaw)));
     check('  the companion is where it was told to stay', v.companion.mode === 'sit' && Math.hypot(v.companion.x - told.x, v.companion.z - told.z) < 0.01, v.figures.find((f) => f.id === 'companion')?.kind);
-    await page.waitForTimeout(12000);                                  // the register left is kept for 10 s after the switch was last reached for (engine.js HOLD_MS), and only then given up
+    await rest(page, 12000);                                  // the register left is kept for 10 s after the switch was last reached for (engine.js HOLD_MS), and only then given up
   }
   const after = await held();
   check('a second switch there and back leaves no texture behind', before.opened && after.opened && after.left.length === 0 && after.count <= before.count, before.count + ' before, ' + after.count + ' after' + (after.left.length ? ', left of ' + [...new Set(after.left)].join(' ') : '') + (before.opened && after.opened ? '' : ', the house did not open'));
 
   // Back in by keys, and up the stair.
   await put(0, 36, [0, 10], 1.6);
-  await page.waitForTimeout(600);
+  await rest(page, 600);
   const inside = await walk((s) => s.z < 9);
   check('back in through the door by keys', inside.level === 'floor' && inside.z < 12.5 && Math.abs(inside.eye - EYE) < 0.02, 'at z ' + f2(inside.z) + ', eye ' + f2(inside.eye) + ' m');
   const stair = await page.evaluate(() => {
@@ -421,7 +426,7 @@ async function run(browser, mode) {
   });
   check('the stair still climbs to the first landing', stair.level === 'path' && Math.abs(stair.eyeY - 6.6) < 0.15, 'eye ' + f2(stair.eyeY) + ' m');
   await page.evaluate(() => window.__walk.debug().run({ from: { x: 0, z: 9, level: 'floor', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 0, frames: 0 }));
-  await page.waitForTimeout(2000);                                     // by night the page draws at full rate for 1.5 s after an arrival
+  await rest(page, 2000);                                     // by night the page draws at full rate for 1.5 s after an arrival
   const within = await rate(3000);
   check('inside, the door behind, only the breath draws', within <= 13, f2(within) + ' a second');
   // Home by the nav from the piazza, and out of walk mode from it.
@@ -432,7 +437,7 @@ async function run(browser, mode) {
   await put(0, 45, [0, 60]);
   await page.locator('.walk-exit').click();
   await until(() => !document.documentElement.hasAttribute('data-walk'));
-  await page.waitForTimeout(900);
+  await rest(page, 900);
   const shut = await page.evaluate(() => { const { scene } = window.__world.inspect(); return { drawn: scene.getObjectByName('village')?.visible ?? false, apron: scene.getObjectByName('door-apron').visible, near: window.__world.inspect().camera.near, masked: (() => { let n = 0; scene.traverse((o) => { if (o.layers.mask !== 1) n += 1; }); return n; })() }; });
   check('back on the page nothing of the village is drawn and the room is whole', !shut.drawn && shut.apron && shut.near === 0.05 && shut.masked === 0, JSON.stringify(shut));
   check('no console error, no fallback', errors.length === 0, errors.slice(0, 3).join(' | ').slice(0, 600) || '0');
@@ -579,7 +584,7 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
       else gone.push(s.id + ' at ' + [s.x, s.z].map((v) => v.toFixed(1)));
     }
     put(x, z, yaw);
-    await new Promise((go) => setTimeout(go, 900));
+    await window.__rest(900);
     // Whoever stands by a door had it opened, and with it shut again the town is as the first survey found it: a leaf's swing is counted in frames, and a slow machine draws few.
     for (let n = 0; n < 600 && doors() !== were; n += 1) await new Promise((go) => requestAnimationFrame(go));
     return { there, gone, doors: doors() === were };
@@ -618,7 +623,7 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
         (row && row.near < 0.5 && row.w > 0 && row.tint > 0.01 && row.off < 2.6 ? lit : dark).push(f.id + (row ? ' ' + [row.w, row.tint, row.off].map((v) => v.toFixed(2)).join('/') : ' not drawn'));
       }
       put(x, z, yaw);
-      await new Promise((go) => setTimeout(go, 900));
+      await window.__rest(900);
       return { lit, dark };
     });
     check('whoever carries a light is lit by it', bearers.lit.length > 0 && bearers.dark.length === 0, bearers.lit.length + ' are' + (bearers.dark.length ? '; NOT: ' + bearers.dark.join(', ') : '') + ' (' + bearers.lit.join(', ') + ')');
@@ -641,7 +646,7 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
   check('and the eye is 1.6 m over it, at a spot every 3 m', stands.n > 400 && stands.bad.length === 0, stands.n + ' spots ' + stands.bad.slice(0, 4).join(' | '));
   const back = await page.evaluate(async () => {
     window.__walk.debug().run({ from: { x: -30, z: 0, level: 'town', stair: false, pitch: 0 }, yaw: Math.PI / 2, held: [], dt: 0, frames: 0 });
-    await new Promise((go) => setTimeout(go, 900));
+    await window.__rest(900);
     const { scene, camera } = window.__world.inspect();
     let room = 0;
     let ours = 0;
@@ -651,7 +656,7 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
   check('round the back of the rotunda nothing of the room is drawn', back.room <= 2 && back.ours > 20 && !back.blind && back.near > 0.1, JSON.stringify(back));
   // Back to where the rest of the checks begin.
   await page.evaluate(() => window.__walk.debug().run({ from: { x: 0, z: 9, level: 'floor', stair: false, pitch: 0 }, yaw: Math.PI, held: [], dt: 0, frames: 0 }));
-  await page.waitForTimeout(600);
+  await rest(page, 600);
 }
 
 const browser = await chromium.launch({ headless: true, executablePath: EXE, args: GPU });
@@ -660,6 +665,8 @@ try {
     if (!args.includes('--switch')) await run(browser, mode);
     if (!TOWN_ONLY) await switches(browser, { url, mode, check });
   }
+} catch (e) {
+  check('it is checked to the end', false, e.message.split('\n')[0]);
 } finally {
   await browser.close();
 }

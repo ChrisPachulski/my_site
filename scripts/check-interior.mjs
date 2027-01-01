@@ -23,6 +23,7 @@ import process from 'node:process';
 import { CATALOG } from '../src/lib/catalog.js';
 import { PAINTS } from '../src/world/village/interiors/paints.js';
 import { INTERIORS, toDoor } from '../src/world/village/interiors/plan.js';
+import { COMING, clocked, rest, told, until } from './village/clock.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
@@ -37,6 +38,7 @@ function check(name, ok, detail = '') {
   ran += 1;
   if (!ok) failed += 1;
   console.log((ok ? 'ok    ' : 'FAILED ') + name + (detail === '' ? '' : ': ' + detail));
+  if (!ok) for (const line of told()) console.log('          ' + line);
 }
 const of = (r) => (/interiors\/(?!index\.js|plan\.js)[^?]*|\.room/.test(r));
 
@@ -45,17 +47,14 @@ const PUT = ({ at, look, y = 1.6 }) => {
   window.__walk.debug().run({ from: { x: at[0], z: at[1], level: 'town', stair: false, pitch: Math.atan2(y - 1.6, Math.hypot(dx, dz)) }, yaw: Math.atan2(-dx, -dz), held: [], dt: 0, frames: 0 });
 };
 const where = (page) => page.evaluate(() => { const s = window.__walk.state(); return [s.x ?? s.at?.x ?? s.pos?.x, s.z ?? s.at?.z ?? s.pos?.z]; });
-// A key held until the visitor is somewhere, or time is up.
-async function hold(page, key, until, ms = 6000) {
+// A key held until the visitor is somewhere, or so much of the page's time is up.
+async function hold(page, key, there, ms = 6000) {
   await page.keyboard.down(key);
-  const began = Date.now();
-  let at = await where(page);
-  while (Date.now() - began < ms && !until(at)) {
-    await page.waitForTimeout(16);
-    at = await where(page);
-  }
+  const look = () => page.evaluate(() => { const s = window.__walk.state(); return { at: [s.x, s.z], own: window.__own }; });
+  const [first, began] = [await look(), Date.now()];
+  for (let now = first; now.own - first.own < ms && Date.now() - began < 240000 && !there(now.at); now = await look()) await page.waitForTimeout(16);
   await page.keyboard.up(key);
-  await page.waitForTimeout(150);
+  await rest(page, 150);
   return where(page);
 }
 
@@ -75,10 +74,10 @@ async function leg(page, from, to, ms = 25000) {
     window.__leg = requestAnimationFrame(look);
   }, { from, to });
   await page.keyboard.down('KeyW');
-  const there = await page.waitForFunction(() => window.__there, null, { timeout: ms }).then(() => true, () => false);
+  const there = await until(page, () => window.__there, null, ms);
   await page.keyboard.up('KeyW');
   await page.evaluate(() => cancelAnimationFrame(window.__leg));
-  await page.waitForTimeout(150);
+  await rest(page, 150);
   return there;
 }
 
@@ -94,24 +93,39 @@ for (const { id, room, door, windows } of INTERIORS) {
 const names = [...readFileSync(new URL('paints.py', FROM), 'utf8').matchAll(/'([a-z-]+)': \(/g)].map((m) => m[1]);
 check('paints.js and paints.py name the same paints in the same order', JSON.stringify(names) === JSON.stringify(Object.keys(PAINTS)), names.length + ' and ' + Object.keys(PAINTS).length);
 
+// A page with the visitor in walk mode and the town standing round them. One that does not come up is tried once more, and then it is that building's failure, not the run's.
+async function arrive(mode) {
+  for (let tries = 0; ; tries += 1) {
+    const page = await clocked(await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }));
+    const asked = [];
+    const errors = [];
+    page.on('request', (r) => asked.push(r.url()));
+    page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text().slice(0, 300)); });
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript((theme) => localStorage.setItem('display-mode', theme), mode === 'day' ? 'office-hours' : 'after-hours');
+    try {
+      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('html[data-world="live"]', { timeout: COMING });
+      await page.locator('.walk-enter').click();
+      await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: COMING });
+      await page.evaluate(() => window.__village.settled());
+      return { page, asked, errors };
+    } catch (e) {
+      const said = e.message.split('\n')[0] + (errors.length ? '; logged: ' + errors.slice(0, 3).join(' | ') : '');
+      if (tries) await page.close();
+      if (tries) throw new Error('the page did not come up, twice: ' + said, { cause: e });
+      await page.close();
+      console.log('again  ' + mode + ': the page did not come up: ' + said);
+      for (const line of told()) console.log('          ' + line);
+    }
+  }
+}
+
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: GPU });
 try {
   for (const mode of MODES) {
-    for (const plan of INTERIORS.filter((r) => (flag('id') ? r.id === flag('id') : !args.includes('--jog')))) {
-      const say = (name, ok, detail) => check(mode + ' ' + plan.id + ': ' + name, ok, detail);
-      const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-      const asked = [];
-      const errors = [];
-      page.on('request', (r) => asked.push(r.url()));
-      page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text().slice(0, 300)); });
-      page.on('pageerror', (e) => errors.push(e.message));
-      await page.addInitScript((theme) => localStorage.setItem('display-mode', theme), mode === 'day' ? 'office-hours' : 'after-hours');
-      await page.goto(url, { waitUntil: 'domcontentloaded' });
-      await page.waitForSelector('html[data-world="live"]', { timeout: 240000 });
-      await page.locator('.walk-enter').click();
-      await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 240000 });
-      await page.evaluate(() => window.__village.settled());
-      await page.waitForFunction((id) => window.__village.probe().interiors[id], plan.id, { timeout: 60000 });      // none answers until the village is the one drawn
+    const building = async (plan, say, { page, asked, errors }) => {
+      await page.waitForFunction((id) => window.__village.probe().interiors[id], plan.id);      // none answers until the village is the one drawn
       const state = () => page.evaluate((id) => window.__village.probe().interiors[id], plan.id);
       const { door, room } = plan;
       const side = door.out[0] ? 0 : 1;                                // the axis one goes in along
@@ -124,7 +138,7 @@ try {
 
       // Nothing of it, from further off than near.
       await page.evaluate(PUT, { at: far, look: deep });
-      await page.waitForTimeout(1500);
+      await rest(page, 1500);
       const beside = INTERIORS.filter((r) => r.id !== plan.id && toDoor(r, ...far) < r.near);      // whose door this stand is near: what they share is then asked for on their account
       const early = asked.filter(of).filter((u) => !beside.length || u.includes('/' + plan.id));
       const was = await state();
@@ -152,14 +166,14 @@ try {
       // slant slides along them to the jamb.
       await hold(page, 'KeyW', (p) => into(p) > -7, 25000);
       const late = await page.evaluate((id) => window.__village.probe().interiors[id].open < 0.5, plan.id);
-      await page.waitForFunction((id) => window.__village.probe().interiors[id].open > 0.9, plan.id, { timeout: 30000 }).catch(() => {});
+      await until(page, (id) => window.__village.probe().interiors[id].open > 0.9, plan.id, 30000);
       let at = await hold(page, 'KeyW', (p) => into(p) > 1.6, 25000);
       say('W walks in through the door', into(at) > 1.0 && !short, 'stopped ' + into(at).toFixed(2) + ' m past the wall' + (into(at) > 1.0 ? '' : ' by ' + await stops(at)) + (late ? ', having waited for the door' : '') + (short && '; ' + short));
       // Another room's file may come too, if the way here passes that near its door, as the smithy's does on the way to the next one along.
       const got = asked.filter(of).filter((u) => /\.room/.test(u)).map((u) => u.split('/').at(-1).split('?')[0]);
       const passed = INTERIORS.filter((r) => r.id !== plan.id && toDoor(r, ...far) < r.near + plan.near).map((r) => r.id + '-' + mode + '.room');
       say('its one file came once, and only this register\'s', got.filter((n) => n === plan.id + '-' + mode + '.room').length === 1 && got.every((n) => n === plan.id + '-' + mode + '.room' || passed.includes(n)) && new Set(got).size === got.length, got.join(' '));
-      const wide = await page.waitForFunction((id) => window.__village.probe().interiors[id].open === 1, plan.id, { timeout: 6000 }).then(() => true, () => false);
+      const wide = await until(page, (id) => window.__village.probe().interiors[id].open === 1, plan.id, 6000);
       say('the door stands open while they are in', wide, String((await state()).open));
 
       // The floor: how much of what is open can be reached from the door.
@@ -216,8 +230,8 @@ try {
           const [dx, dz] = [look.x - a[0], look.z - a[1]];
           window.__walk.debug().run({ from: { x: a[0], z: a[1], level: 'town', stair: false, pitch: Math.atan2(look.y - g.height(...a) - 1.6, Math.hypot(dx, dz)) }, yaw: Math.atan2(-dx, -dz), held: [], dt: 0, frames: 0 });
         }, stand);
-        await page.waitForFunction((id) => window.__village.probe().line === id, t.id, { timeout: 8000 }).catch(() => {});      // the aim is read once a frame, and a busy machine's are long
-        await page.waitForTimeout(500);
+        await until(page, (id) => window.__village.probe().line === id, t.id, 8000);      // the aim is read once a frame, and a busy machine's are long
+        await rest(page, 500);
         // Where every part of this room is and what its shaders are told, but for the time and where what flies is.
         const read = () => page.evaluate((id) => {
           const { annex, scene } = window.__world.inspect();
@@ -235,26 +249,26 @@ try {
         // What moves in it before the thing is worked (a flame, what was worked before) is not the thing's: three times as far as each went by itself is taken off.
         const first = await read();
         const own = first.all.map(() => 0);
-        for (let i = 0; i < 8; i += 1) { await page.waitForTimeout(120); (await read()).all.forEach((v, k) => { own[k] = Math.max(own[k], Math.abs(v - first.all[k])); }); }
+        for (let i = 0; i < 8; i += 1) { await rest(page, 120); (await read()).all.forEach((v, k) => { own[k] = Math.max(own[k], Math.abs(v - first.all[k])); }); }
         const before = await read();
         await page.keyboard.press('KeyF');
         let moved = 0;
         for (let i = 0; i < 14; i += 1) {
-          await page.waitForTimeout(150);
+          await rest(page, 150);
           const now = await read();
           now.all.forEach((v, k) => { moved = Math.max(moved, Math.abs(v - before.all[k]) - 3 * own[k]); });
         }
         say(t.id + ' is aimed at, and F works it', first.line === t.id && /^work(-[a-z]+)?$/.test(first.verb) && moved > 0.15, 'aimed ' + first.line + ', ' + first.verb + ', moved ' + moved.toFixed(2));
         if (t.post) {
-          await page.waitForTimeout(600);
+          await rest(page, 600);
           const then = await read();
           await page.keyboard.press('KeyF');
-          const opened = await page.waitForFunction((slug) => window.location.pathname.includes(slug) || !!document.querySelector('.article-modal-backdrop'), t.post, { timeout: 15000 }).then(() => true, () => false);
+          const opened = await until(page, (slug) => window.location.pathname.includes(slug) || !!document.querySelector('.article-modal-backdrop'), t.post, 15000);
           const text = await page.evaluate(() => document.querySelector('.article-modal-backdrop')?.textContent.slice(0, 4000) ?? '');
           const flat = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
           say(t.id + ' then opens ' + t.post, then.verb === 'read' && opened && flat(text).includes(flat(CATALOG.find((p) => p.slug === t.post).title.split(':')[0])), then.verb + ', ' + (opened ? 'open' : 'nothing opened'));
           await page.keyboard.press('Escape');
-          await page.waitForTimeout(900);
+          await rest(page, 900);
         }
       }
 
@@ -270,14 +284,14 @@ try {
         for (const t of [shelved[0], shelved.at(-1)]) {               // and two of them by the key, from the first cupboard and the last
           const { at: a, look } = await page.evaluate((id) => window.__village.stand(id), t.id);
           await page.evaluate(PUT, { at: a, look: [look.x, look.z], y: look.y + 0.45 - (plan.floor ?? 0) });
-          await page.waitForFunction((id) => window.__village.probe().line === id, t.id, { timeout: 8000 }).catch(() => {});
+          await until(page, (id) => window.__village.probe().line === id, t.id, 8000);
           await page.keyboard.press('KeyF');
-          const opened = await page.waitForFunction((slug) => window.location.pathname.includes(slug) || !!document.querySelector('.article-modal-backdrop'), t.post, { timeout: 15000 }).then(() => true, () => false);
+          const opened = await until(page, (slug) => window.location.pathname.includes(slug) || !!document.querySelector('.article-modal-backdrop'), t.post, 15000);
           const text = await page.evaluate(() => document.querySelector('.article-modal-backdrop')?.textContent.slice(0, 4000) ?? '');
           const flat = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
           say(t.id + ' is aimed at, and F opens it', opened && flat(text).includes(flat(CATALOG.find((p) => p.slug === t.post).title.split(':')[0])), opened ? 'open' : 'nothing opened');
           await page.keyboard.press('Escape');
-          await page.waitForTimeout(900);
+          await rest(page, 900);
         }
       }
 
@@ -290,7 +304,7 @@ try {
       if (plan.id === 'smithy') say('the forge outside is not asked through the wall', across !== 'forge', String(across));
 
       // What is drawn: facing the far wall, and facing the door. Three frames after the wait, for on a loaded machine half a second can pass without one.
-      const drawn = async (look) => { await page.evaluate(PUT, { at: spot(-3.2), look }); await page.waitForTimeout(500); await page.evaluate(async () => { for (let i = 0; i < 3; i += 1) await new Promise((r) => { requestAnimationFrame(r); }); }); return page.evaluate(() => { const v = window.__village.probe().visible; const others = Object.entries(window.__village.probe().interiors).filter(([id, r]) => r.shown && id !== window.__in).map(([id]) => id); return { town: v[0], others, ...window.__world.stats() }; }); };
+      const drawn = async (look) => { await page.evaluate(PUT, { at: spot(-3.2), look }); await rest(page, 500); await page.evaluate(async () => { for (let i = 0; i < 3; i += 1) await new Promise((r) => { requestAnimationFrame(r); }); }); return page.evaluate(() => { const v = window.__village.probe().visible; const others = Object.entries(window.__village.probe().interiors).filter(([id, r]) => r.shown && id !== window.__in).map(([id]) => id); return { town: v[0], others, ...window.__world.stats() }; }); };
       await page.evaluate((id) => { window.__in = id; }, plan.id);
       const inward = await drawn([spot(-9)[0] + 0.01, spot(-9)[1]]);
       const outward = await drawn(spot(8));
@@ -299,25 +313,29 @@ try {
       // Out again by keys, backwards from inside.
       const open = await page.evaluate(([x, z]) => window.__village.ground.snap(x, z, 0.32), spot(-2.6));      // or as near to that as nothing stands
       await page.evaluate(PUT, { at: open, look: spot(0.5) });
-      await page.waitForTimeout(300);
+      await rest(page, 300);
       at = await hold(page, 'KeyW', (p) => into(p) < -1.5, 8000);
-      say('W walks out again', into(at) < -0.8, (-into(at)).toFixed(2) + ' m before the wall');
+      say('W walks out again', into(at) < -0.8, (-into(at)).toFixed(2) + ' m before the wall' + (into(at) < -0.8 ? '' : ', stopped by ' + await stops(at)));
       await page.evaluate(PUT, { at: spot(plan.near + 4), look: deep });
-      const shut = await page.waitForFunction((id) => window.__village.probe().interiors[id].open === 0, plan.id, { timeout: 15000 }).then(() => true, () => false);
-      say('the door shuts behind them', shut);
+      const shut = await until(page, (id) => window.__village.probe().interiors[id].open === 0, plan.id, 15000);
+      say('the door shuts behind them', shut, ((await state()).open * 100).toFixed(0) + ' percent open');
       say('nothing was logged as an error', !errors.length, errors.slice(0, 3).join(' | '));
-      await page.close();
+    };
+    for (const plan of INTERIORS.filter((r) => (flag('id') ? r.id === flag('id') : !args.includes('--jog')))) {
+      const say = (name, ok, detail) => check(mode + ' ' + plan.id + ': ' + name, ok, detail);
+      let visit = null;
+      try {
+        visit = await arrive(mode);
+        await building(plan, say, visit);
+      } catch (e) {
+        say('it is checked to the end', false, e.message.split('\n')[0] + (visit?.errors.length ? '; logged: ' + visit.errors.slice(0, 3).join(' | ') : ''));
+      }
+      await visit?.page.close();
     }
   }
   // A jog that never stops for a door, by the walker's own frames and the doors' (sixty a second, however few this machine draws).
   if (!flag('id')) {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-    await page.addInitScript((theme) => localStorage.setItem('display-mode', theme), MODES[0] === 'day' ? 'office-hours' : 'after-hours');
-    await page.goto(url, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('html[data-world="live"]', { timeout: 240000 });
-    await page.locator('.walk-enter').click();
-    await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 240000 });
-    await page.evaluate(() => window.__village.settled());
+    const { page } = await arrive(MODES[0]);
     const straight = (from, to, keys, speed, id) => page.evaluate(({ from: a, to: b, keys: held, speed: pace, id: of_ }) => {
       const { indoors } = window.__world.inspect().annex.village;
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -341,15 +359,15 @@ try {
       return { stopped, open, there: gone >= l, asked: Object.entries(indoors.probe()).filter(([, r]) => r.state !== 'far').map(([k]) => k) };
     }, { from, to, keys, speed, id });
     await page.evaluate(PUT, { at: [0, 34], look: [0, 60] });
-    await page.waitForTimeout(600);
+    await rest(page, 600);
     const { asked } = await straight([0, 36], [-1.5, 80], ['KeyW', 'ShiftLeft'], 30);
     const across = INTERIORS.filter((r) => asked.includes(r.id) && Math.abs(r.door.front) === 26.6).map((r) => r.id);
     check('a run down the middle of the piazza asks for none of the houses along it', across.length === 0, across.join(' ') || 'on the way: ' + (asked.join(' ') || 'none'));
     for (const [id, by, from, to] of [['domus', [-3.5, 110.5], [2.4, 92], [-5.2, 110.7]], ['tenement', [3.5, 110.3], [-2.4, 92], [5.2, 110.5]]]) {
       await page.evaluate(PUT, { at: by, look: to });
-      const ready = await page.waitForFunction((k) => window.__village.probe().interiors[k].open === 1, id, { timeout: 90000 }).then(() => true, () => false);
+      const ready = await until(page, (k) => window.__village.probe().interiors[k].open === 1, id, 90000);
       await page.evaluate(PUT, { at: [0, 60], look: [0, 40] });
-      const shut = await page.waitForFunction((k) => window.__village.probe().interiors[k].open === 0, id, { timeout: 30000 }).then(() => true, () => false);
+      const shut = await until(page, (k) => window.__village.probe().interiors[k].open === 0, id, 30000);
       const r = await straight(from, to, ['KeyW'], 18, id);
       check('a jog straight at the door of ' + id + ' finds it open and goes in without a stop', ready && shut && r.there && r.stopped === 0 && r.open > 0.5, r.stopped + ' frames stopped, ' + ((r.open ?? 0) * 100).toFixed(0) + ' percent open');
     }
@@ -359,8 +377,9 @@ try {
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const asked = [];
   phone.on('request', (r) => asked.push(r.url()));
+  await clocked(phone);
   await phone.goto(url, { waitUntil: 'load' });
-  await phone.waitForTimeout(4000);
+  await rest(phone, 4000);
   check('the phone\'s page asks for none of it', !asked.some((u) => /village\/|\.room/.test(u)), asked.filter((u) => /village\//.test(u)).slice(0, 3).join(' '));
 } finally {
   await browser.close();

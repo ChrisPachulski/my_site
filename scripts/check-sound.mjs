@@ -9,6 +9,7 @@
 import { chromium } from '@playwright/test';
 import process from 'node:process';
 import { HEARD, SOUNDS } from '../src/world/village/sound.js';
+import { COMING, clocked, rest, told, until as comes } from './village/clock.mjs';
 
 const args = process.argv.slice(2);
 const flag = (name, or = null) => { const i = args.indexOf('--' + name); return i < 0 ? or : args[i + 1]; };
@@ -27,6 +28,7 @@ function check(what, ok, seen = '') {
   if (ok) passed += 1;
   else failed += 1;
   console.log((ok ? '  ok      ' : '  FAILED  ') + what + (seen === '' ? '' : ' (' + seen + ')'));
+  if (!ok) for (const line of told()) console.log('          ' + line);
 }
 
 // In the page, before anything of it: how many AudioContexts are made, and an ear at the end of the first.
@@ -61,15 +63,15 @@ function ears([mode, kept]) {
 
 async function visit(browser, mode, kept = false) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await context.newPage();
+  const page = await clocked(await context.newPage());
   const [asked, errors, models] = [[], [], []];
   page.on('request', (r) => { const name = SOUND.exec(r.url())?.[1]; if (name) asked.push(name); if (MODEL.test(r.url())) models.push(r.url()); });
   page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(ears, [mode, kept]);
-  const until = (fn, arg = null, ms = 60000) => page.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false);
+  const until = (fn, arg = null, ms = 60000) => comes(page, fn, arg, ms);
   const none = async () => ({ files: asked.length, contexts: await page.evaluate(() => window.__made) });
-  const live = () => until(() => document.documentElement.getAttribute('data-world') === 'live', null, 240000);
+  const live = () => page.waitForFunction(() => document.documentElement.getAttribute('data-world') === 'live', null, { timeout: COMING }).then(() => true, () => false);
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   if (!(await live())) throw new Error('the room never came up');
   return { context, page, asked, errors, models, until, none, live };
@@ -82,12 +84,12 @@ async function ahead(browser, mode, kept) {
   const { context, page, models, until, none } = await visit(browser, mode, kept);
   await page.mouse.move(700, 500);
   await page.keyboard.press('Shift');                                 // a hand on the page: from here on a browser would let a sound start
-  await page.waitForTimeout(12000);
+  await rest(page, 12000);
   const [came, rest] = [models.length, await none()];
   await page.locator('.walk-enter').hover();
   const built = await until(() => !!window.__world.inspect().annex, null, 180000);
   await page.keyboard.press('Shift');
-  await page.waitForTimeout(3000);
+  await rest(page, 3000);
   const n = await none();
   const walking = await page.evaluate(() => document.documentElement.hasAttribute('data-walk'));
   check('made ahead, sound left ' + (kept ? 'on' : 'off') + ' last time: the town stands, nobody walks, and there is nothing of sound', came > 0 && built && !walking && nothing(rest) && nothing(n), came + ' models, ' + said(n) + (built ? '' : ', the town did not come'));
@@ -103,7 +105,7 @@ async function run(browser, mode) {
   const put = (x, z, yaw, level = 'town') => page.evaluate(([px, pz, y, l]) => { window.__walk.debug().run({ from: { x: px, z: pz, level: l, stair: false, pitch: 0 }, yaw: y, held: [], dt: 0, frames: 0 }); }, [x, z, yaw, level]);
   const probe = () => page.evaluate(() => window.__village.probe().sound);
   // The fountain, heard from there.
-  const from = async (x, z, yaw, level) => { await put(x, z, yaw, level); await page.waitForTimeout(3000); return (await probe()).voices.find((v) => v.name === 'fountain' && !v.over); };
+  const from = async (x, z, yaw, level) => { await put(x, z, yaw, level); await rest(page, 3000); return (await probe()).voices.find((v) => v.name === 'fountain' && !v.over); };
   const button = page.getByRole('button', { name: 'Town sound' });
   const pressed = async () => (await button.getAttribute('aria-pressed')) === 'true';
   const state = (s) => until((want) => window.__ctx?.state === want, s, 5000);
@@ -112,7 +114,7 @@ async function run(browser, mode) {
   if (!(await walk())) throw new Error('the town never came');
   await page.evaluate(() => window.__village.settled());
   await put(0, 45, 0);
-  await page.waitForTimeout(3000);
+  await rest(page, 3000);
   const before = await none();
   check('outdoors, before the button, there is nothing of sound', nothing(before), said(before));
   check('the button says it is off', !(await pressed()) && /off/i.test(await button.innerText()));
@@ -188,7 +190,7 @@ async function run(browser, mode) {
   await page.getByRole('radio', { name: other === 'day' ? 'Office hours' : 'After hours' }).click({ force: true });
   const turned = await until((m) => window.__village.probe().sound.mode === m && window.__village.probe().sound.voices.some((v) => v.mode === m), other, 240000);
   check('a switch of the register asks for the other\'s files alone', turned && JSON.stringify(asked.slice(was).sort()) === JSON.stringify(more), asked.length - was + ' of ' + more.length);
-  await page.waitForTimeout(3500);
+  await rest(page, 3500);
   const { voices } = await probe();
   check('and the first one\'s sounds are gone', voices.length > 0 && voices.every((v) => v.mode === other), voices.length + ' heard');
 
@@ -211,6 +213,8 @@ async function run(browser, mode) {
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined, args: GPU });
 try {
   for (const mode of flag('mode') ? [flag('mode')] : ['day', 'night']) await run(browser, mode);
+} catch (e) {
+  check('it is checked to the end', false, e.message.split('\n')[0]);
 } finally {
   await browser.close();
 }
