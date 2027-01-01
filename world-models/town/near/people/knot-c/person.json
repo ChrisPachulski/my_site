@@ -153,5 +153,16 @@
         12
       ]
     }
+  },
+  "wears": {
+    "hair": false,
+    "shoulder": "#645b49",
+    "breast": "#625848",
+    "hip": "#696051",
+    "knee": "#716754",
+    "shin": "#776a55",
+    "feet": "sandals",
+    "belt": false,
+    "holds": []
   }
 }
