@@ -208,7 +208,7 @@ export async function clouds(ctx, table, sun, pace) {
   const target = panorama(ctx, size, false);
   const strip = { value: new THREE.Vector2() };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-    uniforms: { vlTable: { value: table.texture }, vlCorners: { value: table.corners }, strip, sun: { value: sun.clone().normalize() } },
+    uniforms: { vlTable: { value: table.texture }, vlFine: { value: table.fine }, strip, sun: { value: sun.clone().normalize() } },
     vertexShader: 'uniform vec2 strip; varying vec2 vAt; void main() { vAt = vec2(strip.x + (position.x + 0.5) * strip.y, position.y + 0.5); gl_Position = vec4(vAt * 2.0 - 1.0, 0.0, 1.0); }',
     // Fair-weather cumulus, kilometres: flat feet at one height, heaped heads as high as the air under them rose, cut into lumps by folded
     // noise. Marched from the piazza, and from each spot a little way toward the sun.
@@ -277,7 +277,7 @@ void main() {
   await paint(ctx, target, quad, size.strips, pace, (i) => strip.value.set(i / size.strips, 1 / size.strips));
 
   const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 48, 16, 0, TAU, 0, Math.PI * 0.53), new THREE.ShaderMaterial({
-    uniforms: { sun: { value: sun.clone().normalize() }, vlTable: { value: table.texture }, vlCorners: { value: table.corners }, far: { value: target.texture } },
+    uniforms: { sun: { value: sun.clone().normalize() }, vlTable: { value: table.texture }, vlFine: { value: table.fine }, far: { value: target.texture } },
     vertexShader: 'varying vec3 vAt; void main() { vAt = position; gl_Position = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); }',
     fragmentShader: `uniform vec3 sun; uniform sampler2D far; varying vec3 vAt;${TABLED}
 void main() {
