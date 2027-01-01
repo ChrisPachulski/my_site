@@ -21,6 +21,7 @@ from wear import smooth, unit                                # noqa: E402
 
 import basket as carried                                     # noqa: E402
 
+girdle.CLOTH, girdle.TIED = 0.012, 3.0                       # she is slim, and it is tied close: a hand went in between it and her
 VEIL = (0.400, 0.020)                                        # the middle of the head cloth's front edge on the sheet; it is as large as it is
 
 
@@ -46,6 +47,18 @@ def pieces(b, J, share, X, Q, folder, size):
         far, i = cKDTree(f['P']).query(tie.V)
         tie.V = tie.V - N[i] * np.where(far < 0.070, np.maximum(((tie.V - f['P'][i]) * N[i]).sum(1) + 0.008, 0), 0)[:, None]
     hang = smooth(tie.V[:, 1], at - 0.03, at - 0.09)[:, None]
+    # its ends lie on the folds of her skirt: what of a fold stands out past them is laid back behind them
+    ends = tie.V[hang[:, 0] > 0.5]
+    far, i = cKDTree(ends[:, :2]).query(X[:, :2])
+    back = np.where(X[:, 2] > mid[1], np.maximum(X[:, 2] - ends[i][:, 2] + 0.0045, 0) * (X[:, 2] - ends[i][:, 2] < 0.045), 0) * smooth(far, 0.030, 0.008)
+    X[:, 2] -= wear.eased(back[:, None], wear.edges(Q), 2)[:, 0]      # shape.py goes on with these corners
+    # where the head cloth has pressed a sleeve into her arm it is lifted out again
+    hers, NS = body & (share('chest', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R') > 0.9), wear.normals(V, wear.tris(b['F']))
+    for _ in range(4):
+        far, i = cKDTree(V[hers]).query(X)
+        lift = np.where(far < 0.025, np.maximum(0.0045 - ((X - V[hers][i]) * NS[hers][i]).sum(1), 0), 0)
+        X += wear.eased(NS[hers][i] * lift[:, None], wear.edges(Q), 1)
+    print('LAID BACK', int((back > 0.001).sum()), 'LIFTED', int((lift > 0.001).sum()), 'left of it')
     tie.W = lent(tie.V, None, V, W, body & (share('pelvis', 'spine', 'chest') > 0.95), 12) * (1 - hang) + row('pelvis') * hang
     # the basket hangs on her forearm a little below the crook; the tunic is what it lies against
     E, H = J['lowerarm01.L'], J['wrist.L']
@@ -179,7 +192,7 @@ def paint(s, col, high, x, y, k):
     head = np.maximum(smooth(np.hypot(a / 0.36, (b + 0.12) / 0.44), 1.05, 0.85), smooth(np.hypot((a + 0.05) / 0.44, (b - 0.62) / 0.28), 1.05, 0.85))
     dots = smooth(np.abs(d - 0.86), 0.06, 0.02) * (0.5 + 0.5 * np.cos(np.arctan2(b, a) * 36))
     up = np.maximum(head, dots)
-    col[r] = (rgb('#80602c') * (1 - 0.65 * up[..., None]) + rgb('#cfae62') * 0.65 * up[..., None]) * (1 + 0.06 * fine[r])[..., None]
+    col[r] = (rgb('#b08a45') * (1 - 0.65 * up[..., None]) + rgb('#f0d690') * 0.65 * up[..., None]) * (1 + 0.06 * fine[r])[..., None]
     high[r] = 0.0006 * up
     return col, high, blue
 

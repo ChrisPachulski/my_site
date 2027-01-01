@@ -73,7 +73,7 @@ def rim():
 
 def hoop():
     """The handle: a bundle of rods bound round with split willow, its ends thrust down inside the wall."""
-    a = np.linspace(-0.10, math.pi + 0.10, 64)
+    a = np.linspace(-0.02, math.pi + 0.02, 64)
     r = WIDE - 0.004
     P = np.stack([r * np.cos(a) * (1 - 0.04 * np.sin(a) ** 2), TALL - 0.004 + (HIGH - TALL) * np.sin(a), 0.003 * np.sin(2 * a)], 1)
     s = np.linspace(0, 1, 64)
@@ -118,7 +118,7 @@ def basket(arm, along, clear):
     turn = np.stack([np.cross(Y, along), Y, along], 1)      # its handle stands across the forearm, so that the arm goes through it
     wood = joined([joined(tub()), *rim(), *hoop()])
     bread = loaf(np.array([-0.044, 0.116, -0.004]))
-    wool = [joined(skein(np.array([0.052, 0.132, 0.004]), (0.22, 0.06, 1), 0, 0.128, seed=1)), joined(skein(np.array([0.090, 0.120, -0.004]), (-0.18, -0.05, 1), 1, 0.104, seed=2))]
+    wool = [joined(skein(np.array([0.052, 0.132, 0.004]), (0.22, 0.06, 1), 0, 0.128, seed=1)), joined(skein(np.array([0.080, 0.131, -0.004]), (-0.10, -0.03, 1), 1, 0.088, seed=2))]
     top = np.array([0, HIGH, 0])
     out = turn[:, 0] * np.sign(turn[0, 0])
     for lean in np.radians(np.arange(0, 32, 1.0)):

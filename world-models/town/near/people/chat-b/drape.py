@@ -30,4 +30,5 @@ b['W'] = W
 mine, beneath = out.replace('.npz', '-body.npz'), drape.girdle.beneath
 np.savez_compressed(mine, **b)
 drape.girdle.beneath = lambda P, hand, mid, gap: beneath(P, hand, mid, gap) if len(hand) else P
+drape.girdle.CLOTH, drape.girdle.TIED = 0.012, 3.0          # as own.py has them
 drape.main(figure, mine, tunic, out)
