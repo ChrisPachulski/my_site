@@ -77,6 +77,7 @@ def shaped(figure, b, t, g, out):
         """What is seen of a cloth, in light triangles with an edge along its own rims, which are the corners rim."""
         near = np.zeros(len(P), bool)
         near[Q[(np.maximum(so, si * inner)[Q] > 0.012).any(1)].ravel()] = True
+        near |= kind == TABBY                                 # the toga whole: what was left out in its folds was seen as teeth under his lifted arm
         for _ in range(2):
             near[Q[near[Q].any(1)].ravel()] = True
         keep = near[Q].all(1) & (True if kept is None else kept[Q].all(1))
@@ -100,10 +101,11 @@ def shaped(figure, b, t, g, out):
     nx, slit = int(t['nx']), round(made['slit'] / float(t['h']))
     rim_t = np.concatenate([I[0, nx - slit:nx + slit + 1], K[0, nx - slit:nx + slit + 1], *[A[:d + 1, c] for A in (I, K) for c in (0, -1)], I[-1, wide[-1][0]:wide[-1][1] + 1], K[-1, wide[-1][0]:wide[-1][1] + 1]])
     r, ids, idl = g['rest'], g['ids'], g['idl']
+    bare = (X[:, 0] > 0.09) & (X[:, 0] < 0.36) & (X[:, 1] > np.where(X[:, 0] > 0.15, 0.20, 0.70) * size) & (X[:, 1] < 1.08 * size)      # below his left forearm one sees in between the toga's two ends
     on = r[:, :2] + np.where(r[:, 2:] > 0.5, LAP, AT)
     around = lambda A: np.concatenate([A[0], A[-1], A[:, 0], A[:, -1]])      # noqa: E731
     pieces = {
-        'tunic': cloth(X, t['quads'], flat, sx, ix, 0.8 * (np.abs(rest[:, 0]) > 0.40 * broad), WX, MANY['tunic'], TWILL, rim_t[rim_t >= 0], (-rest[:, 1] < SEEN * size) & ~((rest[:, 0] > 0.125 * size) & (rest[:, 1] < -0.045 * size) & of_front(t) & (cKDTree(M).query(X)[0] < 0.035) & (sx < 0.5))),      # on his left nothing of it is seen: there it only came through between the toga's folds
+        'tunic': cloth(X, t['quads'], flat, sx, ix, 0.8 * (np.abs(rest[:, 0]) > 0.40 * broad), WX, MANY['tunic'], TWILL, rim_t[rim_t >= 0], bare | (-rest[:, 1] < SEEN * size) & ~((rest[:, 0] > 0.125 * size) & (rest[:, 1] < -0.045 * size) & of_front(t) & (cKDTree(M).query(X)[0] < 0.035) & (sx < 0.5))),      # on his left nothing of it is seen: there it only came through between the toga's folds
         'mantle': cloth(M, g['quads'], on[g['quads']], sm, im, 0.8, WM, MANY['toga'], TABBY, np.concatenate([around(ids), around(idl)[len(idl[0]) // 2:]])),
     }
     NV = np.concatenate([NB, np.zeros((len(V) - len(NB), 3))]) if len(NB) < len(V) else NB
