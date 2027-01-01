@@ -36,6 +36,9 @@ const NEAR_PEOPLE = (existsSync(NEAR_DIR) ? readdirSync(NEAR_DIR) : [])
   .filter((f) => f.endsWith('.near'))
   .map((f) => f.slice(0, -'.near'.length))
   .sort()
+// The dogs' fur (src/world/village/fur.js), fetched once the town stands.
+const FUR_DIR = new URL('./public/world/fur/', import.meta.url)
+const FUR_MODELS = (existsSync(FUR_DIR) ? readdirSync(FUR_DIR) : []).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -'.glb'.length)).sort()
 
 // The models gzipped for a build: Netlify serves a .glb as application/octet-stream with no content
 // encoding (1.1 MB of them; gzip -9 makes about 0.23 MB). Each is named by a hash of its gzipped
@@ -149,12 +152,13 @@ const buildStamp = (sha) => ({
 export default defineConfig(({ command }) => {
   const gz = command === 'build' ? gzModels(WORLD_MODELS, MODELS_DIR) : null
   const gzVillage = command === 'build' ? gzModels(VILLAGE_MODELS, VILLAGE_DIR, 'village-') : null
+  const gzFur = command === 'build' ? gzModels(FUR_MODELS, FUR_DIR) : null
   // name -> URL path under base that rig.js fetches: the gzipped file in a build, the raw one in dev.
   const modelUrls = Object.fromEntries(WORLD_MODELS.map((name) => [name, gz ? gz[name].fileName : `world/models/${name}.glb`]))
   const villageUrls = Object.fromEntries(VILLAGE_MODELS.map((name) => [name, gzVillage ? gzVillage[name].fileName : `world/village/${name}.glb`]))
   return {
-    plugins: [react(), shadersBare(), splitGuess(modelUrls), ...(gz ? [worldModelsGz([gz, gzVillage]), buildStamp(buildSha())] : []), writingPrerender()],
-    define: { __WORLD_MODELS__: JSON.stringify(modelUrls), __NEAR_PEOPLE__: JSON.stringify(NEAR_PEOPLE), __VILLAGE_MODELS__: JSON.stringify(villageUrls) },
+    plugins: [react(), shadersBare(), splitGuess(modelUrls), ...(gz ? [worldModelsGz([gz, gzVillage, gzFur]), buildStamp(buildSha())] : []), writingPrerender()],
+    define: { __WORLD_MODELS__: JSON.stringify(modelUrls), __NEAR_PEOPLE__: JSON.stringify(NEAR_PEOPLE), __VILLAGE_MODELS__: JSON.stringify(villageUrls), __FUR_MODELS__: JSON.stringify(Object.fromEntries(FUR_MODELS.map((name) => [name, gzFur ? gzFur[name].fileName : `world/fur/${name}.glb`]))) },
     // A worktree may link node_modules from another checkout: the dev server may read the fonts' real
     // files there too (render-world-stills.mjs does the same).
     server: { fs: { allow: [ROOT, ...(existsSync(MODULES) ? [realpathSync(MODULES)] : [])] } },
