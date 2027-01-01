@@ -1,11 +1,11 @@
 {
- "name": "near-tools-5",
+ "name": "near-tools-6",
  "files": {
   "apart.py": "3a548dd8f46f3b8d9cfb7af00aef75e280683f6d",
   "body.py": "54f0f1357f5fa63435538aea3aedf93518f2ae96",
   "cloth.py": "8421fbd227dc9db9395bc054223673c7cb136f25",
   "figure.mjs": "18f3d09934ded3be597cd0657c3b689eec8768b5",
-  "hair.py": "adcecfa03e94f3d1b217ae81470e2641c72dff0d",
+  "hair.py": "814cafb03390a8f34c5ac4fa17bb072964cb664c",
   "limbs.py": "eb772fd4e94f386ab4fb636f5958991880f17a7f",
   "look.py": "57fea253a2669bdc18d2d2eba2660be728d9af6e",
   "make-cloths.sh": "f0e8fdfd54778c2b421f0b6edb508b9308d89aa7",
