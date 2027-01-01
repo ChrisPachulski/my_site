@@ -12,7 +12,7 @@
 //   near.dispose()                           when its town is put away
 import { PARTS } from './material.js';
 import { DYES } from './near-shapes.js';
-import { FADE, amongFirst, closest, comesAndGoes, costs, fetching, hairShare, risen } from './one.js';
+import { FADE, amongFirst, closest, comesAndGoes, costs, fetching, hairShare, risen, together } from './one.js';
 import { gaze } from './reads.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
@@ -43,6 +43,14 @@ function beside(message, give = []) {
   asked += 1;
   const id = asked;
   return new Promise((done, failed) => { waiting.set(id, { done, failed }); worker.postMessage({ ...message, id }, give); });
+}
+// A worker whose own file never comes answers nobody: all who wait for it are told.
+function halted() {
+  const all = [...waiting.values()];
+  waiting.clear();
+  worker?.terminate();
+  worker = null;
+  for (const one of all) one.failed(new Error('near: the worker did not answer'));
 }
 // And what only the page can do is done a piece a frame. A page that is hidden has no frames: it waits no longer than a moment.
 const frame = () => new Promise((done) => { const t = setTimeout(done, 200); requestAnimationFrame(() => { clearTimeout(t); setTimeout(done); }); });      // after that frame is drawn, not in it
@@ -99,8 +107,9 @@ async function laid({ renderer }, { map, bitmap }, signal) {
 }
 // What is broad in a weave, half a metre of it, drawn once from the weave's own tile so that a spot needs one look and not eight: red, threads spun thicker
 // and thinner; green, several together of one fleece; blue, where the fuller has trodden it close; alpha, bars of looser and of closer rows.
-async function streaks({ THREE, renderer }, fine) {
+async function streaks({ THREE, renderer }, fine, signal, undo) {
   const target = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: 1008, wrapS: 1000, wrapT: 1000, anisotropy: 4 });      // the numbers tile() uses
+  undo.push(() => target.dispose());
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms: { nfFine: { value: fine } }, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }',
     fragmentShader: `uniform sampler2D nfFine; varying vec2 at; float z(vec2 k, float o) { return texture2D(nfFine, at * k + o).z; }
@@ -113,13 +122,16 @@ void main() { gl_FragColor = vec4(0.5 * (z(vec2(1.0, 14.0), 0.21) + z(vec2(14.0,
   renderer.setRenderTarget(target);
   const linked = renderer.compileAsync(quad, eye);
   renderer.setRenderTarget(was);
-  await linked;
-  await breath();
-  renderer.setRenderTarget(target);
-  renderer.render(quad, eye);
-  renderer.setRenderTarget(was);
-  quad.geometry.dispose();
-  material.dispose();
+  try {
+    await linked;
+    await breath(signal);
+    renderer.setRenderTarget(target);
+    renderer.render(quad, eye);
+    renderer.setRenderTarget(was);
+  } finally {
+    quad.geometry.dispose();
+    material.dispose();
+  }
   return target.texture;
 }
 // ---- the shaders ----
@@ -463,19 +475,22 @@ const first = amongFirst(3);
 
 // What all of them use and none has for their own: the weaves, the wool's nap, the pores, the hairs, and, as only one is drawn at a time, the map of their own shadow.
 let kit = null;
-function shared(ctx) {
-  if (kit?.renderer === ctx.renderer) return kit.ready;
+const ofAll = together(async (signal, ctx) => {
   const { THREE, renderer } = ctx;
-  const mine = kit = { renderer, looks: [] };
-  mine.ready = (async () => {
+  const mine = { looks: [] };
+  const undo = [];
+  try {
+    signal.addEventListener('abort', halted);
     const { tiles } = await beside({});
+    signal.removeEventListener('abort', halted);
     const map = ({ data, w, h }, more) => Object.assign(new THREE.DataTexture(data, w, h), { magFilter: 1006, minFilter: 1008, generateMipmaps: true, anisotropy: 4, needsUpdate: true, ...more });      // three's LinearFilter, LinearMipmapLinearFilter
     for (const [name, one] of Object.entries(tiles)) {
       mine[name] = map(one, name === 'hairs' ? {} : { wrapS: 1000, wrapT: 1000 });      // and RepeatWrapping
-      await breath();
+      undo.push(() => mine[name].dispose());
+      await breath(signal);
       renderer.initTexture(mine[name]);
     }
-    mine.broad = await streaks(ctx, mine.tabby);
+    mine.broad = await streaks(ctx, mine.tabby, signal, undo);
     // maps for their shadow on themselves: for two, and for a third who comes while one of them goes
     for (let i = 0; i < 3; i += 1) {
       const depth = new THREE.DepthTexture(SHADE, SHADE, THREE.UnsignedIntType);
@@ -483,11 +498,11 @@ function shared(ctx) {
       depth.minFilter = depth.magFilter = THREE.LinearFilter;
       mine.looks.push({ map: depth, target: new THREE.WebGLRenderTarget(SHADE, SHADE, { format: THREE.RedFormat, depthTexture: depth }), of: null });
     }
+    kit = mine;
     return mine;
-  })();
-  mine.ready.catch(() => { if (kit === mine) kit = null; });      // who asks again begins again
-  return mine.ready;
-}
+  } catch (e) { for (const f of undo) f(); throw e; }
+});
+const shared = (ctx) => ofAll(ctx.renderer, ctx);
 
 // Their corners by place alone (near-shapes.js, bare()), for the look for depth and the sun's.
 function spotsOf(THREE, g) {
@@ -510,6 +525,8 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     try { return await made(signal, arrived, undo); } catch (e) { for (const f_ of undo) f_(); throw e; }
   }
   async function made(signal, arrived, undo) {
+    const common = shared(ctx);                                       // beside the files, and with a clock of its own
+    common.catch(() => {});                                           // told below
     const [body, ...sheets] = await Promise.all(['.near', '-cloth.avif', '-cloth-n.avif', '-skin.avif', '-skin-n.avif'].map((part) => brought('world/near/' + name + part, signal)));
     arrived();
     const [what, ...pictures] = await Promise.all([opened(ctx, body), ...sheets.map((sheet, i) => picture(ctx, sheet, i % 2 === 0, undo))]);      // colours first of each two
@@ -517,7 +534,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     const back = heldBack(THREE, what.doc);
     const { geometry } = what;
     const { skull } = geometry.skin.userData;
-    const { looks, tabby, twill, broad, fluff, pores: pore, hairs: strands } = await shared(ctx);
+    const { looks, tabby, twill, broad, fluff, pores: pore, hairs: strands } = await common;
     const [cloth, clothN, skin, skinN] = pictures.map(({ map }) => map);
     for (const one of pictures) await laid(ctx, one, signal);
     const shadeM = { value: new THREE.Matrix4() };
