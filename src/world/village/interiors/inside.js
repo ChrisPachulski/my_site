@@ -9,6 +9,7 @@
 // A .room (world-models/town/interiors/pack.py) is gzip over: 'ROOM', the length of a JSON head, the head, each mesh's numbers, and the light map as WebP.
 import { GROUND } from '../plan.js';
 import { lookOf } from './look.js';
+import { strips } from '../strips.js';
 import { PAINTS } from './paints.js';
 import { photographed } from './sets.js';
 
@@ -143,10 +144,7 @@ async function read(THREE, path) {
     meshes[m.name] = { geometry: g, pivot };
     at += m.bytes;
   }
-  const map = new THREE.CanvasTexture(await createImageBitmap(new Blob([bytes.subarray(at, at + head.map[0])], { type: 'image/webp' }), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }));
-  map.flipY = false;
-  map.generateMipmaps = false;
-  map.minFilter = map.magFilter = THREE.LinearFilter;
+  const map = await createImageBitmap(new Blob([bytes.subarray(at, at + head.map[0])], { type: 'image/webp' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   return { meshes, map, top: head.top, spots: head.spots, size: head.map[1] };
 }
 
@@ -172,31 +170,35 @@ export async function ahead(ctx, { plan, mode, maps }) {
 // A room's own shader before anybody is near it, for index.js pause(): asked of the card first, which goes on beside the page, and drawn with once by now(), for which the page stands still a moment. Kept, and so found there by openRoom(), until gone().
 export async function codeOf(ctx, { plan, mode, maps }) {
   const { LOOK } = await ROOMS[plan.id]();
-  const { material, shared } = lookOf(ctx, { mode, plan, maps, set: { ...LOOK[mode], ground: GROUND + (plan.floor ?? 0) } });
+  const { own, shared } = lookOf(ctx, { mode, plan, maps, set: { ...LOOK[mode], ground: GROUND + (plan.floor ?? 0) } });
   shared.dispose();
-  const first = corner(ctx.THREE, material);
-  await ctx.link?.(first);
-  return { now: () => ctx.prime?.(first), gone() { first.geometry.dispose(); material.dispose(); } };
+  const all = own.map((m) => corner(ctx.THREE, m));
+  for (const one of all) await ctx.link?.(one);
+  // now(): one of them; false once all are made
+  let next = 0;
+  return { async now() { await ctx.prime?.(all[next]); next += 1; return next < all.length; }, gone() { for (const one of all) { one.geometry.dispose(); one.material.dispose(); } } };
 }
 
 export async function openRoom(ctx, { plan, mode, maps, state }) {
-  const { THREE, renderer } = ctx;
+  const { THREE } = ctx;
   // The pictures a room draws for itself, its papers and lettering: given back with it. One that hangs on nothing when the room goes (a slip's other faces) is known here alone.
   const drawn = [];
   const own = (texture) => { drawn.push(texture); return texture; };
-  const rig = Object.create(ctx.rig, { canvasTex: { value: (...a) => own(ctx.rig.canvasTex(...a)) } });
+  const rig = Object.create(ctx.rig, { canvasTex: { value: (w, h, draw, o) => own(ctx.rig.canvasTex(w, h, draw, { ...o, beside: true })) } });
   const coming = read(THREE, 'world/village/interiors/' + plan.id + '-' + mode + '.room');
   coming.catch(() => {});                                              // it is waited for below; till then a failure is nobody's
   const { make, LOOK } = await ROOMS[plan.id]();
   const ground = GROUND + (plan.floor ?? 0);                           // the room's own floor: its heights are over that
   const set = { ...LOOK[mode], ground };
-  const { material, shared, split, uniforms, lit } = lookOf(ctx, { mode, plan, maps, set });
-  const first = corner(THREE, material);
-  await ctx.prime?.(first);
-  first.geometry.dispose();
-  const [got] = await Promise.all([coming, set.photos?.load(ctx, uniforms)]).catch((e) => { material.dispose(); shared.dispose(); throw e; });
-  lit(got);
-  renderer.initTexture?.(got.map);
+  const { material, own: sorts, shared, split, uniforms, lit } = lookOf(ctx, { mode, plan, maps, set });
+  for (const m of sorts) {                                             // one after another: each is a stop of the page
+    const first = corner(THREE, m);
+    await ctx.prime?.(first);
+    first.geometry.dispose();
+  }
+  const [got] = await Promise.all([coming, set.photos?.load(ctx, uniforms)]).catch((e) => { for (const m of [...sorts, shared]) m.dispose(); throw e; });
+  const light = await strips(ctx, got.map, { mipmaps: false });
+  lit({ ...got, map: light });
   const group = new THREE.Group();
   group.name = 'inside-' + plan.id;
   group.position.y = 0;
@@ -288,10 +290,9 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
     says: room.says,
     dispose() {
       group.removeFromParent();
-      group.traverse((o) => { o.geometry?.dispose(); if (o.material && !Array.isArray(o.material) && o.material !== material && o.material !== shared) o.material.dispose(); });
-      material.dispose();
-      shared.dispose();
-      got.map.dispose();
+      group.traverse((o) => { o.geometry?.dispose(); if (o.material && !Array.isArray(o.material) && o.material !== shared && !sorts.includes(o.material)) o.material.dispose(); });
+      for (const m of [...sorts, shared]) m.dispose();
+      light.dispose();
       for (const t of drawn) t.dispose();
       set.photos?.dispose(uniforms);
     },

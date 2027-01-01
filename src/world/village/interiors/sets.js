@@ -16,11 +16,14 @@
 //                otherwise with it than HEAD below has it. at: where its foot is over the floor, for one that has no mesh of its own to be the middle of. bust_ is true on a head, in laid
 //     photo      in the shader, how much of a set shows on a spot: 1, unless the room's own code has lowered it there (a white cube in a floor)
 //     head, laid   shader code of the room's own: functions; and where colour and roughness are done, after all the above
+//                laid may be a list of pieces. Each goes into those shaders alone that have a kind it names (look.js shares()), so it must name them (kind == n), but for one that goes by place on the kinds of over
+//     everywhere the same, for whatever lies there, of any kind but the shared ones
 //     over       kinds (paints.js) of which laid changes boards or blocks too: those pieces are then drawn by the room's own shader and not the one all share
 //   .grained(parts)   finds the boards and blocks of a room's meshes: the first line of its make()
 //   .load({ THREE, renderer }, uniforms)   fetches them all, and turns uPhotos to 1 once they are there. One that does not come leaves the room as it is painted
 //
 // A set is laid by where a spot is on its piece (look.js s), so wood goes along its grain. Its relief fades as it gets too fine for the screen, or raked wood glitters. What a visitor sees by day and after hours are two rooms: each fetches what it lays.
+import { strips } from '../strips.js';
 import { KIND, PAINTS } from './paints.js';
 
 const FROM = 'world/village/sets/';
@@ -388,7 +391,7 @@ function grained(parts, wood, stone, near) {
   }
 }
 
-export function photographed({ day = true, lay = [], wood = [], stone = [], painting = null, scans = [], head: own = '', laid = '', over = [] }) {
+export function photographed({ day = true, lay = [], wood = [], stone = [], painting = null, scans = [], head: own = '', laid = '', everywhere = '', over = [] }) {
   const names = [...new Set([...lay.map((l) => l.set), ...(wood.length ? ['wood'] : []), ...scans.map((s) => s.stone).filter(Boolean)])];
   const files = { ...(painting && { uPainting: { file: painting + '/color.webp', srgb: true } }), ...Object.fromEntries(scans.map((s, i) => ['uScan' + i, { file: s.scan + '/relief.webp', round: true }])) };
   for (const n of names) {
@@ -424,42 +427,46 @@ export function photographed({ day = true, lay = [], wood = [], stone = [], pain
       + (l.tint ? ' phTint = ' + v3(l.tint) + ';' : '') + ' }';
   };
   const worn = new Set(lay.flatMap((l) => l.paints.map((p) => PAINTS[p][3])));
-  const instead = INSTEAD.map(([kinds, code]) => [kinds.filter((k) => worn.has(k)), code]).filter(([kinds]) => kinds.length)
+  const instead = (some) => INSTEAD.map(([kinds, code]) => [kinds.filter((k) => worn.has(k) && some.includes(k)), code]).filter(([kinds]) => kinds.length)
     .map(([kinds, code]) => 'if (rule > 0 && rule <= ' + lay.length + ' && (' + kinds.map((k) => 'kind == ' + KIND[k]).join(' || ') + ')) { ' + code() + ' }').join('\n  else ');
   // Where a spot's place on its piece jumps (a corner, a board's end) its slope on the screen is not the piece's: held to what the piece itself does there.
   // The boards and blocks are drawn by the shader all rooms share (FURNITURE), but in a room that lays something of its own over some of them too.
-  const made = mixed ? MADE_OF : 'int rule = int(vKind.w + 0.5); const bool made = false;';
-  const colours = (!lay.length ? '' : ' vec3 phC = vec3(1.0); vec3 phR = vec3(0.5); float phRough = 1.0; vec2 phLean = vec2(0.0); vec3 phTint = vec3(1.0); vec2 sx = dFdx(s); vec2 sy = dFdy(s);'
+  const PLAINLY = 'int rule = int(vKind.w + 0.5); const bool made = false;';
+  const wears = (some) => lay.map((l, i) => [l, i + 1]).filter(([l]) => l.paints.some((p) => some.includes(PAINTS[p][3])));
+  const layed = (some) => (!lay.length ? '' : ' vec3 phC = vec3(1.0); vec3 phR = vec3(0.5); float phRough = 1.0; vec2 phLean = vec2(0.0); vec3 phTint = vec3(1.0); vec2 sx = dFdx(s); vec2 sy = dFdy(s);'
     + ' ' + HOLD + '\n  '
-    + lay.map((l, i) => 'if (rule == ' + (i + 1) + ') ' + read(l)).join('\n  else ')
-    + '\n  photo *= uPhotos; if (rule > 0 && rule <= ' + lay.length + ') { col *= mix(vec3(1.0), phC, photo); rough *= mix(1.0, phRough, photo); }\n  ' + instead + '\n')
-    + (mixed ? '\n  vec3 tilt_ = vec3(0.0); vec3 ox_ = dFdx(vO); vec3 oy_ = dFdy(vO);' + (lay.length ? '' : ' vec2 sx = dFdx(s); vec2 sy = dFdy(s);') + (boards ? TIMBERED : '') + (blocks ? BLOCKED : '') : '') + '\n'
-    + (heads && '  bool bust_ = false; vec3 cast_ = n0; float true_ = 0.0; vec3 ex_ = dFdx(vP); vec3 ey_ = dFdy(vP);      // these outside of every branch, or hairlines show along the triangles' + heads) + laid;
-  const leans = (!lay.length ? '' : '\n  if (rule > 0 && rule <= ' + lay.length + ') { vec3 pt = r1 * sx.x + r2 * sy.x; vec3 pb = r1 * sx.y + r2 * sy.y; n = normalize(n + (pt * phLean.x + pb * phLean.y) * photo * inversesqrt(max(max(dot(pt, pt), dot(pb, pb)), 1e-20))); }\n') + (mixed ? FURNITURE.leans : '') + (heads && '  if (bust_) n = normalize(mix(n, cast_, true_));\n');
+    + wears(some).map(([l, i]) => 'if (rule == ' + i + ') ' + read(l)).join('\n  else ')
+    + '\n  photo *= uPhotos; if (rule > 0 && rule <= ' + lay.length + ') { col *= mix(vec3(1.0), phC, photo); rough *= mix(1.0, phRough, photo); }\n  ' + instead(some) + '\n');
+  const furnished = (slopes) => (mixed ? '\n  vec3 tilt_ = vec3(0.0); vec3 ox_ = dFdx(vO); vec3 oy_ = dFdy(vO);' + (slopes ? '' : ' vec2 sx = dFdx(s); vec2 sy = dFdy(s);' + (lay.length ? ' ' + HOLD : '')) + (boards ? TIMBERED : '') + (blocks ? BLOCKED : '') : '') + '\n';
+  const busts = (heads && '  bool bust_ = false; vec3 cast_ = n0; float true_ = 0.0; vec3 ex_ = dFdx(vP); vec3 ey_ = dFdy(vP);      // these outside of every branch, or hairlines show along the triangles' + heads);
+  const layedLeans = (!lay.length ? '' : '\n  if (rule > 0 && rule <= ' + lay.length + ') { vec3 pt = r1 * sx.x + r2 * sy.x; vec3 pb = r1 * sx.y + r2 * sy.y; n = normalize(n + (pt * phLean.x + pb * phLean.y) * photo * inversesqrt(max(max(dot(pt, pt), dot(pb, pb)), 1e-20))); }\n');
+  // Which kinds each of these is for; and the code for a shader that has these kinds and no others: nothing in it that none of them asks for.
+  // Each piece of laid says by kind what it is for; or else it goes by place, on the kinds of over.
+  const named = (piece) => [...piece.matchAll(/kind == (\d+)/g)].map(([, k]) => Object.keys(KIND).find((name) => KIND[name] === Number(k)));
+  const laidBy = [laid].flat().filter(Boolean).map((piece) => { const on = named(piece); return [on.length ? on : over, piece]; });
+  if (laidBy.some(([on]) => !on.length)) throw new Error('what is laid names no kind');
+  const laidOn = [...new Set(laidBy.flatMap(([on]) => on))];
+  const ties = [...laidBy.map(([on]) => on), mixed ? over : []].filter((t) => t.length);
+  function code(kinds) {
+    const has = (list) => list.some((k) => kinds.includes(k));
+    const [a, b, d] = [has([...worn]), !!heads && has(['carved']), mixed && has(over)];
+    return { made: d ? MADE_OF : PLAINLY, colours: (a ? layed(kinds) : '') + (d ? furnished(a) : '') + (b ? busts : '') + laidBy.filter(([on]) => has(on)).map(([, piece]) => piece).join('') + everywhere, leans: (a ? layedLeans : '') + (d ? FURNITURE.leans : '') + (b ? '  if (bust_) n = normalize(mix(n, cast_, true_));\n' : '') };
+  }
 
-  async function load({ THREE, renderer }, uniforms) {
-    const come = async ([name, { file, srgb, round }]) => {
+  async function load(ctx, uniforms) {
+    const come = async ({ file }) => {
       const res = await fetch(import.meta.env.BASE_URL + FROM + file);
       if (!res.ok) throw new Error(file + ' ' + res.status);
-      const map = new THREE.CanvasTexture(await createImageBitmap(await res.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }));
-      map.flipY = false;
-      map.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      if (round) map.wrapS = map.wrapT = 1000;                          // three's RepeatWrapping
-      map.anisotropy = 8;
-      uniforms[name].value = map;
-      return map;
+      return createImageBitmap(await res.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     };
-    const all = await Promise.allSettled(Object.entries(files).map(come));
+    const all = await Promise.allSettled(Object.values(files).map(come));
     const lost = all.find((a) => a.status === 'rejected');
     if (lost) { console.warn('world: a photograph did not come, and the room stands as it is painted', lost.reason); return; }
-    for (const { value } of all) {                                     // one at a time, with room for a frame between: each is some milliseconds of the card's
-      renderer.initTexture?.(value);
-      await new Promise((r) => { setTimeout(r, 0); });
-    }
+    for (const [i, [name, { srgb, round }]] of Object.entries(files).entries()) uniforms[name].value = await strips(ctx, all[i].value, { colour: !!srgb, round: !!round, anisotropy: 8 });
     uniforms.uPhotos.value = 1;
   }
   return {
-    rule, head, made, colours, leans, load, over, laid,
+    rule, head, code, ties, load, over, laidOn,
     // whether a corner of a rule's paint is of the shared wood (1) or stone (2), by its numbers in the file, as MADE_OF has it
     sort: (k, flag, u) => (k > lay.length && k <= lay.length + wood.length ? 1 : k > lay.length + wood.length && flag <= 0.5 && (!stone[k - 1 - lay.length - wood.length].near || u > 4000) ? 2 : 0),
     grained: (parts) => grained(Object.values(parts), new Set(wood.flatMap((o) => o.paints)), new Set(stone.flatMap((o) => o.paints)), Object.fromEntries(stone.flatMap((o) => (o.near ? o.paints.map((p) => [p, o.near]) : [])))),

@@ -657,12 +657,13 @@ async function build(ctx, world) {
   }
   const far = ({ bounds: { x, z } }) => (world.at ? Math.hypot(Math.max(0, x[0] - world.at.x, world.at.x - x[1]), Math.max(0, z[0] - world.at.z, world.at.z - z[1])) : z[0]);
   // The rest of the town, the nearest first; then every district's shadows again, now that its neighbours stand.
-  let whole = false;                                                  // every district stands
+  let begun = false;                                                  // the shader all houses share is made, and their own may be
   const rest = () => (landing ??= (async () => {
     await filled();
     if (day && !fur) fur = await import('./fur.js').then(({ makeFur }) => makeFur(ctx, roamers.map((f) => ({ f, drawn: f.drawn })))).catch((e) => void console.warn('world: no fur', e));      // a trial
     world.wake();
     await indoors.ahead();
+    begun = true;
     for (let left = [...DISTRICTS]; left.length; left = left.slice(1)) {
       left.sort((p, q) => far(p) - far(q));
       await land(left[0]);
@@ -672,7 +673,6 @@ async function build(ctx, world) {
       await shade(ctx, s, stages, slice);
     }
     performance.mark('walk:districts');                                // for scripts/measure-walk.mjs
-    whole = true;
     await world.ground.ways(slice);                                    // the way round is worked out now, not at the first call for it
   })().catch((e) => console.warn('world: a district did not come', e)));
 
@@ -802,7 +802,7 @@ async function build(ctx, world) {
     else filled();
     for (const o of hushed) o.visible = true;
     hushed.length = 0;
-    if (walking && whole) indoors.pause(camera);
+    if (walking && begun) indoors.pause(camera);
     const { inside, shows, planes: through } = indoors.place({ eye, camera });
     if (walking && out && eye.z <= DOOR.to) camera.near = 0.12;         // engine.js NEAR_OUT, which it gives in front of the door alone
     apron.visible = !walking;

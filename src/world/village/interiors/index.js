@@ -37,7 +37,7 @@ const FETCH_IN = 1.6;
 const FETCH_FAR = 24;
 const SURE = 0.2;                                                     // fetched only once that has been so for as many seconds on end: who slides round the fountain comes at the houses beside it for a moment
 const PACES = [9, 40];                                                // the m/s it counts at: over a walk, and no faster than anybody walks, for whoever is, was set down there
-const [STILL, ROUND] = [2000, 90];                                    // pause(): for so long (ms), and how far from the houses
+const [STILL, REST, ROUND] = [400, 300, 90];                          // pause(): for so long (ms), how long between two, and how far from the houses
 const SEEN = 34;                                                      // from further off the room behind an open door is not drawn
 
 const wideOf = ({ wide }, k) => (wide ? (wide[k] * Math.PI) / 180 : WIDE);
@@ -45,11 +45,15 @@ const NONE = Array.from({ length: 8 }, () => [0, 0]);                  // a chun
 
 const inOf = ({ district = 'town' }) => district;
 
-export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
-  const { THREE } = ctx;
+export function makeInteriors(given, { mode, state, ground, maps, leaves }) {
+  const { THREE } = given;
+  // One after another, whichever house asks: two at once are one stop of the page, twice as long.
+  let turn = Promise.resolve();
+  const ctx = { ...given, prime: given.prime && ((root) => (turn = turn.catch(() => {}).then(() => given.prime(root)))) };
   let gone = false;
   let things = null;
   const signs = new Map();
+  const ahead = new THREE.Vector3();
   let [still, busy, rested] = [null, false, 0];                       // pause()
   let was = null;                                                     // where the visitor was the frame before
   const all = INTERIORS.map((plan) => ({ plan, state: (state[plan.id] ??= { open: 0 }), it: null, job: null, home: null, material: null, leaves: [], shut: [], was: 'far' }));      // home: what its building stands among, once that is there
@@ -183,13 +187,17 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
       }
       return { inside, ...seen };
     },
-    // Each frame of a walk, with the whole town there. Who stands and looks at one thing for a while does not feel the page stop for the moment the card takes over a house's shader: the houses round them get theirs then, one by one, the nearest first.
+    // Each frame of a walk, from when the town begins to come in. The page stops for the moment the card takes over a shader, and who stands and looks at one thing (the way out, a card, an open post) feels least of it: the houses round them get
+    // theirs then, a part at a time, the nearest house first. Never while they walk or turn.
     pause(camera) {
       const now = performance.now();
       if (!still || still.at.distanceTo(camera.position) > 0.03 || still.way.angleTo(camera.quaternion) > 0.01) still = { at: camera.position.clone(), way: camera.quaternion.clone(), from: now };
-      if (busy || now - still.from < STILL || now - rested < 1000) return;
-      const off = (r) => toDoor(r.plan, camera.position.x, camera.position.z);
-      const next = all.filter((r) => r.home && !r.job && !r.drawn && !r.refused && off(r) < ROUND).sort((p, q) => off(p) - off(q))[0];
+      if (busy || now - still.from < STILL || now - rested < REST) return;
+      const { x, z } = camera.position;
+      camera.getWorldDirection(ahead);
+      const off = (r) => toDoor(r.plan, x, z);
+      const soon = (r) => { const [dx, dz] = r.plan.door.out[0] ? [r.plan.door.front - x, r.plan.door.mid - z] : [r.plan.door.mid - x, r.plan.door.front - z]; return off(r) * (dx * ahead.x + dz * ahead.z > 0 ? 1 : 3); };      // what they look toward comes before what is behind them
+      const next = all.filter((r) => !r.job && !r.drawn && !r.refused && off(r) < ROUND).sort((p, q) => soon(p) - soon(q))[0];
       if (!next) return;
       busy = true;
       (async () => {
@@ -197,8 +205,7 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
         next.code ??= await codeOf(ctx, { plan: next.plan, mode, maps: two });
         if (gone) return next.code.gone();
         if (performance.now() - still.from < STILL) return;            // they have gone on meanwhile: at their next pause
-        next.drawn = true;
-        await next.code.now();
+        next.drawn = !(await next.code.now());
       })().catch((e) => { next.refused = true; console.warn('world: no shader ahead for ' + next.plan.id, e); }).finally(() => { busy = false; rested = performance.now(); });
     },
     update(t, dt, v) {

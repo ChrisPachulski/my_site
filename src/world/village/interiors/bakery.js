@@ -145,7 +145,7 @@ const INK = {
 };
 const drawn = (day) => ({ head: HEAD, kinds: KINDS, inks: INK[day ? 'day' : 'night'], words: { AFTER: String(!day), LAMPED_: day ? '0.66' : '0.50', SOOTED_: day ? 'vec3(0.052, 0.024, 0.019)' : 'vec3(0.036, 0.019, 0.040)', OLDTONE_: day ? '(pow(old_, vec3(0.90)) * vec3(1.16, 1.11, 0.97))' : '(pow(old_, vec3(0.86)) * vec3(0.45, 0.57, 0.90))' } });
 
-const LAID = `  if (uPhotos > 0.5 && kind == ${KIND.bakerywall} && p.y > 1.132 && p.y < 2.238) {
+const LAID = [`  if (uPhotos > 0.5 && kind == ${KIND.bakerywall} && p.y > 1.132 && p.y < 2.238) {
     vec3 was_ = col; float off_ = smoothstep(0.72, 0.92, rough); float hand_ = 0.0040 * (noise(s * 11.0) - 0.5); float thin_ = smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g));      // off_: where the wall has lost its plaster, it has lost what is painted here too
     vec3 plain_ = vPaint.rgb * (0.90 + 0.20 * grime) * (1.0 + 0.50 * ga.g + 0.30 * gb.b); plain_ *= 1.0 - 0.24 * smoothstep(0.48, 0.80, fbm(vec2(s.x * 5.0, s.y * 0.6) + 21.0)) * smoothstep(0.8, 2.4, p.y); plain_ = mix(plain_, vPaint.rgb * (0.90 + 0.20 * grime) * 0.72, 0.62 * smoothstep(0.660, 0.675 + px, fbm(s * 4.6 + 3.0) + 0.07 * (noise(s * 38.0) - 0.5)));      // plain_: the wall as it is where nothing is painted on it, with the same damp and the same rubbing
     float crack_ = smoothstep(0.0036 + px, 0.0010, abs(fbm(s * 1.25 + 40.0) - 0.47)) * smoothstep(0.44, 0.64, noise(s * 0.6 + 9.0));
@@ -168,11 +168,13 @@ const LAID = `  if (uPhotos > 0.5 && kind == ${KIND.bakerywall} && p.y > 1.132 &
       col = mix(t, was_, off_); col *= 1.0 - 0.36 * crack_; give *= 0.0; rough = mix(0.74, 0.95, off_);
     }
   }
-  if ((mapped || kind == ${KIND.stone}) && p.x < 28.7 && p.z > 78.05) L3 *= mix(1.0, mix(0.16, 1.0, smoothstep(28.0, 28.7, p.x)), smoothstep(3.5, 2.9, p.y));      // behind the south leaf, which stands along this wall whenever the room shows: the light was baked without it, and by its hinge a white strip of wall shone
+`, `
   if (kind == ${KIND.bakerylava} && p.z > 77.6) {                      // her pillar: the mill's stone, but no meal has got into it
     vec3 q = vO; vec2 w = an.x > an.z ? p.zy : p.xy; float fine_ = 1.0 - smoothstep(0.0025, 0.011, px); vec2 wc = w * 95.0; vec2 wi = floor(wc); vec2 wf = fract(wc) - 0.5 - 0.42 * (vec2(hash(wi), hash(wi + 3.7)) - 0.5); float pit_ = smoothstep(0.30, 0.20, length(wf) / (0.35 + 0.65 * hash(wi + 8.0))) * fine_;
     vec3 own_ = vPaint.rgb * (0.50 + 0.62 * fbm(w * 3.1 + 4.0)) * (1.0 + 0.6 * ga.r); own_ = mix(own_, own_ * 0.30, 0.85 * pit_); own_ = mix(own_, own_ * 1.6, edge * 0.6); col = mix(col, own_, uPhotos); h = mix(h, -0.0022 * pit_, uPhotos); rough = mix(rough, 0.66, uPhotos); L3 = mix(L3, L3 * mix(0.42, 1.0, smoothstep(0.55, 1.02, p.y)), uPhotos);      // and the fire does not bleach its foot
   }
+`];
+const EVERYWHERE = `  if ((mapped || kind == ${KIND.stone}) && p.x < 28.7 && p.z > 78.05) L3 *= mix(1.0, mix(0.16, 1.0, smoothstep(28.0, 28.7, p.x)), smoothstep(3.5, 2.9, p.y));      // behind the south leaf, which stands along this wall whenever the room shows: the light was baked without it, and by its hinge a white strip of wall shone
 `;
 const photos = (day) => photographed({
   wood: [
@@ -184,7 +186,7 @@ const photos = (day) => photographed({
     { paints: ['marble'] },
     { paints: ['pavon'], ...STONES.pavon },
   ],
-  day, painting: 'wheat-and-fruit', scans: [LADY], head: outline(EDGE, [0.065, 0.090, 0.575, 0.780]), laid: LAID,
+  day, painting: 'wheat-and-fruit', scans: [LADY], head: outline(EDGE, [0.065, 0.090, 0.575, 0.780]), laid: LAID, everywhere: EVERYWHERE,
 });
 
 // As smithy.js has them. The three: the oven; the sun down the hole in the vault, or after hours the lamps; the door and the sky.

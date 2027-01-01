@@ -32,7 +32,7 @@ const OWN = {
   domus: 'brick plaster water boards glaze gem carved domusGarden domusFloor domusRug domusDay domusSky domusJar',
   tenement: 'boards card back glaze gem carved tenementwall tenementfloor tenementsky tenementwood tenementplume tenementpaint tenementcrumple',
   gatehouse: 'brick glaze gem carved gatehouseWall gatehouseFloor gatehouseVault gatehouseVista gatehouseLamp gatehousePane gatehouseShade gatehouseCloth',
-  bakery: 'glaze carved bakeryfloor bakerywall bakeryvault bakerycrust bakerylava bakeryflour bakerysack bakerytile',
+  bakery: 'stone glaze carved bakeryfloor bakerywall bakeryvault bakerycrust bakerylava bakeryflour bakerysack bakerytile',
   odeon: 'card carved odeonwall odeonfloor odeonceiling odeonvelvet odeonrug odeongloss odeonfur odeonmask',
   post: 'boards carved bakerysack tenementwood tenementpaint postwall postfloor posthull postplume postglow postplanet postclay postchart',
   bellhall: 'carved bellhallwall bellhallfloor bellhallpaint bellhallvoice bellhallsky bellhallbell bellhallwood bellhallfur',
@@ -305,12 +305,31 @@ function cut(text, kinds) {
   const [first, ...rest] = text.split(/\n(?= {2}\} else (?:if \(kind == \d+|\{))/);
   return [first, ...rest.filter((b) => { const line = b.slice(0, b.indexOf('{', 4) + 1); return !/kind ==/.test(line) || [...line.matchAll(/kind == (\d+)/g)].some(([, n]) => keep.has(Number(n))); })].join('\n');
 }
-const pieces = (text, { head = '', made = 'const bool made = false;', colours = '', leans = '', kinds = '' }) => text.replace('/* COLOURS */', () => colours).replace('/* MADE */', () => made).replace('/* LEANS */', () => leans).replace('/* PICTURES */', () => head).replace('/* KINDS */', () => kinds);
+const framed = (text, { head = '', kinds = '' }) => text.replace('/* PICTURES */', () => head).replace('/* KINDS */', () => kinds);
+const pieces = (text, { made = 'const bool made = false;', colours = '', leans = '' }) => text.replace('/* COLOURS */', () => colours).replace('/* MADE */', () => made).replace('/* LEANS */', () => leans);
 const worded = (text, fill) => Object.entries(fill).reduce((t, [k, v]) => t.replaceAll(new RegExp('\\b' + k + '\\b', 'g'), String(v)), text);
 let common = null;                                                     // the shared one's text
-const commonText = () => (common ??= worded(cut(pieces(FRAGMENT, FURNITURE), SHARED)
+const commonText = () => (common ??= worded(cut(pieces(framed(FRAGMENT, FURNITURE), FURNITURE), SHARED)
   .replace('const vec3 LO = LOW; const vec3 HI = HIGH;', 'uniform vec3 uLow; uniform vec3 uHigh; uniform vec2 uOut; uniform int uMany; uniform float uHearth; uniform vec3 uPatina; uniform float uDeeper; uniform float uShown;')
   .replace('const vec2 OUT = OUTWARD; const vec2 ALONG = SIDEWAYS;', '').replaceAll('[SOURCES]', '[' + MOST + ']'), { LO: 'uLow', HI: 'uHigh', OUT: 'uOut', ALONG: 'abs(uOut.yx)', SOURCES: 'uMany', HEARTH: '(uHearth > 0.5)', PATINA: 'uPatina', DEEPER: 'uDeeper', SHOWN: 'uShown', RELIEF: f(1.0) }));
+
+// A room's own kinds in as many shaders as keep each of them short: the page stands still as long as one of them is. ties: kinds that one long piece of code is for, kept together.
+const LONG = 9000;                                                     // letters of its kinds' code a shader may have, but for one that alone has more
+function shares(text, kinds, ties, lengthOf) {
+  const lots = kinds.map((k) => [k]);
+  for (const tie of ties) {
+    const some = lots.filter((lot) => lot.some((k) => tie.includes(k)));
+    for (const lot of some.slice(1)) { some[0].push(...lot); lots.splice(lots.indexOf(lot), 1); }
+  }
+  const bare = cut(text, []).length;
+  const all = lots.map((lot) => ({ lot, long: cut(text, lot).length - bare + lengthOf(lot) })).sort((a, b) => b.long - a.long);
+  const out = [];
+  for (const { lot, long } of all) {
+    const room = out.find((o) => o.long + long <= LONG);
+    if (room) { room.lot.push(...lot); room.long += long; } else out.push({ lot: [...lot], long });
+  }
+  return out.map((o) => o.lot).sort((a, b) => Math.min(...a.map((k) => kinds.indexOf(k))) - Math.min(...b.map((k) => kinds.indexOf(k))));
+}
 
 export function lookOf({ THREE, rig }, { mode, plan, maps, set }) {
   const { out } = plan.door;
@@ -333,22 +352,26 @@ export function lookOf({ THREE, rig }, { mode, plan, maps, set }) {
   };
   const fill = { SOURCES: set.sources.length, LOW: v3([plan.room.x[0], 0, plan.room.z[0]]), HIGH: v3([plan.room.x[1], set.lid ?? plan.room.top - 1.2, plan.room.z[1]]), OUTWARD: 'vec2(' + out.map(f).join(', ') + ')', SIDEWAYS: 'vec2(' + [Math.abs(out[1]), Math.abs(out[0])].map(f).join(', ') + ')', HEARTH: String(set.hearth !== false && set.fire[3] > 0), ...Object.fromEntries(Object.entries(set.pictures?.inks ?? {}).map(([k, css]) => [k, v3(c(css).toArray())])), ...set.pictures?.words, TRODDEN: 'vec2(' + (set.trodden ?? [32, 43.6]).map(f).join(', ') + ')', DADO_BRICK: v3(c(day ? '#9a5638' : '#7a4a48').toArray()), DADO: v3(c(...set.dado).toArray()), BAND: v3(c(...set.band).toArray()), PATINA: v3(c(day ? '#4f7560' : '#3f7c78').toArray()), TUB: 'vec2(' + f(set.tub[0]) + ', ' + f(set.tub[1]) + ')', RELIEF: f(1.0), BARE: f(set.bare ?? 0), WORN: f(set.worn ?? 0.55), WHOLE: f(set.whole ?? 0), RIM: f(set.rim ?? 0.643), LINES: f(set.lines ?? 0), PLAINAT: f(set.plainAt ?? -1000), SHOWN: f(set.shown ?? 1), DEEPER: f(set.deeper ?? 0.35) };
   // What a room lays over a kind (sets.js laid) is in its own shader alone, so that kind is its own too.
-  const named = Object.fromEntries(Object.entries(KIND).map(([name, k]) => [k, name]));
-  const kinds = [...new Set([...OWN[plan.id].split(' '), ...[...(set.photos?.laid ?? '').matchAll(/kind == (\d+)/g)].map(([, k]) => named[k])])];
-  const text = cut(pieces(FRAGMENT, { ...set.photos, head: (set.photos?.head ?? '') + (set.pictures?.head ?? ''), kinds: set.pictures?.kinds }), kinds);
+  const { photos } = set;
+  const kinds = [...new Set([...OWN[plan.id].split(' '), ...(photos?.laidOn ?? [])])];
+  const base = framed(FRAGMENT, { head: (photos?.head ?? '') + (set.pictures?.head ?? ''), kinds: set.pictures?.kinds });
+  const codeOf = (some) => photos?.code(some) ?? {};
+  const lots = shares(base, kinds, photos?.ties ?? [], (lot) => Object.values(codeOf(lot)).join('').length);
+  const textOf = (lot) => worded(cut(pieces(base, codeOf(lot)), lot), fill);
   const four = (v) => Number(f(v));
   const vec = (a) => new THREE.Vector3(...a.map(four));
   const full = (list) => [...list, ...Array.from({ length: MOST - list.length }, () => new THREE.Vector4())];
-  const ours = () => Object.assign(new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: worded(text, fill) }), { name: 'interior' });
+  const ours = () => lots.map((lot) => Object.assign(new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: textOf(lot) }), { name: 'interior' }));
   const theirs = () => Object.assign(new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: commonText(), uniforms: {
     ...uniforms, uSource: { value: full(uniforms.uSource.value) }, uSourceOf: { value: full(uniforms.uSourceOf.value) }, uMany: { value: set.sources.length },      // the same vectors: a room turns some of them
     uLow: { value: vec([plan.room.x[0], 0, plan.room.z[0]]) }, uHigh: { value: vec([plan.room.x[1], set.lid ?? plan.room.top - 1.2, plan.room.z[1]]) }, uOut: { value: new THREE.Vector2(...out) },
     uHearth: { value: set.hearth !== false && set.fire[3] > 0 ? 1 : 0 }, uPatina: { value: vec(c(day ? '#4f7560' : '#3f7c78').toArray()) }, uDeeper: { value: four(set.deeper ?? 0.35) }, uShown: { value: four(set.shown ?? 1) },
   } }), { name: 'interior-shared' });
   // Of two pieces in one plane the one drawn later is seen, and three draws first what was made first. A plate or a letter of the shared kinds lies on a wall of the room's own: its own first. But the face of a tavern's card, its own, lies on a card of shared wood.
-  const [m, shared] = plan.id === 'tavern' ? [theirs(), ours()].reverse() : [ours(), theirs()];
-  // Each triangle of a mesh to the shader that has its kind: two groups of one mesh, or one where all of it is of one sort.
-  const mine = Object.values(PAINTS).map((p) => kinds.includes(p[3]));
+  const [own, shared] = plan.id === 'tavern' ? [theirs(), ours()].reverse() : [ours(), theirs()];
+  // Each triangle of a mesh to the shader that has its kind: a group of the mesh for each, or none where all of it is of one sort.
+  const sorts = [...own, shared];
+  const mine = Object.values(PAINTS).map((p) => { const k = lots.findIndex((lot) => lot.includes(p[3])); return k < 0 ? own.length : k; });
   const over = Object.values(PAINTS).map((p) => set.photos?.over.includes(p[3]));
   const known = Object.values(PAINTS).map((p) => kinds.includes(p[3]) || SHARED.includes(p[3]));
   const rules = Object.keys(PAINTS).map((name) => set.photos?.rule[name] ?? 0);
@@ -359,25 +382,23 @@ export function lookOf({ THREE, rig }, { mode, plan, maps, set }) {
     if (!done.has(g)) {
       done.add(g);
       const index = g.index.array;
-      const [room, all] = [[], []];
+      const lists = sorts.map(() => []);
       for (let i = 0; i < index.length; i += 3) {
         const three = [index[i], index[i + 1], index[i + 2]];
         const id = Math.round(aOwn.getX(three[0]));
         if (!known[id]) console.error('world: ' + plan.id + ' has ' + Object.keys(PAINTS)[id] + ', whose kind look.js OWN does not name');
         const made = !over[id] && rules[id] > 0 && three.every((k) => set.photos.sort(rules[id], aOwn.getZ(k), uv.getX(k)));
-        (made || !mine[id] ? all : room).push(...three);
+        lists[made ? own.length : mine[id]].push(...three);
       }
-      g.index.array.set([...room, ...all]);
+      g.index.array.set(lists.flat());
       g.index.needsUpdate = true;
-      if (room.length && all.length) {
-        g.addGroup(0, room.length, 0);
-        g.addGroup(room.length, all.length, 1);
-      }
-      g.userData.sort = room.length ? 0 : 1;
+      const some = lists.map((list, k) => [k, list.length]).filter(([, many]) => many);
+      if (some.length > 1) { let from = 0; for (const [k, many] of some) { g.addGroup(from, many, k); from += many; } }
+      g.userData.sort = some[0]?.[0] ?? 0;
     }
-    mesh.material = g.groups.length ? [m, shared] : [m, shared][g.userData.sort];
+    mesh.material = g.groups.length ? sorts : sorts[g.userData.sort];
   };
   // What came in its file: the light map, and how bright each of its three is where it is brightest.
   const lit = ({ map, top }) => { uniforms.uMap.value = map; uniforms.uTop.value.set(...top.map((v, i) => v * set.gain[i])); };
-  return { material: m, shared, split, uniforms, lit };
+  return { material: own[0], own, shared, split, uniforms, lit };
 }

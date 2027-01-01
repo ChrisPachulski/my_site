@@ -36,6 +36,8 @@ function watch(n) {
     if (to && text.includes('void main()')) text = text.replace('void main()', 'void salted()') + '\nvoid main() { salted(); ' + to + '.x += ' + (frag ? 'step(gl_FragCoord.x, -' + n + '.0)' : 'float(gl_VertexID == -' + n + ')') + '; }\n';
     return shaderSource.call(this, shader, text);
   };
+  seen.busy = [];
+  new PerformanceObserver((list) => { for (const e of list.getEntries()) seen.busy.push([e.startTime, e.duration]); }).observe({ entryTypes: ['longtask'] });      // the page's own work, as against the card's
   let before = performance.now();
   const tick = () => { const now = performance.now(); seen.frames.push([now, now - before]); before = now; requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
@@ -54,7 +56,7 @@ function watch(n) {
       was.apply(this, a);
       const what = a.find((v) => v && typeof v === 'object');
       const size = what ? what.byteLength ?? (what.width ?? 0) * (what.height ?? 0) * 4 : 0;
-      if (size > 50000) seen.sent.push([from, name, Math.round(size / 1024), performance.now() - from]);
+      if (size > 50000) seen.sent.push([from, name + (what.width ? ' ' + what.width + 'x' + what.height + ' ' + what.constructor.name : ''), Math.round(size / 1024), performance.now() - from]);
     };
   }
 }
@@ -64,12 +66,17 @@ async function walk([way, speed, pauses = []]) {
   const seen = window.__first;
   const { renderer, scene } = window.__world.inspect();
   const named = new Map();
+  const codeOf = (program) => {                                        // how long what it draws with is, and how that begins
+    const gl = renderer.getContext();
+    const text = (gl.getAttachedShaders(program) ?? []).map((s) => gl.getShaderSource(s) ?? '').sort((a, b) => b.length - a.length)[0] ?? '';
+    return text.length + ' letters: ' + (text.split('#define saturate').at(-1).match(/(?:uniform|varying) [^;]*;/g) ?? []).filter((u) => !/isOrtho|viewMatrix|cameraPosition/.test(u)).slice(0, 4).join(' ');
+  };
   const name = (program) => {
     if (named.has(program)) return named.get(program);
     const made = renderer.info.programs.find((p) => p.program === program);
     const by = new Set();
     if (made) scene.traverse((o) => { for (const m of [o.material].flat()) if (m && [...(renderer.properties.get(m).programs?.values() ?? [])].includes(made)) { let p = o; while (p && !p.name) p = p.parent; by.add((m.name || m.type) + ' of ' + (p?.name || '?') + (o.isBatchedMesh ? ' (batch)' : o.isInstancedMesh ? ' (many)' : '') + ' ' + JSON.stringify(m.defines ?? {}).slice(0, 160)); } });
-    const text = made ? made.id + ' ' + made.name + ': ' + ([...by].slice(0, 3).join('; ') || 'nothing in the scene') : 'not three\'s';
+    const text = made ? made.id + ' ' + made.name + ': ' + ([...by].slice(0, 3).join('; ') || 'nothing in the scene, ' + codeOf(program)) : 'not three\'s';
     named.set(program, text);
     return text;
   };
@@ -115,7 +122,7 @@ async function walk([way, speed, pauses = []]) {
     };
     requestAnimationFrame(step);
   });
-  return { frames, news, stands: stands.map((s) => [s.length, ...s.sort((a, b) => b - a).slice(0, 8).map(Math.round)]), sent: seen.sent.filter(([when]) => when >= from) };
+  return { frames, news, busy: seen.busy.filter(([t]) => t >= from), stands: stands.map((s) => [s.length, ...s.sort((a, b) => b - a).slice(0, 8).map(Math.round)]), sent: seen.sent.filter(([when]) => when >= from) };
 }
 
 for (let run = 0; run < Number(flag('runs', 1)); run += 1) for (const mode of MODES) {
@@ -143,6 +150,10 @@ for (let run = 0; run < Number(flag('runs', 1)); run += 1) for (const mode of MO
       const near = (list) => list.filter(([t]) => t > when - ms - 500 && t <= when);
       const sent = near(one.sent);
       console.log('  ' + ms.toFixed(0) + ' ms at ' + gone + ' m (' + at + '), again ' + again.toFixed(0) + (sent.length ? '; sent ' + sent.reduce((s, e) => s + e[2], 0) + ' kB in ' + sent.reduce((s, e) => s + e[3], 0).toFixed(0) + ' ms' : ''));
+      const busy = one.busy.filter(([t, d]) => t < when && t + d > when - ms);
+      if (busy.length) console.log('      the page itself at work: ' + busy.map(([t, d]) => d.toFixed(0) + ' ms, ' + (when - t).toFixed(0) + ' ms before').join('; '));
+      const large = sent.filter((e) => e[2] > 1500);
+      if (large.length) console.log('      large: ' + large.map((e) => (e[2] / 1024).toFixed(0) + ' MB ' + e[1] + ' ' + (when - e[0]).toFixed(0) + ' ms before').join(', '));
       for (const [t, what] of near(one.news)) console.log('      ' + (when - t).toFixed(0) + ' ms before: ' + what);
     }
     const quiet = one.news.filter(([t]) => !long.some(([when, ms]) => t > when - ms - 500 && t <= when));
