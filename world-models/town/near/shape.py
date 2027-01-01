@@ -531,7 +531,6 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         pieces['mantle'] = cloth(M, m['quads'], m['rest'][m['quads']][..., :2] / room + 0.01, sm, im, 0.8, WM, MANY['mantle'], TWILL, small)
 
     # leather, bronze, papyrus
-    bvh = wear.tree((V[:13380], F))
     side_ = [share('foot.L', 'shin.L') > 0.5, share('foot.R', 'shin.R') > 0.5]
     row = lambda n: np.eye(len(names))[names.index(n)]        # noqa: E731
     for s, on, yaw in (('L', side_[0], math.radians(12)), ('R', side_[1], math.radians(-12))):
@@ -541,7 +540,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         way = np.linalg.svd(c, full_matrices=False)[2][0]
         yaw = math.atan2(way[0], way[1]) if way[1] > 0 else math.atan2(-way[0], -way[1])
         print('FOOT', s, round(math.degrees(yaw), 1))
-        pieces['sandal' + s] = sandal(bvh, foot, yaw, row('foot.' + s))
+        pieces['sandal' + s] = sandal(wear.tree((V[:13380], F[on[F].all(1)])), foot, yaw, row('foot.' + s))      # its laces are drawn round this leg alone: a child's two stand closer than they reach
     mid = np.array([0.0, float(X[np.abs(X[:, 1] - made['at']) < 0.02][:, 2].mean())])
     if has['belt']:
         pieces['belt'] = belt(X, mid, made['at'])
@@ -606,7 +605,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         see[F[(see & skin)[F].any(1)]] = True                                                     # one square in under every edge: on a shoulder that is 2 cm, and three came through the tunic
     see &= skin
     # round the neck it goes on under the cloth, drawn in: where it stopped at the edge one saw its toothed end, and the far side of the tunic past it
-    under_ = np.zeros(len(V))
+    under_, collar = np.zeros(len(V)), np.zeros(len(V), bool)
     if 'targets' not in who:
         young = who.get('years', 30) < 18
         collar = skin & (share('neck', 'chest', 'spine') > 0.35) & (V[:, 1] > J['neck01'][1] - (0.13 if young else 0.25) * size)
@@ -623,7 +622,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     edge = np.minimum(np.hypot(np.maximum(a - made['slit'], 0), b_), np.where(b_ < made['deep'], np.abs(t['rest'][:, 0]).max() - a, 9))
     sink = 0.020 * smooth(edge, -0.008, 0.030) * (under < 0.06) * (V[:, 1] > 1.0 * size) * smooth(share('head', 'neck', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R'), 0.5, 0.1)
     sink = np.maximum(sink, under_)
-    keep = see[F].all(1) & ((sb[F] > 0.015).any(1) | (under_[F] > 0).any(1) | (arm | (share('forearm.L', 'hand.L') > 0.5))[F].all(1))      # his left wrist too, seen between the folds
+    keep = see[F].all(1) & ((sb[F] > 0.015).any(1) | collar[F].all(1) | (arm | (share('forearm.L', 'hand.L') > 0.5))[F].all(1))      # his left wrist too, seen between the folds
     print('SKIN squares', int(keep.sum()), 'head', int((keep & (share('head')[F] > 0.5).all(1)).sum()))
     if look:
         import show

@@ -1,8 +1,9 @@
 // Everybody who is met close by, all in the town at once: DEV=<address> node world-models/town/near/check-all.mjs
 // One walk round the fountain, twice, and away from it each time. Written down: who was asked for and from how far off, how many kB came, how many were drawn close at once, and what the card holds
 // before anybody came and after all were let go again (FORGET in near.js). A visitor in the square must find all of them, and nobody may be asked for from farther off than FETCH.
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { costs, TIME } from '../../../src/world/village/one.js';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const FETCH = 16;
 const AWAY = 32;
@@ -37,6 +38,25 @@ try {
   };
   const held = () => page.evaluate(() => { const { memory } = window.__world.inspect().renderer.info; return [memory.textures, memory.geometries]; });
   const drawn = () => page.evaluate(() => { const n = []; window.__world.inspect().scene.traverse((o) => { if (o.name === 'near-cloth' && o.parent.visible) n.push(o.material.uniforms.nfShown.value); }); return n; });
+  // every frame: who is drawn close, how far off, and how much of them
+  await page.evaluate((all_) => {
+    window.__frames = [];
+    const look = () => {
+      const { scene, camera } = window.__world.inspect();
+      const e = camera.matrixWorld.elements;
+      const now = [];
+      scene.traverse((o) => {
+        if (o.name !== 'near-cloth' || !o.parent.visible) return;
+        const [x, z] = [o.matrixWorld.elements[12], o.matrixWorld.elements[14]];
+        const who = all_.toSorted((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z))[0];
+        now.push([who.id, Math.hypot(e[12] - x, e[14] - z), o.material.uniforms.nfShown.value]);
+      });
+      if (now.length > 1) window.__frames.push(now);
+      requestAnimationFrame(look);
+    };
+    look();
+  }, all);
+  const table = Object.fromEntries(all.map((f) => [f.id, JSON.parse(readFileSync(new URL(`people/${f.id}/person.json`, import.meta.url))).cost]));
   const mid = [0, 50];
   // a place out of everybody's reach: as far down the line from the fountain through the door as it takes
   const off = Math.min(...all.map((f) => f.z)) - AWAY;
@@ -77,6 +97,25 @@ try {
       console.log('once round the square:', Math.round(sum / 1000), 'kB');
     }
   }
+  // and up to each of them at a walk, from five metres off to an arm's length, past them and away
+  for (const f of all) for (const side of [0.6, 2.2, 3.8, 5.4]) {
+    await page.evaluate(([x, z, a]) => new Promise((done) => {
+      const begun = performance.now();
+      const step = () => {
+        const d = 5 - ((performance.now() - begun) / 1000) * 1.5;
+        window.__walk.debug().run({ from: { x: x + Math.sin(a) * Math.max(d, 0.6), z: z + Math.cos(a) * Math.max(d, 0.6), level: 'town', stair: false, pitch: 0 }, yaw: a + Math.max(0, 0.6 - d) * 1.5, held: [], dt: 0, frames: 0 });
+        if (d > -1.5) requestAnimationFrame(step); else done();
+      };
+      step();
+    }), [f.x, f.z, side]);
+  }
+  const frames = (await page.evaluate(() => window.__frames)).map((now) => ({ now, ms: now.reduce((n, [who, far]) => n + costs(table[who], far), 0) }));
+  const told = ({ now, ms }) => ms.toFixed(2) + ' ms: ' + now.map(([who, far, much]) => who + ' at ' + far.toFixed(1) + ' m, ' + Math.round(much * 100) + '% there').join('; ');
+  const worst = (list) => list.toSorted((p, q) => q.ms - p.ms)[0];
+  const three = frames.filter(({ now }) => now.length > 2);
+  console.log('frames with two or more', frames.length, 'with three', three.length, 'of them all three whole', three.filter(({ now }) => now.every(([, , m]) => m === 1)).length);
+  if (three.length) console.log('dearest with three', told(worst(three)));
+  if (frames.length) say(worst(frames).ms <= TIME + 0.001, 'the dearest frame, by what was measured of each: ' + told(worst(frames)));
   say(seen.size > 0, 'looked at close by: ' + [...seen].join(', '));
   const last = await held();
   await stand(0, mid[1] - 8.6, all[0].x, all[0].z);

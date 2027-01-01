@@ -21,6 +21,19 @@ test('where two do not fit the one nearer the middle of the view wins, whoever i
   assert.deepEqual(settled(place, [[a, at(0.9, 1.1, 0.7)], [b, at(0, 0.7, 0.9)]], 0), [false, true]);
 });
 
+test('who comes waits for who goes, where all of them together would take too long', () => {
+  const place = closest({ time: 1.2 });
+  const [a, b, c] = [person(), person(), person()];
+  assert.equal(place.asks(a, at(0.1, 0.9), 0), true);
+  assert.equal(place.asks(a, at(0.9, 0.9), 1, 1), true);
+  assert.equal(place.asks(b, at(0, 0.7), 1), false);                   // nearer the middle, but the other is still drawn
+  assert.equal(place.asks(a, at(0.9, 0.9), 1.1, 0.5), false);          // who goes now,
+  assert.equal(place.asks(b, at(0, 0.7), 1.1), false);
+  assert.equal(place.asks(a, at(0.9, 0.9), 1.2, 0), false);
+  assert.equal(place.asks(b, at(0, 0.7), 1.2), true);                  // and then the other comes
+  assert.equal(place.asks(c, at(0.3, 0.3), 1.3), true);                // a third who fits beside waits for nobody
+});
+
 test('whoever is outside the view does not count, however near', () => {
   const place = closest();
   const [a, b] = [person(), person()];
