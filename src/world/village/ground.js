@@ -29,7 +29,7 @@ import { INTERIORS, outlineOf } from './interiors/plan.js';
 // The door's reveal (shell.js ROOM.door): its half width, where it starts and ends, and the line
 // across it where the room's own floor hands the visitor over to this one.
 export const DOOR = { half: 2.5, h: 4.2, from: 12.76, to: 15.76, hand: 14.3 };
-const BODY = 0.34;                                      // a figure's footprint
+export const BODY = 0.34;                               // a figure's footprint, but for who has a room of their own (plan.js, ROOM)
 const INSIDE = 11;                                      // the ground overlaps the room's floor this far in, so the hand-over is in the open
 
 // The reveal and the passage between the wings, down the east side and back up the west.
@@ -114,7 +114,7 @@ function solidThings() {
   for (const p of [...PROPS, ...DISTRICTS.flatMap((d) => d.solids)]) out.push(solidOf(p));
   // Whom one register has not is solid in the other alone.
   const only = (a) => (a.day.kind === 'nobody' ? 'night' : a.night.kind === 'nobody' ? 'day' : undefined);
-  for (const a of FOLK) if (a.verb !== 'call') out.push({ id: a.id, x: a.at[0], z: a.at[1], r: BODY, only: only(a) });
+  for (const a of FOLK) if (a.verb !== 'call') out.push({ id: a.id, x: a.at[0], z: a.at[1], r: a.room ?? BODY, only: only(a) });
   return out;
 }
 
