@@ -1,5 +1,5 @@
 // Are two who stand together drawn close as they should be? DEV=<address> node world-models/town/near/check-two.mjs OUTFOLDER [ONE OTHER]
-// ONE and OTHER are in public/world/near, each with "cost" in their person.json. The visitor stands before the one's face, before the other's, and before both; turns their head; walks past; goes
+// The two stand alone: with a third of public/world/near beside them, as in the knot of four, that one may have a place and this fails. ONE and OTHER are in public/world/near, each with "cost" in their person.json. The visitor stands before the one's face, before the other's, and before both; turns their head; walks past; goes
 // away and comes back. At each step it is written down who is drawn close and what that costs by those numbers. Pictures and two films go to OUTFOLDER.
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, renameSync } from 'node:fs';

@@ -130,6 +130,7 @@
     }
   },
   "wears": {"hair": false, "shoulder": "#7a453b", "breast": "#79443a", "hip": "#7d4b3d", "knee": "#7a463a", "shin": "#7d4c3e", "feet": "sandals", "belt": false, "holds": []},
-  "cost": [0.88, 0.68, 0.41],
-  "seen": "fbea8f86ecaf4e58a582ce6022bc81e1523562b4"
+  "seen": "b62c7f8f792ec1a131214e06e6eb27311a3d85a6",
+  "cost": [0.89, 0.705, 0.416],
+  "costHair": [1, 1, 0.563]
 }

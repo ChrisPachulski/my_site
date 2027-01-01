@@ -4,18 +4,22 @@
 // there is never a cloth. Where there is one, that skin is outside, and what of it is seen is measured, as the largest spot from any place, in square millimetres. Where a bone itself goes through cloth, the skin
 // round that place is measured too: a limb that goes straight through a wall of cloth has none between. At rest, with the head turned to both sides, and with the arm at the other end of what it does, the cloth going after it as the page has it. Hands, feet and the head are not asked:
 // what is held in a fist lies between its bones and its skin. check-person.py asks about forearm and hand against cloth in another way.
-// OUT=degrees turns the skin of the right arm that far out of its clothes: how it was seen that this refuses. Exit 1: over a limit; 2: nothing could be measured.
+// How it was seen that this refuses, on all of the thirteen signed: NOTCH=mm takes the skin just above the right sleeve's hem that far out through it, at the end of what they do alone, as an arm once came out of a real
+// one: refused at 8, 15, 25 and 40 mm. OUT=degrees turns the whole right arm out of its clothes: refused at 15 degrees.
+// KNOWN: an arm that is out whole is not always seen. At 25 and 40 degrees the fair child passes and at 40 the schoolmaster: no cloth is left between its bone and its skin, and where it leaves the sleeve is hidden. It is
+// not for want of skin, which the files have under the sleeve too. At 8 degrees the old man's arm passes; whether it is out of his wide sleeve at all there was not looked at.
+// The real build with the fault (the dealer's, fd796642) is gone; this was never tried on it. Exit 1: over a limit; 2: nothing could be measured.
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { risen } from '../../../src/world/village/one.js';
 
 const ROOT = new URL('../../../', import.meta.url);
-const SIGNED = { 'knot-a': 1000 };                                      // the schoolmaster's left wrist comes straight through the front of his mantle, 968 of it beside the cloth: he was looked at and signed so
-const LIMIT = { spot: 25, bone: SIGNED[process.argv[2]] ?? 80 };        // square millimetres seen. The furthest of the thirteen signed: 17, where the turned-in neckline of the woman with the jar lies in her neck; and 58,
+const LIMIT = { spot: 25, bone: 80 };                                   // square millimetres seen. The furthest of the thirteen signed: 17, where the turned-in neckline of the woman with the jar lies in her neck; and 58,
                                                                        // inside the neckline of the woman with the loaves: cloth tucked into an armpit crosses the bone just under it
 const SHALLOW = 0.006;                                                 // metres out: so far check-person.py has it
 const LEAVES = Math.cos(Math.PI / 4);                                  // the line from the bone goes out through that skin, not along it: inside an open neckline it lies along the skin and through the edge
+const SQUARE = 0.5;                                                    // or, on a limb, through the cloth's wall and not along it: the skin of a sharp notch faces anywhere, and 17 of 52 passed by the line above alone
 const ROUND = 0.03;                                                    // metres along the bone to both sides of where it goes through
 const [EYES, OFF, SIDES, TURN] = [[1.60, 1.15], [0.6, 0.9, 2.2], 8, 1.15];      // as check-person.py has them
 const [DOTS, WIDE] = [500, 1.0];                                       // of a picture, and metres across it: two millimetres a dot
@@ -53,10 +57,24 @@ const mesh = Object.fromEntries(doc.meshes.map((m) => {
   const G = new Float64Array(n * 3);
   if (m.gives) { const which = rows(data, m.which, m.gives, 1, 2); rows(data, m.give, m.gives, 3, 2).forEach((v, i) => { G[which[(i / 3) | 0] * 3 + (i % 3)] = (v - 32768) * 0.0005; }); }
   const bone = Array.from({ length: n }, (_, i) => { let k = 0; for (let c = 1; c < 4; c += 1) if (H[i * 4 + c] > H[i * 4 + k]) k = c; return W[i * 4 + k]; });
-  return [m.name, { face, n, P, W, H, G, bone, kind: Array.from({ length: n }, (_, i) => K[i * 2]) }];
+  return [m.name, { face, n, P, W, H, G, bone, at: m.name === 'cloth' && doc.lining ? grown(data, m.spot, n, 2, 2, around, true) : null, kind: Array.from({ length: n }, (_, i) => K[i * 2]) }];
 }));
 const { skin, cloth } = mesh;
 const wool = []; for (let t = 0; t < cloth.face.length; t += 3) { const k = cloth.kind[cloth.face[t]]; if (k === 1 || k === 2) wool.push(cloth.face[t], cloth.face[t + 1], cloth.face[t + 2]); }      // not belts, sandals, cords of leather
+const limbs = [...wool];                                               // what a limb's own bone must not go through: without the lining, which begins at the root of the arm
+// A lining (pack.py says where on the sheet it lies): skin may lie over the 20 mm in from its free edge, as in check-person.py. Those triangles are left out; the rest of it counts as any cloth.
+if (doc.lining) {
+  const { P, at } = cloth; const under = (i) => doc.lining.some(([a, b, c, d]) => { const [u, v] = [at[i * 2] / 8191, at[i * 2 + 1] / 8191]; return u > a - 0.0003 && v > b - 0.0003 && u < c + 0.0003 && v < d + 0.0003; });
+  const key = (i) => [0, 1, 2].map((c) => Math.round(P[i * 3 + c] * 5000)).join(); const many = new Map(); const sides = [];
+  for (let t = 0; t < wool.length; t += 3) { const ids = [wool[t], wool[t + 1], wool[t + 2]]; if (!ids.every(under)) continue; ids.forEach((i, c) => { const e = [key(i), key(ids[(c + 1) % 3])].sort().join('|'); many.set(e, (many.get(e) ?? 0) + 1); sides.push([e, i]); }); }
+  for (let t = limbs.length - 3; t >= 0; t -= 3) if (under(limbs[t]) && under(limbs[t + 1]) && under(limbs[t + 2])) limbs.splice(t, 3);
+  const edge = sides.filter(([e]) => many.get(e) === 1).map(([, i]) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); const kept = []; let left = 0;
+  for (let t = 0; t < wool.length; t += 3) {
+    const ids = [wool[t], wool[t + 1], wool[t + 2]]; const mid = [0, 1, 2].map((c) => ids.reduce((s, i) => s + P[i * 3 + c] / 3, 0));
+    if (ids.every(under) && edge.some((e) => Math.hypot(e[0] - mid[0], e[1] - mid[1], e[2] - mid[2]) < 0.02)) left += 1; else kept.push(...ids);
+  }
+  wool.splice(0, wool.length, ...kept); console.log('lining: ' + left + ' triangles at its edge are not asked');
+}
 if (!wool.length) { console.error(who + ': no cloth'); process.exit(2); }
 
 const back = posed(doc.bones, doc.pose).map((m) => m.invert());
@@ -77,7 +95,8 @@ function moved({ n, P, W, H, G }, B, rise) {
 
 // The triangles of the cloth in boxes of five centimetres, so that a short line asks only those it comes by.
 const BOX = 0.05;
-function boxed(C) {
+const met_ = { square: 0 };                                       // how squarely the line asked last went through it: 1 straight, 0 along it
+function boxed(C, wool) {
   const boxes = new Map(); const key = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;
   for (let t = 0; t < wool.length; t += 3) {
     const [lo, hi] = [Math.min, Math.max].map((f) => [0, 1, 2].map((c) => Math.floor(f(C[wool[t] * 3 + c], C[wool[t + 1] * 3 + c], C[wool[t + 2] * 3 + c]) / BOX)));
@@ -95,7 +114,7 @@ function boxed(C) {
       const [sx, sy, sz] = [a[0] - C[p], a[1] - C[p + 1], a[2] - C[p + 2]]; const u = (sx * hx + sy * hy + sz * hz) / e; if (u < 0 || u > 1) continue;
       const [qx, qy, qz] = [sy * uz - sz * uy, sz * ux - sx * uz, sx * uy - sy * ux]; const v = (d[0] * qx + d[1] * qy + d[2] * qz) / e; if (v < 0 || u + v > 1) continue;
       const w = (vx * qx + vy * qy + vz * qz) / e; if (w < 0 || w > 1) continue;
-      furthest = Math.max(furthest, (1 - w) * size);
+      if ((1 - w) * size <= furthest) continue; furthest = (1 - w) * size; met_.square = Math.abs(e) / (size * Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx));
     }
     return furthest;
   };
@@ -134,19 +153,30 @@ for (const [pose, angles] of Object.entries(POSES)) {
   const B = by(angles); const rise = risen(angle(B), most); const now = posed(doc.bones, angles); const J = Object.fromEntries(doc.bones.map(([n, , at], i) => [n, new V(...at).applyMatrix4(now[i])]));
   const S = moved(skin, B, 0); const C = moved(cloth, B, rise);
   if (process.env.OUT) { const q = new THREE.Quaternion().setFromAxisAngle(new V(0, 0, 1), (-process.env.OUT * Math.PI) / 180); const o = J['upperarm.R'].clone(); const p = new V(); const arm = ['upperarm.R', 'forearm.R', 'hand.R']; for (let i = 0; i < skin.n; i += 1) if (arm.includes(names[skin.bone[i]])) { p.fromArray(S, i * 3).sub(o).applyQuaternion(q).add(o).toArray(S, i * 3); } for (const n of ['forearm.R', 'hand.R']) J[n].sub(o).applyQuaternion(q).add(o); }
-  const between = boxed(C); const line = new THREE.Line3(); const a = new V(); const p = new V();
+  const between = boxed(C, wool); const across = doc.lining ? boxed(C, limbs) : between; const line = new THREE.Line3(); const a = new V(); const p = new V();
+  if (process.env.NOTCH && pose === 'act') {                           // the skin that lies under the last of the right sleeve, 4 cm round its front, goes out through it
+    const o = J['upperarm.R']; const dir = J['forearm.R'].clone().sub(o); const size = dir.length(); dir.normalize(); const under = [];
+    for (let i = 0; i < skin.n; i += 1) {
+      if (names[skin.bone[i]] !== 'upperarm.R' || skin.kind[i] !== 0) continue;
+      const q = new V().fromArray(S, i * 3); const up = q.clone().sub(o).dot(dir); const u = q.clone().sub(o).addScaledVector(dir, -up).normalize(); const d = between(q.toArray(), q.clone().addScaledVector(u, 0.1).toArray());
+      if (d >= 0 && up > 0.25 * size) under.push({ i, q, u, up, gap: 0.1 - d });
+    }
+    under.sort((s, t) => (t.u.z > 0.3) - (s.u.z > 0.3) || t.up - s.up); const hem = under[0]?.q.clone(); if (!hem) { console.error(who + ': nothing of the right arm is under a sleeve'); process.exit(2); }
+    for (const { i, q, u, gap } of under) if (q.distanceTo(hem) < 0.04) q.addScaledVector(u, gap + process.env.NOTCH / 1000).toArray(S, i * 3);
+  }
   const out = new Float64Array(skin.n).fill(-1); const along = new Float64Array(skin.n).fill(-1);
   const N = new Float64Array(skin.n * 3); const e1 = new V(); const e2 = new V(); const q0 = new V();
   for (let t = 0; t < skin.face.length; t += 3) { const ids = [0, 1, 2].map((c) => skin.face[t + c] * 3); q0.fromArray(S, ids[0]); e1.fromArray(S, ids[1]).sub(q0).cross(e2.fromArray(S, ids[2]).sub(q0)); for (const i of ids) { N[i] += e1.x; N[i + 1] += e1.y; N[i + 2] += e1.z; } }
   for (let i = 0; i < skin.n; i += 1) {
     const from = names[skin.bone[i]]; if (!LIMBS[from] || skin.kind[i] !== 0) continue;
     line.set(J[from], J[LIMBS[from]]).closestPointToPoint(p.fromArray(S, i * 3), true, a); along[i] = a.distanceTo(J[from]); asked += 1;
-    if (e1.fromArray(N, i * 3).normalize().dot(e2.copy(p).sub(a).normalize()) > LEAVES) out[i] = between(a.toArray(), p.toArray());
+    const d = (/^upperarm/.test(from) ? across : between)(a.toArray(), p.toArray()); if (d < 0) continue;      // an upper arm comes out of a lining, which ends there
+    if (e1.fromArray(N, i * 3).normalize().dot(e2.copy(p).sub(a).normalize()) > LEAVES || (/^(upperarm|forearm|thigh|shin)/.test(from) && met_.square > SQUARE)) out[i] = d;
   }
   const through = {};                                                  // how far along each limb's bone a cloth crosses it, by centimetres
   for (const [from, to] of Object.entries(LIMBS)) {
     if (!J[from] || !J[to] || /^(pelvis|spine|chest)$/.test(from)) continue; const size = J[from].distanceTo(J[to]); const many = Math.ceil(size / 0.01); const at = (k) => J[from].clone().lerp(J[to], k / many).toArray();
-    for (let k = 0; k < many; k += 1) if (between(at(k), at(k + 1)) >= 0) (through[from] ??= []).push(((k + 0.5) / many) * size);
+    for (let k = 0; k < many; k += 1) if (across(at(k), at(k + 1)) >= 0) (through[from] ??= []).push(((k + 0.5) / many) * size);
   }
   const far = []; const beside = [];
   for (let t = 0; t < skin.face.length; t += 3) {

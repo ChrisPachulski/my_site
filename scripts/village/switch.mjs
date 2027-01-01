@@ -1,6 +1,8 @@
 // A switch of the register by a visitor who walks, wherever they are: outdoors the coming register has its town from its first frame, all round the rotunda;
 // in the room it does not wait for one. The town's chunk is held back a while, so that they click into the walk before it has come, as on a slow
 // line. check-village.mjs runs it; --switch alone.
+import { COMING, clocked, rest, until } from './clock.mjs';
+
 const LATE = 2500;                                                    // ms the chunk is held back
 const OUT = { 'on the piazza': [6, 45], 'in the yard behind the rotunda': [-1.6, -19.2], 'by the hay barn': [-51.2, 0.4] };
 const BETWEEN = [60, 700, 3000];                                      // ms from one switch to the next, one for each of those
@@ -8,8 +10,7 @@ const NAMES = { day: 'Office hours', night: 'After hours' };
 
 // A visitor who has just come to where place says: [x, z] outdoors, 'room' or 'gallery'.
 async function visit(browser, url, mode, place, without = null) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  page.setDefaultTimeout(120000);
+  const page = await clocked(await browser.newPage({ viewport: { width: 1280, height: 800 } }));
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' || /^world:/.test(m.text())) errors.push(m.text().replace(/\s+/g, ' ').slice(0, 160)); });
@@ -17,9 +18,9 @@ async function visit(browser, url, mode, place, without = null) {
   if (without) await page.route(without, (r) => r.abort());
   await page.addInitScript((m) => localStorage.setItem('display-mode', m), mode === 'day' ? 'office-hours' : 'after-hours');
   await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('html[data-world="live"]');
+  await page.waitForSelector('html[data-world="live"]', { timeout: COMING });
   await page.locator('.walk-enter').click();
-  await page.waitForFunction(() => window.__village?.probe().built && window.__walk?.state().on);
+  await page.waitForFunction(() => window.__village?.probe().built && window.__walk?.state().on, null, { timeout: COMING });
   await page.evaluate((to) => {
     const d = window.__walk.debug();
     const high = d.nodes.filter((n) => n.level === 'path').sort((a, b) => a.z - b.z)[0];
@@ -46,13 +47,13 @@ async function visit(browser, url, mode, place, without = null) {
   const settled = async (m) => {
     const from = Date.now();
     await page.evaluate(() => { window.__since = null; });
-    await page.waitForFunction((want) => {
+    await until(page, (want) => {
       if (!window.__walk?.state().on) return true;
       const { mode: now, annex } = window.__world.inspect();
       if (now !== want || !annex) window.__since = null;
-      else window.__since ??= performance.now();
-      return window.__since !== null && performance.now() - window.__since > 2000;
-    }, m, { timeout: 120000 }).catch(() => {});                       // a loaded machine takes half a minute and more to build a town
+      else window.__since ??= window.__own;
+      return window.__since !== null && window.__own - window.__since > 2000;
+    }, m, 120000);                       // a loaded machine takes half a minute and more to build a town
     const seconds = Math.max(0, (Date.now() - from) / 1000 - 2).toFixed(1) + ' s';
     const s = await state();
     const ok = s.world === 'live' && s.on && s.level === s.stood && s.mode === m && s.page === (m === 'day' ? 'office-hours' : 'after-hours') && s.town && s.bare === 0 && !errors.length;
@@ -94,8 +95,8 @@ export async function switches(browser, { url, mode, check }) {
   for (const where of Object.keys(OUT).slice(0, 2)) {
     const { page, turn, state, errors } = await visit(browser, url, mode, OUT[where], '**/world/village/town-' + other + '.glb*');
     await turn(other);
-    await page.waitForFunction((want) => window.__world?.inspect().mode === want || !window.__walk?.state().on, other, { timeout: 60000 }).catch(() => {});
-    await page.waitForTimeout(6000);
+    await until(page, (want) => window.__world?.inspect().mode === want || !window.__walk?.state().on, other, 60000);
+    await rest(page, 6000);
     const s = await state();
     check(where + ', to a town that cannot be built: they are back in the room, still walking', s.world === 'live' && s.on && s.mode === other && s.level === 'floor' && s.bare === 0 && !errors.some((e) => /falling back/.test(e)) && errors.some((e) => /did not build/.test(e)), JSON.stringify(s) + ' ' + errors.join(' | ').slice(0, 200));
     await page.close();
