@@ -44,10 +44,10 @@ test('a cost is good only with the hair the page draws at each distance, and num
   for (const hair of [undefined, null, [], [0.563, 0.563, 0.563], [1, 1], [1, 1, 1]]) assert.equal(drawnWith(hair), false);
   const dir = mkdtempSync(join(tmpdir(), 'cost-'));
   const near = sum(readFileSync(new URL('talk-a.near', folder)));
-  const good = { who: 'talk-a', near, at: [0.6, 0.9, 2.2], cost: [1, 0.9, 0.5], hair: [1, 1, 0.563], card: 'AMD Radeon' };
+  const good = { who: 'talk-a', near, at: [0.6, 0.9, 2.2], cost: [1, 0.9, 0.5], hair: [1, 1, 0.563], wide: [3, 4, 5], card: 'AMD Radeon' };
   const refused = (...words) => spawnSync(process.execPath, [fileURLToPath(new URL('../../world-models/town/near/set-cost.mjs', import.meta.url)), ...words], { encoding: 'utf8' });
   const file = join(dir, 'said.json');
-  for (const [bad, why] of [[{ hair: undefined }, /how many of the hairs/], [{ hair: [0.563, 0.563, 0.563] }, /not what the page draws/], [{ near: 'another' }, /another file/], [{ card: 'Apple M4' }, /deathstar/], [{ who: 'talk-b' }, /who was timed/], [{ cost: [1, 1] }, /three numbers/]]) {
+  for (const [bad, why] of [[{ hair: undefined }, /how many of the hairs/], [{ hair: [0.563, 0.563, 0.563] }, /not what the page draws/], [{ near: 'another' }, /another file/], [{ wide: undefined }, /by turns/], [{ wide: [3, 4, 11] }, /10 % wide/], [{ card: 'Apple M4' }, /deathstar/], [{ who: 'talk-b' }, /who was timed/], [{ cost: [1, 1] }, /three numbers/]]) {
     writeFileSync(file, JSON.stringify({ ...good, ...bad }));
     const said = refused('talk-a', file);
     assert.equal(said.status, 1, JSON.stringify(bad));

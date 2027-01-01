@@ -165,5 +165,8 @@
     "belt": false,
     "holds": []
   },
-  "seen": "633ef56589f9b225e55ba37835ebf8f4bd67e29f"
+  "seen": "633ef56589f9b225e55ba37835ebf8f4bd67e29f",
+  "cost": [0.859, 0.684, 0.383],
+  "costHair": [1, 1, 0.563],
+  "timed": "c086c89078cb77492d8b401e96338b6ec7209567"
 }
