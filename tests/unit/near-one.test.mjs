@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amongFirst, closest, comesAndGoes, costs, risen } from '../../src/world/village/one.js';
+import { amongFirst, closest, comesAndGoes, costs, fetching, risen } from '../../src/world/village/one.js';
 
 const person = () => ({ woken: 0, wake() { this.woken += 1; } });
 // somebody so many radians from the middle of a view one radian wide to each side
@@ -107,4 +107,50 @@ test('a slow frame does not jump over the fade', () => {
   const fade = comesAndGoes(0.3);
   fade.show(true, 0);
   assert.ok(fade.show(true, 5) < 0.4);
+});
+
+// a clock of its own, and loads that are ended by hand
+function trial(opts = {}) {
+  const t = { now: 0, due: [], loads: [], got: [], warned: 0, spare: [], woken: 0 };
+  t.pass = (s) => { t.now += s; for (const d of t.due.filter((q) => q.at <= t.now)) { t.due.splice(t.due.indexOf(d), 1); d.f(); } };
+  t.it = fetching((signal) => new Promise((ok, no) => { t.loads.push({ ok, no, signal }); }), {
+    done: (w) => t.got.push(w), warn: () => { t.warned += 1; }, spare: (w) => t.spare.push(w), wake: () => { t.woken += 1; }, patience: 30, pauses: [4, 12],
+    later: (f, s) => { const d = { f, at: t.now + s }; t.due.push(d); return d; }, never: (d) => { if (t.due.includes(d)) t.due.splice(t.due.indexOf(d), 1); }, ...opts });
+  return t;
+}
+const told = () => new Promise((r) => { setImmediate(r); });
+
+test('a load that failed is tried again after a pause, a few times at most', async () => {
+  const t = trial();
+  for (const [i, pause] of [4, 12, 99].entries()) {
+    t.it.ask();
+    t.it.ask();
+    assert.equal(t.loads.length, i + 1);
+    t.loads[i].no(new Error('no'));
+    await told();
+    t.it.ask();
+    assert.equal(t.loads.length, i + 1);
+    t.pass(pause);
+  }
+  t.it.ask();
+  assert.deepEqual([t.loads.length, t.warned, t.woken], [3, 3, 2]);
+  t.it.drop();                                                         // who goes away and comes back may hope again
+  t.it.ask();
+  assert.equal(t.loads.length, 4);
+});
+
+test('a load that hangs is given up with a word, and what comes of it later is let go', async () => {
+  const t = trial();
+  t.it.ask();
+  t.pass(31);
+  assert.deepEqual([t.warned, t.loads[0].signal.aborted], [1, true]);
+  t.pass(4);
+  t.it.ask();
+  t.loads[1].ok('second');
+  t.loads[0].ok('first');
+  await told();
+  assert.deepEqual([t.got, t.spare], [['second'], ['first']]);
+  t.pass(500);
+  t.it.ask();
+  assert.deepEqual([t.loads.length, t.warned], [2, 1]);
 });
