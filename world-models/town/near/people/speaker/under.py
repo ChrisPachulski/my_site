@@ -1,4 +1,5 @@
-"""What lies under the fallen toga. The tunic it hides is taken off, for its hem stood out through the toga behind; its first end is pressed in behind the rest,
+"""What lies under the fallen toga. The tunic is pressed in, for its hem stood out through the toga behind, and stays whole:
+at his left, where the toga's edge is lifted over the arm, one sees in to it. The toga's first end is pressed in behind the rest,
 and finds its own place on the sheet, where paint.py looks up how much sky it sees.
 python3.11 people/speaker/under.py -- TUNIC.npz TOGA.npz, both written over."""
 ###############
@@ -14,14 +15,14 @@ from scipy.spatial import cKDTree
 ###############
 # how far
 ###############
-# the tunic is kept so far down from the shoulder, metres along the cloth
-SEEN = 0.64
+# the tunic heeds the toga from so near, metres
+UNDER = 0.040
 # the first end lies so far behind the toga, and heeds it from so near, metres
 BEHIND, HEED = 0.008, 0.045
 
 
 ###############
-# cut, and pressed in
+# pressed in
 ###############
 def outward(P: np.ndarray, X: np.ndarray, tree: cKDTree, mid: float, near: float) -> tuple[np.ndarray, np.ndarray]:
     """Which way is out from him at P, and how far P must go in to lie BEHIND the cloth X that is nearer than near."""
@@ -32,34 +33,25 @@ def outward(P: np.ndarray, X: np.ndarray, tree: cKDTree, mid: float, near: float
     return way, np.where(far < near, np.maximum(out, 0), 0).max(-1)
 
 
-def cut(tunic: str, toga: str) -> None:
-    """Leaves out the squares below SEEN, and the corners that were only theirs; what is left goes in under the toga, but for the toga's own edge, beside which it is seen."""
+def pressed(tunic: str, toga: str) -> None:
+    """The tunic in under the toga, but for the toga's own edge, beside which it is seen."""
     t, over = dict(np.load(tunic)), np.load(toga)
     X = over['X'][over['true'][4:-4, 4:-4].ravel()]
     tree, mid = cKDTree(X), float(np.median(X[:, 2]))
     a, b = np.concatenate([t['quads'][:, [k, (k + 1) % 4]] for k in range(4)]).T
     many = np.bincount(a, minlength=len(t['X'])) + np.bincount(b, minlength=len(t['X']))
     was = t['X'].copy()
-    for _ in range(5):
-        way, go = outward(t['X'], X, tree, mid, 0.022)
+    for _ in range(8):
+        way, go = outward(t['X'], X, tree, mid, UNDER)
         for _ in range(6):
             sum_ = np.bincount(a, go[b], len(go)) + np.bincount(b, go[a], len(go))
             go = np.maximum(go, 0.9 * sum_ / np.maximum(many, 1))
         t['X'] = t['X'] - way * go[:, None]
     print('TUNIC pressed in', int((np.linalg.norm(t['X'] - was, axis=1) > 0.001).sum()), 'corners, at most', np.linalg.norm(t['X'] - was, axis=1).max().round(3))
-    keep = (-t['rest'][t['quads']][..., 1] < SEEN).all(1)
-    quads, n = t['quads'][keep], len(t['X'])
-    used = np.unique(quads)
-    new = np.full(n + 1, -1)
-    new[used] = np.arange(len(used))
-    pin = new[t['pin']]
-    for k, a in t.items():
-        if a.ndim and len(a) == n:
-            t[k] = a[used]
-    ids = new[t['ids']]
-    ids = ids[:, :np.flatnonzero((ids >= 0).any((0, 2)))[-1] + 1]
-    np.savez_compressed(tunic, **{**t, 'quads': new[quads], 'ids': ids, 'of': t['of'][keep], 'pin': pin[pin >= 0]})
-    print('TUNIC squares', len(keep), 'kept', int(keep.sum()))
+    # as he lifts his arm it has a second shape: pressed in as much, and under the toga it stays where it is
+    k = np.clip((cKDTree(X).query(t['X'])[0] - 0.010) / 0.040, 0, 1)
+    t['act'] = t['X'] + (t['act'] - was) * (k * k * (3 - 2 * k))[:, None]
+    np.savez_compressed(tunic, **t)
 
 
 def eased(go: np.ndarray, rounds: int) -> np.ndarray:
@@ -103,5 +95,5 @@ def tucked(toga: str) -> None:
 # run
 ###############
 where = sys.argv[sys.argv.index('--') + 1:]
-cut(where[0], where[1])
+pressed(where[0], where[1])
 tucked(where[1])
