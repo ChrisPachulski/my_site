@@ -1,6 +1,6 @@
 # Hair that is not the old man's: each head of it by a style, as guides that near.js grows the single hairs round. All of it is worked out on a grown head at rest (skin.py scales).
 #   person.json: "hair": {"style": "short", "colour": "#3a2618", "grey": 0, "beard": "stubble", "arms": 1, "line": 0}
-#   style  short, tied (long, drawn back into a knot), curly, covered (what a veil or a hood leaves to be seen), bald (short from ear to ear round the back, nothing over it), none
+#   style  short, tied (long, drawn back into a knot), curly, covered (what a veil or a hood leaves to be seen), bald (short from ear to ear round the back, nothing over it), woolly (cropped close, each hair a small coil), none
 #   ring   of a bald one: how much higher his hair reaches than most, in metres; colour and grey as for all: "#cfc8bb" is white, and grey then says how many hairs are dark still
 #   curl   of curly hair, how wide a curl is, in metres, 0.017 if it is not said; long: how often it goes round, 1 as most (of short hair: how long it was cut); lock: how wide the band of hairs is, in metres
 #   part   where the parting is, in metres to their left of the middle, or null for none           bulk   how far it stands off the skull, 1 as most
@@ -26,6 +26,7 @@ HEADS = {
     'short': dict(flat=1, hairs=11, steps=3, wide=1.25, long=[0.85, 1.12], fat=0.075, wave=0.020, tone=[0.22, 0.85], odd=0, stray=0.30),
     'tied': dict(flat=1, hairs=6, steps=3, wide=1.20, long=[1.0, 1.12], fat=0.088, wave=0.010, tone=[0.20, 0.90], odd=0, stray=0.14),
     'bald': dict(flat=1, hairs=10, steps=3, wide=1.65, long=[0.60, 1.35], fat=0.070, wave=0.055, tone=[0.50, 1.0], odd=0, stray=0.65),
+    'woolly': dict(flat=0, hairs=18, steps=2, wide=1.7, long=[0.70, 1.25], fat=0.150, wave=0.30, tone=[0.10, 0.80], odd=0, stray=0.9),
     'curly': dict(flat=2, hairs=5, steps=4, wide=1.15, long=[0.97, 1.08], fat=0.085, wave=0.012, tone=[0.15, 0.85], odd=0, stray=0.10),
 }
 HEADS['covered'] = HEADS['tied']
@@ -437,6 +438,20 @@ def curled(P, D, m, how, q, put):
     print('CURLED', k, 'curls of', curl)
 
 
+def woolly(P, D, m, how, q, put):
+    """Hair cropped to a finger's breadth or less, so tightly coiled that it stands: small tufts all over, lower toward the ears and the nape, thin where it begins. how['cut']: how long it is, metres."""
+    d = scalp(*P.T, m, how.get('line', 0.0))
+    ear, crown = m['ear'], m['crown']
+    c = np.concatenate([even(P, np.where(d > 0.5, 1.0, 0), 860, q), even(P, d * (d < 0.8), 170, q)])
+    p, n, k = P[c], D[c], len(c)
+    cut = how.get('cut', 0.0075) * (0.55 + 0.45 * smooth(p[:, 1], ear[1] - 0.030, crown[1] - 0.030)) * (0.45 + 0.55 * smooth(d[c], 0.2, 0.95)) * q.uniform(0.75, 1.25, k)
+    lean = q.standard_normal((k, 3))
+    lean = unit(lean - n * (lean * n).sum(1, keepdims=True))
+    side, long = unit(np.cross(n, lean)), cut[:, None]
+    put(p - n * 0.0004, p + n * long * 0.62 + lean * long * 0.95, p + n * long * 0.50 + lean * long * 0.25 + side * long * 1.05, n, side, 0.0064, 2 + 8 * np.where(q.random(k) < 0.45, 3, 2))
+    print('WOOLLY', k)
+
+
 def ring(P, D, m, how, q, put):
     """The hair of a bald man: fine and short, lying down and back over the ears, down behind, thin where it begins; and a few hairs left on the crown."""
     x, y, z = P.T
@@ -497,6 +512,8 @@ def guides(R, F, M, m, who):
     tangent = lambda v, n: unit(v - n * (v * n).sum(1, keepdims=True))      # noqa: E731
     if style == 'curly':
         curled(P, D, m, how, q, put)
+    elif style == 'woolly':
+        woolly(P, D, m, how, q, put)
     elif style == 'bald':
         ring(P, D, m, how, q, put)
     elif style != 'none':

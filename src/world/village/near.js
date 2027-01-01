@@ -12,6 +12,7 @@
 //   near.dispose()                           when its town is put away
 import { PARTS } from './material.js';
 import { amongFirst, closest, comesAndGoes, costs, fetching, risen } from './one.js';
+import { gaze } from './reads.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
 const FORGET = 28;                                                    // further off than which it is let go again
@@ -300,6 +301,14 @@ varying vec2 vNf;
 #ifdef NF_SKIN
 varying vec3 vNfFace;
 #endif
+#ifdef NF_GAZE
+uniform vec3 nfEyes[2]; uniform vec3 nfGaze[3]; uniform vec3 nfEyeAt;
+// The balls stay as they are, and the lids' shade with them: what goes is where on the sheet's round each corner reads.
+vec2 nfSeen(vec3 p) {
+  bool left = distance(p, nfEyes[0]) < distance(p, nfEyes[1]); vec3 e = normalize(p - (left ? nfEyes[0] : nfEyes[1])); vec3 d = vec3(dot(e, nfGaze[0]), dot(e, nfGaze[1]), dot(e, nfGaze[2])); vec2 s = vec2(left ? d.x : -d.x, -d.y);
+  return nfEyeAt.xy + s / max(length(s), 0.0001) * (nfEyeAt.z * min(1.0, acos(clamp(d.z, -1.0, 1.0)) / 1.8325957));
+}
+#endif
 #ifdef NF_HAIR
 attribute vec3 nfWay; attribute float nfFat; uniform vec3 nfDye[3]; uniform float nfHue; uniform float nfTall; uniform float nfMore; varying vec3 vNfLit; varying float vNfThin; varying float vNfOne;
 #else
@@ -322,6 +331,9 @@ void main() {
   #endif
   vec4 w = m * vec4(at, 1.0); w /= w.w;      // the bones' shares are whole bytes and may come to 254: so far from the town's middle that is a hand's breadth
   vec4 mv = viewMatrix * w; vNf = nfAt;
+  #ifdef NF_GAZE
+  if (nfSort.x > 5.5) vNf = nfSeen(position);
+  #endif
   #if !defined(NF_FIRST)
   vec3 n = mat3(m) * normal; n /= max(length(n), 0.001); float ground = nfGround(w.xyz, n); float town = nfTownOn(w.xyz + n * 0.07);
   #ifndef NF_HAIR
@@ -510,7 +522,7 @@ function topOf({ attributes: { position } }) {
 
 function clad({ THREE }, uniforms, own, sort, first, dots) {
   const m = new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}) }, vertexShader: CORNERS,
+    side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}), ...(own.nfGaze && !first ? { NF_GAZE: '' } : {}) }, vertexShader: CORNERS,
     fragmentShader: first ? (dots ? DOTS : 'void main() {}') : sort === 'hair' ? HAIR : SHARED + (sort === 'cloth' ? '\nvarying vec4 vNfDye;' : '\nvarying vec3 vNfFace;') + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
   });
   m.name = 'village-near-' + sort + (first ? '-first' : '');
@@ -886,7 +898,19 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     const rise = { value: 0 };
     const [tall, more] = [{ value: 1000 }, { value: 1 }];               // pixels the picture is high; and how much thicker each hair is where fewer are drawn
     const size = new THREE.Vector2();
-    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: own(skin, skinN, pore), hair: { ...own(null, null, strands), nfTall: tall, nfMore: more, nfDye: { value: (what.doc.hair.dye ?? DYES).map((v) => new THREE.Vector3(...v)) }, nfHue: { value: what.doc.hair.dye ? 0.45 : 0.18 } } };
+    // the eyes of who reads (skin.py, "reads"): mid, their two middles; frame, which way is left, up and ahead of them; at, where the sheet has the eye
+    const book = what.doc.eyes;
+    const [aside, up, ahead] = (book?.frame ?? []).map((v) => new THREE.Vector3(...v));
+    const [s, u, a_] = [0, 1, 2].map(() => new THREE.Vector3());
+    const eyed = book ? { nfEyes: { value: book.mid.map((v) => new THREE.Vector3(...v)) }, nfGaze: { value: [s, u, a_] }, nfEyeAt: { value: new THREE.Vector3(...book.at) } } : {};
+    const reads = book && ((t) => {
+      const [down, off] = gaze(t, f.attends(), book);
+      s.copy(aside).multiplyScalar(Math.cos(off)).addScaledVector(ahead, -Math.sin(off));
+      a_.copy(ahead).multiplyScalar(Math.cos(off)).addScaledVector(aside, Math.sin(off));
+      u.copy(up).multiplyScalar(Math.cos(down)).addScaledVector(a_, Math.sin(down));
+      a_.multiplyScalar(Math.cos(down)).addScaledVector(up, -Math.sin(down));
+    });
+    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: { ...own(skin, skinN, pore), ...eyed }, hair: { ...own(null, null, strands), nfTall: tall, nfMore: more, nfDye: { value: (what.doc.hair.dye ?? DYES).map((v) => new THREE.Vector3(...v)) }, nfHue: { value: what.doc.hair.dye ? 0.45 : 0.18 } } };
     const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { vlParts: { value: turns } }, vertexShader: `attribute vec4 nfWho; attribute vec4 nfMuch; uniform mat4 vlParts[${PARTS}]; void main() { ${TURN} gl_Position = projectionMatrix * modelViewMatrix * vlTurn * vec4(position, 1.0); }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
     for (const [sort, maps] of Object.entries(parts)) {
       const material = clad(ctx, light, maps, sort);
@@ -963,7 +987,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       for (const mesh of group.children) { mesh.geometry.dispose(); for (const one of [mesh.material, ...Object.values(mesh.userData)].flat()) one.dispose?.(); }
       for (const one of [cloth, clothN, skin, depth, skinN]) one.dispose();
     };
-    return { group, follow, shade, thinned, free, cost: what.doc.cost };
+    return { group, follow, reads, shade, thinned, free, cost: what.doc.cost };
   }
 
   const me = { shown, wake };
@@ -1002,6 +1026,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       for (const mesh of state.group.children) if (mesh.userData.dotted) mesh.material = shown.value < 1 ? mesh.userData.dotted : mesh.userData.whole;
       if (!shown.value) return;
       state.follow();
+      state.reads?.(at);
       state.thinned(far);
       f.mesh.updateWorldMatrix(true, true);
       state.shade();
