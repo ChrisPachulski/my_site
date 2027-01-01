@@ -114,13 +114,16 @@ export function amongFirst(many) {
   };
 }
 
-// Somebody is fetched, and again if that comes to nothing: once a visit was spent beside a plain figure because one load had failed. load(signal) gives a promise; one that hangs is given up
-// after PATIENCE seconds, twice as long each time, for a slow line is no fault. ask(): they are wanted now; drop(): no longer. done(what) is called once they are there, warn(error) for each
+// Somebody is fetched, and again if that comes to nothing: once a visit was spent beside a plain figure because one load had failed. load(signal, arrived) gives a promise, and says arrived() once all files are in: one
+// whose files hang is given up after PATIENCE seconds, twice as long each time, for a slow line is no fault; what is made of them afterwards has MAKING seconds, for a slow machine is no
+// fault either, and where that runs out it is made again AGAIN times at most: then the plain figure stays. signal: that try is over, and
+// whatever it is at must end, or it works on beside the next one. ask(): they are wanted now; drop(): no longer. done(what) is called once they are there, warn(error) for each
 // try that failed, wake() when it is time to ask again, and spare(what) gets what came after all for a try already given up.
 export const PATIENCE = 30;
+export const [MAKING, AGAIN] = [120, 2];
 export const PAUSES = [4, 12, 30];      // seconds before the second try, the third and the last
-export function fetching(load, { done, warn, wake, spare = () => {}, patience = PATIENCE, pauses = PAUSES, later = (f, s) => setTimeout(f, s * 1000), never = clearTimeout }) {
-  let [now, had, tries, timer] = [null, false, 0, 0];
+export function fetching(load, { done, warn, wake, spare = () => {}, patience = PATIENCE, pauses = PAUSES, making = MAKING, again = AGAIN, later = (f, s) => setTimeout(f, s * 1000), never = clearTimeout }) {
+  let [now, had, tries, timer, hung] = [null, false, 0, 0, 0];
   const over = () => { never(timer); now?.abort(); now = null; };
   return {
     ask() {
@@ -134,16 +137,25 @@ export function fetching(load, { done, warn, wake, spare = () => {}, patience = 
         if (tries < pauses.length) timer = later(() => { timer = 0; wake(); }, pauses[tries]);
         tries += 1;
       };
+      const arrived = () => {
+        if (now !== mine) return;
+        never(timer);
+        timer = later(() => {
+          hung += 1;
+          if (hung > again) tries = pauses.length + 1;
+          failed(new Error('not made in ' + making + ' s'));
+        }, making);
+      };
       now = mine;
       timer = later(() => failed(new Error('nothing came in ' + patience * 2 ** tries + ' s')), patience * 2 ** tries);
-      load(mine.signal).then((what) => {
+      load(mine.signal, arrived).then((what) => {
         if (now !== mine) { spare(what); return; }
         never(timer);
         [now, had, timer] = [null, true, 0];
         done(what);
       }).catch(failed);
     },
-    drop() { over(); [had, tries, timer] = [false, 0, 0]; },
+    drop() { over(); [had, tries, timer, hung] = [false, 0, 0, 0]; },
   };
 }
 
