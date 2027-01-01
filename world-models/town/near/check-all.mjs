@@ -41,7 +41,11 @@ try {
   // every frame: who is drawn close, how far off, and how much of them
   await page.evaluate((all_) => {
     window.__frames = [];
+    let [last, longest] = [performance.now(), 0];
     const look = () => {
+      const at = performance.now();
+      [last, longest] = [at, Math.max(longest, at - last)];
+      window.__longest = longest;
       const { scene, camera } = window.__world.inspect();
       const e = camera.matrixWorld.elements;
       const now = [];
@@ -110,6 +114,7 @@ try {
     }), [f.x, f.z, side]);
   }
   const frames = (await page.evaluate(() => window.__frames)).map((now) => ({ now, ms: now.reduce((n, [who, far]) => n + costs(table[who], far), 0) }));
+  say(frames.length > 0, 'frames judged, every one with two or more: ' + frames.length + '; the longest frame of all took ' + Math.round(await page.evaluate(() => window.__longest)) + ' ms');
   const told = ({ now, ms }) => ms.toFixed(2) + ' ms: ' + now.map(([who, far, much]) => who + ' at ' + far.toFixed(1) + ' m, ' + Math.round(much * 100) + '% there').join('; ');
   const worst = (list) => list.toSorted((p, q) => q.ms - p.ms)[0];
   const three = frames.filter(({ now }) => now.length > 2);

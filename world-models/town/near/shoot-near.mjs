@@ -1,6 +1,7 @@
 // Pictures of somebody near, in the page: DEV=<address> node world-models/town/near/shoot-near.mjs JOB.json
 // JOB: {out, modes: ['day', 'night'], w, shots: [{name, id, d, deg, look, eye, fov, wait, them}]}: d metres off, deg round them, eye and look heights over their feet. them: deg is counted from
-// where they face and look and eye from their own eyes, wherever they are bent.
+// where they face and look and eye from their own eyes, wherever they are bent. stand: 1.6: the eye so high over the ground instead. front: the visitor goes and stands before them, and they look up at
+// him, before the picture is taken. folders: { id: FOLDER }: that one as they were just made, FOLDER/near/ID.near and FOLDER/sheets, and not as they are installed.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -13,6 +14,12 @@ try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: job.dpr ?? 2 });
     const errors = [];
     const files = sent(page);
+    for (const [id, folder] of Object.entries(job.folders ?? {})) {
+      await page.route('**/world/near/' + id + '*', (route) => {
+        const sheet = new URL(route.request().url()).pathname.split('/near/' + id + '-')[1];
+        return route.fulfill(sheet ? { body: readFileSync(folder + '/sheets/' + sheet.replace('.avif', '.png')), contentType: 'image/png' } : { body: readFileSync(folder + '/near/' + id + '.near'), contentType: 'application/octet-stream' });
+      });
+    }
     page.on('console', (m) => { if (m.type() !== 'debug' && !/vite|preload|DevTools/.test(m.text())) errors.push(m.type() + ' ' + m.text().slice(0, 1200)); });
     page.on('pageerror', (e) => errors.push('PAGEERR ' + e.message));
     await page.addInitScript((t) => localStorage.setItem('display-mode', t), mode === 'day' ? 'office-hours' : 'after-hours');
@@ -44,6 +51,18 @@ try {
         return f ? { tris: f.tris, x, z } : { x, z };
       }, s);
       await page.waitForTimeout(s.wait ?? 2500);
+      if (s.front) {
+        await page.evaluate((s) => {
+          const { x, z } = window.__shotView;
+          const all = [];
+          window.__world.inspect().scene.traverse((o) => { if (o.name === 'near-skin') all.push(o.matrixWorld.elements); });
+          const e = all.sort((p, q) => Math.hypot(p[12] - x, p[14] - z) - Math.hypot(q[12] - x, q[14] - z))[0];
+          if (!e) return;
+          const a = Math.atan2(e[8], e[10]);
+          window.__walk.debug().run({ from: { x: x + Math.sin(a) * s.d, z: z + Math.cos(a) * s.d, level: 'town', stair: false, pitch: 0 }, yaw: a, held: [], dt: 0, frames: 0 });
+        }, s);
+        await page.waitForTimeout(3000);
+      }
       await page.evaluate((s) => {
         let { x, z, a, ty, ey } = window.__shotView;
         if (s.them) {
@@ -66,7 +85,7 @@ try {
           }
           a = Math.atan2(e[8], e[10]) + (s.deg * Math.PI) / 180;
           [x, z] = [mid[0] / mid[3], mid[2] / mid[3]];
-          [ty, ey] = [mid[1] / mid[3] + (s.look ?? 0), mid[1] / mid[3] + (s.eye ?? 0)];
+          [ty, ey] = [mid[1] / mid[3] + (s.look ?? 0), s.stand ? window.__village.probe().figures.find((q) => q.id === s.id).y + s.stand : mid[1] / mid[3] + (s.eye ?? 0)];
         }
         const c = window.__world.inspect().camera.clone(); c.clearViewOffset();
         c.position.set(x + Math.sin(a) * s.d, ey, z + Math.cos(a) * s.d);
