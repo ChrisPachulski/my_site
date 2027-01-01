@@ -157,7 +157,7 @@ def young_player(M):
     seated(p, FEET['player-d0'], (29, 0, 0))
     p.pose.update({'chest': (13, 4, 0), 'head': (-6, 6, 3)})
     # his elbow on the table, his chin on the back of his fingers: looked for in the joints themselves, with the near one's chin and hand (reach() would have the hand so only with the elbow under the table)
-    p.pose.update({'upperarm.L': (-79.3, -4.8, 84.5), 'forearm.L': (-116.7, 13.8, 0), 'hand.L': (-33.5, 4.7, 3.4)})      # the near one's face is longer: his hand is let down by "up" in his person.json
+    p.pose.update({'upperarm.L': (-79.3, -4.8, 84.5), 'forearm.L': (-116.7, 13.8, 0), 'hand.L': (-46.7, -8.7, -24.2)})      # bent further than the near one's, which hangs lower under a longer face: that is let down by "up" in his person.json
     aim = [((1, 0, 0), (0, -1, 0.0), 0.9), ((0, -1, 0), (0.35, -0.1, 0.9), 0.7)]
     both_ends(p, 'R', (((-0.20, 0.790, 0.58), (0.012, -0.09, 0), aim), dict(elbow=(-0.36, 0.86, 0.30))), (((-0.10, 0.800, 0.68), (0.012, -0.09, 0), aim), {}))
     person(p, ('human', dict(skin='c', hair='black', cut='curls', beard='stubble', years=27, nose=1.0, look=(0, -8))), {'L': 'fist', 'R': 'flat'}, 'lap', 'red', girth=1.05)
