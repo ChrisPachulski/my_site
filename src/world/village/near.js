@@ -595,7 +595,11 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     const extra = all.filter((q) => q.userData.dotted).map((q) => new THREE.Mesh(q.geometry, q.userData.dotted));
     const ask = async (list, scene) => { const some = new THREE.Group(); some.children = list; await renderer.compileAsync(some, camera, scene); };      // lent, as above
     await ask([...all, ...extra], ctx.scene);
-    await ask([new THREE.Mesh(geometry.cloth, depth)], cast);
+    const now = renderer.getRenderTarget();
+    renderer.setRenderTarget(looks[2].target);                         // a shader is made for where it is drawn
+    const last = ask([new THREE.Mesh(geometry.cloth, depth)], cast);
+    renderer.setRenderTarget(now);
+    await last;
     for (const q of [...all, ...extra]) for (const one of [q.material].flat()) { await breath(); renderer.properties.get(one).currentProgram?.getUniforms(); }
     for (const q of all) {
       await breath();
