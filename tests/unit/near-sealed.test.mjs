@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { opened, closed, drawnWith, isSeen, look, sum, wrong } from '../../world-models/town/near/seal.mjs';
 
 const folder = new URL('../../public/world/near/', import.meta.url);
@@ -27,6 +27,16 @@ test('a look holds for the same shape and sheets under another seal or cost, and
   assert.notEqual(look({ ...one, doc: { ...one.doc, pose: { head: [1, 2, 4] } } }, sheets), was);
   assert.notEqual(look({ ...one, data: Buffer.from([1, 2, 4]) }, sheets), was);
   assert.notEqual(look(one, { ...sheets, skin: 'e' }), was);
+});
+
+test('over 1.2 ms at any of the three distances is refused', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dear-'));
+  const it = opened(readFileSync(new URL('talk-a.near', folder)));
+  const said = (cost) => { writeFileSync(join(dir, 'talk-a.near'), closed({ ...it, doc: { ...it.doc, cost, costHair: [1, 1, 0.563] } })); return wrong('talk-a', pathToFileURL(dir + '/')).filter((w) => / ms at /.test(w)); };
+  assert.deepEqual(said([1.2, 1.2, 1.2]), []);
+  assert.deepEqual(said([1.19, 1.21, 0.5]), ['1.21 ms at 0.9 m']);
+  assert.deepEqual(said([1.3, 1, 1.25]), ['1.3 ms at 0.6 m', '1.25 ms at 2.2 m']);
+  rmSync(dir, { recursive: true });
 });
 
 test('a cost is good only with the hair the page draws at each distance, and numbers by hand are not taken', () => {
