@@ -412,6 +412,11 @@ const CLOTH = `
   vec3 w = kind < 1.5 ? textureGrad(nfFine, (m + stray) / 0.0400, mx / 0.0400, my / 0.0400).xyz : textureGrad(nfTwill, m / 0.0400, mx / 0.0400, my / 0.0400).xyz;
   float px = length(fwidth(m)); float near = 1.0 - smoothstep(0.0006, 0.0030, px);
   nfOpen = wool ? l.b : vNfSort.y; vec2 lean = l.rg * 2.0 - 1.0;
+  float down = m.y - 1.365;
+  if (kind < 1.5 && abs(down - 0.055) < 0.065 && m.x < 2.07) {      // a tunic's front and back are painted apart and meet over the shoulders (shape.py, TUNIC_AT): there each goes over into the tone between the two
+    vec2 q = vec2(m.x, 1.387) / nfSheet; vec3 mine = textureLod(nfColour, q, 3.0).rgb; q.x = 2.070 / nfSheet.x - q.x;
+    c.rgb *= mix(vec3(1.0), sqrt(textureLod(nfColour, q, 3.0).rgb / max(mine, 0.01)), 1.0 - smoothstep(0.02, 0.12, down));
+  }
   if (wool) {
     float dyed = kind < 1.5 ? 1.0 - smoothstep(0.020, 0.075, dot(c.rgb, vec3(0.30, 0.55, 0.15))) : 0.0;      // his tunic's stripes: beaten so close that only the one thread is seen
     float slack = kind < 1.5 ? broad.a : 0.0;      // bars of looser and of closer rows
@@ -990,7 +995,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     return { group, follow, reads, shade, thinned, free, cost: what.doc.cost };
   }
 
-  const me = { shown, wake };
+  const me = { shown, wake, cut() { fade.drop(); shown.value = 0; f.worn = false; if (state) state.group.visible = false; wake(); } };
   const walk = { far: null, at: 0, speed: 0 };                         // how fast the visitor comes nearer, metres a second: somebody is as dear as they will be once another has faded
   const load = fetching(fetched, { done: (they) => { state = they; f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => console.warn('world: nobody nearer', e), wake });
   const forgotten = () => {
@@ -1021,7 +1026,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const at = performance.now() / 1000;
       if (walk.far !== null && at > walk.at) walk.speed += (Math.min(3, Math.max(0, (walk.far - far) / (at - walk.at))) - walk.speed) * (1 - Math.exp((walk.at - at) / 0.1));
       Object.assign(walk, { far, at });
-      const here = place.asks(me, state && far < SHOWN ? { ...inView(camera), far, cost: costs(state.cost, far - walk.speed * 2 * FADE) } : null, at, shown.value);
+      const here = place.asks(me, state && far < SHOWN ? { ...inView(camera), far, cost: costs(state.cost, far - walk.speed * 2 * FADE), real: costs(state.cost, far) } : null, at, shown.value);
       if (!state) return;
       shown.value = fade.show(here, at);
       if (fade.busy) wake();
