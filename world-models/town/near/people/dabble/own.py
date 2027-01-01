@@ -231,8 +231,8 @@ def skin(P, N, W, names, J, on):
             tint *= 1 - 0.55 * b[:, None] * [0.32, 0.30, 0.16]
     # the photographs' lids are red as from crying: his are not
     for g in 'LR':
-        eye = np.exp(-(((P[:, 0] - J['eye.' + g][0]) / 0.030) ** 2 + ((P[:, 1] - J['eye.' + g][1]) / 0.022) ** 2) ** 2) * share('head') * smooth(P[:, 2], J['eye.' + g][2] - 0.02, J['eye.' + g][2])
-        tint *= 1 + 0.75 * eye[:, None] * [-0.02, 0.17, 0.17]
+        eye = np.exp(-(((P[:, 0] - J['eye.' + g][0]) / 0.021) ** 2 + ((P[:, 1] - J['eye.' + g][1]) / 0.018) ** 2) ** 2) * share('head') * smooth(P[:, 2], J['eye.' + g][2] - 0.02, J['eye.' + g][2])
+        tint *= 1 + 0.75 * eye[:, None] * [-0.02, 0.11, 0.13]
     # two grazes a few days old: a brown crust in short lines the way he slid, pink new skin round it
     E, S, H = J['lowerarm01.L'], J['upperarm01.L'], J['wrist.L']
     off, along = unit(E - (S + H) / 2), unit(H - E)
