@@ -106,7 +106,18 @@
    "tunic"
   ],
   "wool": "#c6bfae",
-  "roll": true
+  "roll": true,
+  "fringe": false,
+  "dear": {
+   "mantle": [
+    [
+     0.16,
+     1.46,
+     0.06
+    ],
+    0.2
+   ]
+  }
  },
  "hands": {
   "L": {

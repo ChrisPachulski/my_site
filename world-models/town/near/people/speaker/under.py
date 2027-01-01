@@ -75,9 +75,13 @@ def pressed(tunic: str, toga: str, body: str) -> None:
         t['X'] = t['X'] - way * go[:, None]
     V, N = surface(body)
     skin, back = cKDTree(V), np.zeros(len(t['X']), bool)
+    # at the neckline too, pressed or not: behind his right shoulder a spot of skin came through it
+    b_ = np.load(body)
+    neck = b_['J'][[str(n) for n in b_['jnames']].index('neck01')]
+    collar = np.linalg.norm(t['X'] - neck, axis=1) < 0.16
     for _ in range(4):
         far, i = skin.query(t['X'])
-        out = np.where(far < 0.10, np.maximum(SKIN - ((t['X'] - V[i]) * N[i]).sum(1), 0), 0) * (np.linalg.norm(t['X'] - was, axis=1) > 0.0005)
+        out = np.where(far < 0.10, np.maximum(SKIN - ((t['X'] - V[i]) * N[i]).sum(1), 0), 0) * ((np.linalg.norm(t['X'] - was, axis=1) > 0.0005) | collar)
         t['X'] = t['X'] + N[i] * out[:, None]
         back |= out > 0.0005
     print('TUNIC let out again to his skin', int(back.sum()), 'corners')

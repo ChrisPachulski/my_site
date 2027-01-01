@@ -72,7 +72,7 @@
   "style": "short",
   "seed": 61,
   "colour": "#56351f",
-  "grey": 0.27,
+  "grey": 0.06,
   "beard": "none",
   "brows": 1.25,
   "arms": 0.6,
@@ -83,7 +83,8 @@
   "fat": 0.112,
   "edge": 0.7,
   "sweep": 0.75,
-  "away": 0.7
+  "away": 0.7,
+  "temples": 0.7
  },
  "plain": {
   "cloth": "#b9ab8d",
@@ -106,7 +107,18 @@
    "mantle",
    "tunic"
   ],
-  "wool": "#c2b594"
+  "wool": "#c2b594",
+  "fringe": false,
+  "dear": {
+   "mantle": [
+    [
+     0.16,
+     1.41,
+     0.04
+    ],
+    0.2
+   ]
+  }
  },
  "wears": {
   "hair": true,

@@ -10,7 +10,7 @@ import hair as hairs
 import numpy as np
 import shoe as shoes
 from paint import grain, rgb
-from shape import BRONZE, DROP, HIDE, SIDE
+from shape import BRONZE, DROP, SIDE, TABBY
 from wear import TAU, Piece, joined, normals, rod, smooth, tris, unit
 
 ###############
@@ -42,8 +42,8 @@ def lining(b: dict, J: dict, share) -> Piece:
     uv = np.stack([UNDER[0][0] + 0.02 + 2.2 * (P[:, 2] - P[:, 2].min()).clip(0, 0.32), UNDER[0][1] + 0.005 + 0.10 * (1.43 - P[:, 1]).clip(0, 0.4)], 1)
     print('LINING', len(F), 'squares')
     p = Piece(P, np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]), uv, N, b['W'][ids].astype(float))
-    # not as wool: shape.py would leave out his skin over it but for a ring at its edge, and check-person.py and check-skin.py would count that ring as skin come through
-    p.kind[:] = HIDE
+    # its name says what it is: skin of the arm and the shoulder may lie over it, and 20 mm in from its free edge (check-person.py)
+    p.kind[:] = TABBY
     return p
 
 
