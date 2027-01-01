@@ -24,6 +24,7 @@ const ZONES = ['shoulder', 'breast', 'hip', 'knee', 'shin'];
 // From the accepted ones: each is a little over the furthest that any of them is from their plain figure.
 // (31 Dec 2026, smith, porter, schoolmaster, woman with the jar, fair child: colour 20, hair 21, cover 0.18, bare 0.46, hands 44, held 68, height 56, belt 0.17; the reader, who was not: cover 0.79, colour 25, hands 244, held 232)
 const LIMIT = { colour: 22, hair: 26, cover: 0.35, bare: 0.5, hands: 50, held: 90, height: 70, belt: 0.5 };
+const SMALL = 0.030;                                                   // metres: a thing held that is no larger, a coin, is about three pixels where the near one takes over, and is not counted
 const [who, source, sheets] = process.argv.slice(2);
 if (!who) { console.error('check-plain.mjs WHO [FILE.near SHEETS | FIGURE.json]'); process.exit(2); }
 const like = process.env.LIKE || who;
@@ -126,6 +127,8 @@ const apart = (a, b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
 const hex = (c) => '#' + c.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('');
 const unhex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255);
 
+const broad = (list) => { const p = list.flatMap((t) => t.at); return Math.max(...['x', 'y', 'z'].map((c) => p.reduce((n, q) => Math.max(n, q[c]), -9) - p.reduce((n, q) => Math.min(n, q[c]), 9))); };
+
 // J: the plain figure's joints for both, so that one place is asked of both
 function measured(it, J, size) {
   const out = {}; const mid = (a, b, t = 0.5) => a.clone().lerp(b, t); const both = (n) => mid(J[n + '.L'], J[n + '.R']);
@@ -140,7 +143,7 @@ function measured(it, J, size) {
   const waist = [0.02, -0.03, -0.07].map((dy) => round(J.spine, J.spine.y + dy * size, trunk)).map((got) => got.filter((t) => t?.of === 'hide' || t?.of === 'thing').length / got.length);
   out.belt = Math.max(...waist);
   out.hands = Object.fromEntries(['L', 'R'].map((s) => [s, middle(it.tris.filter((t) => t.bone === 'hand.' + s && t.of === 'skin'))]));
-  out.holds = Object.fromEntries(['L', 'R'].map((s) => { const own = it.tris.filter((t) => t.bone === 'hand.' + s && !['skin', 'hair', 'cloth'].includes(t.of)); return [s, own.reduce((n, t) => n + area(t), 0) > 0.0006 * size * size ? middle(own) : null]; }));
+  out.holds = Object.fromEntries(['L', 'R'].map((s) => { const own = it.tris.filter((t) => t.bone === 'hand.' + s && !['skin', 'hair', 'cloth'].includes(t.of)); return [s, own.reduce((n, t) => n + area(t), 0) > 0.0006 * size * size && broad(own) > SMALL ? middle(own) : null]; }));
   const feet = it.tris.filter((t) => /^foot/.test(t.bone)); const [skin, all] = [feet.filter((t) => t.of === 'skin'), feet].map((l) => l.reduce((n, t) => n + area(t), 0));
   const leather = all - skin; out.feet = leather < 0.08 * all ? 'bare' : skin > 0.22 * all ? 'sandals' : 'shoes'; out.feetShare = skin / all;
   const own = it.tris.filter((t) => !/^hand/.test(t.bone)).flatMap((t) => t.at.map((p) => p.y)); out.height = middle(it.tris.filter((t) => t.of === 'eye' && t.bone === 'head')).y - own.reduce((a, b) => Math.min(a, b), 9);      // of their eyes over the ground: hair and hats are not height
