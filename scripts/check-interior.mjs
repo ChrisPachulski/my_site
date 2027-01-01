@@ -255,32 +255,49 @@ try {
         await until(page, (id) => window.__village.probe().line === id, t.id, 8000);      // the aim is read once a frame, and a busy machine's are long
         await rest(page, 500);
         // Where every part of this room is and what its shaders are told, but for the time and where what flies is.
-        const read = () => page.evaluate((id) => {
-          const { annex, scene } = window.__world.inspect();
-          const all = [];
-          const tell = (v) => { if (typeof v === 'number') all.push(v); else if (v?.toArray) all.push(...v.toArray()); else if (Array.isArray(v) || ArrayBuffer.isView(v)) for (const w of v) tell(w); };
-          const met = new Set();
-          scene.getObjectByName('inside-' + id).traverse((o) => {
-            all.push(...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray(), o.visible ? 1 : 0);
-            if (o.isPoints || !o.material?.uniforms || met.has(o.material)) return;
-            met.add(o.material);
-            for (const [name, u] of Object.entries(o.material.uniforms)) if (name !== 'uTime' && !u.value?.isTexture) tell(u.value);
-          });
-          return { all, line: window.__village.probe().line, verb: annex.village.indoors.verb(window.__village.probe().line ?? '') };
+        await page.evaluate((id) => {
+          window.__read = () => {
+            const { annex, scene } = window.__world.inspect();
+            const all = [];
+            const tell = (v) => { if (typeof v === 'number') all.push(v); else if (v?.toArray) all.push(...v.toArray()); else if (Array.isArray(v) || ArrayBuffer.isView(v)) for (const w of v) tell(w); };
+            const met = new Set();
+            scene.getObjectByName('inside-' + id).traverse((o) => {
+              all.push(...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray(), o.visible ? 1 : 0);
+              if (o.isPoints || !o.material?.uniforms || met.has(o.material)) return;
+              met.add(o.material);
+              for (const [name, u] of Object.entries(o.material.uniforms)) if (name !== 'uTime' && !u.value?.isTexture) tell(u.value);
+            });
+            return { all, line: window.__village.probe().line, verb: annex.village.indoors.verb(window.__village.probe().line ?? '') };
+          };
+          // The farthest each of them gets from where it was, looked at on every frame for so much of the page's time; and the longest the page stood still meanwhile.
+          window.__farthest = async (from, ms) => {
+            const far = from.map(() => 0);
+            let [last, still] = [performance.now(), 0];
+            for (const end = window.__own + ms; window.__own < end;) {
+              await new Promise((r) => { requestAnimationFrame(r); });
+              window.__read().all.forEach((v, k) => { far[k] = Math.max(far[k], Math.abs(v - from[k])); });
+              still = Math.max(still, performance.now() - last);
+              last = performance.now();
+            }
+            return { far, still };
+          };
         }, plan.id);
+        const read = () => page.evaluate(() => window.__read());
         // What moves in it before the thing is worked (a flame, what was worked before) is not the thing's: three times as far as each went by itself is taken off.
-        const first = await read();
-        const own = first.all.map(() => 0);
-        for (let i = 0; i < 8; i += 1) { await rest(page, 120); (await read()).all.forEach((v, k) => { own[k] = Math.max(own[k], Math.abs(v - first.all[k])); }); }
-        const before = await read();
-        await page.keyboard.press('KeyF');
-        let moved = 0;
-        for (let i = 0; i < 14; i += 1) {
-          await rest(page, 150);
-          const now = await read();
-          now.all.forEach((v, k) => { moved = Math.max(moved, Math.abs(v - before.all[k]) - 3 * own[k]); });
-        }
-        say(t.id + ' is aimed at, and F works it', first.line === t.id && /^work(-[a-z]+)?$/.test(first.verb) && moved > 0.15, 'aimed ' + first.line + ', ' + first.verb + ', moved ' + moved.toFixed(2));
+        // A thing that comes back to where it began, as the shrine's lens does in 2.2 s, may do so while a loaded machine draws no frame at all: one that can be worked again is then.
+        let [first, moved, still, presses] = [null, 0, 0, 0];
+        do {
+          const at = await read();
+          first ??= at;
+          const { far: own } = await page.evaluate((from) => window.__farthest(from, 1000), at.all);
+          await page.evaluate(() => { const from = window.__read().all; window.__work = window.__farthest(from, 2100); });
+          await page.keyboard.press('KeyF');
+          const work = await page.evaluate(() => window.__work);
+          moved = Math.max(...work.far.map((v, k) => v - 3 * own[k]));
+          still = work.still / 1000;
+          presses += 1;
+        } while (moved <= 0.15 && still > 1 && presses < 4 && !t.post);
+        say(t.id + ' is aimed at, and F works it', first.line === t.id && /^work(-[a-z]+)?$/.test(first.verb) && moved > 0.15, 'aimed ' + first.line + ', ' + first.verb + ', moved ' + moved.toFixed(2) + (presses > 1 ? ', worked ' + presses + ' times' : '') + (still > 1 ? ', no frame for ' + still.toFixed(1) + ' s' : ''));
         if (t.post) {
           await rest(page, 600);
           const then = await read();
