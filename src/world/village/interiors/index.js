@@ -172,7 +172,8 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
       const inside = heres(eye.x, eye.z);
       if (inside) camera.near = Math.min(camera.near, 0.06);
       const seen = inside ? openings(inside, eye, camera) : { shows: true, planes: null };
-      for (const r of all) if (r.ready) r.it.group.visible = r.plan === inside || (r.state.open > 0.002 && toDoor(r.plan, eye.x, eye.z) < SEEN && (eye.x - r.plan.door.front) * r.plan.door.out[0] + (eye.z - r.plan.door.front) * r.plan.door.out[1] > -0.8);
+      // Another house is drawn through the one's own door or window, as the town is, and not at all with none of them in view: its flames and its dust, which no frustum leaves out, were.
+      for (const r of all) if (r.ready) r.it.group.visible = r.plan === inside || (seen.shows && r.state.open > 0.002 && toDoor(r.plan, eye.x, eye.z) < SEEN && (eye.x - r.plan.door.front) * r.plan.door.out[0] + (eye.z - r.plan.door.front) * r.plan.door.out[1] > -0.8);
       for (const r of all) for (const { mesh } of r.leaves) {
         const mine = r.plan === inside && mesh.userData.own;
         for (const c of mesh.userData.chunks) c.levels = mine ? NONE : (c.kept ??= c.levels);

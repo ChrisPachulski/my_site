@@ -159,4 +159,4 @@ for i in range(N):
         for tri in ((a, b, d), (b, c, d)):
             m.face('paint-hill', tri, (-a[0], 60, 50 - a[2]))
 
-m.finish({'steps': ((0, 1.6, 31), (0, 5, 120), 55), 'east': ((10, 1.15, 45), (58, 6, 20), 60), 'above': ((-60, 90, 10), (0, 0, 110), 55)}, smooth=('paint-hill',), reach=1.6, ground=GROUND - 0.05, rays=24, size=80.0)
+m.finish({'steps': ((0, 1.6, 31), (0, 5, 120), 55), 'east': ((10, 1.15, 45), (58, 6, 20), 60), 'above': ((-60, 90, 10), (0, 0, 110), 55)}, smooth=('paint-hill',), reach=1.6, ground=GROUND - 0.05, rays=24, size=80.0, fine=(128, 64))
