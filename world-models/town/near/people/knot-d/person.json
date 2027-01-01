@@ -148,5 +148,7 @@
  "wears": {"hair": true, "shoulder": "#6d6359", "breast": "#72675d", "hip": "#70655b", "knee": "#7d7265", "shin": "skin", "feet": "sandals", "belt": false, "holds": []},
  "gaze": 1,
  "ring": 0.45,
+ "iris": 0.265,
+ "lid": 0.25,
   "cost": [0.48, 0.36, 0.32]
 }
