@@ -77,18 +77,20 @@
   "hands": {
     "L": {
       "grip": 0.034,
+      "up": 0.05,
       "wrist": [
-        0,
-        -20,
-        -5
+        35,
+        -30,
+        -10
       ]
     },
     "R": {
       "grip": 0.042,
+      "up": 0.05,
       "wrist": [
-        0,
-        0,
-        -115
+        -10,
+        -5,
+        -120
       ]
     }
   },
@@ -96,6 +98,8 @@
     "wool": "#5d3a2c",
     "stripes": false,
     "belt": false,
-    "roll": false
+    "roll": false,
+    "neck": 0.068,
+    "slit": 0.13
   }
 }
