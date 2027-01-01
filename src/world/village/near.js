@@ -9,19 +9,20 @@
 //
 //   const near = makeNear(ctx, f, name)      f: the figure (makeFigure()), whose district's light it has
 //   near.update(eye, camera)                 once a frame; eye { x, y, z } or null
+//   near.dispose()                           when its town is put away
 import { PARTS } from './material.js';
-import { amongFirst, closest, comesAndGoes, costs, risen } from './one.js';
+import { amongFirst, closest, comesAndGoes, costs, fetching, risen } from './one.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
 const FORGET = 28;                                                    // further off than which it is let go again
 const SHOWN = 9;                                                      // and nearer than which it stands there
-const SHADE = 1024;                                                   // a side of the map of its own shadow on itself
+const SHADE = 512;                                                    // a side of the map of its own shadow on itself
 const RAD = Math.PI / 180;
 
 // ---- the file ----
 
-async function opened(path) {
-  const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low' });
+async function opened(path, signal) {
+  const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low', signal });
   if (!res.ok) throw new Error('near: ' + path + ' ' + res.status);
   let bytes = await res.arrayBuffer();
   const [a, b] = new Uint8Array(bytes, 0, 2);
@@ -123,8 +124,9 @@ const placed = (q, { step, start }) => Float32Array.from(q, (v, i) => v * step +
 
 // ---- pictures ----
 
-async function picture({ THREE, renderer }, path, colour) {
-  const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low' });
+async function picture({ THREE, renderer }, path, signal, colour) {
+  const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low', signal });
+  if (!res.ok) throw new Error('near: ' + path + ' ' + res.status);
   const map = new THREE.CanvasTexture(await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
   Object.assign(map, { flipY: false, anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()), colorSpace: colour ? THREE.SRGBColorSpace : THREE.NoColorSpace });
   return map;
@@ -375,10 +377,10 @@ ${'' /* his own shadow on himself */}
 float nfOwn(vec3 n) {
   vec3 s = (nfShadeM * vec4(vVlPos + n * (nfOff * (0.005 + 0.013 * (1.0 - clamp(dot(n, vlSunDir), 0.0, 1.0)))), 1.0)).xyz;
   if (any(lessThan(s, vec3(0.002))) || any(greaterThan(s, vec3(0.998)))) return 1.0;
-  float sum = 0.0; float a = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); vec2 way = vec2(cos(a), sin(a)) * (4.6 / ${SHADE}.0);
-  const vec2 LOOKS[5] = vec2[5](${Array.from({ length: 5 }, (_, i) => 'vec2(' + [Math.cos, Math.sin].map((f) => (f(i * 2.39996) * Math.sqrt((i + 0.5) / 5)).toFixed(4)).join(', ') + ')').join(', ')});
-  for (int i = 0; i < 5; i++) { vec2 d = LOOKS[i]; sum += textureLod(nfShade, vec3(s.xy + vec2(d.x * way.x - d.y * way.y, d.x * way.y + d.y * way.x), s.z - 0.0012), 0.0); }
-  return sum / 5.0;
+  // Four looks, sixteen spots weighted as a tent three wide (material.js vlShade()). Five in a round that is turned from pixel to pixel are as soft, but at the edge of the shade lay on his skin as a woven grid.
+  vec2 g = s.xy * ${SHADE}.0 - 0.5; vec2 f = fract(g); vec2 base = (floor(g) + 0.5) / ${SHADE}.0; float z = s.z - 0.0012;
+  vec2 w0 = 3.0 - 2.0 * f; vec2 w1 = 1.0 + 2.0 * f; vec4 at = vec4(base + ((2.0 - f) / w0 - 1.0) / ${SHADE}.0, base + (f / w1 + 1.0) / ${SHADE}.0);
+  return (w0.x * w0.y * textureLod(nfShade, vec3(at.xy, z), 0.0) + w1.x * w0.y * textureLod(nfShade, vec3(at.zy, z), 0.0) + w0.x * w1.y * textureLod(nfShade, vec3(at.xw, z), 0.0) + w1.x * w1.y * textureLod(nfShade, vec3(at.zw, z), 0.0)) / 16.0;
 }`;
 // Along and down a sheet on the surface, as paint.py had them (frames()), from how the places on it change from pixel to pixel.
 const LEAN = `
@@ -862,15 +864,14 @@ function shared(ctx) {
 export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const { THREE, renderer } = ctx;
   let state = null;
-  let coming = null;
   const shown = { value: 0 };
   const fade = comesAndGoes();
   const turns = new Float32Array(PARTS * 16);
   for (let i = 0; i < PARTS; i += 1) turns[i * 16 + 15] = 1;
 
-  async function fetched() {
+  async function fetched(signal) {
     const file = (part) => 'world/near/' + name + part;
-    const [what, cloth, clothN, skin, skinN] = await Promise.all([opened(file('.near')), picture(ctx, file('-cloth.avif'), true), picture(ctx, file('-cloth-n.avif')), picture(ctx, file('-skin.avif'), true), picture(ctx, file('-skin-n.avif'))]);
+    const [what, cloth, clothN, skin, skinN] = await Promise.all([opened(file('.near'), signal), picture(ctx, file('-cloth.avif'), signal, true), picture(ctx, file('-cloth-n.avif'), signal), picture(ctx, file('-skin.avif'), signal, true), picture(ctx, file('-skin-n.avif'), signal)]);
     const back = heldBack(THREE, what.doc);
     const geometry = shapes(THREE, what);
     const { looks, tabby, twill, broad, fluff, pores: pore, hairs: strands } = shared(ctx);
@@ -906,7 +907,6 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       group.add(mesh);
     }
     group.visible = false;
-    f.mesh.add(group);
     // the sun's look at him alone
     const camera = new THREE.OrthographicCamera(-0.95, 0.95, 1.05, -1.05, 0.1, 6);
     const cast = new THREE.Scene();
@@ -963,10 +963,18 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       for (const mesh of group.children) { mesh.geometry.dispose(); for (const one of [mesh.material, ...Object.values(mesh.userData)].flat()) one.dispose?.(); }
       for (const one of [cloth, clothN, skin, depth, skinN]) one.dispose();
     };
-    state = { group, follow, shade, thinned, free, cost: what.doc.cost };
+    return { group, follow, shade, thinned, free, cost: what.doc.cost };
   }
 
   const me = { shown, wake };
+  const load = fetching(fetched, { done: (they) => { state = they; f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => console.warn('world: nobody nearer', e), wake });
+  const forgotten = () => {
+    load.drop();
+    shown.value = 0;
+    f.worn = false;
+    state?.free();
+    state = null;
+  };
   // How far from the middle of the view they are, and how wide that is, level with the ground: { off, half } in radians. The breadth of a body is taken off: close by they fill the view though its middle is past them.
   const inView = (camera) => {
     if (!camera) return { off: 0, half: Math.PI };
@@ -982,8 +990,8 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     update(eye, camera) {
       const { x, y, z } = f.mesh.position;
       const far = eye ? Math.hypot(eye.x - x, Math.max(0, Math.abs((eye.y ?? y) - y) - 1.8), eye.z - z) : 99;      // along the ground: height counts from a wall down
-      if (first.asks(me, far < FETCH ? far : Infinity)) coming ??= fetched().catch((e) => console.warn('world: nobody nearer', e));
-      if (state && far > FORGET) { shown.value = 0; f.worn = false; state.free(); state = coming = null; }      // the files are still in the browser's own store
+      if (first.asks(me, far < FETCH ? far : Infinity)) load.ask();
+      if (far > FORGET) forgotten();                                  // the files are still in the browser's own store
       const at = performance.now() / 1000;
       const here = place.asks(me, state && far < SHOWN ? { ...inView(camera), far, cost: costs(state.cost, far) } : null, at);
       if (!state) return;
@@ -997,6 +1005,13 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       state.thinned(far);
       f.mesh.updateWorldMatrix(true, true);
       state.shade();
+    },
+    // The town they stood in is put away: their places go to whoever stands in the next one, or nobody there would ever be drawn close again.
+    dispose() {
+      first.asks(me, Infinity);
+      place.asks(me, null, 0);
+      for (const look of shared(ctx).looks) if (look.of === me) look.of = null;
+      forgotten();
     },
   };
 }

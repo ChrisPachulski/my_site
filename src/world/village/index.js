@@ -702,7 +702,7 @@ async function build(ctx, world) {
     if (!v) return;
     if (!met.asked && home.figures.some((f) => NEAR.has(f.id) && Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) < 16)) {
       met.asked = true;
-      import('./near.js').then(({ makeNear }) => { met.list = home.figures.filter((f) => NEAR.has(f.id)).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
+      import('./near.js').then(({ makeNear }) => { if (gone) return; met.list = home.figures.filter((f) => NEAR.has(f.id)).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
     }
     for (const one of met.list ?? []) one.update(v, met.camera);
   }
@@ -831,6 +831,7 @@ async function build(ctx, world) {
     place: placeFrame,
     dispose() {
       gone = true;
+      for (const one of met.list ?? []) one.dispose();
       indoors.dispose();
       for (const s of stages) {
         s.depth?.dispose();

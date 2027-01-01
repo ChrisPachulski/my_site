@@ -59,6 +59,39 @@ export function amongFirst(many) {
   };
 }
 
+// Somebody is fetched, and again if that comes to nothing: once a visit was spent beside a plain figure because one load had failed. load(signal) gives a promise; one that hangs is given up
+// after PATIENCE seconds, twice as long each time, for a slow line is no fault. ask(): they are wanted now; drop(): no longer. done(what) is called once they are there, warn(error) for each
+// try that failed, wake() when it is time to ask again, and spare(what) gets what came after all for a try already given up.
+export const PATIENCE = 30;
+export const PAUSES = [4, 12, 30];      // seconds before the second try, the third and the last
+export function fetching(load, { done, warn, wake, spare = () => {}, patience = PATIENCE, pauses = PAUSES, later = (f, s) => setTimeout(f, s * 1000), never = clearTimeout }) {
+  let [now, had, tries, timer] = [null, false, 0, 0];
+  const over = () => { never(timer); now?.abort(); now = null; };
+  return {
+    ask() {
+      if (now || had || timer || tries > pauses.length) return;
+      const mine = new AbortController();
+      const failed = (e) => {
+        if (now !== mine) return;
+        over();
+        timer = 0;
+        warn(e);
+        if (tries < pauses.length) timer = later(() => { timer = 0; wake(); }, pauses[tries]);
+        tries += 1;
+      };
+      now = mine;
+      timer = later(() => failed(new Error('nothing came in ' + patience * 2 ** tries + ' s')), patience * 2 ** tries);
+      load(mine.signal).then((what) => {
+        if (now !== mine) { spare(what); return; }
+        never(timer);
+        [now, had, timer] = [null, true, 0];
+        done(what);
+      }).catch(failed);
+    },
+    drop() { over(); [had, tries, timer] = [false, 0, 0]; },
+  };
+}
+
 // How far an arm has risen toward the end of what it does, for the cloth that follows it: 0 to 1.1. One that never moves has gone no part of the way: by dividing by nothing here
 // all of somebody's clothes once went undrawn.
 export const risen = (now, most) => (most > 0.02 ? Math.min(1.1, now / most) : 0);
