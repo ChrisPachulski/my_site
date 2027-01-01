@@ -5,6 +5,7 @@
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { sent, stamp } from './stamp.mjs';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const [who, like, folder, out] = process.argv.slice(2);
 // which of the town's bones are the two of an arm: for the elbow
@@ -15,6 +16,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 1000 }, deviceScaleFactor: 2 });
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/vite|preload|DevTools/.test(m.text())) console.log(m.type(), m.text().slice(0, 900)); });
   page.on('pageerror', (e) => console.log('PAGEERR', e.message));
+  const files = sent(page);
   await page.route('**/src/world/village/index.js*', async (route) => {
     const res = await route.fetch();
     await route.fulfill({ response: res, body: (await res.text()).replace(/const NEAR = new Set\([^;]*\);/, () => 'const NEAR = new Set(' + JSON.stringify([like]) + ');') });
@@ -135,6 +137,8 @@ try {
         return Number.isFinite(far);
       });
       if (!clad) throw new Error('no clothes drawn: no picture taken of ' + name);
+      const text = await stamp(page, files, like, { left: 100, names: { [like]: who } });
+      if (name === shots[0][0]) console.log('STAMP', text);
       await page.screenshot({ path: out + '/' + mode + '-' + name + '.png', clip: { x: 100, y: 0, width: 1000, height: 1000 } });
     }
   }
