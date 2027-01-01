@@ -169,16 +169,11 @@ def paint(s, col, high, x, y, k):
     d = np.hypot(a - 0.15, b - 0.15) / 0.15
     col[r] = willow(a.shape, 448, 0.25) * (0.6 + 0.4 * np.abs(np.sin(d * 42)))[..., None]
     high[r] = 0.0008 * np.abs(np.sin(d * 42))
-    # -- the loaf: brown on top, pale and floury in the cuts
-    r, a, b = patch(x, y, k, carried.LOAF)
-    a, b = a - 0.15, b - 0.15
-    d, th = np.hypot(a, b) / 0.141, np.arctan2(b, a)
-    cut = np.exp(-((np.abs((th * 8 / math.tau) % 1 - 0.5) - 0.5) * d / 0.055) ** 2) * smooth(d, 0.06, 0.22)
-    baked = smooth(1.0 - 0.75 * d + 0.16 * fine[r] + 0.16 * cloud[r], 0.15, 1.0)[..., None]
-    c = rgb('#b07a3e') * (1 - baked) + rgb('#74421c') * baked
-    c = c * (1 - 0.75 * cut[..., None]) + rgb('#c9a878') * 0.75 * cut[..., None]
-    flour = 0.35 * smooth(grain(a.shape, 7, 2, seed=451), 0.6, 1.9)[..., None]
-    col[r], high[r] = c * (1 - flour) + rgb('#cdbd9f') * flour, 0.0004 * grain(a.shape, 3, 9, seed=452) - 0.0010 * cut
+    # -- the loaf: its two rounds of crust
+    for at, (cx, cy, far) in enumerate((carried.baked.TOP, carried.baked.FOOT)):
+        r, _, _ = patch(x, y, k, (cx - far, cy - far, 2 * far, 2 * far), 0)
+        on, c, h, _ = carried.baked.painted(x[r], y[r])[at]
+        col[r], high[r] = np.where(on[..., None], c, col[r]), np.where(on, h, high[r])
     # -- the wool: eleven yarns side by side in a cord, going round it aslant
     for at, dye, seed in ((carried.SKEINS[0], '#7c3024', 460), (carried.SKEINS[1], '#97783a', 464)):
         r, a, b = patch(x, y, k, at)

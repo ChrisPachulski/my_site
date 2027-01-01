@@ -4,11 +4,12 @@ import math
 
 import numpy as np
 
+import loaf as baked
 from wear import Piece, TAU, joined, normals, rod, smooth, unit
 
 Y = np.array([0, 1.0, 0])
 WALL, RIM, HOOP, BASE = (0.840, 0.030, 1.200, 0.300), (0.840, 0.350, 1.200, 0.060), (0.840, 0.430, 0.800, 0.050), (0.840, 0.500, 0.300, 0.300)      # on the sheet, metres: x, y, across, down
-LOAF, SKEINS, COIN = (1.160, 0.500, 0.300, 0.300), ((1.660, 0.430, 0.400, 0.160), (1.660, 0.610, 0.400, 0.160)), (1.660, 0.790, 0.060, 0.060)
+SKEINS, COIN = ((1.660, 0.430, 0.400, 0.160), (1.660, 0.610, 0.400, 0.160)), (1.660, 0.790, 0.060, 0.060)
 TALL, WIDE, DEEP, HIGH = 0.138, 0.138, 0.108, 0.300           # its wall, half its rim the long way and the short way, and its handle's top over its foot
 STAVES = 26
 
@@ -81,17 +82,10 @@ def hoop():
 
 
 def loaf(at, r=0.078):
-    """A round loaf cut into eight before it was baked, its parts risen apart."""
-    th, t = np.linspace(0, TAU, 65), np.linspace(0, 1, 17)
-    cut = np.exp(-((np.abs((th * 8 / TAU) % 1 - 0.5) - 0.5) / 0.085) ** 2)
-    f = 0.5 * math.pi * t                                      # from the top down to where it is broadest
-    flat = np.sin(f)[:, None] * (1 - 0.055 * cut * smooth(t, 0.2, 0.8)[:, None]) * (1 + 0.02 * np.sin(2 * th + 1))
-    high = (np.cos(f) ** 0.8)[:, None] * (1 - 0.34 * cut * smooth(t, 0.08, 0.3)[:, None]) + 0.02 * np.sin(3 * th)
-    P = np.stack([r * flat * np.cos(th), 0.055 * high, r * flat * np.sin(th)], -1)
-    uv = np.array(LOAF[:2]) + LOAF[2] / 2 + 0.47 * LOAF[2] * np.stack([t[:, None] * np.cos(th), t[:, None] * np.sin(th)], -1)
-    p = sheet(P, uv, np.broadcast_to(Y * 0.5, P.shape) + P)
+    """The round loaf, cut into eight before it was baked, leaning in the basket."""
+    V, T, uv, N = baked.loaf()
     lean = np.array([[1, 0.16, 0], [-0.16, 1, 0.10], [0, -0.10, 1]])
-    return Piece(at + p.V @ lean.T, p.T, p.uv, unit(p.N @ lean.T))
+    return Piece(at + V * (r / baked.R) @ lean.T, T, uv, unit(N @ lean.T))
 
 
 def skein(at, way, kind, long=0.150, seed=0):
