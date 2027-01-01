@@ -635,11 +635,19 @@ async function build(ctx, world) {
       s.depth?.dispose();
       return;
     }
+    // What no other district had: drawn at once, each kind held the frame that first saw it.
+    const halo = !day && shine.some((l) => HALO[l.kind]) ? [halos(ctx, shine)] : [];
+    await ctx.prime?.(Object.assign(new THREE.Group(), { children: [...s.people, ...flyers.come, ...halo] }));      // lent, not moved
+    if (gone) {
+      s.depth?.dispose();
+      return;
+    }
     // In one task: it stands, and what stood for it is gone.
+    flyers.enter();
     stages.push(s);
     relight(stages);
     group.add(s.stood, ...s.people);
-    if (!day && shine.some((l) => HALO[l.kind])) group.add(halos(ctx, shine));
+    if (halo.length) group.add(...halo);
     for (const m of until[d.id] ?? []) m.userData.gone = true;
     for (const m of home.stood.children) if (m.userData.lent === d.id) m.material = s.materials[m.userData.sort];
     things.push(...d.things.map(footed));
