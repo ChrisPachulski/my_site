@@ -207,6 +207,9 @@ def main(figure, shape_, sheets, out):
     off = np.cumsum([0] + [len(v) for v in get('V', *mine)[:-1]])
     give = np.concatenate([s['give'][:len(s['tunic.V'])], np.zeros((sum(len(v) for v in get('V', *mine[1:])), 3))]) if 'give' in s.files else None
     mesh('cloth', np.concatenate(get('V', *mine)), np.concatenate(get('N', *mine)), np.concatenate(get('uv', *mine)) / SHEET, np.concatenate(get('W', *mine)), np.concatenate(get('kind', *mine)), np.concatenate(get('open', *mine)), np.concatenate([t + o for t, o in zip(get('T', *mine), off)]), give)
+    under = [(s[n + '.uv'] / SHEET) for n in mine if n.startswith('lining')]
+    if under:                                                 # where on the sheet a lining lies, for check-skin.mjs: skin may lie over its edge
+        doc['lining'] = [[*q.min(0).round(4).tolist(), *q.max(0).round(4).tolist()] for q in under]
     if 'line.P' in s.files:
         spun(s, doc, row, few, sorted_, names, step, start)
     mesh('skin', *[d['skin.' + q] for q in ('V', 'N', 'uv', 'W', 'kind', 'open', 'T')])

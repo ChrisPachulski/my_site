@@ -1,6 +1,7 @@
 // Few people are drawn as they are at arm's reach (near.js): it is dear. Of those in view, whoever stands nearest the middle of it has the first place, and the next one another as
 // long as the two together stay under the time there is. Nobody outside the view has one. Whoever has a place keeps it until another is nearer the middle by a good step, a little
 // outside the view too and for LAG seconds after: a turn of the head flips nobody.
+// TIME is the one limit there is: what two may take together, and what one alone may (seal.mjs, shoot-cost.mjs). Whoever is drawn alone is drawn whatever they cost.
 export const [TIME, MOST, STEP, LAG] = [1.2, 2, 0.12, 0.5];      // milliseconds; people; radians; seconds
 
 export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {}) {
@@ -52,19 +53,25 @@ export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {
       }
       for (const one of new Set([...last, ...next])) if (one !== who && last.has(one) !== next.has(one)) one.wake();
       if (held.has(who) && all.get(who).out) who.wake();
+      // from this frame on they are drawn: who asks after them in it must count them, or takes their place while they still come
+      if (held.has(who) && !drawn.has(who)) drawn.set(who, { cost: now?.real ?? now?.cost ?? time, soon: now?.cost ?? time, far: now?.far ?? Infinity });
       return held.has(who);
     },
   };
 }
 
 // What somebody costs at so many metres, in milliseconds, between the three distances it was measured at (shoot-cost.mjs); as dear as the dearest may be where nobody has measured.
-const MEASURED = [0.6, 0.9, 2.2];
+export const MEASURED = [0.6, 0.9, 2.2];
 export function costs(table, far) {
   if (!table) return TIME;
   if (far <= MEASURED[0]) return table[0];
   for (let i = 1; i < 3; i += 1) if (far < MEASURED[i]) return table[i - 1] + ((table[i] - table[i - 1]) * Math.log(far / MEASURED[i - 1])) / Math.log(MEASURED[i] / MEASURED[i - 1]);
   return table[2];
 }
+
+// How many of their single hairs are drawn at so many metres: past a metre and a half fewer, and each a little thicker. What somebody costs is timed with these (shoot-cost.mjs), and a cost that does not
+// say so is refused (seal.mjs).
+export const hairShare = (far) => Math.min(1, Math.max(0.22, (1.5 / Math.max(far, 0.1)) ** 1.5));
 
 // And only a few are kept ready: with everybody in the forum fetched at once a visitor would wait for people they never go up to.
 export function amongFirst(many) {

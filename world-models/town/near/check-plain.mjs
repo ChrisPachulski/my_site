@@ -6,9 +6,9 @@
 // One line a part: what the plain figure has, what the near one has, how far apart, the limit. It fails (exit 1) on hair against none or of another colour; on a colour of their clothes at the shoulder, breast,
 // hip, knee or shin; on bare skin where the other is clothed; on how much of breast, belly and lap each of their cloths covers (of a packed file only); on hands, things held, belts, height, and what is on their feet. Exit 2: nothing could be compared.
 // person.json, for what is not made yet:
-//   "wears"    {"hair": true (seen on the upper half of their head; not if they are bald or veiled), "shoulder": "#8a4f36", "breast": ..., "hip": ..., "knee": ..., "shin": "skin", "feet": "sandals" (or "shoes", "bare"), "belt": true, "holds": ["L"]}      a colour each, or "skin"
+//   "wears"    {"hair": true (seen on the upper half of their head; not if they are bald or veiled), "shoulder": "#8a4f36", "breast": ..., "hip": ..., "knee": ..., "shin": "skin", "feet": "sandals" (or "shoes", "bare"), "belt": true, "holds": ["L"], "small": ["R"]}      a colour each, or "skin"; small: a thing held that is under SMALL across, a coin: it may be in "holds" too, and is not counted
 //   "differs"  {"hair": "why", ...}: a part that is to be another; its line is written, and does not fail. Only the lead writes one.
-// The plain one is put together by the site's own figures.js and the near one read by the site's own near.js, so neither can be told here otherwise than a visitor has it.
+// The plain one is put together by the site's own figures.js and the near one read by the site's own near-shapes.js, so neither can be told here otherwise than a visitor has it.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -17,6 +17,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { unstep } from '../../../src/world/village/batch.js';
 import { DISTRICTS } from '../../../src/world/village/districts/index.js';
 import { makeFigure } from '../../../src/world/village/figures.js';
+import { grown, rows, walked } from '../../../src/world/village/near-shapes.js';
 import { CAST } from '../../../src/world/village/plan.js';
 
 const ROOT = new URL('../../../', import.meta.url);
@@ -77,19 +78,12 @@ async function plainOf(id) {
   return null;
 }
 
-// near.js keeps how it reads a file to itself: its own words are taken, not written again here
-function reader() {
-  const text = readFileSync(new URL('src/world/village/near.js', ROOT), 'utf8');
-  const take = (name) => { const from = text.indexOf('\nfunction ' + name + '('); const to = text.indexOf('\n}\n', from); if (from < 0 || to < 0) throw new Error('near.js has no ' + name + '() any more: check-plain.mjs reads by it'); return text.slice(from, to + 3); };
-  return new Function(['rows', 'walked', 'grown'].map(take).join('') + 'return { rows, walked, grown };')();
-}
 const picture = (file) => {                                           // small: each of its spots is the mean of some
   const size = 512;
   const raw = execFileSync('ffmpeg', ['-v', 'fatal', '-i', file, '-vf', 'scale=' + size + ':' + size + ':flags=area', '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1e8 });
   return (u, v) => { const i = (Math.min(size - 1, Math.floor(v * size)) * size + Math.min(size - 1, Math.floor(u * size))) * 3; return [raw[i] / 255, raw[i + 1] / 255, raw[i + 2] / 255]; };
 };
 function nearOf(file, folder) {
-  const { rows, walked, grown } = reader();
   let bytes = readFileSync(file); if (bytes[0] === 0x1f) bytes = gunzipSync(bytes);
   const long = bytes.readUInt32LE(0); const doc = JSON.parse(bytes.subarray(4, 4 + long)); const data = new Uint8Array(bytes.subarray(4 + long));
   const sheet = (name) => { const found = (folder ? [folder + '/' + name + '.png'] : [file.replace(/\.near$/, '-' + name + '.avif')]).find((f) => existsSync(f)); if (!found) throw new Error('no picture ' + name + ' beside ' + file); return picture(found); };
@@ -158,7 +152,7 @@ function measured(it, J, size) {
   const leather = all - skin; out.feet = leather < 0.08 * all ? 'bare' : skin > 0.22 * all ? 'sandals' : 'shoes'; out.feetShare = skin / all;
   const own = it.tris.filter((t) => !/^hand/.test(t.bone)).flatMap((t) => t.at.map((p) => p.y)); out.height = middle(it.tris.filter((t) => t.of === 'eye' && t.bone === 'head')).y - own.reduce((a, b) => Math.min(a, b), 9);      // of their eyes over the ground: hair and hats are not height
   // the upper half of the head, asked from all round: hair there or not
-  const c = J.head.clone().add(new V(0, 0.11 * size, 0.01 * size)); const head = it.tris.filter((t) => /^head/.test(t.bone)); let [covered, asked] = [0, 0]; const tone = [];
+  const c = J.head.clone().add(new V(0, 0.08 * size, 0.01 * size)); const head = it.tris.filter((t) => /^head/.test(t.bone)); let [covered, asked] = [0, 0]; const tone = [];
   for (let k = 0; k < 120; k += 1) {
     const y = 0.15 + (0.85 * (k + 0.5)) / 120; const a = k * 2.39996; const r = Math.sqrt(1 - y * y); const way = new V(Math.sin(a) * r, y, Math.cos(a) * r); if (way.z > 0.55 && y < 0.6) continue;      // not their brow
     asked += 1;
@@ -186,7 +180,7 @@ if (!before) {
   if (need.length) { console.log('FAILED ' + who + ': person.json does not say what they will have: "wears" lacks ' + need.join(', ') + '. Their plain figure has\n  "wears": ' + JSON.stringify({ hair: A.cover > 0.35, ...Object.fromEntries(ZONES.map((z) => [z, A[z].bare > 0.5 ? 'skin' : hex(A[z].colour)])), feet: A.feet, belt: A.belt > 0.5, holds: ['L', 'R'].filter((s) => A.holds[s]) })); process.exit(1); }
   const J = joints(fig.bones, fig.pose); const move = (s) => J['hand.' + s].clone().sub(plain.joints['hand.' + s]);
   B = { ...Object.fromEntries(ZONES.map((z) => [z, { n: 72, bare: wears[z] === 'skin' ? 1 : 0, colour: wears[z] === 'skin' ? null : unhex(wears[z]) }])), feet: wears.feet, belt: wears.belt ? 1 : 0, height: A.height * (person.taller ?? 1), cover: wears.hair ? Math.max(0.9, A.cover) : Math.min(0.1, A.cover), hair: unhex(hair.colour ?? '#a2958a'),
-    hands: Object.fromEntries(['L', 'R'].map((s) => [s, A.hands[s].clone().add(move(s))])), holds: Object.fromEntries(['L', 'R'].map((s) => [s, wears.holds.includes(s) ? (A.holds[s] ?? A.hands[s]).clone().add(move(s)) : null])) };
+    hands: Object.fromEntries(['L', 'R'].map((s) => [s, A.hands[s].clone().add(move(s))])), holds: Object.fromEntries(['L', 'R'].map((s) => [s, wears.holds.includes(s) && !wears.small?.includes(s) ? (A.holds[s] ?? A.hands[s]).clone().add(move(s)) : null])) };
   if (hair.grey) B.hair = B.hair.map((v) => v + (0.75 - v) * hair.grey);
 }
 let [failed, lines] = [0, 0];

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amongFirst, closest, comesAndGoes, costs, fetching, risen } from '../../src/world/village/one.js';
+import { TIME, amongFirst, closest, comesAndGoes, costs, fetching, risen } from '../../src/world/village/one.js';
 
 const person = () => ({ woken: 0, wake() { this.woken += 1; } });
 // somebody so many radians from the middle of a view one radian wide to each side
@@ -13,6 +13,16 @@ test('two in view are both drawn close while the two together stay under the tim
   assert.deepEqual(settled(place, [[a, at(0.1, 0.55)], [b, at(0.4, 0.5)]], 0), [true, true]);
   assert.deepEqual(settled(place, [[a, at(0.1, 0.8)], [b, at(0.4, 0.5)]], 1), [true, false]);
   assert.ok(b.woken > 0);
+});
+
+test('one alone is drawn close whatever they cost, and another beside them only where both stay under the time', () => {
+  for (const cost of [TIME * 0.5, TIME, TIME * 1.2, TIME * 3]) {
+    const place = closest();
+    const [a, b] = [person(), person()];
+    for (let t = 0; t < 3; t += 0.1) assert.equal(place.asks(a, at(0.1, cost), t, Math.min(1, t)), true, cost + ' ms, alone');
+    assert.equal(place.asks(b, at(0.4, TIME * 0.4), 3), cost + TIME * 0.4 <= TIME * 0.95, cost + ' ms, and another');
+    assert.equal(place.asks(a, at(0.1, cost), 3.1, 1), true);
+  }
 });
 
 test('where two do not fit the one nearer the middle of the view wins, whoever is nearer', () => {
@@ -84,6 +94,13 @@ test('however few the frames and however far the jump, all who are drawn stay un
     }
   }
   assert.ok(frames > 5000 && two > 500 && fading > 500, [frames, two, fading].join(' '));
+});
+
+test('who was given a place a moment ago, in this very frame, counts for who asks after them', () => {
+  const place = closest({ time: 1.2 });
+  const [a, b] = [person(), person()];
+  assert.equal(place.asks(a, at(0.3, 0.9), 0), true);                  // a is drawn from this frame on,
+  assert.equal(place.asks(b, at(0, 0.9), 0), false);                   // so b, nearer the middle, waits until a has gone
 });
 
 test('whoever is outside the view does not count, however near', () => {

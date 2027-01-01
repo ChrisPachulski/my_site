@@ -197,6 +197,9 @@ export async function makeFur(ctx, dogs) {
   scene.traverse((o) => { if (o.isDirectionalLight && !lamp) lamp = o; });
   const fuSun = { value: lamp.color.clone().multiplyScalar(lamp.intensity) };
   const list = (await Promise.all(dogs.map((dog, i) => (__FUR_MODELS__[NAMES[i]] ? furred(ctx, dog, NAMES[i], hair, fuSun) : null)))).filter(Boolean);
+  // Made ready before any of it is seen: the ribbons are first drawn from 5 m off, and on a first visit that frame held the page for a quarter of a second, in the porch's mouth.
+  await ctx.prime?.(Object.assign(new THREE.Group(), { children: list.flatMap(({ up, bed }) => [up, bed].filter(Boolean).flatMap((coat) => [coat.skin, coat.cards])) }));
+  list.forEach(worn);
   return {
     list,
     update(eye) {
@@ -260,13 +263,15 @@ async function furred({ THREE, rig }, { f, drawn }, name, hair, fuSun) {
     bed = clad(THREE, f, lies, hair, fuSun, parts);
     bed.stir = (nap) => stir(nap, bed.uniforms.fuRest.value);
   }
-  // In one step: its own joints, its own skin, and nothing of the old one.
-  f.adopt(stands[0].userData, lies[0]?.userData.poses);
+  return { f, up, bed, drawn, joints: stands[0].userData, poses: lies[0]?.userData.poses };
+}
+// In one step: its own joints, its own skin, and nothing of the old one.
+function worn({ f, up, bed, drawn, joints, poses }) {
+  f.adopt(joints, poses);
   for (const coat of [up, bed]) if (coat) f.mesh.add(coat.skin, coat.cards);
   // It stays in the scene with nothing to draw. Hidden (visible = false) the whole frame took 0.9 ms longer beside the rotunda, at two pixels to one, on the deathstar's Radeon; why is not known.
   const was = drawn.onBeforeRender;
   drawn.onBeforeRender = (...a) => { was(...a); drawn._multiDrawCount = 0; };
-  return { f, up, bed };
 }
 
 // What each ribbon stands on, out of its triangle's corners: { name: numbers }. It goes with the first corner's bones, and so with that one's shape too.

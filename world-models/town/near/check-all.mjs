@@ -1,6 +1,6 @@
 // Everybody who is met close by, all in the town at once: DEV=<address> node world-models/town/near/check-all.mjs
 // One walk round the fountain, twice, and away from it each time. Written down: who was asked for and from how far off, how many kB came, how many were drawn close at once, and what the card holds
-// before anybody came and after all were let go again (FORGET in near.js). A visitor in the square must find all of them, and nobody may be asked for from farther off than FETCH.
+// before anybody came and after all were let go again (FORGET in near.js). Whoever a visitor goes up to must come, and nobody may be asked for from farther off than FETCH.
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { costs, TIME } from '../../../src/world/village/one.js';
@@ -87,22 +87,11 @@ try {
     await stand(0, off, 0, off - 10);
     await page.waitForTimeout(3000);
     console.log('round', round, 'most drawn close at once', most, '; textures / shapes on the card before', held0.join(' / '), 'with them', full.join(' / '), 'after', (await held()).join(' / '));
-    if (round === 1) {
-      const files = {};
-      for (const c of came) files[c.file] ??= { from: c.from, size: await c.size };
-      let sum = 0;
-      for (const f of all) {
-        const mine = Object.entries(files).filter(([n]) => n.startsWith(f.id + '.') || n.startsWith(f.id + '-'));
-        const far = Math.max(...mine.map(([, c]) => (Array.isArray(c.from) ? Math.hypot(c.from[0] - f.x, c.from[1] - f.z) : 99)));
-        const size = mine.reduce((n, [, c]) => n + c.size, 0);
-        sum += size;
-        say(mine.length === 5 && far < FETCH + 2, f.id + ': ' + mine.length + ' files, ' + Math.round(size / 1000) + ' kB, asked for from ' + far.toFixed(1) + ' m');
-      }
-      console.log('once round the square:', Math.round(sum / 1000), 'kB');
-    }
+    if (round === 1) console.log('once round the square:', came.length, 'files,', Math.round((await Promise.all(came.map((f) => f.size))).reduce((n, s) => n + s, 0) / 1000), 'kB');
   }
   // and up to each of them at a walk, from five metres off to an arm's length, past them and away
   for (const f of all) for (const side of [0.6, 2.2, 3.8, 5.4]) {
+    from = [f.x + Math.sin(side) * 5, f.z + Math.cos(side) * 5];
     await page.evaluate(([x, z, a]) => new Promise((done) => {
       const begun = performance.now();
       const step = () => {
@@ -112,6 +101,14 @@ try {
       };
       step();
     }), [f.x, f.z, side]);
+  }
+  // Only the nearest few are fetched (amongFirst(), one.js): with many in the square the way round finds not all of them, but whoever is gone up to has come.
+  const files = {};
+  for (const one of came) files[one.file] ??= { from: one.from, size: await one.size };
+  for (const f of all) {
+    const mine = Object.entries(files).filter(([n]) => n.startsWith(f.id + '.') || n.startsWith(f.id + '-'));
+    const far = Math.max(...mine.map(([, one]) => (Array.isArray(one.from) ? Math.hypot(one.from[0] - f.x, one.from[1] - f.z) : 99)));
+    say(mine.length === 5 && far < FETCH + 2, f.id + ': ' + mine.length + ' files, ' + Math.round(mine.reduce((n, [, one]) => n + one.size, 0) / 1000) + ' kB, asked for from ' + far.toFixed(1) + ' m');
   }
   const frames = (await page.evaluate(() => window.__frames)).map((now) => ({ now, ms: now.reduce((n, [who, far]) => n + costs(table[who], far), 0) }));
   say(frames.length > 0, 'frames judged, every one with two or more: ' + frames.length + '; the longest frame of all took ' + Math.round(await page.evaluate(() => window.__longest)) + ' ms');

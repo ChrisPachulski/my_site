@@ -29,8 +29,9 @@ WIDE, DOTS = 0.70, 360                                        # metres across a 
 # The first five are square millimetres, the largest spot seen from any place. YOUNG: of a child, who is half as broad; bits of skin stood out along the inside of a boy's neckline.
 LIMITS = {'into the body, neck': 420, 'into the body, elsewhere': 1700, 'inside of the skin, neck': 270, 'inside of the skin, elsewhere': 520, 'skin through cloth, elsewhere': 190,
           'child, trunk on the colour sheet': 0, 'child, trunk on the relief sheet': 0, 'nose redder than the cheeks': 3.4, 'hair, triangles': 100000, 'lone tufts in a beard': 10, 'laces on the other leg': 0,
-          'cloth through a bare arm, mm': 90, 'child, bare from neck to knee': 0}
+          'cloth through a bare arm, mm': 90, 'child, bare from neck to knee': 0, 'leather on an upper arm, cm2': 60, 'leather, m2': 0.9}
 YOUNG = {'into the body, neck': 240, 'inside of the skin, neck': 85}
+RING = 0.020                                                  # metres in from the free edge of a lining (a piece whose name begins so) where skin may lie over it: one square of his skin
 DEEP = 0.010                                                  # metres under the body's own skin from which a look goes into it
 
 
@@ -174,6 +175,30 @@ def risen(fig: dict, back: np.ndarray, angles: dict) -> float:
     return min(1.1, turn(posed(fig['bones'], angles) @ back) / most) if most > 0.02 else 0.0
 
 
+def ring_of(piece: dict) -> np.ndarray:
+    """Which triangles of a lining lie within RING of its free edge."""
+    T = piece['T']
+    _, back = np.unique(np.round(piece['V'], 5), axis=0, return_inverse=True)
+    E = np.sort(np.stack([back.ravel()[T], np.roll(back.ravel()[T], -1, 1)], -1), -1).reshape(-1, 2)
+    e, many = np.unique(E, axis=0, return_counts=True)
+    edge = np.isin(back.ravel(), e[many == 1])
+    if not edge.any():
+        return np.zeros(len(T), bool)
+    return cKDTree(piece['V'][edge]).query(piece['V'][T].mean(1))[0] < RING
+
+
+def leather_of(pieces: dict, names: list) -> dict:
+    """Leather on an upper arm, and all there is of it: the gates do not ask leather what they ask cloth, so a sleeve must not be called that."""
+    arm, all_ = 0.0, 0.0
+    for p in pieces.values():
+        if p['kind'] != 3:
+            continue
+        a = np.linalg.norm(np.cross(p['V'][p['T'][:, 1]] - p['V'][p['T'][:, 0]], p['V'][p['T'][:, 2]] - p['V'][p['T'][:, 0]]), axis=1) / 2
+        on = p['W'][:, [names.index('upperarm.L'), names.index('upperarm.R')]].sum(1)[p['T']].mean(1) > 0.5
+        arm, all_ = arm + a[on].sum(), all_ + a.sum()
+    return {'leather on an upper arm, cm2': float(arm * 1e4), 'leather, m2': float(all_)}
+
+
 def gives(d: dict, pieces: dict) -> np.ndarray:
     """What each corner goes besides at the end of what they do, before its bones turn it: the skin nothing."""
     return np.concatenate([np.zeros((len(d['skin.V']), 3)), *[p.get('give', np.zeros((len(p['V']), 3))) for p in pieces.values()]])
@@ -218,6 +243,9 @@ def looked_through(body: dict, under: np.ndarray, d: dict, pieces: dict, fig: di
     of = np.concatenate([np.zeros(len(d['skin.T']), int), *[np.full(len(p['T']), i + 1) for i, p in enumerate(pieces.values())]])
     eyeball = np.concatenate([d['skin.kind'][d['skin.T'][:, 0]] == 6, np.zeros(len(T) - len(d['skin.T']), bool)])
     cloth = np.isin(of, [i + 1 for i, p in enumerate(pieces.values()) if p['cloth']])
+    cloth &= ~np.concatenate([np.zeros(len(d['skin.T']), bool), *[ring_of(p) if n.startswith('lining') else np.zeros(len(p['T']), bool) for n, p in pieces.items()]])
+    thin = np.isin(of, [i + 1 for i, n in enumerate(pieces) if n.startswith('lining')])[cloth]      # a lining may lie as close under the skin of an arm and its shoulder as it likes: it ends there
+    sleeve = np.concatenate([d['skin.W'][:, [names.index('upperarm.L'), names.index('upperarm.R')]].sum(1)[d['skin.T']].mean(1) > 0.15, np.zeros(len(T) - len(d['skin.T']), bool)])
     BT = tris(body['F'])
     J = dict(zip([str(n) for n in body['jnames']], body['J']))
     to = J['neck01'] + [0, -0.02, 0]
@@ -245,7 +273,7 @@ def looked_through(body: dict, under: np.ndarray, d: dict, pieces: dict, fig: di
                     into = onb & (face > 0.25) & (hole | (on & ~front & (z > zb + DEEP / np.maximum(face, 0.25)))) & ~(on & eyeball[who])
                     Nc = N[cloth][whoc]
                     shows = (Nc * (eye - P[T[cloth][whoc, 0]])).sum(-1) > 0
-                    spots = {'into the body': into, 'inside of the skin': skin & ~front, 'skin through cloth': skin & front & onc & shows & (zc > z) & (zc < z + 0.006)}
+                    spots = {'into the body': into, 'inside of the skin': skin & ~front, 'skin through cloth': skin & front & onc & shows & (zc > z) & (zc < z + 0.006) & ~(thin[whoc] & sleeve[who])}
                     neck = near_neck[BT[whob, 0]] & onb
                     spots = {f'{name}, {place}': spot & there for name, spot in spots.items() for place, there in (('neck', neck), ('elsewhere', ~neck))}
                     for name, spot in spots.items():
@@ -262,7 +290,7 @@ def through_a_limb(body: dict, d: dict, pieces: dict, names: list) -> dict:
     T = np.concatenate([d['skin.T'], *[p['T'] + o for p, o in zip(pieces.values(), off)]]).astype(np.int64)
     arm = [names.index(n) for n in ('forearm.L', 'hand.L', 'forearm.R', 'hand.R')]
     limb = (d['skin.W'][:, arm].sum(1) > 0.5)[d['skin.T']].all(1)
-    cloth = [(p['T'] + o).astype(np.int64) for p, o in zip(pieces.values(), off) if p['cloth'] and p['W'][:, arm].sum(1).mean() < 0.5]      # not a thread worn round the wrist
+    cloth = [(p['T'][~ring_of(p)] if n.startswith('lining') else p['T']).astype(np.int64) + o for (n, p), o in zip(pieces.items(), off) if p['cloth'] and p['W'][:, arm].sum(1).mean() < 0.5]      # not a thread worn round the wrist
     lines = crossed(V, np.concatenate(cloth), d['skin.T'][limb].astype(np.int64))
     J = dict(zip([str(n) for n in body['jnames']], body['J']))
     to = (J['neck01'] + J['pelvis.L' if 'pelvis.L' in J else 'root']) / 2
@@ -380,14 +408,14 @@ def covered(body: dict, d: dict, pieces: dict, fig: dict) -> dict:
 def measured(figure: str, body_: str, shape: str, sheets: str) -> dict:
     fig, body, s, d = json.load(open(figure)), dict(np.load(body_)), np.load(shape, allow_pickle=True), dict(np.load(sheets + '/dressed.npz', allow_pickle=True))
     names = [str(n) for n in body['names']]
-    pieces = {n[:-2]: {k: s[n[:-1] + k] for k in ('V', 'T', 'W', 'uv')} | {'cloth': bool(np.isin(s[n[:-1] + 'kind'], (1, 2)).mean() > 0.5) and n[:-2] not in ('cord', 'fringe')} for n in s.files if n.endswith('.V')}
+    pieces = {n[:-2]: {k: s[n[:-1] + k] for k in ('V', 'T', 'W', 'uv')} | {'kind': int(np.bincount(s[n[:-1] + 'kind'].astype(int)).argmax()), 'cloth': (bool(np.isin(s[n[:-1] + 'kind'], (1, 2)).mean() > 0.5) or n.startswith('lining')) and n[:-2] not in ('cord', 'fringe')} for n in s.files if n.endswith('.V')}
     if 'give' in s.files:                                     # shape.py has it for the tunic and then the cords, one after another
         at = len(pieces['tunic']['V'])
         pieces['tunic']['give'] = s['give'][:at]
         if 'cord' in pieces:
             pieces['cord']['give'] = s['give'][at:at + len(pieces['cord']['V'])]
     return {**looked_through(body, (body['V'] - s['NB'] * s['sink'][:, None])[:BODY], d, pieces, fig), **through_a_limb(body, d, pieces, names),
-            **({**covered(body, d, pieces, fig), **trunk_of(body, d, sheets, names)} if fig['person'].get('years', 30) < 18 else {}), **face_of(body, d, picture(sheets + '/skin.png'), names), **hair_of(d), 'laces on the other leg': laces_of(body, pieces, names)}
+            **({**covered(body, d, pieces, fig), **trunk_of(body, d, sheets, names)} if fig['person'].get('years', 30) < 18 else {}), **face_of(body, d, picture(sheets + '/skin.png'), names), **hair_of(d), 'laces on the other leg': laces_of(body, pieces, names), **leather_of(pieces, names)}
 
 
 def judged(found: dict, limits: dict) -> list[tuple]:
