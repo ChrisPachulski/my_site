@@ -9,7 +9,9 @@
 // A .room (world-models/town/interiors/pack.py) is gzip over: 'ROOM', the length of a JSON head, the head, each mesh's numbers, and the light map as WebP.
 import { GROUND } from '../plan.js';
 import { lookOf } from './look.js';
+import { strips } from '../strips.js';
 import { PAINTS } from './paints.js';
+import { photographed } from './sets.js';
 
 // Each room's own file, fetched with it: LOOK, how it is lit, and make(), what its things do.
 const ROOMS = {
@@ -142,34 +144,67 @@ async function read(THREE, path) {
     meshes[m.name] = { geometry: g, pivot };
     at += m.bytes;
   }
-  const map = new THREE.CanvasTexture(await createImageBitmap(new Blob([bytes.subarray(at, at + head.map[0])], { type: 'image/webp' }), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }));
-  map.flipY = false;
-  map.generateMipmaps = false;
-  map.minFilter = map.magFilter = THREE.LinearFilter;
+  const map = await createImageBitmap(new Blob([bytes.subarray(at, at + head.map[0])], { type: 'image/webp' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   return { meshes, map, top: head.top, spots: head.spots, size: head.map[1] };
 }
 
+// A corner of each kind that a room's meshes have, laid out as they are: for the card to make its code of a room's shader before anything of the room is there.
+function corner(THREE, material) {
+  const sample = new THREE.BufferGeometry();
+  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['aOwn', 4], ['aLight', 3]]) sample.setAttribute(name, new THREE.BufferAttribute(new Float32Array(size * 3), size));
+  sample.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 1, 2]), 1));
+  return new THREE.Mesh(sample, material);
+}
+// The shader all rooms share (look.js), made while the town comes in, and kept for as long as this card draws: three lets go of one that no material has any more.
+let kept = null;
+export async function ahead(ctx, { plan, mode, maps }) {
+  if (kept?.renderer === ctx.renderer) return;
+  const LOOK = { tint: [['#ffffff', 1], ['#ffffff', 1], ['#ffffff', 1]], sources: [{ at: [0, 2, 0], size: 1, tint: ['#ffffff', 1] }], ambient: ['#ffffff', 0.1], fire: [0, 1, 0, 0], outside: ['#ffffff', 1], louvre: [0, 3, 0, 1], dado: ['#ffffff', 1], band: ['#ffffff', 1], tub: [0, 0], ground: 0, photos: photographed({}) };
+  const { shared } = lookOf(ctx, { mode, plan, maps, set: LOOK });
+  kept = { renderer: ctx.renderer, shared };
+  const first = corner(ctx.THREE, shared);
+  await ctx.prime?.(first);
+  first.geometry.dispose();
+}
+
+// A room's own shaders before anybody is near it, for index.js: asked of the card first, which goes on beside the page, and each drawn with once by now(), for which the page stands still a moment. Kept, and so found there by openRoom(), until gone().
+//   left(light)   how many are still to be drawn with; light: of those that hold the page shortly
+//   now(light)    one of them
+export async function codeOf(ctx, { plan, mode, maps }) {
+  const { LOOK } = await ROOMS[plan.id]();
+  const { own, shared } = lookOf(ctx, { mode, plan, maps, set: { ...LOOK[mode], ground: GROUND + (plan.floor ?? 0) } });
+  shared.dispose();
+  const all = own.map((m) => corner(ctx.THREE, m));
+  for (const one of all) await ctx.link?.(one);
+  const todo = [...all];
+  const fit = (light) => todo.filter((o) => !light || !o.material.userData.heavy);
+  return {
+    left: (light) => fit(light).length,
+    async now(light) { const [one] = fit(light); if (one) { todo.splice(todo.indexOf(one), 1); await ctx.prime?.(one); } },
+    gone() { for (const one of all) { one.geometry.dispose(); one.material.dispose(); } },
+  };
+}
+
 export async function openRoom(ctx, { plan, mode, maps, state }) {
-  const { THREE, renderer } = ctx;
+  const { THREE } = ctx;
   // The pictures a room draws for itself, its papers and lettering: given back with it. One that hangs on nothing when the room goes (a slip's other faces) is known here alone.
   const drawn = [];
   const own = (texture) => { drawn.push(texture); return texture; };
-  const rig = Object.create(ctx.rig, { canvasTex: { value: (...a) => own(ctx.rig.canvasTex(...a)) } });
+  const rig = Object.create(ctx.rig, { canvasTex: { value: (w, h, draw, o) => own(ctx.rig.canvasTex(w, h, draw, { ...o, beside: true })) } });
   const coming = read(THREE, 'world/village/interiors/' + plan.id + '-' + mode + '.room');
   coming.catch(() => {});                                              // it is waited for below; till then a failure is nobody's
   const { make, LOOK } = await ROOMS[plan.id]();
   const ground = GROUND + (plan.floor ?? 0);                           // the room's own floor: its heights are over that
   const set = { ...LOOK[mode], ground };
-  const { material, uniforms, lit } = lookOf(ctx, { mode, plan, maps, set });
-  const sample = new THREE.BufferGeometry();                           // a corner of each kind that a room's have, laid out as they are
-  for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['aOwn', 4], ['aLight', 3]]) sample.setAttribute(name, new THREE.BufferAttribute(new Float32Array(size * 3), size));
-  sample.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 1, 2]), 1));
-  const first = new THREE.Mesh(sample, material);
-  await ctx.prime?.(first);
-  sample.dispose();
-  const [got] = await Promise.all([coming, set.photos?.load(ctx, uniforms)]).catch((e) => { material.dispose(); throw e; });
-  lit(got);
-  renderer.initTexture?.(got.map);
+  const { material, own: sorts, shared, split, uniforms, lit } = lookOf(ctx, { mode, plan, maps, set });
+  for (const m of sorts) {                                             // one after another: each is a stop of the page
+    const first = corner(THREE, m);
+    await ctx.prime?.(first);
+    first.geometry.dispose();
+  }
+  const [got] = await Promise.all([coming, set.photos?.load(ctx, uniforms)]).catch((e) => { for (const m of [...sorts, shared]) m.dispose(); throw e; });
+  const light = await strips(ctx, got.map, { mipmaps: false });
+  lit({ ...got, map: light });
   const group = new THREE.Group();
   group.name = 'inside-' + plan.id;
   group.position.y = 0;
@@ -183,6 +218,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
     group.add(m);
   }
   const room = make({ ...ctx, rig }, { plan, mode, set, parts, uniforms, group, spots: got.spots, state, own });
+  group.traverse((o) => { if (o.material === material) split(o); });      // what make() laid out is as it stays
   // A leaf of the door as the town's file has it, in the room's paints and lit as it lies when open: by the fire across the room, and a little by the door.
   const PAINT = { 'stone-timber': 'oak', 'stone-timber-dark': 'oakdark', 'stone-iron': 'iron', 'stone-bronze': plan.door.leaf ?? 'bronze', 'stone-gold': 'bronze', 'stone-wood-red': 'walnut', 'stone-wood-worn': 'deal', 'stone-paint-green': 'domus-green', 'lit-window': 'shade', 'stone-dark': 'soot' };
   // turned: how far round it stands open, and which way; hinge: where it turns.
@@ -245,6 +281,7 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
     m.matrixAutoUpdate = false;
     m.frustumCulled = false;
     m.renderOrder = -10.9;
+    split(m);
     return m;
   }
   return {
@@ -259,9 +296,9 @@ export async function openRoom(ctx, { plan, mode, maps, state }) {
     says: room.says,
     dispose() {
       group.removeFromParent();
-      group.traverse((o) => { o.geometry?.dispose(); if (o.material && o.material !== material) o.material.dispose(); });
-      material.dispose();
-      got.map.dispose();
+      group.traverse((o) => { o.geometry?.dispose(); if (o.material && !Array.isArray(o.material) && o.material !== shared && !sorts.includes(o.material)) o.material.dispose(); });
+      for (const m of [...sorts, shared]) m.dispose();
+      light.dispose();
       for (const t of drawn) t.dispose();
       set.photos?.dispose(uniforms);
     },

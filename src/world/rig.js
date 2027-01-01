@@ -210,7 +210,7 @@ export function canvasTex(w, h, draw, o = {}) {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
-  draw(canvas.getContext('2d'), w, h);
+  draw(canvas.getContext('2d', o.beside ? { willReadFrequently: true } : undefined), w, h);      // beside: not drawn on the card, which a dozen sheets with their letters, asked for at once in the midst of a walk, held for 0.3 s
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
