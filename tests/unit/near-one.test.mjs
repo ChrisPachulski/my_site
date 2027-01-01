@@ -121,6 +121,13 @@ test('who was given a place a moment ago, in this very frame, counts for who ask
   assert.equal(place.asks(b, at(0, 0.9), 0), false);                   // so b, nearer the middle, waits until a has gone
 });
 
+test('who was given a place a moment ago, in this very frame, counts for who asks after them', () => {
+  const place = closest({ time: 1.2 });
+  const [a, b] = [person(), person()];
+  assert.equal(place.asks(a, at(0.3, 0.9), 0), true);                  // a is drawn from this frame on,
+  assert.equal(place.asks(b, at(0, 0.9), 0), false);                   // so b, nearer the middle, waits until a has gone
+});
+
 test('whoever is outside the view does not count, however near', () => {
   const place = closest();
   const [a, b] = [person(), person()];
