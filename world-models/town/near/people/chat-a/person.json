@@ -138,8 +138,8 @@
     "belt": false,
     "holds": ["L"]
   },
-  "cost": [1.069, 0.843, 0.482],
+  "seen": "1cb38e1e17129f67dedbf218ab992df9bde58a06",
+  "cost": [1.046, 0.823, 0.47],
   "costHair": [1, 1, 0.563],
-  "timed": "7b0b73624ba150878b1730f18134797f6673c39b",
-  "seen": "1cb38e1e17129f67dedbf218ab992df9bde58a06"
+  "timed": "508dfe641213d3ad223c91c0e0501a8ad96a0834"
 }
