@@ -146,6 +146,7 @@ def counter_in_hand(p):
 def grey_player(M):
     p = Person('player-a-d', lift=layout.where('tavern-table', 'seat1')[1] - 0.845)
     reaching(p, M)
+    p.pose.update({'upperarm.L': (-61.0, -1.1, 20.1), 'forearm.L': (-52.5, 15.8, 0), 'hand.L': (3.2, 25.4, -7.8)})      # looked for with the near one's hand: it lies against the cup all round, and was in it
     like(p, 'player-d1', 'caster', skin='d', hair=IRON_GREY, years=0.85, mien=(1.0, 0.97, 1.0, 0.05))
     counter_in_hand(p)
     return p
