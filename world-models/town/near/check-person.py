@@ -30,7 +30,7 @@ WIDE, DOTS = 0.70, 360                                        # metres across a 
 LIMITS = {'into the body, neck': 420, 'into the body, elsewhere': 1700, 'inside of the skin, neck': 270, 'inside of the skin, elsewhere': 520, 'skin through cloth, elsewhere': 190,
           'child, trunk on the colour sheet': 0, 'child, trunk on the relief sheet': 0, 'nose redder than the cheeks': 3.4, 'hair, triangles': 100000, 'lone tufts in a beard': 10, 'laces on the other leg': 0,
           'cloth through a bare arm, mm': 90, 'child, bare from neck to knee': 0, 'leather on an upper arm, cm2': 60, 'leather on the trunk, cm2': 1000, 'leather, m2': 0.9}      # belts and purses: 700 at most of the twelve signed
-LEATHERN = {'talk-b': 7000}                                  # who really wears that much, by name: the smith's apron, 6319 as signed
+LEATHERN = {'talk-b': 7000, 'mouth-b': 6200}                 # who really wears that much, by name: the aprons of the smith, 6319 as signed, and the wheelwright, 5590
 YOUNG = {'into the body, neck': 240, 'inside of the skin, neck': 85}
 RING = 0.020                                                  # metres in from the free edge of a lining (a piece whose name begins so) where skin may lie over it: one square of his skin
 DEEP = 0.010                                                  # metres under the body's own skin from which a look goes into it
