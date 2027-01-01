@@ -19,6 +19,7 @@ const FETCH = 16;                                                     // metres 
 const FORGET = 28;                                                    // further off than which it is let go again
 const SHOWN = 9;                                                      // and nearer than which it stands there
 const SHADE = 512;                                                    // a side of the map of its own shadow on itself
+const [WIDE, HIGH, NIGH, LONG] = [1.9, 2.1, 0.1, 5.9];                // what the sun's camera sees of them, metres: across, up, from how far off it, and how deep
 const RAD = Math.PI / 180;
 
 // ---- the file ----
@@ -258,14 +259,20 @@ float nfGrit(vec2 p) { vec2 i = floor(p); vec2 f = p - i; f *= f * (3.0 - 2.0 * 
 uniform float nfLips; uniform sampler2D nfColour; uniform sampler2D nfLean; uniform sampler2D nfFine; uniform sampler2D nfTwill; uniform sampler2D nfStreaks; uniform sampler2D nfNap; uniform vec2 nfSheet;
 float nfOpen = 1.0; float nfRough = 0.8; float nfDeep = 1.0; float nfSun = 1.0; float nfOff = 1.0; vec3 nfFineN = vec3(0.0, 0.0, 1.0); vec2 nfAcross; vec2 nfDown;      // the last two: how the place on the sheet changes from pixel to pixel
 ${LIGHT}
-${'' /* his own shadow on himself */}
+${'' /* his own shadow on himself. On cloth each of the four looks is for where the cloth itself is there, as it slopes toward the sun (tilt): with one depth for all four a sleeve the sun only grazes shaded itself in stripes, and a finer map drew them sharper */}
 float nfOwn(vec3 n) {
   vec3 s = (nfShadeM * vec4(vVlPos + n * (nfOff * (0.005 + 0.013 * (1.0 - clamp(dot(n, vlSunDir), 0.0, 1.0)))), 1.0)).xyz;
   if (any(lessThan(s, vec3(0.002))) || any(greaterThan(s, vec3(0.998)))) return 1.0;
   // Four looks, sixteen spots weighted as a tent three wide (material.js vlShade()). Five in a round that is turned from pixel to pixel are as soft, but at the edge of the shade lay on his skin as a woven grid.
   vec2 g = s.xy * ${SHADE}.0 - 0.5; vec2 f = fract(g); vec2 base = (floor(g) + 0.5) / ${SHADE}.0; float z = s.z - 0.0012;
   vec2 w0 = 3.0 - 2.0 * f; vec2 w1 = 1.0 + 2.0 * f; vec4 at = vec4(base + ((2.0 - f) / w0 - 1.0) / ${SHADE}.0, base + (f / w1 + 1.0) / ${SHADE}.0);
-  return (w0.x * w0.y * textureLod(nfShade, vec3(at.xy, z), 0.0) + w1.x * w0.y * textureLod(nfShade, vec3(at.zy, z), 0.0) + w0.x * w1.y * textureLod(nfShade, vec3(at.xw, z), 0.0) + w1.x * w1.y * textureLod(nfShade, vec3(at.zw, z), 0.0)) / 16.0;
+  vec4 deep = vec4(z);
+  #ifdef NF_CLOTH
+  // the sun's camera is ${WIDE} m wide, ${HIGH} high and ${LONG} long
+  vec2 tilt = vec2(${(WIDE ** 2).toFixed(2)} * dot(n, vec3(nfShadeM[0].x, nfShadeM[1].x, nfShadeM[2].x)), ${(HIGH ** 2).toFixed(2)} * dot(n, vec3(nfShadeM[0].y, nfShadeM[1].y, nfShadeM[2].y))) / (${LONG.toFixed(1)} * max(dot(n, vlSunDir), 0.1));
+  vec4 by = (at - s.xyxy) * tilt.xyxy; deep += by.xzxz + by.yyww;
+  #endif
+  return (w0.x * w0.y * textureLod(nfShade, vec3(at.xy, deep.x), 0.0) + w1.x * w0.y * textureLod(nfShade, vec3(at.zy, deep.y), 0.0) + w0.x * w1.y * textureLod(nfShade, vec3(at.xw, deep.z), 0.0) + w1.x * w1.y * textureLod(nfShade, vec3(at.zw, deep.w), 0.0)) / 16.0;
 }`;
 // Along and down a sheet on the surface, as paint.py had them (frames()), from how the places on it change from pixel to pixel.
 const LEAN = `
@@ -548,7 +555,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     }
     group.visible = false;
     // the sun's look at him alone
-    const camera = new THREE.OrthographicCamera(-0.95, 0.95, 1.05, -1.05, 0.1, 6);
+    const camera = new THREE.OrthographicCamera(-WIDE / 2, WIDE / 2, HIGH / 2, -HIGH / 2, NIGH, NIGH + LONG);
     const cast = new THREE.Scene();
     cast.overrideMaterial = depth;
     const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
