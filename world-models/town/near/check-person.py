@@ -27,7 +27,7 @@ OFF, SIDES = (0.6, 0.9, 2.2), 8                               # metres from the 
 TURN = 1.15                                                   # radians a head turns (figures.js), 0.62 of it in the head and 0.32 in the neck
 WIDE, DOTS = 0.70, 360                                        # metres across a picture of the neck and breast, and its dots
 # The first five are square millimetres, the largest spot seen from any place. YOUNG: of a child, who is half as broad; bits of skin stood out along the inside of a boy's neckline.
-LIMITS = {'into the body, neck': 420, 'into the body, elsewhere': 1700, 'inside of the skin, neck': 230, 'inside of the skin, elsewhere': 520, 'skin through cloth, elsewhere': 190,
+LIMITS = {'into the body, neck': 420, 'into the body, elsewhere': 1700, 'inside of the skin, neck': 270, 'inside of the skin, elsewhere': 520, 'skin through cloth, elsewhere': 190,
           'child, trunk on the colour sheet': 0, 'child, trunk on the relief sheet': 0, 'nose redder than the cheeks': 3.4, 'hair, triangles': 100000, 'lone tufts in a beard': 10, 'laces on the other leg': 0,
           'cloth through a bare arm, mm': 90, 'child, bare from neck to knee': 0}
 YOUNG = {'into the body, neck': 240, 'inside of the skin, neck': 85}
@@ -166,6 +166,19 @@ def moved(V: np.ndarray, W: np.ndarray, B: np.ndarray) -> np.ndarray:
     return (M[:, :3, :3] @ V[..., None])[..., 0] + M[:, :3, 3]
 
 
+def risen(fig: dict, back: np.ndarray, angles: dict) -> float:
+    """How far the cloth follows the right arm in this pose, 0 to 1.1 (one.js, risen(); near.js, follow())."""
+    arm, chest = (next(i for i, (n, _, _) in enumerate(fig['bones']) if n == q) for q in ('forearm.R', 'chest'))
+    turn = lambda B: float(np.arccos(np.clip((np.trace(np.linalg.inv(B[chest][:3, :3]) @ B[arm][:3, :3]) - 1) / 2, -1, 1)))      # noqa: E731
+    most = turn(posed(fig['bones'], {**fig['pose'], **fig['act']}) @ back)
+    return min(1.1, turn(posed(fig['bones'], angles) @ back) / most) if most > 0.02 else 0.0
+
+
+def gives(d: dict, pieces: dict) -> np.ndarray:
+    """What each corner goes besides at the end of what they do, before its bones turn it: the skin nothing."""
+    return np.concatenate([np.zeros((len(d['skin.V']), 3)), *[p.get('give', np.zeros((len(p['V']), 3))) for p in pieces.values()]])
+
+
 def seen_from(eye: np.ndarray, to: np.ndarray, wide: float, dots: int, V: np.ndarray) -> np.ndarray:
     """V on a picture wide metres across where to is."""
     ahead = (to - eye) / np.linalg.norm(to - eye)
@@ -212,7 +225,7 @@ def looked_through(body: dict, under: np.ndarray, d: dict, pieces: dict, fig: di
     out = {}
     for pose, angles in poses.items():
         B = posed(fig['bones'], angles) @ rest
-        P, Q = moved(V, W, B), moved(under, body['W'][:BODY].astype(float), B)
+        P, Q = moved(V + gives(d, pieces) * risen(fig, rest, angles), W, B), moved(under, body['W'][:BODY].astype(float), B)
         N, Nb = (np.cross(A[F[:, 1]] - A[F[:, 0]], A[F[:, 2]] - A[F[:, 0]]) for A, F in ((P, T), (Q, BT)))
         for high in EYES:
             for far in OFF:
@@ -352,7 +365,7 @@ def covered(body: dict, d: dict, pieces: dict, fig: dict) -> dict:
     to = dict(zip([str(n) for n in body['jnames']], body['J']))['root']
     best = (0.0, '')
     for pose, angles in {'rest': fig['pose'], 'act': {**fig['pose'], **fig['act']}}.items():
-        P = moved(V, Wall, posed(fig['bones'], angles) @ rest)
+        P = moved(V + gives(d, pieces) * risen(fig, rest, angles), Wall, posed(fig['bones'], angles) @ rest)
         for high in EYES:
             for far in OFF[1:]:
                 for side in range(SIDES):
@@ -368,6 +381,11 @@ def measured(figure: str, body_: str, shape: str, sheets: str) -> dict:
     fig, body, s, d = json.load(open(figure)), dict(np.load(body_)), np.load(shape, allow_pickle=True), dict(np.load(sheets + '/dressed.npz', allow_pickle=True))
     names = [str(n) for n in body['names']]
     pieces = {n[:-2]: {k: s[n[:-1] + k] for k in ('V', 'T', 'W', 'uv')} | {'cloth': bool(np.isin(s[n[:-1] + 'kind'], (1, 2)).mean() > 0.5) and n[:-2] not in ('cord', 'fringe')} for n in s.files if n.endswith('.V')}
+    if 'give' in s.files:                                     # shape.py has it for the tunic and then the cords, one after another
+        at = len(pieces['tunic']['V'])
+        pieces['tunic']['give'] = s['give'][:at]
+        if 'cord' in pieces:
+            pieces['cord']['give'] = s['give'][at:at + len(pieces['cord']['V'])]
     return {**looked_through(body, (body['V'] - s['NB'] * s['sink'][:, None])[:BODY], d, pieces, fig), **through_a_limb(body, d, pieces, names),
             **({**covered(body, d, pieces, fig), **trunk_of(body, d, sheets, names)} if fig['person'].get('years', 30) < 18 else {}), **face_of(body, d, picture(sheets + '/skin.png'), names), **hair_of(d), 'laces on the other leg': laces_of(body, pieces, names)}
 

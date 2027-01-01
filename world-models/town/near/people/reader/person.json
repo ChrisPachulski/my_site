@@ -1,0 +1,111 @@
+{
+  "years": 58,
+  "sex": "male",
+  "muscle": 0.36,
+  "weight": 0.3,
+  "fair": 0.45,
+  "kin": {
+    "african": 0.94,
+    "caucasian": 0.06
+  },
+  "features": {
+    "head/head-oval": 0.35,
+    "head/head-scale-horiz-decr": 0.15,
+    "head/head-back-scale-depth-incr": 0.35,
+    "head/head-age-incr": 0.5,
+    "head/head-fat-decr": 0.35,
+    "forehead/forehead-scale-vert-incr": 0.12,
+    "forehead/forehead-nubian-incr": 0.25,
+    "cheek/l-cheek-bones-incr": 0.55,
+    "cheek/r-cheek-bones-incr": 0.55,
+    "cheek/l-cheek-volume-decr": 0.45,
+    "cheek/r-cheek-volume-decr": 0.45,
+    "cheek/l-cheek-inner-decr": 0.2,
+    "cheek/r-cheek-inner-decr": 0.2,
+    "nose/nose-width3-incr": 0.35,
+    "nose/nose-flaring-incr": 0.3,
+    "nose/nose-hump-incr": 0.15,
+    "mouth/mouth-laugh-lines-in": 0.5,
+    "mouth/mouth-lowerlip-volume-incr": 0.15,
+    "chin/chin-width-decr": 0.2,
+    "chin/chin-prominent-incr": 0.2,
+    "ears/l-ear-scale-incr": 0.3,
+    "ears/r-ear-scale-incr": 0.3,
+    "neck/neck-scale-horiz-decr": 0.35,
+    "neck/neck-scale-vert-incr": 0.25,
+    "eyes/l-eye-bag-incr": 0.15,
+    "eyes/r-eye-bag-incr": 0.15
+  },
+  "face": {
+    "mouth-corner-puller": 0.16,
+    "eyebrows-{}-inner-up": -0.22,
+    "eyebrows-{}-extern-up": 0.12,
+    "eye-{}-slit": 0.1,
+    "eye-{}-closure": 0.08,
+    "mouth-compression": 0.1
+  },
+  "skin": [
+    [
+      "old_african_male",
+      0.6
+    ],
+    [
+      "middleage_african_male",
+      0.4
+    ]
+  ],
+  "eyes": "#2c1a10",
+  "sun": 0.15,
+  "hair": {
+    "style": "woolly",
+    "cut": 0.0066,
+    "line": 0.01,
+    "colour": "#3f3a36",
+    "grey": 0.34,
+    "beard": "stubble",
+    "arms": 0.3,
+    "brows": 1,
+    "tilt": [
+      -0.003,
+      0
+    ]
+  },
+  "plain": {
+    "cloth": "#8a4f36",
+    "hem": 0.3,
+    "sleeve": 0.6
+  },
+  "hands": {
+    "L": {
+      "grip": 0.034,
+      "wrist": [
+        0,
+        -30,
+        -20
+      ]
+    },
+    "R": {
+      "grip": 0.042,
+      "wrist": [
+        0,
+        -20,
+        -50
+      ]
+    }
+  },
+  "clothes": {
+    "wool": "#5d3a2c",
+    "stripes": false,
+    "belt": false,
+    "roll": false,
+    "neck": 0.068,
+    "slit": 0.13
+  },
+  "reads": {
+    "down": 28,
+    "aside": 7
+  },
+  "wears": {"hair": true, "shoulder": "#5a3829", "breast": "#6e4f3d", "hip": "#ad9c7c", "knee": "#8a6b57", "shin": "#775e47", "feet": "sandals", "belt": false, "holds": ["L"]},
+  "cost": [0.99, 0.76, 0.48],
+  "seen": "105372f8a15a185d074e15a508de15660b4aeea1"
+}

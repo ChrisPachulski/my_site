@@ -40,5 +40,6 @@
     ["ears/r-ear-scale-incr", 0.35]
   ],
   "wears": {"hair": false, "shoulder": "#a49378", "breast": "#9f8e76", "hip": "#4f2d25", "knee": "#745646", "shin": "#9b8a70", "feet": "sandals", "belt": false, "holds": ["L"]},
-  "cost": [1.16, 0.88, 0.5]
+  "cost": [1.16, 0.88, 0.5],
+  "seen": "cc59e781fc1703f5745ea9f22a38f7ff6ca4f8bb"
 }

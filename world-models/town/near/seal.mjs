@@ -1,30 +1,39 @@
 // What says that somebody near was made with the frozen tools and passed every gate, in the head of their own .near file ("made"), and that the tools are the frozen ones.
-//   node seal.mjs tools                          exit 1 if a tool is not as TOOLS has it: changed since, or a new one. Nothing else may make anybody (TRIAL=1 in make-person.sh does, and says so in the file)
+// The tools are of two kinds. What MAKES somebody (the scripts here, all but the other kind) is frozen in TOOLS and has a tag. The DOOR (the checks, this file, install.sh) may change by a commit of its own: a
+// new check is run over who is there, and nobody is made again for it.
+//   node seal.mjs tools                          exit 1 if a maker is not as TOOLS has it: changed since, or a new one. Nothing else may make anybody (TRIAL=1 in make-person.sh does, and says so in the file)
 //   node seal.mjs freeze NAME                    writes TOOLS; then commit it and set the tag NAME on that commit
-//   node seal.mjs made FILE.near SHEETS GATE.json        after pack.py, by make-person.sh: TRIAL=1 is written in too
+//   node seal.mjs made FILE.near SHEETS GATE.json        after pack.py, by make-person.sh: TRIAL=1 is written in too, and BEFORE=1 that they were made before there was a tag, by scripts of their own
 //   node seal.mjs fit WHO FILE.near SHEETS       may it be installed: no trial, both gates passed, the sheets its own, the tools those of the tag, and looked at
+//   node seal.mjs look FILE.near SHEETS          the sum that "seen" has to be
+//   node seal.mjs same A.near B.near             whether two files have the same shape, pose and colours, whatever their seals: for KEEP=1 in install.sh
+//   node seal.mjs carry WHO FILE.near SHEETS     who was looked at when "seen" was the sum of the whole file: if it is that of this one, "seen" and the seal of who is installed are put into the new form
 //   node seal.mjs put WHO FILE.near FOLDER [THERE]       the finished file, with the sums of the four squeezed pictures in FOLDER, 800 kB and 1.2 ms at most. THERE: the folder of who is installed now
-// person.json, "seen": the sum (shasum FILE.near) of exactly the file that was looked at in shoot-seen.mjs's pictures. No number tells whether eyes, lips and a face are alive: only the lead writes it, and
-// whoever is made again has another sum, and is looked at again. "timed": the sum of the file their "cost" was measured of (set-cost.mjs). If that is another one, the cost is good for now where the
+// person.json, "seen": the sum of what was looked at in shoot-seen.mjs's pictures: the shape, the four sheets as they were painted, and of the file's head what has to do with their looks (pose, bones, dyes,
+// eyes), not its seal nor what it costs. No number tells whether eyes, lips and a face are alive: only the lead writes it, and whoever comes out otherwise when made again is looked at again. "timed": the sum of the file their "cost" was measured of (set-cost.mjs). If that is another one, the cost is good for now where the
 // one that is there has as many triangles, within 2 in a hundred, and "costFrom" in the file says whose it is: they are to be timed again before all of it goes on line.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { MEASURED, hairShare } from '../../../src/world/village/one.js';
 
 export const SHEETS = ['cloth', 'cloth-n', 'skin', 'skin-n'];
-export const [MOST, DEAREST] = [800_000, 1.2];      // bytes, the file and its pictures; milliseconds at 0.6 m
+export const CARD = /Radeon/;      // the deathstar's: another card's milliseconds are others
+export const [MOST, DEAREST] = [800_000, 1.2];      // bytes, the file and its pictures; milliseconds, at every distance that is timed
 const HERE = new URL('./', import.meta.url);
 export const sum = (bytes) => createHash('sha1').update(bytes).digest('hex');
 const ofFile = (path) => sum(readFileSync(path));
 
-// what makes somebody, or lets them through; not what only takes pictures or times of them
-const makers = () => readdirSync(HERE).filter((f) => /\.(py|sh|mjs)$/.test(f) && !/^(shoot|check-(come|two|all)|set-cost|stamp)/.test(f)).sort();
+// what makes somebody; not the door, nor what only takes pictures or times of them. (TOOLS of near-tools-1 to -3 has some of the door's in it: they are not asked for)
+const isMaker = (f) => !/^(shoot|check-|set-cost|stamp|seal|install)/.test(f);
+const makers = () => readdirSync(HERE).filter((f) => /\.(py|sh|mjs)$/.test(f) && isMaker(f)).sort();
+const differ = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((f) => isMaker(f) && a[f] !== b[f]);
 export function tools() {
   const said = existsSync(new URL('TOOLS', HERE)) ? JSON.parse(readFileSync(new URL('TOOLS', HERE))) : { name: null, files: {} };
   const now = Object.fromEntries(makers().map((f) => [f, ofFile(new URL(f, HERE))]));
-  return { name: said.name, now, other: [...new Set([...Object.keys(now), ...Object.keys(said.files)])].filter((f) => now[f] !== said.files[f]) };
+  return { name: said.name, now, other: differ(now, said.files) };
 }
 
 export function opened(bytes) {
@@ -40,9 +49,17 @@ export function closed({ doc, data }) {
   return gzipSync(Buffer.concat([size, head, data]), { level: 9 });
 }
 
+// what was looked at: painted are the sums of the four sheets before they were squeezed
+export function look({ doc, data }, painted) {
+  const { made, cost, costFrom, costHair, ...head } = doc;
+  return sum([JSON.stringify(head), sum(data), ...SHEETS.map((n) => painted[n])].join(' '));
+}
+
 // how much there is of them to draw: triangles, and locks of hair
 const drawn = ({ meshes, hair }) => [meshes.reduce((n, m) => n + m.faces, 0), hair.locks];
 const like = (a, b) => drawn(a).every((n, i) => Math.abs(n - drawn(b)[i]) <= 0.02 * drawn(b)[i]);
+// what somebody costs is good for the hair that the page draws at each of the three distances, and for no other (shoot-cost.mjs says which it was)
+export const drawnWith = (hair) => hair?.length === 3 && MEASURED.every((d, i) => Math.abs(hair[i] - hairShare(d)) < 0.01);
 export const isSeen = (said, file) => typeof said === 'string' && said.length === 40 && said === file;
 
 // Why somebody in folder may not be there, as a list of words: none, if all is well
@@ -54,13 +71,14 @@ export function wrong(who, folder) {
   return [
     !made && 'no seal: it did not come through install.sh',
     made?.trial && 'made on trial',
-    made && !made.tools && 'no frozen tools',
+    made && !made.tools && !made.before && 'no frozen tools',
     made && !made.passed && 'the gate has not passed it',
-    made && !made.seen && 'nobody has looked at them',
+    made && (!made.seen || !made.painted || made.seen !== look({ doc, data }, made.painted)) && 'nobody has looked at them as they are',
     made && made.data !== sum(data) && 'its shape is not the one that passed',
     ...files.map((f, i) => (!existsSync(f) ? 'no ' + SHEETS[i] : made && made.sheets?.[SHEETS[i]] !== ofFile(f) && SHEETS[i] + ' is another picture than the one it was sealed with')),
     !(doc.cost?.length === 3) && 'nobody has measured what it costs',
-    doc.cost?.[0] > DEAREST && doc.cost[0] + ' ms at 0.6 m',
+    doc.cost?.length === 3 && !drawnWith(doc.costHair) && 'timed with other hair than the page draws from there',
+    ...(doc.cost ?? []).map((ms, i) => ms > DEAREST && ms + ' ms at ' + MEASURED[i] + ' m'),
     size > MOST && Math.round(size / 1000) + ' kB',
   ].filter(Boolean);
 }
@@ -79,7 +97,8 @@ function run([what, ...rest]) {
     const { doc, data } = opened(readFileSync(file));
     const trial = Boolean(process.env.TRIAL);
     if (!trial && other.length) fail('tools changed while they were made:', other.join(', '));
-    doc.made = { tools: trial ? null : name, ...(trial && { trial }), passed: JSON.parse(readFileSync(gate)).passed, data: sum(data), sheets: Object.fromEntries(SHEETS.map((n) => [n, ofFile(`${sheets}/${n}.png`)])) };
+    const before = Boolean(process.env.BEFORE);
+    doc.made = { tools: trial || before ? null : name, ...(trial && { trial }), ...(before && { before }), passed: JSON.parse(readFileSync(gate)).passed, data: sum(data), sheets: Object.fromEntries(SHEETS.map((n) => [n, ofFile(`${sheets}/${n}.png`)])) };
     writeFileSync(file, closed({ doc, data }));
     console.log('SEALED', file, trial ? 'on trial' : name);
   } else if (what === 'fit') {
@@ -88,21 +107,53 @@ function run([what, ...rest]) {
     if (!made) fail(who + ': no seal: make-person.sh has not made it');
     if (made.trial) fail(who + ': made on trial');
     if (!made.passed) fail(who + ': the gate has not passed it');
-    const path = execFileSync('git', ['ls-files', '--full-name', 'TOOLS'], { cwd: fileURLToPath(HERE), encoding: 'utf8' }).trim();
-    const tagged = execFileSync('git', ['show', made.tools + ':' + path], { cwd: fileURLToPath(HERE), encoding: 'utf8' });
-    if (name !== made.tools || other.length || tagged !== readFileSync(new URL('TOOLS', HERE), 'utf8')) fail(who + ': the tools here are not those of the tag', made.tools, other.join(', '));
+    if (made.before) {
+      if (!process.env.KEEP) fail(who + ': made before there was a tag: only who is there already may stay so (KEEP=1)');
+    } else {
+      const path = execFileSync('git', ['ls-files', '--full-name', 'TOOLS'], { cwd: fileURLToPath(HERE), encoding: 'utf8' }).trim();
+      const tagged = JSON.parse(execFileSync('git', ['show', made.tools + ':' + path], { cwd: fileURLToPath(HERE), encoding: 'utf8' }));
+      const not = [...other, ...differ(now, tagged.files)];
+      if (not.length) fail(who + ': what makes people here is not what it was at the tag', made.tools + ':', not.join(', '));
+    }
     for (const n of SHEETS) if (made.sheets[n] !== ofFile(`${sheets}/${n}.png`)) fail(who + ': ' + n + '.png is not the one it was made with');
     const { seen } = JSON.parse(readFileSync(new URL(`people/${who}/person.json`, HERE)));
-    if (!isSeen(seen, ofFile(file))) fail(`${who}: "seen" in their person.json is ${seen ?? 'not there'}, and this file is ${ofFile(file)}: nobody has looked at it`);
-    console.log(who + ': may be installed,', made.tools);
+    const they = look(opened(readFileSync(file)), made.sheets);
+    if (!isSeen(seen, they)) fail(`${who}: "seen" in their person.json is ${seen ?? 'not there'}, and they are ${they}: nobody has looked at them`);
+    console.log(who + ': may be installed,', made.tools ?? 'made before there was a tag');
+  } else if (what === 'look') {
+    const it = opened(readFileSync(rest[0]));
+    console.log(look(it, Object.fromEntries(SHEETS.map((n) => [n, ofFile(`${rest[1]}/${n}.png`)]))));
+  } else if (what === 'same') {
+    const [a, b] = rest.map((f) => look(opened(readFileSync(f)), {}));
+    if (a !== b) fail('the one that is installed has another shape, pose or colours');
+    console.log('the same as is installed');
+  } else if (what === 'carry') {
+    const [who, file, sheets] = rest;
+    const person = new URL(`people/${who}/person.json`, HERE);
+    const text = readFileSync(person, 'utf8');
+    const { seen } = JSON.parse(text);
+    if (seen !== ofFile(file)) fail(who + ': "seen" is not the sum of', file);
+    const it = opened(readFileSync(file));
+    const there = new URL(`../../../public/world/near/${who}.near`, HERE);
+    const is = opened(readFileSync(there));
+    for (const n of SHEETS) if (it.doc.made.sheets[n] !== ofFile(`${sheets}/${n}.png`)) fail(who + ': ' + n + '.png is not the one it was made with');
+    const they = look(it, it.doc.made.sheets);
+    if (is.doc.made?.seen !== seen || look(is, it.doc.made.sheets) !== they) fail(who + ': who is installed is not who was looked at');
+    Object.assign(is.doc.made, { seen: they, painted: it.doc.made.sheets });
+    writeFileSync(there, closed(is));
+    writeFileSync(person, text.replace(seen, they));
+    console.log(who + ': seen is', they);
   } else if (what === 'put') {
     const [who, file, folder, there] = rest;
     const { doc, data } = opened(readFileSync(file));
-    const { cost, timed } = JSON.parse(readFileSync(new URL(`people/${who}/person.json`, HERE)));
+    const { cost, costHair, timed } = JSON.parse(readFileSync(new URL(`people/${who}/person.json`, HERE)));
     doc.cost = cost;
-    doc.made.seen = ofFile(file);
-    if (timed !== ofFile(file)) {
-      const old = `${there}/${who}.near`;
+    doc.costHair = costHair;
+    doc.made.painted = doc.made.sheets;
+    doc.made.seen = look({ doc, data }, doc.made.painted);
+    const old = `${there}/${who}.near`;
+    const same = there && existsSync(old) && !opened(readFileSync(old)).doc.costFrom && look(opened(readFileSync(old)), doc.made.painted) === doc.made.seen;      // the very one that is there
+    if (timed !== ofFile(file) && !same) {
       if (!there || !existsSync(old)) fail(who + ': what they cost was not measured of this file: shoot-cost.mjs, then set-cost.mjs');
       const was = opened(readFileSync(old)).doc;
       if (!like(doc, was)) fail(`${who}: what they cost was measured of another file, with ${drawn(was).join(' triangles and ')} locks; this one has ${drawn(doc).join(' and ')}: shoot-cost.mjs, then set-cost.mjs`);
@@ -114,6 +165,6 @@ function run([what, ...rest]) {
     const faults = wrong(who, new URL('file://' + folder + '/'));
     if (faults.length) fail(who + ':', faults.join('; '));
     console.log(who + ': whole, sealed with', doc.made.tools);
-  } else fail('seal.mjs tools | freeze | made | fit | put');
+  } else fail('seal.mjs tools | freeze | made | fit | look | same | carry | put');
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) run(process.argv.slice(2));
