@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CARDS } from '../../src/components/ghostmatch/cards.js';
 import { EXPERIENCE, FEATURE, SKILLS } from '../../src/content/site.js';
-import { overlaps, monthOf } from '../../src/world/content.js';
 import { PROJECTS } from '../../src/content/projects.js';
 import { CATALOG } from '../../src/lib/catalog.js';
 
@@ -56,6 +55,4 @@ test('employment and the venture have separate displays', () => {
   assert.doesNotMatch(JSON.stringify([EXPERIENCE, SKILLS]), /mtgban/i);
   assert.doesNotMatch(JSON.stringify([FEATURE, CARDS]), /Wizards of the Coast|scrape/i);
   assert.ok(EXPERIENCE.some(e => e.company === 'Arizona Beverages'));
-  const spans = overlaps(EXPERIENCE);
-  assert.deepEqual(spans.map(s => [monthOf(s.from), monthOf(s.to, true), s.n]), [['Apr 2024','Aug 2024',2]]);
 });

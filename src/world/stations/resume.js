@@ -1,7 +1,5 @@
-// The career graph above the door shows paid roles and education over time.
-// The Mozilla contract occupies its own lane during the Ad.Net role.
-// The highlighted bracket is the length of the overlap, even when the
-// annotation needs more vertical space than those months occupy.
+// The sign over the door: every role a row, the current one at the top, each with the year it began, the company and what
+// the job was; the degrees along the foot.
 //
 // Walk mode keeps the helix as the log on its own scale: each of its seven
 // landings carries a parapet plaque inscribed with one commit (hash, role, company, dates), the
@@ -15,7 +13,6 @@
 // texture, shell, tween }. The group's userData.update(state) takes the bridge's resume state
 // ({ view, commit }): the commit the page points at or focuses lights its plaque and its node.
 import { galleryY, galleryInner, ROOM } from '../shell.js';
-import { graphLanes, overlaps, monthOf, lengthOf } from '../content.js';
 import { blocks, contact, inked, merged, prop } from './_made.js';
 
 export const id = 'resume';
@@ -64,10 +61,10 @@ export const hero = [
 ];
 
 export const notes = {
-  see: 'The timeline covers the degree years and employment from Arizona Beverages to the current role. A violet bracket tracks the Mozilla contract beside Ad.Net. Walk mode keeps one plaque per job on the helical gallery, with HEAD at the top.',
-  input: 'The commit the page points at or focuses comes forward on the graph, lit, while the other bars step back (HEAD lit at rest), and lights its plaque on the gallery. Climb the stair or glide landing to landing with the nav; F or a click at a plaque opens that commit card. HEAD pulses only while the gallery or the Resume section is in view.',
+  see: 'The sign over the door lists the roles, the newest at the top, each with the year it began, over the two degrees. Walk mode keeps one plaque per job on the helical gallery, with HEAD at the top.',
+  input: 'The commit the page points at or focuses comes forward on the sign, lit, while the other rows step back (HEAD lit at rest), and lights its plaque on the gallery. Climb the stair or glide landing to landing with the nav; F or a click at a plaque opens that commit card. HEAD pulses only while the gallery or the Resume section is in view.',
   modelled: 'In Blender: one plaque mount (world-models/resume-plaque.py) on all seven landings, the stele (stele.py) and the graph\'s frame (graph.py), plain blocks standing in when they do not load. Inscriptions are canvas textures; the nodes, pulse rings and the graph are code-built.',
-  content: 'The graph: src/content/site.js EXPERIENCE (hash, company, dates as the page prints them) and EDUCATION (the degree\'s short form, school, year); the stretches at once and their spans and lengths are computed from EXPERIENCE\'s dates (content.js overlaps()). The gallery: EXPERIENCE hash, role, company and dates for all seven commits, with "· (HEAD)" on the current one as the site prints it; the current Resume heading and the label "git log --oneline --graph career" on the stele.',
+  content: 'The sign: src/content/site.js EXPERIENCE (company, role, the first year of its dates) and EDUCATION (the degree\'s short form, school, year). The gallery: EXPERIENCE hash, role, company and dates for all seven commits, with "· (HEAD)" on the current one as the site prints it; the current Resume heading and the label "git log --oneline --graph career" on the stele.',
   fallback: 'The Resume section unchanged; the still frame shows the helix with its plaques from the floor.',
 };
 
@@ -266,14 +263,9 @@ function drawCommit(ctx, c, w, h, o = {}) {
 }
 
 
-// The career graph: every role a bar as long as the job lasted, on one time axis running up the
-// panel (2017 at the foot, now at the head). HEAD's line is the widest column, its roles one above
-// the other; the roles that ran beside it stand in columns of their own to its right, so wherever
-// two or three bars stand side by side, two or three roles were held at once. Those stretches
-// (content.js overlaps()) are what the panel lights: a wash across the face, a bracket down its
-// right edge, and in the strip beside it how many at once, over what span and for how long. Each
-// bar carries its company and dates once; years run down the left; the education entries are two
-// dim lines in the years before the first day job. The commit the page points at lights its bar.
+// The sign: a row for every role, the oldest at the foot and HEAD at the top, each the same height: a list, not a scale of
+// time. The year a role began stands left of its row, the company and the role on it; the degrees share the
+// foot. The commit the page points at lights its row.
 function buildGraph(ctx, parent) {
   const { THREE, rig, palette: p, mode, content } = ctx;
   const night = mode !== 'day';
@@ -289,50 +281,24 @@ function buildGraph(ctx, parent) {
     return mesh;
   };
   const exp = content.resume.experience;
-  const lanes = graphLanes(exp);
-  const runs = overlaps(exp);
   const byHash = Object.fromEntries(exp.map((e) => [e.hash, e]));
   const head = exp.find((e) => e.current) ?? exp[0];
-  const now = lanes.reduce((m, l) => Math.max(m, l.to), 0);
-
   const W = GRAPH.w;
   const V = GRAPH.y1 - GRAPH.y0;
-  // The first degree can predate the earliest employer.
-  const educationYears = (content.resume.education ?? []).map(e => Number(e.time)).filter(year => year > 0);
-  const T0 = Math.floor(Math.min(...educationYears, ...lanes.map((l) => l.from))) - 0.04;
-  const T1 = now + 0.06;
   const PV = 0.1;                                                     // clear stone at the head and foot
-  const vOf = (t) => PV + ((t - T0) / (T1 - T0)) * (V - 2 * PV);
   const bOf = (u) => GRAPH.mid - GHALF + (u / W) * 2 * GHALF;
-  const P = (u, v, r) => at(bOf(u), r, GRAPH.y0 + v);
 
-  // Across the face, left to right: the years, HEAD's column, the side lanes' columns (the one that
-  // starts first nearest), the strip that says how many at once, the bracket on the right edge.
+  // Across the face, left to right: the years, the rows.
   const M = 0.12;
-  const YEARS = { x0: M, x1: 0.46 };
-  const BRACKET = W - M - 0.03;
-  const STRIP = { x0: W - M - 1.0, x1: BRACKET - 0.06 };
-  const GAP = 0.05;
-  const sideLanes = [...new Set(lanes.map((l) => l.lane))].filter((l) => l !== 0)
-    .sort((a, b) => Math.min(...lanes.filter((l) => l.lane === a).map((l) => l.from)) - Math.min(...lanes.filter((l) => l.lane === b).map((l) => l.from)));
-  // HEAD's column is wide enough for its dates on one line at the smallest type; the side lanes'
-  // bars carry their words beside or above them, so their columns are narrow.
-  const weights = [1.82, 0.52, 0.46].slice(0, 1 + sideLanes.length);
-  const room = STRIP.x0 - GAP - (YEARS.x1 + 0.04) - GAP * sideLanes.length;
-  const scale = room / weights.reduce((s, w) => s + w, 0);
-  const cols = new Map();
-  let x = YEARS.x1 + 0.04;
-  [0, ...sideLanes].forEach((lane, i) => {
-    cols.set(lane, { x0: x, x1: x + weights[i] * scale });
-    x += weights[i] * scale + GAP;
-  });
+  const YEAR_X = 0.66;                                                // the years end here
+  const ROW = { x0: 0.76, x1: W - M, foot: PV + 0.66, gap: 0.05 };    // the degrees are under foot
 
   // Materials, per register. By night the slab is the page's elevated ground and the bars its card
   // colour lit from their own faces; by day the slab is the room's own pale stone, as the page's
   // elevated ground is paper, and the bars are violet-tinted paper standing off it.
   const LOOK = night
-    ? { ground: p.ui.bg, ink: p.ui.ink, dim: p.ui.inkDim, hair: 'rgba(139,149,196,0.12)', wash: 0.17, wash3: 0.3, shadow: 'rgba(0,0,0,0.7)', bar: rig.mix(p.role.violet, p.ui.bgCard, 0.88), barTop: rig.mix(p.role.violet, p.ui.bgCard, 0.8), edge: rig.mix(p.role.violet, '#e8ecff', 0.35), barInk: p.ui.ink, barDim: '#b3bbe0', side: '#221b40', rest: 0.4, lit: 1.8, dark: 0.4, ring: 2.0, bracket: 1.3, accent: p.role.violet, pole: p.role.violet }
-    : { ground: p.ui.bgElev, ink: p.ui.ink, dim: p.ui.inkDim, hair: 'rgba(26,23,19,0.13)', wash: 0.1, wash3: 0.18, shadow: 'rgba(52,40,22,0.34)', bar: rig.mix(p.role.violet, p.ui.bgCard, 0.86), barTop: rig.mix(p.role.violet, p.ui.bgCard, 0.93), edge: p.role.violet, barInk: p.ui.ink, barDim: p.ui.inkDim, side: rig.mix(p.role.violet, p.ui.bg, 0.72), rest: 0.32, lit: 0.62, dark: 0.92, ring: 2.0, bracket: 1.1, accent: p.role.violet, pole: p.role.violet };
+    ? { ground: p.ui.bg, ink: p.ui.ink, dim: p.ui.inkDim, shadow: 'rgba(0,0,0,0.7)', bar: rig.mix(p.role.violet, p.ui.bgCard, 0.88), barTop: rig.mix(p.role.violet, p.ui.bgCard, 0.8), edge: rig.mix(p.role.violet, '#e8ecff', 0.35), barInk: p.ui.ink, barDim: '#b3bbe0', side: '#221b40', rest: 0.4, lit: 1.8, dark: 0.4, ring: 2.0 }
+    : { ground: p.ui.bgElev, ink: p.ui.ink, dim: p.ui.inkDim, shadow: 'rgba(52,40,22,0.34)', bar: rig.mix(p.role.violet, p.ui.bgCard, 0.86), barTop: rig.mix(p.role.violet, p.ui.bgCard, 0.93), edge: p.role.violet, barInk: p.ui.ink, barDim: p.ui.inkDim, side: rig.mix(p.role.violet, p.ui.bg, 0.72), rest: 0.32, lit: 0.62, dark: 0.92, ring: 2.0 };
   const trim = rig.stone(night ? p.stone.seam : p.stone.trim, { rough: 0.85 });
   const res = Math.min(320, needRes(rig, cams, at(GRAPH.mid, GRAPH.r, (GRAPH.y0 + GRAPH.y1) / 2), [0, 0, -1]));
 
@@ -341,202 +307,58 @@ function buildGraph(ctx, parent) {
   const KP = 1000;
   const FONT = {
     co: (px) => rig.font('serif', Math.round(px * KP)),
-    date: (px) => rig.font('mono', Math.round(px * KP), { weight: 500 }),
     sans: (px, weight = 500) => rig.font('sans', Math.round(px * KP), { weight }),
   };
   const wOf = (s, f) => { probe.font = f; return probe.measureText(s).width / KP; };
-  const wrapM = (s, f, width) => { probe.font = f; return rig.wrap(probe, s, width * KP); };
-  // The smallest type is 0.135 m: about 13 CSS px at 1440 x 900, where the fit makes the panel
-  // smallest on screen, and about 18 at 1709 x 970.
-  const SIZE = { co: [0.22, 0.145], date: [0.145, 0.135], pad: 0.075, padV: 0.035, gap: 0.025 };
 
-  // A role's label: the company in serif (two lines at most) over its dates in mono (split at "to"
-  // where one line will not hold them), the largest that fits width x height; null when even the
-  // smallest does not.
-  const label = (c, width, height) => {
-    const inner = width - 2 * SIZE.pad;
-    // Dates on one line first; then, for a span inside one year, the short form ("Apr to Aug 2024");
-    // then split at "to".
-    const sameYear = c.time.match(/^([A-Z][a-z]{2}) (\d{4}) to ([A-Z][a-z]{2}) \2$/);
-    const forms = [[c.time], ...(sameYear ? [[sameYear[1] + ' to ' + sameYear[3] + ' ' + sameYear[2]]] : []), c.time.split(/(?<=\sto)\s/)];
-    for (const dateLines of forms) for (let s = 1; s >= 0; s -= 0.05) {
-      const co = SIZE.co[1] + (SIZE.co[0] - SIZE.co[1]) * s;
-      const dt = SIZE.date[1] + (SIZE.date[0] - SIZE.date[1]) * s;
-      const coLines = wOf(c.company, FONT.co(co)) <= inner ? [c.company] : wrapM(c.company, FONT.co(co), inner);
-      if (coLines.length > 2 || coLines.some((l) => wOf(l, FONT.co(co)) > inner)) continue;
-      if (dateLines.some((l) => wOf(l, FONT.date(dt)) > inner)) continue;
-      const h = coLines.length * co * 0.98 + SIZE.gap + dt * 0.95 + (dateLines.length - 1) * dt * 1.25;
-      if (h + 2 * SIZE.padV <= height) return { co, dt, coLines, dateLines, h };
-    }
-    return null;
+  // The rows. Company in serif over the role in sans, each as large as its row lets it be.
+  const PAD = 0.12;
+  // By when each began, HEAD last: the page's own order is by when each ended.
+  const began = (e) => {
+    const [, month, year] = String(e.time).match(/^(?:([A-Z][a-z]{2})[a-z]* )?(\d{4})/) ?? [];
+    return e === head ? Infinity : +year * 12 + Math.max(0, ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].indexOf(month));
   };
-  const paintLabel = (cx, k, L, x0, top, ink, dim) => {
-    let y = top;
-    for (const line of L.coLines) { y += L.co * 0.8; rig.text(cx, line, x0 * k, y * k, { font: rig.font('serif', Math.round(L.co * k)), color: ink }); y += L.co * 0.18; }
-    y += SIZE.gap;
-    for (const line of L.dateLines) { y += L.dt * 0.95; rig.text(cx, line, x0 * k, y * k, { font: rig.font('mono', Math.round(L.dt * k), { weight: 500 }), color: dim }); y += L.dt * 0.3; }
+  const sorted = [...exp].reverse().sort((a, b) => began(a) - began(b));
+  const tall = (V - PV - ROW.foot) / sorted.length;
+  const fit = (s, font, size, width) => Math.min(size, (size * width) / wOf(s, font(size)));
+  const items = sorted.map((c, i) => {
+    const v0 = ROW.foot + i * tall + ROW.gap / 2;
+    const v1 = v0 + tall - ROW.gap;
+    const inner = ROW.x1 - ROW.x0 - 2 * PAD;
+    const co = fit(c.company, FONT.co, Math.min(0.32, (v1 - v0) * 0.52), inner);
+    const job = fit(c.role, FONT.sans, Math.min(0.17, (v1 - v0) * 0.28), inner);
+    return { c, col: ROW, v0, v1, co, job, year: String(c.time).match(/\d{4}/)?.[0] ?? '', k: 0 };
+  });
+  const paintRow = (cx, k, it) => {
+    const h = it.co * 0.74 + 0.07 + it.job * 0.74;
+    const y = (it.v1 - it.v0 - h) / 2 + it.co * 0.74;
+    rig.text(cx, it.c.company, PAD * k, y * k, { font: rig.font('serif', Math.round(it.co * k)), color: LOOK.barInk });
+    rig.text(cx, it.c.role, PAD * k, (y + 0.07 + it.job * 0.74) * k, { font: rig.font('sans', Math.round(it.job * k), { weight: 500 }), color: LOOK.barDim });
   };
+  const degrees = (content.resume.education ?? []).map((e) => ({
+    head: ((e.role.match(/\(([^)]+)\)/) ?? [])[1] ?? e.role.split(',')[0].trim()) + ' · ' + e.time,
+    school: e.company,
+  }));
 
-  // The bars: each role from its start to its end, cut where the next on its line starts.
-  const items = [];
-  for (const l of lanes) {
-    const c = byHash[l.hash];
-    const next = lanes.filter((y) => y.lane === l.lane && y.from > l.from).sort((a, b) => a.from - b.from)[0];
-    const end = Math.min(l.to, next ? next.from : Infinity);
-    const col = cols.get(l.lane);
-    const v0 = vOf(l.from) + 0.01;
-    const v1 = Math.max(v0 + 0.06, vOf(end) - 0.01);
-    const L = label(c, col.x1 - col.x0, v1 - v0);
-    items.push({ c, l, col, v0, v1, L, k: 0 });
-  }
-  // A bar too narrow for its words carries them outside. Where HEAD's column is empty beside the
-  // start of that bar, they sit beside it. Otherwise they stand above the bar on a staff that rises
-  // from its top, from its column across to the bracket.
-  const trunkCol = cols.get(0);
-  const trunkBusy = (a, b) => items.some((y) => y.l.lane === 0 && y.v0 < b && y.v1 > a);
-  const BIG = { co: 0.42, dt: 0.17, gap: 0.05 };
-  for (const it of items.filter((y) => !y.L)) {
-    const inner = trunkCol.x1 - trunkCol.x0 - 2 * SIZE.pad;
-    const co = Math.min(BIG.co, (BIG.co * inner) / wOf(it.c.company, FONT.co(BIG.co)));
-    const dt = Math.min(BIG.dt, (BIG.dt * inner) / wOf(it.c.time, FONT.date(BIG.dt)));
-    const h = co * 0.78 + BIG.gap + dt * 0.95;
-    if (it.l.lane !== 0 && trunkCol.x1 < it.col.x0 && !trunkBusy(it.v0, it.v0 + h + 0.25)) {
-      it.beside = { co, dt, x1: trunkCol.x1 - SIZE.pad, base: it.v0 + 0.03, h };
-      continue;
-    }
-    it.out = label(it.c, BRACKET - 0.06 - it.col.x0 - 0.03, 1.2);
-    it.outBox = it.out && { x0: it.col.x0 + 0.03, v0: it.v1 + 0.02, v1: it.v1 + 0.02 + it.out.h + 2 * SIZE.padV };
-  }
-
-  // The stretches with more than one role: their union is one span ("2 at once"), and each stretch
-  // of three or more is lit again inside it.
-  // The span is drawn up to HEAD's first month and no further (its words still name the month the
-  // last of the roles before HEAD ended), so no wash or bracket reaches into HEAD's bar.
-  const headFrom = lanes.find((l) => l.hash === head.hash)?.from ?? Infinity;
-  const span = runs.length ? { from: runs[0].from, to: runs[runs.length - 1].to } : null;
-  if (span) span.drawTo = Math.min(span.to, headFrom);
-  const peaks = [];
-  for (const r of runs) {
-    const last = peaks[peaks.length - 1];
-    if (r.n < 3) continue;
-    if (last && last.to === r.from && last.n === r.n) last.to = r.to;
-    else peaks.push({ ...r });
-  }
-
-  // The strip's words, in metres: the span's block (a large "2", "at once", its months and its
-  // length) in the longest part of the span the peaks' lines and any outside label leave free; each
-  // peak's one line at its height.
-  const S2 = { num: 0.5, unit: 0.17, date: 0.135, len: 0.145 };
-  const stripW = STRIP.x1 - STRIP.x0;
-  let block = null;
-  if (span) {
-    const n2 = Math.min(...runs.map((r) => r.n));
-    const dates = monthOf(span.from) + ' to ' + monthOf(span.to, true);
-    // A concurrent contract may already label exactly this span. In that
-    // case the bracket adds only the count and duration.
-    const alreadyLabeled = lanes.some(l => l.from === span.from && l.to === span.to);
-    const dateLines = alreadyLabeled ? [] : wOf(dates, FONT.date(S2.date)) <= stripW ? [dates] : dates.split(/(?<=\sto)\s/);
-    const len = lengthOf(span.to - span.from);
-    if (wOf(len, FONT.sans(S2.len)) > stripW) S2.len = Math.max(0.135, (S2.len * stripW) / wOf(len, FONT.sans(S2.len)));
-    const lenLines = wOf(len, FONT.sans(S2.len)) <= stripW ? [len] : wrapM(len, FONT.sans(S2.len), stripW);
-    const h = S2.num * 0.78 + 0.07 + S2.unit + 0.08 + dateLines.length * S2.date * 1.3 + 0.03 + lenLines.length * S2.len * 1.25;
-    const top = vOf(span.drawTo);
-    const busy = [
-      ...peaks.map((q) => [vOf(q.from) - 0.06, vOf(q.to) + 0.06]),
-      ...items.filter((y) => y.outBox).map((y) => [y.outBox.v0 - 0.04, y.outBox.v1]),
-    ].sort((a, b) => a[0] - b[0]);
-    let best = null;
-    let lo = vOf(span.from);
-    for (const [b0, b1] of [...busy, [top, Infinity]]) {
-      const hi = Math.min(b0, top);
-      if (hi > lo && (!best || hi - lo > best[1] - best[0])) best = [lo, hi];
-      lo = Math.max(lo, b1);
-    }
-    const mid = best ? (best[0] + best[1]) / 2 : (vOf(span.from) + top) / 2;
-    // For a short overlap, keep the label below the contract's name.
-    // Only the bracket and wash encode duration.
-    const upper = best ? Math.min(best[1], mid + h / 2) : top;
-    // Where the face has room, the block hangs under the span's foot instead, clear of the side
-    // lane's bar and its words: set beside them, the large numeral ran into the bar's foot.
-    const below = vOf(span.from) - 0.1;
-    block = { n: n2, dateLines, lenLines, h, top: V - (below >= h + PV ? below : Math.max(h, upper)) };
-  }
-
-  // The slab's face: a hairline where each year starts and its numeral in its band; the span's wash
-  // and its peaks' stronger wash; the education lines; the strip's words; any outside label.
-  const years = [];
-  for (let y = Math.ceil(T0); y <= Math.floor(now); y += 1) years.push(y);
-  // The education entries, right of the side lanes at their years: the degree's short form over
-  // the school, centred in the year and clear of the span's wash.
-  const eduX = Math.max(...[...cols.values()].filter((col) => col !== trunkCol).map((col) => col.x0), trunkCol.x1) + 0.04;
-  const EDU = { deg: 0.16, school: 0.14 };
-  const edu = (content.resume.education ?? []).map((e) => {
-    const yr = +(String(e.time).match(/\d{4}/) ?? [])[0];
-    if (!yr) return null;
-    const short = (e.role.match(/\(([^)]+)\)/) ?? [])[1] ?? e.role.split(',')[0].trim();
-    const h = EDU.deg + 0.05 + EDU.school;
-    const mid = Math.min(vOf(yr + 0.5), (span ? vOf(span.from) : Infinity) - h / 2 - 0.08);
-    return { deg: short, school: e.company, top: V - (mid + h / 2) };
-  }).filter(Boolean);
-  const NUM = 0.135;
+  // The slab's face: each row's year, the degrees, and the rows' shadows.
+  const NUM = 0.19;
   const faceDraw = (cx, k) => {
     const Y = (v) => (V - v) * k;
-    const violet = p.role.violet;
-    if (span) {
-      cx.fillStyle = rig.alpha(violet, LOOK.wash);
-      cx.fillRect(YEARS.x0 * k, Y(vOf(span.drawTo)), (BRACKET - YEARS.x0) * k, (vOf(span.drawTo) - vOf(span.from)) * k);
-      for (const q of peaks) {
-        cx.fillStyle = rig.alpha(violet, LOOK.wash3);
-        cx.fillRect(YEARS.x0 * k, Y(vOf(q.to)), (BRACKET - YEARS.x0) * k, (vOf(q.to) - vOf(q.from)) * k);
-      }
-    }
-    for (const y of years) {
-      cx.fillStyle = LOOK.hair;
-      cx.fillRect(YEARS.x0 * k, Y(vOf(y)), (BRACKET - YEARS.x0) * k, Math.max(2, 0.005 * k));
-      rig.text(cx, String(y), YEARS.x1 * k - 0.02 * k, Y(vOf(y + 0.5)) + NUM * 0.36 * k, { font: rig.font('mono', Math.round(NUM * k), { weight: 500 }), color: LOOK.dim, align: 'right' });
-    }
-    const eduW = (BRACKET - 0.06 - eduX) * k;
-    for (const e of edu) {
-      const dpx = rig.fitPx(cx, e.deg, eduW, Math.round(EDU.deg * k), 'sans', { weight: 600 });
-      const spx = rig.fitPx(cx, e.school, eduW, Math.round(EDU.school * k), 'sans', { weight: 500 });
-      rig.text(cx, e.deg, eduX * k, (e.top + EDU.deg * 0.78) * k, { font: rig.font('sans', dpx, { weight: 600 }), color: LOOK.ink });
-      rig.text(cx, e.school, eduX * k, (e.top + EDU.deg + 0.05 + EDU.school * 0.78) * k, { font: rig.font('sans', spx, { weight: 500 }), color: LOOK.dim });
-    }
-    for (const it of items.filter((y) => y.out)) {
-      paintLabel(cx, k, it.out, it.outBox.x0 + SIZE.pad - 0.03, V - it.outBox.v1 + SIZE.padV, LOOK.ink, LOOK.dim);
-      // The staff: from the bar's top up the label's left edge, so the words hang from their bar.
-      cx.fillStyle = LOOK.pole;
-      cx.fillRect((it.col.x0 + 0.004) * k, Y(it.outBox.v1 - 0.02), 0.02 * k, (it.outBox.v1 - 0.02 - it.v1) * k);
-    }
-    for (const it of items.filter((y) => y.beside)) {
-      const b = it.beside;
-      rig.text(cx, it.c.time, b.x1 * k, Y(b.base) - b.dt * 0.2 * k, { font: rig.font('mono', Math.round(b.dt * k), { weight: 500 }), color: LOOK.dim, align: 'right' });
-      rig.text(cx, it.c.company, b.x1 * k, Y(b.base + b.dt * 0.95 + BIG.gap) - b.co * 0.02 * k, { font: rig.font('serif', Math.round(b.co * k)), color: LOOK.ink, align: 'right' });
-    }
-    // Each bar's shadow on the slab, a little below it, so the bars stand off the face.
+    for (const it of items) rig.text(cx, it.year, YEAR_X * k, Y((it.v0 + it.v1) / 2) + NUM * 0.36 * k, { font: rig.font('mono', Math.round(NUM * k), { weight: 500 }), color: LOOK.dim, align: 'right' });
+    const wide = (ROW.x1 - ROW.x0 - PAD) / Math.max(1, degrees.length);
+    degrees.forEach((e, i) => {
+      const x = (ROW.x0 + PAD + i * wide) * k;
+      const deg = rig.fitPx(cx, e.head, (wide - 0.1) * k, Math.round(0.18 * k), 'sans', { weight: 600 });
+      const school = rig.fitPx(cx, e.school, (wide - 0.1) * k, Math.round(0.16 * k), 'sans', { weight: 500 });
+      rig.text(cx, e.head, x, Y(ROW.foot - 0.24), { font: rig.font('sans', deg, { weight: 600 }), color: LOOK.ink });
+      rig.text(cx, e.school, x, Y(ROW.foot - 0.47), { font: rig.font('sans', school, { weight: 500 }), color: LOOK.dim });
+    });
+    // Each row's shadow on the slab, a little below it, so the rows stand off the face.
     cx.save();
     cx.filter = 'blur(' + Math.round(0.035 * k) + 'px)';
     cx.fillStyle = LOOK.shadow;
     for (const it of items) cx.fillRect((it.col.x0 + 0.015) * k, Y(it.v1 - 0.03), (it.col.x1 - it.col.x0 - 0.01) * k, (it.v1 - it.v0) * k);
     cx.restore();
-    if (block) {
-      const x0 = STRIP.x0 * k;
-      let y = block.top + S2.num * 0.78;
-      // DESIGN.md keeps the display face to After hours; Office hours sets the numeral in the serif, larger so it carries.
-      rig.text(cx, String(block.n), x0, y * k, { font: night ? rig.font('display', Math.round(S2.num * k), { weight: 600 }) : rig.font('serif', Math.round(S2.num * 1.3 * k)), color: LOOK.accent });
-      y += 0.07 + S2.unit * 0.8;
-      rig.text(cx, 'at once', x0, y * k, { font: rig.font('sans', Math.round(S2.unit * k), { weight: 600 }), color: LOOK.ink });
-      y += 0.08 + S2.unit * 0.2;
-      for (const line of block.dateLines) { y += S2.date * 1.0; rig.text(cx, line, x0, y * k, { font: rig.font('mono', Math.round(S2.date * k), { weight: 500 }), color: LOOK.dim }); y += S2.date * 0.3; }
-      y += 0.03;
-      for (const line of block.lenLines) { y += S2.len * 1.0; rig.text(cx, line, x0, y * k, { font: rig.font('sans', Math.round(S2.len * k), { weight: 500 }), color: LOOK.ink }); y += S2.len * 0.25; }
-    }
-    for (const q of peaks) {
-      const f = 0.15;
-      const yc = Y((vOf(q.from) + vOf(q.to)) / 2);
-      // Set against the bracket's heavy stretch, away from the bars: it names the band, not a bar.
-      rig.text(cx, q.n + ' at once', (BRACKET - 0.08) * k, yc + f * 0.36 * k, { font: rig.font('sans', Math.round(f * k), { weight: 600 }), color: LOOK.accent, align: 'right' });
-    }
   };
   const faceMat = inscribed(ctx, W, V, res, faceDraw, { ground: LOOK.ground, emissive: 0.7, wash: 0.02 });
   if (!night) {
@@ -557,16 +379,6 @@ function buildGraph(ctx, parent) {
     end.position.set(...at(bOf(u), (GRAPH.r + GRAPH.back) / 2, GRAPH.y0 + V / 2));
     end.rotation.y = -bOf(u) * RAD + (u === 0 ? Math.PI / 2 : -Math.PI / 2);
     keep(trim, end);
-  }
-
-  // The bracket down the right edge: a lit line the length of the span with a tick at each end
-  // turned toward the bars, and a heavier one along each peak.
-  if (span) {
-    const lit = rig.lit(p.role.violet, LOOK.bracket);
-    const rr = GRAPH.r - 0.03;
-    keep(lit, new THREE.Mesh(arcSlab(THREE, rr - 0.012, GRAPH.r, bOf(BRACKET - 0.014), bOf(BRACKET + 0.014), GRAPH.y0 + vOf(span.from), GRAPH.y0 + vOf(span.drawTo), 1), lit));
-    for (const t of [span.from, span.drawTo]) keep(lit, new THREE.Mesh(arcSlab(THREE, rr - 0.012, GRAPH.r, bOf(BRACKET - 0.14), bOf(BRACKET + 0.014), GRAPH.y0 + vOf(t) - 0.012, GRAPH.y0 + vOf(t) + 0.012, 2), lit));
-    for (const q of peaks) keep(lit, new THREE.Mesh(arcSlab(THREE, rr - 0.03, GRAPH.r, bOf(BRACKET - 0.03), bOf(BRACKET + 0.03), GRAPH.y0 + vOf(q.from), GRAPH.y0 + vOf(q.to), 1), lit));
   }
 
   // The bars: a block proud of the face, its sides in the bar's own tone, its face a canvas with its
@@ -597,7 +409,7 @@ function buildGraph(ctx, parent) {
       cx.fillRect(0, 0, cw, ch);
       cx.fillStyle = LOOK.edge;
       cx.fillRect(0, 0, cw, Math.max(2, Math.round(0.008 * faceRes)));
-      if (it.L) paintLabel(cx, faceRes, it.L, SIZE.pad, SIZE.padV, LOOK.barInk, LOOK.barDim);
+      paintRow(cx, faceRes, it);
     });
     mat.emissive = new THREE.Color(1, 1, 1);
     if (night) rig.inkGlow(mat, { ground: LOOK.bar, hi: 0.9, wash: 0.45 });
@@ -625,7 +437,7 @@ function buildGraph(ctx, parent) {
   // Lit by the page: the commit it points at, else HEAD. Staged while the page points at one
   // (stage-the-focus): that bar comes forward off the slab, FORWARD metres, and the rest step back
   // into the stone, their light and colour down by RECEDE. HEAD lit at rest stays on the face.
-  const FORWARD = 0.09;
+  const FORWARD = 0.03;                                               // more, and seen from the floor it covers the role on the row over it
   const RECEDE = 0.6;
   const tint = rig.color(night ? '#ffffff' : rig.mix(p.role.violet, '#ffffff', 0.15));
   const white = new THREE.Color(1, 1, 1);

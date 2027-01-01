@@ -605,12 +605,25 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         see[:13380] |= [bool(sb[i] > 0.03 and deep_[i]) and far(i, 0.026) for i in range(13380)]  # what light reaches past the cloth a visitor sees too, down an open neck; not where the cloth lies on the skin
         see[F[(see & skin)[F].any(1)]] = True                                                     # one square in under every edge: on a shoulder that is 2 cm, and three came through the tunic
     see &= skin
+    # round the neck it goes on under the cloth, drawn in: where it stopped at the edge one saw its toothed end, and the far side of the tunic past it
+    under_ = np.zeros(len(V))
+    if 'targets' not in who:
+        young = who.get('years', 30) < 18
+        collar = skin & (share('neck', 'chest', 'spine') > 0.35) & (V[:, 1] > J['neck01'][1] - (0.13 if young else 0.25) * size)
+        for ring in range(1, 3 if young else 5):
+            more = np.zeros(len(V), bool)
+            more[F[(see & skin)[F].any(1)]] = True
+            more &= collar & ~see
+            under_[more] = min(0.004 * ring, 0.012) * size
+            see |= more
+        print('COLLAR', int((under_ > 0).sum()), 'corners more, under the cloth')
     # what is well under the tunic is drawn in a little, or it comes through as he breathes and talks
     under, i = cKDTree(X).query(V)
     a, b_ = np.abs(t['rest'][i][:, 0]), -t['rest'][i][:, 1]
     edge = np.minimum(np.hypot(np.maximum(a - made['slit'], 0), b_), np.where(b_ < made['deep'], np.abs(t['rest'][:, 0]).max() - a, 9))
     sink = 0.020 * smooth(edge, -0.008, 0.030) * (under < 0.06) * (V[:, 1] > 1.0 * size) * smooth(share('head', 'neck', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R'), 0.5, 0.1)
-    keep = see[F].all(1) & ((sb[F] > 0.015).any(1) | (arm | (share('forearm.L', 'hand.L') > 0.5))[F].all(1))      # his left wrist too, seen between the folds
+    sink = np.maximum(sink, under_)
+    keep = see[F].all(1) & ((sb[F] > 0.015).any(1) | (under_[F] > 0).any(1) | (arm | (share('forearm.L', 'hand.L') > 0.5))[F].all(1))      # his left wrist too, seen between the folds
     print('SKIN squares', int(keep.sum()), 'head', int((keep & (share('head')[F] > 0.5).all(1)).sum()))
     if look:
         import show

@@ -150,8 +150,8 @@ export const CAST = [
   { id: 'companion', at: [-0.95, 34.5], faces: [-0.61, 33.56], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-1' }, night: { kind: 'wyrmling', figure: 'wyrmling-wait' } },
   // Its two friends, by Office hours: friend is which of companion.js's friends each is. F on either calls the one that answers.
   // After hours the wyrmling comes alone.
-  { id: 'companion-2', friend: 0, at: [-1.309, 34.316], faces: [-0.369, 34.658], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-2' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
-  { id: 'companion-3', friend: 1, at: [-0.943, 34.949], faces: [-1.586, 34.183], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-3' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
+  { id: 'companion-2', friend: 0, at: [-1.273, 34.414], faces: [-0.333, 34.756], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-2' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
+  { id: 'companion-3', friend: 1, at: [-0.827, 34.587], faces: [-1.401, 35.406], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-3' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
   // The six nearest the visitor have a shadow of the shader's (index.js, nearest()). shade: what the others have in its place (figures.js, shaded()): nought is a
   // soft spot under the feet, more is how dark a long one from the sun is besides.
   // Who is about besides the keepers: nobody to ask. Their bodies are lent by the others (world-models/town/forecourt.py, COMPANY, which has the same places;
