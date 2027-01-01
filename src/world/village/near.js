@@ -293,10 +293,11 @@ const CLOTH = `
   if (wool) {
     float dyed = kind < 1.5 ? 1.0 - smoothstep(0.020, 0.075, dot(c.rgb, vec3(0.30, 0.55, 0.15))) : 0.0;      // his tunic's stripes: beaten so close that only the one thread is seen
     float slack = kind < 1.5 ? broad.a : 0.0;      // bars of looser and of closer rows
-    float row = 6.2832 * (m.y + stray.y) / 0.0015;
     float fulled = kind < 1.5 ? 0.0 : 0.45 + 0.45 * broad.b;      // trodden in the fuller's vat until the weave shows only here and there
-    lean += mix((w.xy * 2.0 - 1.0) * (kind < 1.5 ? 0.80 + 0.20 * slack : 0.62 * (1.0 - fulled)), vec2(0.10 * sin(6.2832 * m.x / 0.0021), 0.42 * sin(row)), dyed) * near;
-    c.rgb *= mix(1.0, mix(0.50 + 0.98 * smoothstep(0.10 + 0.16 * slack, 0.86, w.z), 0.86 + 0.28 * cos(row), dyed), 0.85 * near);
+    vec2 lies = (w.xy * 2.0 - 1.0) * (kind < 1.5 ? 0.80 + 0.20 * slack : 0.62 * (1.0 - fulled)); float deep = 0.50 + 0.98 * smoothstep(0.10 + 0.16 * slack, 0.86, w.z);
+    if (dyed > 0.0) { float row = 6.2832 * (m.y + stray.y) / 0.0015; lies = mix(lies, vec2(0.10 * sin(6.2832 * m.x / 0.0021), 0.42 * sin(row)), dyed); deep = mix(deep, 0.86 + 0.28 * cos(row), dyed); }
+    lean += lies * near;
+    c.rgb *= mix(1.0, deep, 0.85 * near);
     if (kind < 1.5) {      // here and there a thread spun double or from a darker fleece, and a burr
       vec2 th = (m + stray) / 0.00125; vec2 nr = floor(th);
       vec2 odd = fract(sin(nr * 12.9898 + 4.1) * 43758.5453); vec2 part = fract(sin(floor(th.yx / 60.0) * 7.31 + nr * 3.7) * 9631.77);
