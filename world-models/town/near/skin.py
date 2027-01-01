@@ -2,6 +2,7 @@
 # the clothes cover; and where each lock grows. The old man's beard and fringe are here, everybody else's hair is in hair.py.
 #   person.json: "skin": [["young_caucasian_female", 0.6], ["young_african_female", 0.4]]   how much of which of MakeHuman's; "eyes": "#5d7480"; "sun": 0 to 1; "years" says the rest
 #   "gaze": 1.0   metres before them where their two eyes meet; side by side into the distance if it is not said        "ring": 0.3   how dark the iris is at its edge, 0 to 1, 0.70 if it is not said
+#   "iris": 0.265   how large the iris is on the eye's round, 0.300 if it is not said        "lid": 0.25   how dark the eye is under the upper lid, 0.12 if it is not said
 #   "reads": {"down": 28, "aside": 7}   who has a book before them: how many degrees the lines lie under where the head points, and half a line; their eyes then move (reads.js)
 import json
 import math
@@ -575,7 +576,7 @@ def main(data, image, b, s, out, who=None):
     yy, xx = np.mgrid[r]
     q = np.stack([(xx + 0.5) / px - ex, (yy + 0.5) / px - ey], -1) / half
     d, a = np.hypot(q[..., 0], q[..., 1]), np.arctan2(q[..., 1], q[..., 0])
-    iris = 0.300                                               # of the round, whose edge is 105 degrees off the middle
+    iris = who.get('iris', 0.300)                              # of the round, whose edge is 105 degrees off the middle
     # both eyes are this one round, one of them its mirror: nearer the nose on it is inward for both
     if 'gaze' in who:
         toward = math.degrees(math.atan2(eye[0] * less, who['gaze'])) / 105
@@ -602,7 +603,7 @@ def main(data, image, b, s, out, who=None):
         over_[-1 - j_] = np.where(seen[-1 - j_], over_[-j_] + mm, 0)
     print('EYE seen', int(seen.sum()), 'of', seen.size, 'open', round(float(under_.max()), 1), 'mm')
     under_, over_ = nd.gaussian_filter(under_, 1.2), nd.gaussian_filter(over_, 1.0)
-    lid_ = 1 - 0.78 * np.exp(-under_ / 1.5) - 0.12 * np.exp(-under_ / 4)
+    lid_ = 1 - 0.78 * np.exp(-under_ / 1.5) - who.get('lid', 0.12) * np.exp(-under_ / 4)
     bare_ = eyes                                              # of who reads the eyes go to and fro under the lids (near.js): there the lids' shade is the corners', not the sheet's
     eyes = eyes * lid_[..., None]
     rim = np.exp(-(over_ / 0.55) ** 2)[..., None]
