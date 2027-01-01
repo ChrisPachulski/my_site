@@ -1,4 +1,4 @@
-// How long a frame of the town takes, against another commit's: each by itself in a browser of its own, three times, in the order base, here, here, base, here, base.
+// How long a frame of the town takes, against another commit's: each by itself in a browser of its own, five times, in the order base, here, here, base, here, base, base, here, base, here.
 // The limit and what to do when a branch is over it: src/world/README.md, "The limit in milliseconds".
 //
 //   git archive <commit> | tar -x -C time-base --exclude world-models --exclude docs      (mkdir time-base before, rm -rf it after; master, for a landing)
@@ -9,7 +9,8 @@
 //        [--pixels 2]                       on a screen of so many device pixels to one of the page (1), the resolution held there (steady.js; an older commit has none to hold)
 //        [--at 1.5]                         and with --pixels 2 this worktree once more held at that ratio: what a visitor has while moving, when frames are short of time
 //        [--reads]                          instead: this worktree alone, its exact noise (finish.js vlExact(): the water, the fountain's drips) and the table's by turns in one page
-//        [--minutes 25]                     and no longer: what it has by then it says
+//        [--pages 5]                        of each side; three is the least that says anything
+//        [--minutes 45]                     and no longer: what it has by then it says
 //        [--list]                           triangles by mesh, where the two differ
 //
 // It needs a dev server on this worktree and starts the base's own, on a port that is free. Built models are taken as they lie in each one's public/world/village/.
@@ -19,16 +20,19 @@
 //
 // To read it. At each stand a page draws --rounds blocks of 20 frames. Other programs on the card can only add time, so the quickest quarter of the blocks is taken, and its mean: "ms".
 // "wide" is how far apart the blocks of that quarter lie, in hundredths of a frame: over WIDE the page was not left alone long enough, and is opened and timed again, once.
-// A side has three numbers at a stand; the middle one of here against the middle one of base is the stand's, and "apart" is how far the three of a side lie from each other: what the
-// clock can tell. A stand whose numbers lie further apart than its difference has shown none: another program that draws all the
-// while makes every block of a page longer alike, which is narrow and still wrong (36 ms at 7 % wide for 12). Exit 1: a stand is over the limit; 2: one was too wide or not reached, again, later.
+// A side has a number a page at a stand; the middle one of here against the middle one of base is the stand's, and what the clock can tell is how far the middle half of a side's pages lies
+// apart (village/verdict.mjs). "over" is said only where the difference is larger than that, "ok" only where that is within the limit, and else nothing: another program that draws all the
+// while makes every block of a page longer alike, which is narrow and still wrong (36 ms at 7 % wide for 12). The load of the machine is read before each page; if it doubles or halves while
+// the run lasts, the run is refused and ends there. Exit 1: a stand is over the limit; 2: nothing said of one, or refused: again, later.
 // Never two towns at once: with both open the order of opening told more than the code did, 0.0 ms one way and 2.1 the other, on a card that had other work (1 Jan 2027).
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, symlinkSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { freePort, ofFolder, treeOf } from './village/served.mjs';
+import { changed, side, verdict } from './village/verdict.mjs';
 
 const STANDS = {
   'street-mouth': { at: [-1.6, 78], look: [2, 100], y: 2.6 },
@@ -54,8 +58,9 @@ const base = flag('base');
 const limit = Number(flag('limit', 1));
 const rounds = Number(flag('rounds', 60));
 const pixels = Number(flag('pixels', 1));
+const pages = Number(flag('pages', 5));                                // of each side
 const began = Date.now();
-const end = began + Number(flag('minutes', 25)) * 60000;
+const end = began + Number(flag('minutes', 45)) * 60000;
 const gone = () => ((Date.now() - began) / 60000).toFixed(1) + ' min';
 const stands = Object.entries(STANDS).filter(([n]) => !flag('stand') || all('stand').includes(n));
 if (!base || !stands.length) throw new Error('usage: node scripts/time-village.mjs --base <folder of the other commit> [--stand ' + Object.keys(STANDS).join('|') + ']');
@@ -241,22 +246,26 @@ try {
     }
     for (const v of views) v.got = [];
     const back = [...views].reverse();
-    for (const order of [views, back, back]) for (const v of order) if (Date.now() < end) v.got.push(await sure(v, mode, [{ name: '' }, ...(v.name === 'here' ? pairs('off').map(([name, parts]) => ({ name: 'less ' + name, off: parts.split(',') })) : [])]));
-    for (const [stand] of stands) {
-      for (const v of views) {
-        const rs = v.got.flatMap((g) => (g[stand] ? [g[stand][0]] : []));
-        v.ms = rs.map((r) => r.ms).sort((p, q) => p - q);
-        v.wide = Math.max(0, ...rs.map((r) => r.wide));
-      }
-      const [a, here] = views;
-      if (a.ms.length < 3 || here.ms.length < 3) { noisy += 1; console.log(mode + ' ' + stand + ': only ' + a.ms.length + ' and ' + here.ms.length + ' of three pages timed, NOTHING said'); continue; }
-      const more = here.ms[1] - a.ms[1];
-      const bad = a.wide > WIDE || here.wide > WIDE;
-      noisy += bad ? 1 : 0;
-      over += more > limit && !bad ? 1 : 0;
-      console.log(mode + ' ' + stand + ': ' + two(more) + ' ms over the base, ' + Math.max(a.wide, here.wide).toFixed(1) + ' % wide' + ', and this clock can tell ' + two(Math.max(...[a, here].map((v) => v.ms.at(-1) - v.ms[0]))) + (bad ? '  TOO WIDE, says nothing' : more > limit ? '  OVER THE LIMIT of ' + limit : '  ok'));
-      for (const v of views) if (v.ms.length) console.log('    ' + v.name.padEnd(18) + v.ms.map(two).join('  ') + '  apart ' + two(v.ms.at(-1) - v.ms[0]) + (v === a ? '' : '  over ' + two(v.ms[v.ms.length >> 1] - a.ms[1])));
+    const loads = [];
+    let moved = null;
+    for (let k = 0; k < pages && !moved; k += 1) for (const v of k % 4 === 1 || k % 4 === 2 ? back : views) {
+      if (Date.now() >= end || moved) break;
+      loads.push(loadavg()[0]);
+      moved = changed(loads);
+      if (moved) { console.log('REFUSED: the load of this machine went from ' + moved.low.toFixed(0) + ' to ' + moved.high.toFixed(0) + ' during the run, ' + gone() + ': what is timed now is another machine. Before each page: ' + loads.map((l) => l.toFixed(0)).join(' ')); break; }
+      v.got.push(await sure(v, mode, [{ name: '' }, ...(v.name === 'here' ? pairs('off').map(([name, parts]) => ({ name: 'less ' + name, off: parts.split(',') })) : [])]));
     }
+    console.log('load before each page: ' + loads.map((l) => l.toFixed(0)).join(' '));
+    for (const [stand] of stands) {
+      for (const v of views) v.ms = v.got.flatMap((g) => (g[stand] && g[stand][0].wide <= WIDE ? [g[stand][0].ms] : []));      // a page that was not left alone long enough, twice, is none
+      const [a, here] = views;
+      const all_ = [...a.ms, ...here.ms].length ? views.map((v) => '    ' + v.name.padEnd(18) + side(v.ms.length ? v.ms : [NaN]).ms.map(two).join('  ')).join('\n') : '';
+      const { more, clock, word, why } = a.ms.length && here.ms.length ? verdict(a.ms, here.ms, limit, pages) : { word: 'nothing', why: 'a side has no page' };
+      if (moved || word === 'nothing') noisy += 1; else if (word === 'over') over += 1;
+      console.log(mode + ' ' + stand + ': ' + (more === undefined ? '' : two(more) + ' ms over the base, and this clock can tell ' + two(clock) + '  ') + (moved ? 'the machine changed, NOTHING said' : word === 'over' ? 'OVER THE LIMIT of ' + limit : word === 'ok' ? 'ok' : 'NOTHING said: ' + why));
+      if (all_) console.log(all_);
+    }
+    if (moved) break;
     if (args.includes('--list')) { const [p, q] = [views[0].list, views[1].list]; for (const k of [...new Set([...Object.keys(p), ...Object.keys(q)])].sort((x, y) => Math.abs((q[y] ?? 0) - (p[y] ?? 0)) - Math.abs((q[x] ?? 0) - (p[x] ?? 0)))) if (Math.abs((q[k] ?? 0) - (p[k] ?? 0)) > 500) console.log('      ' + k.padEnd(40) + String(p[k] ?? 0).padStart(9) + ' -> ' + (q[k] ?? 0)); }
   }
 } finally {

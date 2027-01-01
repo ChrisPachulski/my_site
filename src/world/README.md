@@ -1057,7 +1057,7 @@ It also takes the place of three of the boards' generators, for the forecourt al
 What a visitor walks up to in the forecourt is made again by `world-models/town/polish/`, from arm's reach (see Models).
 
 **The limit in milliseconds.** A frame of the town may take 1.0 ms more than on master for a whole landing and 0.4 ms more for one lane's branch, at each of the stands of
-`node scripts/time-village.mjs`, by day and by night (its head says how to run and read it): each side three times, alone in a browser of its own, and of its blocks of 20 frames the mean of the quickest quarter. Each branch is timed before it goes into the next landing, and the landing before it goes to master.
+`node scripts/time-village.mjs`, by day and by night (its head says how to run and read it): each side five times, alone in a browser of its own, and of its blocks of 20 frames the mean of the quickest quarter. Each branch is timed before it goes into the next landing, and the landing before it goes to master.
 Other programs may draw on the card meanwhile, but no second timing (`card.lock`, in the script's head); nobody stops another lane's job.
 Nobody sees the sum from inside one lane: what each adds is too small to notice, and 1.9 ms came of it once. Over the limit, take out or make plainer; master's own time is not raised to fit.
 A landing is timed with its lists of the faces nobody can see: `node scripts/bury-village-faces.mjs` after its last build (`world-models/town/README.md`, "Faces nobody can see"). They are worth a millisecond or more.
