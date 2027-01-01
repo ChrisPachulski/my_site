@@ -21,7 +21,7 @@ import { MEASURED, hairShare } from '../../../src/world/village/one.js';
 
 export const SHEETS = ['cloth', 'cloth-n', 'skin', 'skin-n'];
 export const CARD = /Radeon/;      // the deathstar's: another card's milliseconds are others
-export const [MOST, DEAREST] = [800_000, 1.2];      // bytes, the file and its pictures; milliseconds at 0.6 m
+export const [MOST, DEAREST] = [800_000, 1.2];      // bytes, the file and its pictures; milliseconds, at every distance that is timed
 const HERE = new URL('./', import.meta.url);
 export const sum = (bytes) => createHash('sha1').update(bytes).digest('hex');
 const ofFile = (path) => sum(readFileSync(path));
@@ -78,7 +78,7 @@ export function wrong(who, folder) {
     ...files.map((f, i) => (!existsSync(f) ? 'no ' + SHEETS[i] : made && made.sheets?.[SHEETS[i]] !== ofFile(f) && SHEETS[i] + ' is another picture than the one it was sealed with')),
     !(doc.cost?.length === 3) && 'nobody has measured what it costs',
     doc.cost?.length === 3 && !drawnWith(doc.costHair) && 'timed with other hair than the page draws from there',
-    doc.cost?.[0] > DEAREST && doc.cost[0] + ' ms at 0.6 m',
+    ...(doc.cost ?? []).map((ms, i) => ms > DEAREST && ms + ' ms at ' + MEASURED[i] + ' m'),
     size > MOST && Math.round(size / 1000) + ' kB',
   ].filter(Boolean);
 }
