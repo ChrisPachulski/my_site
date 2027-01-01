@@ -184,6 +184,11 @@ def skin(R: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, here
     tint *= 1 + down[:, None] * [-0.02, 0.01, 0.12]
     some = (0.8 + 0.2 * smooth(cloud, -1, 1))[:, None]
     tint *= 1 - 0.32 * some * ball(0.042, -0.034, 0.021, 0.017)[:, None] * [0.01, 0.14, 0.14]
+    # the ears: what stands out furthest from his head at the height of eyes and nose
+    level = smooth(np.abs(y - eye[1] + 0.022), 0.045, 0.030) * share('head')
+    out = x[level > 0.5].max()
+    ear = level * smooth(x, out - 0.022, out - 0.010)
+    tint *= 1 - 0.45 * some * ear[:, None] * [0.0, 0.14, 0.13]
     # the nose, which has the sky's light in the porch and came out violet there
     tint *= 1 - 0.60 * some * ball(0.0, -0.038, 0.017, 0.017)[:, None] * [0.0, 0.10, 0.15]
     tint *= 1 - ball(0.0, -0.018, 0.013, 0.026)[:, None] * [-0.03, 0.01, 0.07]
