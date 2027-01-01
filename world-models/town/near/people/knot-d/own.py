@@ -155,8 +155,8 @@ def skin(P: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, on: 
     flour = 0.50 * cheek * smooth(streak + 0.7 * fine, -0.6, 1.3)
     laid, much, dull = laid * (1 - flour[:, None]) + rgb('#dccfbb') * flour[:, None], np.maximum(much, flour), np.maximum(dull, 0.25 * flour)
     # the mouth's corners are pale in the photographs, and the chin wet
-    tint *= 1 - 0.28 * ball((0.0245, -0.0735, 0.02), (0.0065, 0.0055))[:, None] * [0.7, 1.0, 1.0]
-    dull = np.maximum(dull, 0.16 * np.clip(ball((0.0, -0.090, 0.02), (0.022, 0.010)) + ball((0.026, -0.076, 0.02), (0.010, 0.010)), 0, 1))
+    tint *= 1 - 0.14 * ball((0.0210, -0.0560, 0.02), (0.0055, 0.0050))[:, None] * [0.7, 1.0, 1.0]
+    dull = np.maximum(dull, 0.16 * np.clip(ball((0.0, -0.073, 0.02), (0.022, 0.010)) + ball((0.022, -0.058, 0.02), (0.010, 0.010)), 0, 1))
     size = np.linalg.norm(J['wrist.R'] - J['lowerarm01.R']) / 0.262
     for g in 'LR':
         S, E, H = J['upperarm01.' + g], J['lowerarm01.' + g], J['wrist.' + g]
@@ -239,16 +239,18 @@ def tunic(s: dict, col: np.ndarray, high: np.ndarray, x: np.ndarray, y: np.ndarr
         cloud, fine = grain(a.shape, 48, seed=320 + front), grain(a.shape, 7, seed=322 + front)
         there = (col[r].sum(-1) > 0.01).astype(float)
         wide = nd.gaussian_filter(col[r], (9, 9, 0)) / np.maximum(nd.gaussian_filter(there, 9), 0.05)[..., None]
-        grey = (col[r] / np.maximum(wide, 0.02)).mean(-1).clip(0.6, 1.4)  # what is small stays: threads, seams, cords
-        bar = nd.gaussian_filter1d(np.random.default_rng(324 + front).standard_normal(a.shape[0]), 2.4)[:, None] / 0.35
-        base = wool * (grey * (1 + 0.055 * cloud + 0.035 * fine + 0.007 * bar))[..., None]
+        # what is small stays: threads, seams, cords
+        grey = (col[r] / np.maximum(wide, 0.02)).mean(-1).clip(0.6, 1.4)
+        # the man's bars of thicker yarn, which looked like grain in wood on his small folds
+        grey = grey / nd.gaussian_filter(grey, (0, 40)).clip(0.8, 1.2)
+        base = wool * (grey * (1 + 0.055 * cloud + 0.035 * fine))[..., None]
         base = over(base, '#7d7467', 0.30 * smooth(b, 0.16, 0.0) * smooth(cloud + 0.5 * fine, -1.2, 1.2))
         low = cut['long'] - b
         base = over(base, '#87765d', (0.34 * smooth(low, 0.13, 0.0) + 0.20 * smooth(low, 0.022, 0.004)) * (0.35 + 0.65 * smooth(fine + 0.7 * cloud, -1.0, 1.3)))
         neck = np.hypot(np.maximum(np.abs(a) - cut['slit'], 0), b)
         base = over(base, '#8e8372', 0.55 * smooth(neck, 0.0125, 0.0115) * smooth(neck, 0.0045, 0.0055))
         broad = nd.gaussian_filter(high[r], 2.5)
-        up = 0.60 * (high[r] - broad) + 0.28 * broad  # a man's creases are too large for him
+        up = 0.60 * (high[r] - broad) + 0.14 * broad  # a man's creases are too large for him
         if front:
             base, up = patched(marked(base, a, b), up, a, b)
         else:

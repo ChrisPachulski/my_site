@@ -38,7 +38,7 @@
   "mouth-corner-puller": 0.32,
   "eyebrows-{}-inner-up": -0.1,
   "eyebrows-{}-extern-up": 0.14,
-  "eye-{}-slit": 0.1
+  "eye-{}-slit": 0.05
  },
  "features": {
   "cheek/l-cheek-volume-incr": 0.05,
@@ -109,5 +109,6 @@
    ]
   },
   "R": "loose"
- }
+ },
+  "cost": [0.48, 0.36, 0.32]
 }

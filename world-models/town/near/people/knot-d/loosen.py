@@ -15,8 +15,8 @@ from scipy.spatial import cKDTree  # noqa: E402
 ###############
 # where, and how much
 ###############
-ACROSS, DOWN, SOFT = (0.048, 0.165), 0.080, 0.018             # metres of the cloth as it lies flat: to either side of his middle, from the shoulder's seam, and how wide the edge of it is
-TURNS, CLEAR = 300, 0.0060                                    # rounds of evening; metres off the skin
+ACROSS, DOWN, SOFT = (0.048, 0.165), 0.080, 0.026             # metres of the cloth as it lies flat: to either side of his middle, from the shoulder's seam, and how wide the edge of it is
+TURNS, CLEAR = 600, 0.0060                                    # rounds of evening; metres off the skin
 
 
 ###############
@@ -63,6 +63,8 @@ tunic, body = dict(np.load(os.environ['TUNIC'])), np.load(os.environ['BODY'])
 if 'loosened' not in tunic:
     flat = tunic['rest']
     much = step(np.abs(flat[:, 0]), ACROSS[0], ACROSS[0] + SOFT) * step(-np.abs(flat[:, 0]), -ACROSS[1], SOFT - ACROSS[1]) * step(flat[:, 1], -DOWN, SOFT - DOWN)
+    nape = (flat[:, 2] < -0.1) * step(-np.abs(flat[:, 0]), -0.060, -0.040) * step(flat[:, 1], -0.055, -0.030) * step(-flat[:, 1], 0.004, 0.012)
+    much = np.maximum(much, nape)
     whole = body['F'][(body['F'] < 13380).all(1)]             # MakeHuman's own skin comes first in its file
     moved = loosened(tunic['X'], much, mean_of_neighbours(tunic['quads'], len(flat)), *skin_of(body['V'][:13380], whole)) - tunic['X']
     np.savez_compressed(os.environ['TUNIC'], **{**tunic, 'X': tunic['X'] + moved, 'act': tunic['act'] + moved, 'loosened': True})
