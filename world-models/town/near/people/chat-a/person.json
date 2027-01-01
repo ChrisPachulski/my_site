@@ -94,5 +94,8 @@
       "like": "talk"
     }
   },
-  "wears": {"hair": true, "shoulder": "#a08d70", "breast": "#a39579", "hip": "#66594c", "knee": "#756857", "shin": "#75685a", "feet": "shoes", "belt": false, "holds": ["L"]}
+  "wears": {"hair": true, "shoulder": "#a08d70", "breast": "#a39579", "hip": "#66594c", "knee": "#756857", "shin": "#75685a", "feet": "shoes", "belt": false, "holds": ["L"]},
+  "cost": [1.069, 0.843, 0.482],
+  "costHair": [1, 1, 0.563],
+  "timed": "7b0b73624ba150878b1730f18134797f6673c39b"
 }
