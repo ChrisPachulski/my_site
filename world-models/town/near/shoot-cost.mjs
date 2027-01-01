@@ -150,6 +150,18 @@ try {
         return { d, ms, wide, before, deg, toward, places: all.length };
       });
     }
+    // how high their eyes are, in the pose they hold
+    const eyes = (g) => {
+      const mesh = g.children.find((m) => m.name === 'near-skin'); const e = mesh.matrixWorld.elements; const parts = mesh.material.uniforms.vlParts.value;
+      const { position: p, nfWho: who, nfMuch: much, nfSort: sort } = mesh.geometry.attributes; let [sum, n] = [0, 0];
+      const through = (m, o, v) => [0, 1, 2].map((r) => m[o + r] * v[0] + m[o + 4 + r] * v[1] + m[o + 8 + r] * v[2] + m[o + 12 + r]);
+      for (let i = 0; i < p.count; i += 1) {
+        if (Math.round(sort.getX(i)) !== 6) continue;
+        let k = 0; for (let c = 1; c < 4; c += 1) if (much.getComponent(i, c) > much.getComponent(i, k)) k = c;
+        sum += through(e, 0, through(parts, who.getComponent(i, k) * 16, [p.getX(i), p.getY(i), p.getZ(i)]))[1]; n += 1;
+      }
+      return n ? sum / n : f.y + 1.6;
+    };
     // Somebody alone is drawn as the page has them: the visitor goes to each distance and the page does with them what it does there, their hair, arms, clothes and eyes; then the clock.
     for (const d of window.__pair ? [] : at) {
       const a = 195 * Math.PI / 180;
@@ -168,14 +180,15 @@ try {
       const [share, tall] = [+part().toFixed(3), nfTall.value];
       nfTall.value = big.height;
       cam.position.set(f.x + Math.sin(a) * d, f.y + 1.6, f.z + Math.cos(a) * d);
-      cam.lookAt(f.x, f.y + (d < 1 ? 1.3 : 1), f.z);
+      const high = Math.min(d < 1 ? 1.3 : 1, eyes(group) - f.y - (d < 1 ? 0.2 : 0.5));      // at a child, not over its head
+      cam.lookAt(f.x, f.y + high, f.z);
       cam.updateMatrixWorld(true);
       for (const [o] of hid) o.layers.mask = 0;
       const seen = [];
       for (const g of groups) for (let o = g; o; o = o.parent) if (!o.visible) { seen.push(o); o.visible = true; }
       const mine = (drawn, tries) => turns(() => renderer.render(scene, cam), big, (on) => { group.children = on ? drawn : []; }, 60, tries);
       const whole = mine(own[0], 4);
-      const row = { hair: share, empty: whole.empty, all: whole.ms, wide: whole.wide, tries: whole.tries };
+      const row = { look: +high.toFixed(2), hair: share, empty: whole.empty, all: whole.ms, wide: whole.wide, tries: whole.tries };
       for (const m of children.filter((c) => !/first/.test(c.name))) row[m.name] = mine([...children.filter((c) => c.name === m.name.replace('near-', 'near-first-')), m], 1).ms;
       groups.forEach((g, i) => { g.children = own[i]; });
       for (const [o, mask] of hid) o.layers.mask = mask;
