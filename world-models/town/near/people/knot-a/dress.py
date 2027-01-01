@@ -211,6 +211,10 @@ def painted(s, sheets):
         P = M[ids]
         at = lambda A: np.stack([nd.map_coordinates(A[..., q], [i, j], order=1, mode='nearest') for q in range(A.shape[-1])], -1)      # noqa: E731,B023
         p, n, o = at(P), unit(at(NM[ids])), at(sm[ids][..., None])[..., 0]
+        o = nd.gaussian_filter(o, (0.8 * hm * k, 1.7 * hm * k))  # known at every centimetre only: where a shade's edge ran slantwise over the rows it had steps, and was seen as teeth behind his left arm
+        if whole:                                                # behind his left arm what is thrown over the shoulder folds over itself: no sun gets into that pleat, and what the shadow's map let in lay there in steps
+            in_ = b - np.interp(a, (2.16, 2.19, 2.24, 2.26, 2.36, 2.42), (0.436, 0.444, 0.442, 0.436, 0.404, 0.400))
+            o = o * (1 - 0.96 * smooth(in_, 0.062, 0.028) * smooth(in_, -0.028, -0.012) * smooth(a, 2.13, 2.18) * smooth(a, 2.47, 2.42))
         mine = b < d + 0.007
         dv = at(np.gradient(P, axis=1)) * (nv / d)[..., None]
         for A, v in ((wide, at(np.gradient(P, hm, axis=0))), (down, dv), (lean, n), (sky, o)):
