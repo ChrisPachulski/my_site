@@ -454,13 +454,23 @@ def main(data, image, b, s, out, who=None):
     spread(S, on, 6)
 
     # -- laid out again: only what is seen, the head the largest
+    hide = None
+    if not his:                                               # what is one even tone in the end wants no room of its own: a strip of it from arm to arm across the breast made the whole sheet coarser
+        places = {str(n_): np.asarray(j_) for n_, j_ in zip(b['jnames'], b['J'])}
+        hide = covered(R, V, N, W, names, s, places, who.get('years', 30) < 18)
+        flat_ = (hide[F] > 0.999).all(1)
+        ids, to = np.unique(FT[flat_], return_inverse=True)
+        FT = FT.copy()
+        FT[flat_] = len(uv) + to.reshape(-1, 4)
+        uv = np.concatenate([uv, uv[ids]])
+        plain_ = set(np.unique(connected(FT, len(uv))[FT[flat_][:, 0]])) if flat_.any() else set()
     part = connected(FT, len(uv))[FT[:, 0]]
     share = lambda f, *q: W[f][:, [names.index(i) for i in q]].sum(1).mean()      # noqa: E731
     boxes = []
     for i in np.unique(part):
         f = np.unique(F[part == i])
         t = np.unique(FT[part == i])
-        size = 1.0 if share(f, 'head') > 0.4 else 1.1 if share(f, 'hand.L', 'hand.R') > 0.5 else 0.68 if share(f, 'foot.L', 'foot.R') > 0.5 else 0.95 if share(f, 'forearm.L', 'forearm.R') > 0.2 else 0.6
+        size = 0.08 if hide is not None and i in plain_ else 1.0 if share(f, 'head') > 0.4 else 1.1 if share(f, 'hand.L', 'hand.R') > 0.5 else 0.68 if share(f, 'foot.L', 'foot.R') > 0.5 else 0.95 if share(f, 'forearm.L', 'forearm.R') > 0.2 else 0.6
         boxes.append([i, uv[t].min(0) * n - 2, uv[t].max(0) * n + 2, size, (part == i).sum()])
         print('ISLAND', i, boxes[-1][4], np.round(boxes[-1][2] - boxes[-1][1]).tolist(), size)
     px = SKIN_PX
@@ -538,8 +548,6 @@ def main(data, image, b, s, out, who=None):
     lean = np.stack([-gx / step, -gy / step], -1).clip(-0.8, 0.8)
     lean[G < 0] = 0
     if not his:                                               # what the clothes cover is one even tone on the sheet, which anybody can open: nothing of a body under its clothes is sent
-        places = {str(n_): np.asarray(j_) for n_, j_ in zip(b['jnames'], b['J'])}
-        hide = covered(R, V, N, W, names, s, places, who.get('years', 30) < 18)
         much = np.zeros((px, px))
         much[here] = np.clip(spot_(hide[:, None])[:, 0], 0, 1)
         near_ = np.zeros((px, px), bool)

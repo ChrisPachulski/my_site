@@ -1,5 +1,6 @@
 // Pictures of somebody near, in the page: DEV=<address> node world-models/town/near/shoot-near.mjs JOB.json
-// JOB: {out, modes: ['day', 'night'], w, shots: [{name, id, d, deg, look, eye, fov, wait}]}: d metres off, deg round them, eye and look heights over their feet.
+// JOB: {out, modes: ['day', 'night'], w, shots: [{name, id, d, deg, look, eye, fov, wait, them}]}: d metres off, deg round them, eye and look heights over their feet. them: deg is counted from
+// where they face and look and eye from their own eyes, wherever they are bent.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -42,7 +43,29 @@ try {
       }, s);
       await page.waitForTimeout(s.wait ?? 2500);
       await page.evaluate((s) => {
-        const { x, z, a, ty, ey } = window.__shotView;
+        let { x, z, a, ty, ey } = window.__shotView;
+        if (s.them) {
+          const all = [];
+          window.__world.inspect().scene.traverse((o) => { if (o.name === 'near-skin' && o.parent.visible) all.push(o); });
+          const far = (o) => Math.hypot(o.matrixWorld.elements[12] - x, o.matrixWorld.elements[14] - z);
+          const mesh = all.sort((p, q) => far(p) - far(q))[0];
+          if (!mesh || far(mesh) > 0.5) { console.warn('nobody near at ' + s.id); return; }
+          const e = mesh.matrixWorld.elements;
+          const { position: p, nfWho: who, nfMuch: much, nfSort: sort } = mesh.geometry.attributes;
+          const parts = mesh.material.uniforms.vlParts.value;
+          const through = (m, o, v) => [0, 1, 2].map((r) => m[o + r] * v[0] + m[o + 4 + r] * v[1] + m[o + 8 + r] * v[2] + m[o + 12 + r]);
+          const mid = [0, 0, 0, 0];
+          for (let i = 0; i < p.count; i += 1) {
+            if (Math.round(sort.getX(i)) !== 6) continue;     // their eyes
+            let k = 0;
+            for (let c = 1; c < 4; c += 1) if (much.getComponent(i, c) > much.getComponent(i, k)) k = c;
+            through(e, 0, through(parts, who.getComponent(i, k) * 16, [p.getX(i), p.getY(i), p.getZ(i)])).forEach((v, j) => { mid[j] += v; });
+            mid[3] += 1;
+          }
+          a = Math.atan2(e[8], e[10]) + (s.deg * Math.PI) / 180;
+          [x, z] = [mid[0] / mid[3], mid[2] / mid[3]];
+          [ty, ey] = [mid[1] / mid[3] + (s.look ?? 0), mid[1] / mid[3] + (s.eye ?? 0)];
+        }
         const c = window.__world.inspect().camera.clone(); c.clearViewOffset();
         c.position.set(x + Math.sin(a) * s.d, ey, z + Math.cos(a) * s.d);
         c.lookAt(x + (s.dx ?? 0) * Math.cos(a), ty, z - (s.dx ?? 0) * Math.sin(a));
