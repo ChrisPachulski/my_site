@@ -376,7 +376,13 @@ const LIT = `
   sunny *= mix(0.45, 1.0, nfSun) * smoothstep(0.05, 0.50, dot(vVlNormal, vlSunDir));
   float metal = abs(nfDeep - 4.0) < 0.5 ? 0.75 : 0.0; vec3 paint = diffuseColor.rgb; vec3 glint = vec3(0.04); if (metal > 0.0) { diffuseColor.rgb *= 1.0 - metal; glint = mix(glint, paint, metal); }
   float open_ = 0.12 + 0.88 * nfOpen;
-  vec3 ind = nfAir(normal, open_, sunny, sunny > 0.97 || normal.y > 0.97 ? 0.85 : vNfTown.y) * diffuseColor.rgb * 0.3183;
+  vec3 air = nfAir(normal, open_, sunny, sunny > 0.97 || normal.y > 0.97 ? 0.85 : vNfTown.y); float brow = 0.0;
+  #ifdef NF_SKIN
+  // Under a brow the skin is painted redder than a cheek, and no sun comes there: all its light is the warm one off the paving, and lids and sockets were orange. That light loses its colour on them, and on nothing paler
+  brow = vNfTown.x * (1.0 - nfSun * smoothstep(0.0, 0.3, ndl)) * (1.0 - smoothstep(0.22, 0.34, paint.b / max(paint.r, 0.01)));
+  air = mix(air, dot(air, vec3(0.30, 0.55, 0.15)) * vec3(0.92, 1.02, 1.10), brow);
+  #endif
+  vec3 ind = air * diffuseColor.rgb * 0.3183;
   vec3 sum = diffuseColor.rgb * light * (1.16 * 0.3183 * nfSun * max(ndl, 0.0));
   if (NF_GLINTS && nfSun * ndl > 0.0) {      // the sun's glint (GGX); wool has none to speak of
     vec3 h = normalize(vlSunDir + to); float a = nfRough * nfRough; float a2 = a * a; float nh = clamp(dot(normal, h), 0.0, 1.0); float nv = clamp(dot(normal, to), 0.001, 1.0); float d = nh * nh * (a2 - 1.0) + 1.0;
@@ -398,7 +404,7 @@ const CLOTH_LIT = `
   }`;
 const SKIN_LIT = `
   // blood under it: light that went in where the sun is comes out a little way round the corner, red
-  if (nfDeep < 0.5) sum += light * nfSun * diffuseColor.rgb * 0.3183 * (clamp((ndl + 0.35) / 1.35, 0.0, 1.0) - clamp(ndl, 0.0, 1.0)) * vec3(0.55, 0.17, 0.10);`;
+  if (nfDeep < 0.5) sum += light * nfSun * diffuseColor.rgb * 0.3183 * (clamp((ndl + 0.35) / 1.35, 0.0, 1.0) - clamp(ndl, 0.0, 1.0)) * vec3(0.55, 0.17, 0.10) * (1.0 - 0.7 * brow);`;
 const ENDS = `
   gl_FragColor = vec4(sum + ind, 1.0);
   #include <tonemapping_fragment>
