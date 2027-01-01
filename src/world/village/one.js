@@ -10,9 +10,11 @@ export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {
   return {
     // who: anything with wake(), called when their place was given or taken while another asked, or time alone will take it. now: null when they cannot be shown, or
     // { off, half, far, cost }: radians from the middle of the view to the nearest of them, half the view's width, metres, milliseconds. at: seconds. much: how far they are drawn now, 0 to 1.
-    // Gives whether they have a place. One who comes waits until whoever goes has faded, if all of them together would take longer than there is.
+    // now.real: what they cost where they stand, if cost is what they soon will. Gives whether they have a place. One who comes waits until whoever goes has faded, if all of them together would
+    // take longer than there is. And where those who are drawn take longer after all, for a visitor was set down elsewhere or the frames are few, whoever is going is gone at once, the furthest
+    // first: who.cut() must leave nothing of them in this very frame.
     asks(who, now, at, much = 0) {
-      if (much > 0) drawn.set(who, now?.cost ?? drawn.get(who) ?? time);
+      if (much > 0) drawn.set(who, { cost: now?.real ?? now?.cost ?? drawn.get(who)?.cost ?? time, soon: now?.cost ?? drawn.get(who)?.soon ?? time, far: now?.far ?? Infinity });
       else drawn.delete(who);
       if (!now) all.delete(who);
       else {
@@ -32,14 +34,22 @@ export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {
       }
       const last = held;
       sum = 0;
-      for (const [one, cost] of drawn) if (!next.has(one)) sum += cost;      // they are going
-      for (const one of next) if (last.has(one) || drawn.has(one)) sum += all.get(one).cost;
+      for (const [one, { soon }] of drawn) if (!next.has(one)) sum += soon;      // they are going
+      for (const one of next) if (last.has(one)) sum += all.get(one).cost;
       for (const one of [...next]) {
-        if (last.has(one) || drawn.has(one)) continue;
-        if (sum && sum + all.get(one).cost > time) next.delete(one);
-        else sum += all.get(one).cost;
+        if (last.has(one)) continue;
+        if (sum && sum + all.get(one).cost > time) next.delete(one);      // one still fading who would come back goes on fading
+        if (next.has(one) || drawn.has(one)) sum += all.get(one).cost;
       }
       held = next;
+      sum = 0;
+      for (const one of new Set([...drawn.keys(), ...next])) sum += drawn.get(one)?.cost ?? all.get(one).real ?? all.get(one).cost;
+      for (const [one, { cost }] of [...drawn].filter(([q]) => !next.has(q)).sort(([, p], [, q]) => q.far - p.far)) {
+        if (sum <= time) break;
+        drawn.delete(one);
+        one.cut?.();
+        sum -= cost;
+      }
       for (const one of new Set([...last, ...next])) if (one !== who && last.has(one) !== next.has(one)) one.wake();
       if (held.has(who) && all.get(who).out) who.wake();
       return held.has(who);

@@ -26,6 +26,7 @@ from scipy import ndimage as nd                              # noqa: E402
 from scipy.spatial import cKDTree                            # noqa: E402
 
 import body                                                  # noqa: E402
+from apart import apart, whole                               # noqa: E402
 import wear                                                  # noqa: E402
 from measures import measures                                # noqa: E402
 from wear import Piece, TAU, joined, rod, smooth, swept, tris, unit      # noqa: E402
@@ -457,9 +458,16 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     share = lambda *who: W[:, [names.index(w) for w in who]].sum(1)      # noqa: E731
     skin = np.arange(len(V)) < 13380
     X = wear.eased(t['X'], wear.edges(t['quads']), 10)
+    crossed = who.get('clothes', {}).get('uncrossed', [])     # ["mantle"], ["tunic"] or both: whose folds went through each other, and had teeth there: they are taken out again (apart.py)
+    taken = np.zeros_like(X)
+    if 'tunic' in crossed:
+        taken = apart(X, tris(t['quads']), t['rest'] * [1, 1, 5.0], rounds=450, step=0.004, say='tunic') - X
+        X = X + taken
     in_ = np.zeros_like(X)
     if m is not None:                                         # the two were let fall one after the other: where the tunic still stands out through the mantle it is pressed in under it
         M = wear.eased(m['X'], wear.edges(m['quads']))
+        if 'mantle' in crossed:
+            M = apart(M, tris(m['quads']), np.c_[m['rest'][:, :2], np.zeros(len(M))], rounds=450, step=0.004, say='mantle')
         N_ = wear.normals(M, tris(m['quads']))
         middle = np.array([0, 0, float(X[:, 2].mean())])
         N_ *= np.where((N_ * ((M - middle) * [1, 0, 1])).sum(1) < 0, -1, 1)[:, None]
@@ -502,6 +510,10 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         print(kind, 'squares', len(Q), 'kept', int(keep.sum()))
         dear = (P[:, 1] > 1.27 * size) & (np.abs(P[:, 0]) < 0.15 * broad) & (P[:, 2] > 0) if kind == TABBY else None      # his neck, where one looks
         p, T, uv, N = wear.thin(P, Q[keep], uvq[keep], many, dear)
+        if ('tunic' if kind == TABBY else 'mantle') in crossed:      # with fewer corners they do it again
+            first, back = whole(p, uv)                        # a seam's two corners stay one
+            q = apart(p[first], back[T], np.c_[uv[first], np.zeros(len(first))] * room, rounds=250, step=0.004, say='as sent')
+            p, N = q[back], wear.normals(q, back[T])[back]
         if kind == TABBY:
             print('AT THE NECK', int(((p[:, 1] > 1.27 * size) & (np.abs(p[:, 0]) < 0.15 * broad) & (p[:, 2] > 0)).sum()), 'of', len(p))
         k = cKDTree(P)
@@ -609,7 +621,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     if 'targets' not in who:
         young = who.get('years', 30) < 18
         collar = skin & (share('neck', 'chest', 'spine') > 0.35) & (V[:, 1] > J['neck01'][1] - (0.13 if young else 0.25) * size)
-        for ring in range(1, 3 if young else 5):
+        for ring in range(1, 5):
             more = np.zeros(len(V), bool)
             more[F[(see & skin)[F].any(1)]] = True
             more &= collar & ~see
@@ -620,7 +632,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     under, i = cKDTree(X).query(V)
     a, b_ = np.abs(t['rest'][i][:, 0]), -t['rest'][i][:, 1]
     edge = np.minimum(np.hypot(np.maximum(a - made['slit'], 0), b_), np.where(b_ < made['deep'], np.abs(t['rest'][:, 0]).max() - a, 9))
-    sink = 0.020 * smooth(edge, -0.008, 0.030) * (under < 0.06) * (V[:, 1] > 1.0 * size) * smooth(share('head', 'neck', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R'), 0.5, 0.1)
+    sink = 0.020 * (size if who.get('years', 30) < 18 else 1) * smooth(edge, -0.008, 0.030) * (under < 0.06) * (V[:, 1] > 1.0 * size) * smooth(share('head', 'neck', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R'), 0.5, 0.1)
     sink = np.maximum(sink, under_)
     keep = see[F].all(1) & ((sb[F] > 0.015).any(1) | collar[F].all(1) | (arm | (share('forearm.L', 'hand.L') > 0.5))[F].all(1))      # his left wrist too, seen between the folds
     print('SKIN squares', int(keep.sum()), 'head', int((keep & (share('head')[F] > 0.5).all(1)).sum()))
@@ -631,7 +643,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         for n, p in pieces.items():
             things.append(dict(V=p.V, F=p.T, color=colours.get(n, (0.16, 0.07, 0.03)), rough=0.8))
         show.shots(things, look, [(20, 2.6, 0.95, 45), (-65, 2.6, 0.95, 45), (110, 2.6, 0.95, 45), (200, 2.6, 0.95, 45), (-10, 0.75, 1.08, 50), (10, 0.8, 0.10, 50), (100, 0.8, 0.10, 50), (30, 0.7, 1.12, 50, 0.16, 0.15)])
-    G = given(fig, WX, X, wear.eased(t['act'], wear.edges(t['quads']), 10) + in_)
+    G = given(fig, WX, X, wear.eased(t['act'], wear.edges(t['quads']), 10) + in_ + taken)
     G *= smooth(np.linalg.norm(G, axis=1), 0.0008, 0.003)[:, None]
     far, i = cKDTree(X).query(np.concatenate([pieces['tunic'].V, pieces['cord'].V]), k=3)
     a = 1 / (far + 1e-4)
