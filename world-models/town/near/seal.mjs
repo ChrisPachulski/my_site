@@ -6,6 +6,7 @@
 //   node seal.mjs made FILE.near SHEETS GATE.json        after pack.py, by make-person.sh: TRIAL=1 is written in too, and BEFORE=1 that they were made before there was a tag, by scripts of their own
 //   node seal.mjs fit WHO FILE.near SHEETS       may it be installed: no trial, both gates passed, the sheets its own, the tools those of the tag, and looked at
 //   node seal.mjs look FILE.near SHEETS          the sum that "seen" has to be
+//   node seal.mjs same A.near B.near             whether two files have the same shape, pose and colours, whatever their seals: for KEEP=1 in install.sh
 //   node seal.mjs carry WHO FILE.near SHEETS     who was looked at when "seen" was the sum of the whole file: if it is that of this one, "seen" and the seal of who is installed are put into the new form
 //   node seal.mjs put WHO FILE.near FOLDER [THERE]       the finished file, with the sums of the four squeezed pictures in FOLDER, 800 kB and 1.2 ms at most. THERE: the folder of who is installed now
 // person.json, "seen": the sum of what was looked at in shoot-seen.mjs's pictures: the shape, the four sheets as they were painted, and of the file's head what has to do with their looks (pose, bones, dyes,
@@ -117,6 +118,10 @@ function run([what, ...rest]) {
   } else if (what === 'look') {
     const it = opened(readFileSync(rest[0]));
     console.log(look(it, Object.fromEntries(SHEETS.map((n) => [n, ofFile(`${rest[1]}/${n}.png`)]))));
+  } else if (what === 'same') {
+    const [a, b] = rest.map((f) => look(opened(readFileSync(f)), {}));
+    if (a !== b) fail('the one that is installed has another shape, pose or colours');
+    console.log('the same as is installed');
   } else if (what === 'carry') {
     const [who, file, sheets] = rest;
     const person = new URL(`people/${who}/person.json`, HERE);
@@ -154,6 +159,6 @@ function run([what, ...rest]) {
     const faults = wrong(who, new URL('file://' + folder + '/'));
     if (faults.length) fail(who + ':', faults.join('; '));
     console.log(who + ': whole, sealed with', doc.made.tools);
-  } else fail('seal.mjs tools | freeze | made | fit | look | carry | put');
+  } else fail('seal.mjs tools | freeze | made | fit | look | same | carry | put');
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) run(process.argv.slice(2));
