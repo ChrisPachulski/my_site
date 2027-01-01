@@ -126,7 +126,7 @@ def shaped(figure, b, t, g, out):
     see |= (V[:, 1] > 1.43 * size) & (np.abs(V[:, 0]) < 0.115 * broad)
     see |= (V[:, 1] > 1.20 * size) & (np.abs(V[:, 0]) < 0.17 * broad) & (V[:, 2] > 0.0)
     see |= share('forearm.R', 'hand.R', 'forearm.L', 'hand.L') > 0.05
-    arm = (share('upperarm.R', 'forearm.R', 'hand.R') > 0.3) & (np.linalg.norm(V - J['upperarm01.R'], axis=1) > 0.13 * size)
+    arm = (share('upperarm.R', 'forearm.R', 'hand.R') > 0.3) & (np.linalg.norm(V - J['upperarm01.R'], axis=1) > 0.085 * size)      # so far up that the sleeve, which swings off it as he talks, does not show its end
     see |= arm | (V[:, 1] < 0.45 * size)
     see &= ~((V[:, 1] > 1.38 * size) & (V[:, 0] < -0.115 * broad) & (V[:, 0] > -0.30 * broad) & (share('forearm.R', 'hand.R', 'head', 'neck') < 0.02))      # on top of the shoulder that moves the tunic lies on him whatever he does
     see &= ~((share('foot.L', 'foot.R') > 0.5) & (V[:, 1] < 0.092))      # not what is in his shoes
