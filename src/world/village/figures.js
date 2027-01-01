@@ -14,9 +14,11 @@ import { gather, painter, rows } from './batch.js';
 import { PARTS, villageMaterial } from './material.js';
 import { height, makeGround } from './ground.js';
 import { levelsOf } from './bundle.js';
+import { glances } from './reads.js';
 
 const TURN = 1.15;                                                    // how far a head turns to a visitor, radians
 const NOTICE = [4.5, 6.5];                                             // and from how near: each has their own, and how long they take to (heeds())
+const READS = new Set(['reader']);                                     // who has a book before them, and looks up from it only now and then (reads.js)
 const LOOKERS = new WeakMap();                                        // a village's: who might look at the visitor, how near each is, and when the last of them began to
 const RAD = Math.PI / 180;
 const FEET = 16;                                                       // how far off the soft shade under a pigeon is still told
@@ -1438,7 +1440,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const mid = new THREE.Vector3();
 
   // The head toward the visitor (eye { x, y, z }), or back to what the figure does.
-  function regard(eye, facing, up, dt, reach, share = 1) {
+  function regard(eye, facing, up, dt, reach, share = 1, slow = 0.22) {
     let ty = 0;
     let tp = 0;
     let on = 0;
@@ -1453,7 +1455,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
         on = 1;
       }
     }
-    const k = 1 - Math.exp(-dt / 0.22);
+    const k = 1 - Math.exp(-dt / slow);
     look.yaw += (ty - look.yaw) * k;
     look.pitch += (tp - look.pitch) * k;
     look.on += (on - look.on) * k;
@@ -1471,9 +1473,11 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const lookers = LOOKERS.get(ctx) ?? LOOKERS.set(ctx, { all: [], last: -1 }).get(ctx);
   const mine = { d: 99, since: 0, from: -1 };                          // since: seconds since the visitor came near; from: how far into that they began to look
   lookers.all.push(mine);
+  const glance = READS.has(actor.id) ? glances(own(13)) : null;
   function heeds(t, dt, eye) {
     const [dx, dz] = eye ? [eye.x - mesh.position.x, eye.z - mesh.position.z] : [99, 99];
     const d = Math.hypot(dx, dz);
+    if (glance) return glance(t, d) && Math.abs(wrap(Math.atan2(dx, dz) - yaw)) < 2.3;
     if (d > ways.near + (mine.since ? 0.4 : 0) || Math.abs(wrap(Math.atan2(dx, dz) - yaw)) > 2.3) { Object.assign(mine, { d: 99, since: 0, from: -1 }); return false; }
     mine.d = d;
     mine.since += dt;
@@ -1491,7 +1495,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const s = t + phase;
     const breath = Math.sin(s * 1.5);
     const sway = Math.sin(s * 0.43);
-    regard(heeds(t, dt, eye) ? eye : null, yaw, headY, dt, 99, ways.share);
+    regard(heeds(t, dt, eye) ? eye : null, yaw, headY, dt, 99, glance ? 1 : ways.share, glance ? 0.33 : 0.22);
     const give = actor.touch || actor.stirs || calm === 0 ? giving(t, dt, eye) : 0;
     const swell = give * Math.sin(Math.PI * clamp((given.s - 0.5) / 1.9, 0, 1));             // a deep breath,
     const snort = give * Math.sin(Math.PI * clamp((given.s - 2.1) / 0.55, 0, 1));            // and out with it
@@ -1854,7 +1858,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     settle();                                                          // it has joints the coarse one had not
     this.fill = null;
   }
-  return { id: actor.id, actor, mesh, turns, nap, geometry, fill, take, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, turns, nap, geometry, fill, take, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, attends: () => look.on, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // A path of [x, z] each and back to the first, its corners rounded: every spot of it is the middle of what lies ROUND metres either side.

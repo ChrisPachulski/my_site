@@ -1,6 +1,7 @@
 # Somebody's own skin, eyes and hair, for paint.py and plain.py: MakeHuman's skins with the shaven scalp painted out, the lines of their years pressed in, laid out again without what
 # the clothes cover; and where each lock grows. The old man's beard and fringe are here, everybody else's hair is in hair.py.
 #   person.json: "skin": [["young_caucasian_female", 0.6], ["young_african_female", 0.4]]   how much of which of MakeHuman's; "eyes": "#5d7480"; "sun": 0 to 1; "years" says the rest
+#   "reads": {"down": 28, "aside": 7}   who has a book before them: how many degrees the lines lie under where the head points, and half a line; their eyes then move (reads.js)
 import json
 import math
 import os
@@ -595,12 +596,15 @@ def main(data, image, b, s, out, who=None):
         over_[-1 - j_] = np.where(seen[-1 - j_], over_[-j_] + mm, 0)
     print('EYE seen', int(seen.sum()), 'of', seen.size, 'open', round(float(under_.max()), 1), 'mm')
     under_, over_ = nd.gaussian_filter(under_, 1.2), nd.gaussian_filter(over_, 1.0)
-    eyes = eyes * (1 - 0.78 * np.exp(-under_ / 1.5) - 0.12 * np.exp(-under_ / 4))[..., None]
+    lid_ = 1 - 0.78 * np.exp(-under_ / 1.5) - 0.12 * np.exp(-under_ / 4)
+    bare_ = eyes                                              # of who reads the eyes go to and fro under the lids (near.js): there the lids' shade is the corners', not the sheet's
+    eyes = eyes * lid_[..., None]
     rim = np.exp(-(over_ / 0.55) ** 2)[..., None]
     eyes = eyes * (1 - 0.65 * rim) + rgb('#9c5f50') * 0.65 * rim
     wet = np.exp(-((over_ - 0.75) / 0.28) ** 2) * smooth(under_, 1.0, 3.0) * (0.6 + 0.4 * smooth(np.sin(q[..., 0] * 40), -0.6, 0.6))
     eyes = eyes * (1 - 0.55 * wet[..., None]) + rgb('#e9ded6') * 0.55 * wet[..., None]
-    sheet[r], ss[r], lean[r] = eyes, 0.93, 0
+    book = who.get('reads')                                   # {"down": degrees the lines lie under where the head points, "aside": half a line}
+    sheet[r], ss[r], lean[r] = bare_ if book else eyes, 0.93, 0
     saved(sheet, out + '/skin.png')
     saved(np.dstack([0.5 + 0.5 * lean, ss]), out + '/skin-n.png')
 
@@ -643,7 +647,7 @@ def main(data, image, b, s, out, who=None):
     pieces = [skin_]
     for sg in (1, -1):
         c = np.array([sg * eye[0], eye[1], eye[2]])
-        rows, sides = 11, 20
+        rows, sides = (25, 48) if book else (11, 20)
         th = np.radians(np.linspace(0, 105, rows))
         ph = np.linspace(0, 2 * math.pi, sides + 1)
         look = wear.unit(np.array([0.0, -0.03, 1.0]))
@@ -663,7 +667,10 @@ def main(data, image, b, s, out, who=None):
         T[over] = T[over][:, ::-1]
         q, D = np.c_[q, np.ones(len(q))] @ M[:3].T, D @ M[:3, :3].T / less
         o = wear.sky(skull, q, D, 48, 0.06, 0.0004)
-        pieces.append(wear.Piece(q, T, uv_, D, np.tile(own, (len(q), 1)), 6, np.clip(0.30 + 0.9 * o, 0, 1)))
+        light = np.clip(0.30 + 0.9 * o, 0, 1)
+        if book:
+            light = light * nd.map_coordinates(lid_, [(uv_[:, 1] * px - r[0].start - 0.5), (uv_[:, 0] * px - r[1].start - 0.5)], order=1, mode='nearest')
+        pieces.append(wear.Piece(q, T, uv_, D, np.tile(own, (len(q), 1)), 6, light))
     whole = wear.joined(pieces)
     hair_ = locks(R, V, N, F, M, m) if his else hairs.guides(R, F, M, m, who)
     hair_['who'] = np.full(len(hair_['root']), names.index('head'))
@@ -673,6 +680,9 @@ def main(data, image, b, s, out, who=None):
         hair_ = {q_: np.concatenate([hair_[q_], more_[q_]]) for q_ in hair_}
     print('GUIDES', np.bincount(hair_['sort'].astype(int)).tolist())
     extra = {} if his else dict(table=json.dumps(dict(grown=hairs.table(who), dye=hairs.dyes(who))))
+    if book:
+        mids = [(M[:3] @ [sg * eye[0], eye[1], eye[2], 1]).round(5).tolist() for sg in (1, -1)]
+        extra['eyes'] = json.dumps(dict(mid=mids, frame=[(M[:3, :3] @ v / less).round(5).tolist() for v in (right, up, look)], at=[ex, ey, half], **book))
     np.savez_compressed(out + '/dressed.npz', names=names, **extra, **{'skin.' + q: getattr(whole, q) for q in ('V', 'T', 'uv', 'N', 'W', 'kind', 'open')}, **{'hair.' + q: v for q, v in hair_.items()})
     print('SKIN', len(whole.V), 'corners', len(whole.T), 'triangles; locks', len(hair_['root']))
 
