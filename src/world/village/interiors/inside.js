@@ -169,6 +169,16 @@ export async function ahead(ctx, { plan, mode, maps }) {
   first.geometry.dispose();
 }
 
+// A room's own shader before anybody is near it, for index.js pause(): asked of the card first, which goes on beside the page, and drawn with once by now(), for which the page stands still a moment. Kept, and so found there by openRoom(), until gone().
+export async function codeOf(ctx, { plan, mode, maps }) {
+  const { LOOK } = await ROOMS[plan.id]();
+  const { material, shared } = lookOf(ctx, { mode, plan, maps, set: { ...LOOK[mode], ground: GROUND + (plan.floor ?? 0) } });
+  shared.dispose();
+  const first = corner(ctx.THREE, material);
+  await ctx.link?.(first);
+  return { now: () => ctx.prime?.(first), gone() { first.geometry.dispose(); material.dispose(); } };
+}
+
 export async function openRoom(ctx, { plan, mode, maps, state }) {
   const { THREE, renderer } = ctx;
   // The pictures a room draws for itself, its papers and lettering: given back with it. One that hangs on nothing when the room goes (a slip's other faces) is known here alone.

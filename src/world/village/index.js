@@ -657,6 +657,7 @@ async function build(ctx, world) {
   }
   const far = ({ bounds: { x, z } }) => (world.at ? Math.hypot(Math.max(0, x[0] - world.at.x, world.at.x - x[1]), Math.max(0, z[0] - world.at.z, world.at.z - z[1])) : z[0]);
   // The rest of the town, the nearest first; then every district's shadows again, now that its neighbours stand.
+  let whole = false;                                                  // every district stands
   const rest = () => (landing ??= (async () => {
     await filled();
     if (day && !fur) fur = await import('./fur.js').then(({ makeFur }) => makeFur(ctx, roamers.map((f) => ({ f, drawn: f.drawn })))).catch((e) => void console.warn('world: no fur', e));      // a trial
@@ -671,6 +672,7 @@ async function build(ctx, world) {
       await shade(ctx, s, stages, slice);
     }
     performance.mark('walk:districts');                                // for scripts/measure-walk.mjs
+    whole = true;
     await world.ground.ways(slice);                                    // the way round is worked out now, not at the first call for it
   })().catch((e) => console.warn('world: a district did not come', e)));
 
@@ -800,6 +802,7 @@ async function build(ctx, world) {
     else filled();
     for (const o of hushed) o.visible = true;
     hushed.length = 0;
+    if (walking && whole) indoors.pause(camera);
     const { inside, shows, planes: through } = indoors.place({ eye, camera });
     if (walking && out && eye.z <= DOOR.to) camera.near = 0.12;         // engine.js NEAR_OUT, which it gives in front of the door alone
     apron.visible = !walking;

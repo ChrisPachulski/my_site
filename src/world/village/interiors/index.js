@@ -37,6 +37,7 @@ const FETCH_IN = 1.6;
 const FETCH_FAR = 24;
 const SURE = 0.2;                                                     // fetched only once that has been so for as many seconds on end: who slides round the fountain comes at the houses beside it for a moment
 const PACES = [9, 40];                                                // the m/s it counts at: over a walk, and no faster than anybody walks, for whoever is, was set down there
+const [STILL, ROUND] = [2000, 90];                                    // pause(): for so long (ms), and how far from the houses
 const SEEN = 34;                                                      // from further off the room behind an open door is not drawn
 
 const wideOf = ({ wide }, k) => (wide ? (wide[k] * Math.PI) / 180 : WIDE);
@@ -49,6 +50,7 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
   let gone = false;
   let things = null;
   const signs = new Map();
+  let [still, busy, rested] = [null, false, 0];                       // pause()
   let was = null;                                                     // where the visitor was the frame before
   const all = INTERIORS.map((plan) => ({ plan, state: (state[plan.id] ??= { open: 0 }), it: null, job: null, home: null, material: null, leaves: [], shut: [], was: 'far' }));      // home: what its building stands among, once that is there
 
@@ -181,6 +183,24 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
       }
       return { inside, ...seen };
     },
+    // Each frame of a walk, with the whole town there. Who stands and looks at one thing for a while does not feel the page stop for the moment the card takes over a house's shader: the houses round them get theirs then, one by one, the nearest first.
+    pause(camera) {
+      const now = performance.now();
+      if (!still || still.at.distanceTo(camera.position) > 0.03 || still.way.angleTo(camera.quaternion) > 0.01) still = { at: camera.position.clone(), way: camera.quaternion.clone(), from: now };
+      if (busy || now - still.from < STILL || now - rested < 1000) return;
+      const off = (r) => toDoor(r.plan, camera.position.x, camera.position.z);
+      const next = all.filter((r) => r.home && !r.job && !r.drawn && !r.refused && off(r) < ROUND).sort((p, q) => off(p) - off(q))[0];
+      if (!next) return;
+      busy = true;
+      (async () => {
+        const [{ codeOf }, two] = await Promise.all([import('./inside.js'), maps]);
+        next.code ??= await codeOf(ctx, { plan: next.plan, mode, maps: two });
+        if (gone) return next.code.gone();
+        if (performance.now() - still.from < STILL) return;            // they have gone on meanwhile: at their next pause
+        next.drawn = true;
+        await next.code.now();
+      })().catch((e) => { next.refused = true; console.warn('world: no shader ahead for ' + next.plan.id, e); }).finally(() => { busy = false; rested = performance.now(); });
+    },
     update(t, dt, v) {
       if (!v.out) { was = null; return; }
       const pace = was && dt > 0 ? Math.hypot(v.x - was.x, v.z - was.z) / dt : 0;
@@ -226,7 +246,7 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
     probe: () => Object.fromEntries(all.map((r) => [r.plan.id, { state: r.ready ? (r.state.open >= 1 ? 'open' : r.state.open > 0 ? 'opening' : 'shut') : r.job ? 'coming' : 'far', open: r.state.open, far: r.far ?? null, triangles: r.it?.triangles ?? 0, shown: !!r.it?.group.visible }])),
     dispose() {
       gone = true;
-      for (const r of all) r.it?.dispose();
+      for (const r of all) { r.it?.dispose(); r.code?.gone(); }
     },
   };
 }
