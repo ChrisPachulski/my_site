@@ -189,10 +189,10 @@ async function run(browser, mode) {
   // The jump itself, by the walker's own frames: as high and as long at any rate, and a Space pressed just before the ground is another.
   const hops = await page.evaluate(() => [30, 60, 144].map((fps) => {
     const jump = (...at) => window.__walk.debug().run({ from: { x: 5, z: 40, level: 'town', stair: false, pitch: 0 }, yaw: 0, held: [], dt: 1 / fps, frames: Math.round(1.5 * fps), jumps: at.map((t) => Math.round(t * fps)) }).eyes;
-    const rest = window.__village.ground.height(5, 40) + 1.6;
+    const stood = window.__village.ground.height(5, 40) + 1.6;
     const one = jump(0);
-    const later = (list) => Math.max(...list.slice(Math.round(0.75 * fps))) - rest;
-    return { fps, high: Math.max(...one) - rest, down: (one.findIndex((y, i) => i > 2 && y <= rest) + 1) / fps, dip: rest - Math.min(...one), left: Math.abs(one[Math.round(0.96 * fps)] - rest), early: later(jump(0, 0.556)), tooEarly: later(jump(0, 0.436)) };
+    const later = (list) => Math.max(...list.slice(Math.round(0.75 * fps))) - stood;
+    return { fps, high: Math.max(...one) - stood, down: (one.findIndex((y, i) => i > 2 && y <= stood) + 1) / fps, dip: stood - Math.min(...one), left: Math.abs(one[Math.round(0.96 * fps)] - stood), early: later(jump(0, 0.556)), tooEarly: later(jump(0, 0.436)) };
   }));
   check('a jump is 1.22 m high and 0.64 s long at 30, 60 and 144 frames a second', hops.every((h) => Math.abs(h.high - 1.225) < 0.01 && h.down - 0.636 > -1e-3 && h.down - 0.636 < 1 / h.fps + 1e-3), hops.map((h) => f2(h.high) + ' m, ' + h.down.toFixed(3) + ' s').join('; '));
   check('the landing dips the eye 4 cm at most, and is over in a third of a second', hops.every((h) => h.dip > 0.03 && h.dip < 0.0405 && h.left < 0.004), hops.map((h) => (h.dip * 100).toFixed(1) + ' cm').join(', '));
@@ -234,8 +234,8 @@ async function run(browser, mode) {
   if (mode === 'day') check('its two friends came too, and stand in nothing solid nor in each other', pack.drawn === 3 && pack.apart >= 0.5 && pack.far.every((d) => d < 2.5) && pack.clear > 0.15, pack.far.map(f2).join(' and ') + ' m from it, ' + f2(pack.clear) + ' m clear, ' + f2(pack.apart) + ' m apart');
   else check('it comes alone', pack.drawn === 1, pack.drawn + ' drawn');
   await page.keyboard.press('KeyF');
-  const told = (await probe()).companion;
-  check('F again: it sits and stays', told.mode === 'sit', told.mode);
+  const sat = (await probe()).companion;
+  check('F again: it sits and stays', sat.mode === 'sit', sat.mode);
 
   // A hand on the beasts that take one (touch): from somewhere open by each the dot says Stroke, and F gets an answer.
   const beasts = await page.evaluate((ids) => ids.map((id) => {
@@ -397,7 +397,7 @@ async function run(browser, mode) {
     const now = await state();
     const v = await probe();
     check('switched to ' + next + ' outdoors, the visitor stays put', swapped && now.level === 'town' && Math.hypot(now.x - was.x, now.z - was.z) < 0.01 && Math.abs(now.yaw - was.yaw) < 0.35 && v.seen, 'at ' + f2(now.x) + ', ' + f2(now.z) + (swapped ? ', built in ' : ', not built in 90 s of its own frames, ') + took + (v.seen ? '' : ', the town not drawn') + ', turned ' + f2(Math.abs(now.yaw - was.yaw)));
-    check('  the companion is where it was told to stay', v.companion.mode === 'sit' && Math.hypot(v.companion.x - told.x, v.companion.z - told.z) < 0.01, v.figures.find((f) => f.id === 'companion')?.kind);
+    check('  the companion is where it was told to stay', v.companion.mode === 'sit' && Math.hypot(v.companion.x - sat.x, v.companion.z - sat.z) < 0.01, v.figures.find((f) => f.id === 'companion')?.kind);
     await rest(page, 12000);                                  // the register left is kept for 10 s after the switch was last reached for (engine.js HOLD_MS), and only then given up
   }
   const after = await held();
@@ -550,9 +550,11 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
   }
   check('the HUD names each district', said.every(([name, shown]) => name === shown), said.map(([, shown]) => shown).join(', '));
   // Every spot.
+  const reads = Date.now();                                            // the page stands still while it is read
   const r = await page.evaluate('(' + survey.toString() + ')(' + JSON.stringify({ bounds: DISTRICT ? DISTRICTS.find((d) => d.id === DISTRICT).bounds : WHOLE }) + ')');
+  const took = ((Date.now() - reads) / 1000).toFixed(1);
   const sum = (list) => list.reduce((n, g) => n + g.n, 0);
-  const of = r.stood + ' spots stood on and ' + r.refused + ' refused, ' + r.triangles + ' triangles read';
+  const of = r.stood + ' spots stood on and ' + r.refused + ' refused, ' + r.triangles + ' triangles read in ' + took + ' s';
   check('nobody stands in anything solid', sum(r.through) <= 6 && r.stood > 1000, of + '; ' + (few(r.through) || 'none'));
   // A shut door of a house that is walked into is drawn as the cast is from afar (bundle.js KIND.away), which the survey does not read: its doorway is set aside by name.
   const doorway = (g) => INTERIORS.some(({ door: d }) => Math.hypot(g.at[0] - (d.out[0] ? d.front : d.mid), g.at[1] - (d.out[0] ? d.mid : d.front)) < d.w / 2 + 1);
@@ -589,9 +591,9 @@ async function town({ page, mode, state, probe, until, put, face, asked, glbs, f
     for (let n = 0; n < 600 && doors() !== were; n += 1) await new Promise((go) => requestAnimationFrame(go));
     return { there, gone, doors: doors() === were };
   });
-  const rest = await page.evaluate('(' + survey.toString() + ')(' + JSON.stringify({ bounds: DISTRICT ? DISTRICTS.find((d) => d.id === DISTRICT).bounds : WHOLE, soft: people.there }) + ')');
-  const open = rest.nothing.filter((g) => !doorway(g));
-  check('nobody is stopped by nothing', sum(open) <= 24 && people.gone.length === 0 && people.doors, (few(open) || 'none') + '; ' + (sum(r.nothing) - sum(rest.nothing)) + ' set aside for ' + people.there.length + ' people who are seen there' + (people.gone.length ? ' (solid and NOT SEEN: ' + people.gone.join('; ') + ')' : '') + ', ' + (sum(rest.nothing) - sum(open)) + ' at shut doors');
+  const without = await page.evaluate('(' + survey.toString() + ')(' + JSON.stringify({ bounds: DISTRICT ? DISTRICTS.find((d) => d.id === DISTRICT).bounds : WHOLE, soft: people.there }) + ')');
+  const open = without.nothing.filter((g) => !doorway(g));
+  check('nobody is stopped by nothing', sum(open) <= 24 && people.gone.length === 0 && people.doors, (few(open) || 'none') + '; ' + (sum(r.nothing) - sum(without.nothing)) + ' set aside for ' + people.there.length + ' people who are seen there' + (people.gone.length ? ' (solid and NOT SEEN: ' + people.gone.join('; ') + ')' : '') + ', ' + (sum(without.nothing) - sum(open)) + ' at shut doors');
   check('the ground is under their feet, at its height', r.hole.length === 0 && sum(r.feet) <= 40, (few(r.hole) || 'no hole') + '; ' + (few(r.feet) || 'none off its height'));
   // Whoever has something lit in their hands has its glow in the air (figures.js, shining()), and is lit by it: the row they are drawn from (throng()) says where that
   // light is and of what colour. Read with a visitor beside them, for a row is written as it is drawn.

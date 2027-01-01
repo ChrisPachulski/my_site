@@ -85,14 +85,14 @@ async function ahead(browser, mode, kept) {
   await page.mouse.move(700, 500);
   await page.keyboard.press('Shift');                                 // a hand on the page: from here on a browser would let a sound start
   await rest(page, 12000);
-  const [came, rest] = [models.length, await none()];
+  const [came, before] = [models.length, await none()];
   await page.locator('.walk-enter').hover();
   const built = await until(() => !!window.__world.inspect().annex, null, 180000);
   await page.keyboard.press('Shift');
   await rest(page, 3000);
   const n = await none();
   const walking = await page.evaluate(() => document.documentElement.hasAttribute('data-walk'));
-  check('made ahead, sound left ' + (kept ? 'on' : 'off') + ' last time: the town stands, nobody walks, and there is nothing of sound', came > 0 && built && !walking && nothing(rest) && nothing(n), came + ' models, ' + said(n) + (built ? '' : ', the town did not come'));
+  check('made ahead, sound left ' + (kept ? 'on' : 'off') + ' last time: the town stands, nobody walks, and there is nothing of sound', came > 0 && built && !walking && nothing(before) && nothing(n), came + ' models, ' + said(n) + (built ? '' : ', the town did not come'));
   await context.close();
 }
 
