@@ -14,7 +14,7 @@ from wear import Piece, TAU, joined, normals, rod, smooth, unit
 LINE = 0.010                                                 # as person.json has it: how much higher his hair begins
 TALL, THICK = 0.236, 0.0005                                  # the sheet from edge to edge, metres, and its own thickness
 LEFT, RIGHT, STICK = 0.0170, 0.0150, 0.0052                  # how thick what he has read and what is still to come are wound, and the rods in them
-SLIDE = np.array([-0.0055, -0.050, -0.0020])                 # half the way his right hand goes as he follows the lines (the pose's act)
+SLIDE = np.array([-0.0028, -0.025, -0.0010])                 # half the way his right hand goes as he follows the lines (the pose's act)
 PAGE = (SIDE + 0.004, 1.889 + DROP, 0.797, 0.452)            # the written side's place on the sheet: x, y, across, down
 BACK = (SIDE + 0.004, 2.346 + DROP, 0.797, 0.110)            # the side without writing, and the rolls' outside
 WOOD, ENDS = (SIDE + 0.004, 1.175 + DROP, 0.500, 0.045), (SIDE + 0.560, 1.172 + DROP, 0.120, 0.120)
@@ -176,7 +176,19 @@ def written(h, w, across, down, seed=5):
     return ink.reshape(h, f, w, f).mean((1, 3))
 
 
+def elbows(s):
+    """The bend of his elbows: shut so far that no light was worked out for it at all, it lay as a black band across the arm. It has no less than three fifths of the light that the skin round it has."""
+    b = np.load(sys.argv[sys.argv.index('--') + 3])           # paint.py's BODY.npz
+    at = dict(zip([str(n) for n in b['jnames']], b['J']))
+    for side in 'LR':
+        far = np.linalg.norm(b['V'] - at['lowerarm01.' + side], axis=1)
+        arm = b['W'][:, [list(b['names']).index(n + side) for n in ('upperarm.', 'forearm.')]].sum(1) > 0.9
+        near, ring = arm & (far < 0.065), arm & (far > 0.065) & (far < 0.10)
+        s['sb'][near] = np.maximum(s['sb'][near], 0.60 * np.median(s['sb'][ring]))
+
+
 def paint(s, col, high, x, y, k):
+    elbows(s)                                                 # skin.py is given the same s after this
     area = lambda q: (slice(int((q[1] - 0.003) * k), int((q[1] + q[3] + 0.003) * k)), slice(int((q[0] - 0.003) * k), min(col.shape[1], int((q[0] + q[2] + 0.003) * k))))      # noqa: E731
     r = area(PAGE)
     h, w = col[r].shape[:2]

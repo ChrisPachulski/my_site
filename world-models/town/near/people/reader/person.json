@@ -105,5 +105,6 @@
     "down": 28,
     "aside": 7
   },
+  "wears": {"hair": true, "shoulder": "#5a3829", "breast": "#6e4f3d", "hip": "#ad9c7c", "knee": "#8a6b57", "shin": "#775e47", "feet": "sandals", "belt": false, "holds": ["L"]},
   "cost": [0.99, 0.76, 0.48]
 }
