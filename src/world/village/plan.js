@@ -170,7 +170,7 @@ export const CAST = [
     ['speaker', [-16.7, 77.2], [-19.5, 73.6], 0], ['listen-a', [-20.2, 72.8], [-16.7, 77.2], 0.5], ['listen-b', [-18.2, 73], [-16.7, 77.2], 0.5], ['listen-c', [-16.4, 73.7], [-16.7, 77.2], 0.5],
   ].map(([id, at, faces, shade = 0.62]) => ({ id, at, faces, pose: 'stand', shade, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
   // On the bench, one telling and one hearing.
-  ...[['teller', [-7.5, 54.42], [0, 54.42]], ['hearer', [-7.5, 55.03], [0, 55.03]]].map(([id, at, faces]) => ({ id, at, faces, pose: 'sit', shade: 0.5, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
+  ...[['teller', [-7.4, 54.42], [0, 54.42]], ['hearer', [-7.4, 55.03], [0, 55.03]]].map(([id, at, faces]) => ({ id, at, faces, pose: 'sit', shade: 0.5, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
   { id: 'player-a', at: [-23.6, 46.3], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-d1', 'player-n1') },
   { id: 'watcher', at: [-22.2, 47.4], faces: [-23.6, 47.4], pose: 'stand', shade: 0.4, verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
   { id: 'player-b', at: [-23.6, 48.5], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-d0', 'player-n0') },
