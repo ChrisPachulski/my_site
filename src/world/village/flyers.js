@@ -615,13 +615,14 @@ export function makeFlyers(ctx, { day, sun, makeDrakes }) {            // makeDr
 
   const minds = [];
   const made = [];
+  const come = [];                                                     // taken, and not in the air yet: index.js land() has them made ready first (come), then lets them in (enter())
   function take(top) {
     if (!top.name.startsWith('roost-')) return false;
     const kind = top.name.slice(6).split('@')[0];
     const one = kind === 'drake' ? makeDrakes?.(ctx, top) : kind === 'dove' ? doves(ctx, top, day, { ...light, ...(day ? {} : { fyKeyC: c('#c4c8f6', 0.52), fySkyC: c('#a49ce4', 0.42) }), ...lamp(-6.0, 3.0, 145.6, 1.6) }) : kind === 'hen' ? hens(ctx, top, day, { ...light, ...lamp(-39.7, 2.1, 54.6, 1.6) }) : null;
     if (!one) return true;
-    if (one.meshes) group.add(...one.meshes);
-    else { group.add(one.group); made.push(one); }
+    come.push(...(one.meshes ?? [one.group]));
+    if (one.group) made.push(one);
     one.update(...(kind === 'drake' ? [0] : [time.value, 0, false, null]));
     minds.push(kind === 'drake' ? (t, dt) => one.update(dt) : one.update);
     return true;
@@ -635,7 +636,8 @@ export function makeFlyers(ctx, { day, sun, makeDrakes }) {            // makeDr
     for (const f of minds) f(time.value, dt, calm, eye);
   }
   return {
-    group, take, update,
+    group, take, update, come,
+    enter: () => { if (come.length) group.add(...come.splice(0)); },
     dispose() {
       for (const m of made) m.dispose();
       for (const o of group.children) if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); }
