@@ -2,7 +2,7 @@
  "years": 53,
  "sex": "male",
  "muscle": 0.68,
- "weight": 0.86,
+ "weight": 1,
  "fair": 0.3,
  "kin": {
   "caucasian": 1
@@ -10,13 +10,13 @@
  "features": {
   "head/head-round": 0.45,
   "head/head-age-incr": 0.4,
-  "head/head-fat-incr": 0.25,
-  "nose/nose-width3-incr": 0.3,
+  "head/head-fat-incr": 0.55,
+  "nose/nose-width3-incr": 0.45,
   "nose/nose-scale-vert-decr": 0.3,
   "nose/nose-volume-incr": 0.25,
   "nose/nose-point-up": 0.15,
-  "cheek/l-cheek-volume-incr": 0.35,
-  "cheek/r-cheek-volume-incr": 0.35,
+  "cheek/l-cheek-volume-incr": 0.55,
+  "cheek/r-cheek-volume-incr": 0.55,
   "forehead/forehead-scale-vert-incr": 0.15,
   "eyes/l-eye-bag-incr": 0.3,
   "eyes/r-eye-bag-incr": 0.3,
@@ -27,18 +27,19 @@
   "ears/r-ear-scale-incr": 0.2,
   "neck/neck-scale-horiz-incr": 0.3,
   "neck/neck-double-incr": 0.3,
-  "stomach/stomach-tone-decr": 0.6,
-  "torso/torso-scale-depth-incr": 0.3,
+  "stomach/stomach-tone-decr": 0.9,
+  "torso/torso-scale-depth-incr": 0.55,
   "arms/l-lowerarm-muscle-incr": 0.35,
   "arms/r-lowerarm-muscle-incr": 0.35,
   "hands/l-hand-fingers-diameter-incr": 0.4,
-  "hands/r-hand-fingers-diameter-incr": 0.4
+  "hands/r-hand-fingers-diameter-incr": 0.4,
+  "torso/torso-scale-horiz-incr": 0.3
  },
  "face": {
-  "mouth-corner-puller": 0.24,
-  "eyebrows-{}-inner-up": -0.3,
-  "eyebrows-left-extern-up": 0.2,
-  "eye-{}-slit": 0.14
+  "mouth-corner-puller": 0.36,
+  "eyebrows-{}-inner-up": -0.5,
+  "eyebrows-left-extern-up": 0.3,
+  "eye-{}-slit": 0.16
  },
  "skin": [
   [
@@ -58,10 +59,14 @@
   "grey": 0.22,
   "beard": "full",
   "brows": 1.4,
-  "arms": 0.7
+  "arms": 0.7,
+  "beard_long": 0.034
  },
  "clothes": {
-  "tunic": {},
+  "tunic": {
+   "long": 1.03,
+   "slit": 0.12
+  },
   "belt": false,
   "stripes": false,
   "wool": "#6e5d43"
