@@ -1,0 +1,21 @@
+# The only way into public/world/near: sh world-models/town/near/install.sh WHO [FOLDER], on a machine with git and avifenc. FOLDER, hd-out/WHO if it is not said, has near/WHO.near and sheets/ as make-person.sh left them.
+# It refuses a trial, what no gate has passed, tools that are not those of the tag, somebody nobody has timed (person.json, "cost"), more than 800 kB and more than 1.2 ms (seal.mjs). The pictures go in
+# without what a camera or a program writes beside them, so that nothing takes it out afterwards and breaks their sums. Nothing is put there before all of it is right.
+# KEEP=1: who was accepted before there were gates. Their pictures stay as they are, if the .near there has the shape that was made in FOLDER.
+WHO=${1:?WHO}; cd "$(git rev-parse --show-toplevel)" || exit 2
+FROM=${2:-hd-out/$WHO}; T=world-models/town/near; N=public/world/near
+node $T/seal.mjs fit $WHO $FROM/near/$WHO.near $FROM/sheets || exit 3
+node $T/check-plain.mjs $WHO $FROM/near/$WHO.near $FROM/sheets || exit 3
+W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
+if [ -n "$KEEP" ]; then
+  node -e 'import(process.argv[1]).then(({ opened, sum }) => { const fs = require("fs"); const [a, b] = process.argv.slice(2).map((f) => sum(opened(fs.readFileSync(f)).data)); if (a !== b) { console.error("the one there has another shape"); process.exit(1); } })' "$PWD/$T/seal.mjs" $N/$WHO.near $FROM/near/$WHO.near || exit 3
+  cp $N/$WHO-*.avif $W/ || exit 3
+else
+  q() { avifenc --ignore-exif --ignore-xmp --ignore-profile "$@" > $W/log 2>&1 || { cat $W/log; exit 3; }; }
+  q -s 2 -q 42 $FROM/sheets/cloth.png $W/$WHO-cloth.avif
+  q -q 42 -y 444 $FROM/sheets/cloth-n.png $W/$WHO-cloth-n.avif
+  q -q 48 $FROM/sheets/skin.png $W/$WHO-skin.avif
+  q -q 42 -y 444 $FROM/sheets/skin-n.png $W/$WHO-skin-n.avif
+fi
+node $T/seal.mjs put $WHO $FROM/near/$WHO.near $W || exit 3
+mkdir -p $N; cp $W/$WHO.near $W/$WHO-*.avif $N/; ls -l $N/$WHO*

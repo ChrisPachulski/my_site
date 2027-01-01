@@ -34,6 +34,58 @@ test('who comes waits for who goes, where all of them together would take too lo
   assert.equal(place.asks(c, at(0.3, 0.3), 1.3), true);                // a third who fits beside waits for nobody
 });
 
+test('who is fading does not come back while another stands there and both would take too long', () => {
+  const place = closest({ time: 1.2 });
+  const [a, b] = [person(), person()];
+  place.asks(a, at(0.9, 0.9), 0, 0.1);                                 // a was there, and loses the place to b once faded
+  place.asks(b, at(0, 0.9), 0);
+  for (let t = 0.1; t < 1; t += 0.1) { place.asks(a, at(0.9, 0.9), t, 0); place.asks(b, at(0, 0.9), t, 1); }
+  assert.equal(place.asks(b, at(0, 0.9), 1, 1), true);
+  assert.equal(place.asks(b, at(0.9, 0.9), 1.1, 1), true);
+  assert.equal(place.asks(a, at(0, 0.9), 1.1, 0.05), false);           // in the middle now and a little of them still drawn, but b is whole
+});
+
+// Six who stand as they do round the fountain, and a visitor who jumps from anywhere to close before anybody, or walks, at five frames a second: no frame may draw more than there is time for.
+test('however few the frames and however far the jump, all who are drawn stay under the time', () => {
+  const people = [['talk-a', 0, 0, [1.16, 0.88, 0.5]], ['talk-b', 1.6, 0.3, [0.99, 0.73, 0.44]], ['knot-a', 4, 2, [0.77, 0.6, 0.35]], ['knot-b', 5.2, 2.4, [1.03, 0.63, 0.41]], ['dabble', 1.5, 3.5, [0.8, 0.53, 0.42]], ['water', 3, 4.5, [1.09, 0.83, 0.44]]];
+  let [frames, two, fading] = [0, 0, 0];
+  const visit = (spots, dt) => {
+    const place = closest();
+    const all = people.map(([name, x, z, table]) => {
+      const fade = comesAndGoes();
+      const one = { name, x, z, table, fade, much: 0, speed: 0, was: null, wake() {}, cut() { fade.drop(); one.much = 0; } };
+      return one;
+    });
+    spots.forEach(([x, z, yaw], i) => {
+      const at = i * dt;
+      for (const one of i % 2 ? all : all.toReversed()) {
+        const far = Math.hypot(one.x - x, one.z - z);
+        if (one.was !== null) one.speed = Math.min(3, Math.max(0, (one.was - far) / dt));
+        one.was = far;
+        const turn = Math.abs(Math.atan2(Math.sin(Math.atan2(one.x - x, one.z - z) - yaw), Math.cos(Math.atan2(one.x - x, one.z - z) - yaw)));
+        const now = far < 9 ? { off: Math.max(0, turn - Math.atan2(0.3, far)), half: 0.6, far, cost: costs(one.table, far - one.speed * 0.6), real: costs(one.table, far) } : null;
+        one.much = one.fade.show(place.asks(one, now, at, one.much), at);
+      }
+      const seen = all.filter((one) => one.much > 0);
+      const ms = seen.reduce((n, one) => n + costs(one.table, one.was), 0);
+      [frames, two, fading] = [frames + 1, two + (seen.length > 1), fading + seen.some((one) => one.much < 1)];
+      assert.ok(ms <= 1.2 + 1e-9, `${ms.toFixed(2)} ms: ${seen.map((one) => `${one.name} at ${one.was.toFixed(1)} m, ${one.much.toFixed(2)}`).join('; ')}`);
+    });
+  };
+  for (const [, ax, az] of people) for (const [, bx, bz] of people) {
+    if (ax === bx) continue;
+    for (const side of [0, 1, 2, 3, 4, 5]) {
+      const a = side * 1.05;
+      const before = (x, z, d) => [x + Math.sin(a) * d, z + Math.cos(a) * d, a + Math.PI];      // d metres off and looking at them
+      const stay = (spot, n) => Array.from({ length: n }, () => spot);
+      visit([...stay(before(ax, az, 2.5), 6), ...stay(before(bx, bz, 0.6), 2), ...stay(before(ax, az, 0.6), 3), ...stay(before(bx, bz, 2.2), 4)], 0.2);
+      visit(Array.from({ length: 30 }, (_, i) => before(bx, bz, Math.max(0.6, 5 - i * 0.3))), 0.2);
+      visit(Array.from({ length: 30 }, (_, i) => before(bx, bz, Math.max(0.6, 5 - i * 0.9))), 0.6);
+    }
+  }
+  assert.ok(frames > 5000 && two > 500 && fading > 500, [frames, two, fading].join(' '));
+});
+
 test('whoever is outside the view does not count, however near', () => {
   const place = closest();
   const [a, b] = [person(), person()];

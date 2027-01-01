@@ -4,6 +4,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 import { mkdirSync, readFileSync } from 'node:fs';
+import { sent, stamp } from './stamp.mjs';
 const job = JSON.parse(readFileSync(process.argv[2]));
 mkdirSync(job.out, { recursive: true });
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist','--enable-webgl','--use-angle=metal','--disable-background-timer-throttling','--disable-renderer-backgrounding'] });
@@ -11,6 +12,7 @@ try {
   for (const mode of job.modes ?? ['day']) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: job.dpr ?? 2 });
     const errors = [];
+    const files = sent(page);
     page.on('console', (m) => { if (m.type() !== 'debug' && !/vite|preload|DevTools/.test(m.text())) errors.push(m.type() + ' ' + m.text().slice(0, 1200)); });
     page.on('pageerror', (e) => errors.push('PAGEERR ' + e.message));
     await page.addInitScript((t) => localStorage.setItem('display-mode', t), mode === 'day' ? 'office-hours' : 'after-hours');
@@ -73,6 +75,7 @@ try {
       }, s);
       await page.waitForTimeout(s.after ?? 700);
       const w = s.w ?? job.w ?? 900, h = s.h ?? job.h ?? 1000;
+      said.stamp = await stamp(page, files, s.id, { left: (1440 - w) / 2, bottom: (1000 - h) / 2 });
       await page.screenshot({ path: job.out + '/' + s.name + '-' + mode + '.png', clip: { x: (1440 - w) / 2, y: (1000 - h) / 2, width: w, height: h } });
       if (job.eval) said.eval = await page.evaluate(job.eval);
       console.log(s.name, mode, JSON.stringify(said));
