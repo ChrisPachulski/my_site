@@ -129,7 +129,7 @@ const photos = (day) => photographed({
     { paints: ['verde'], ...STONES.verde },
     { paints: ['porphyry'], ...STONES.porphyry },
   ],
-  day, painting: 'bird-and-ivy', scans: [BUST], head: outline(EDGE, [0.09, 0.12, 0.66, 0.76]),
+  day, painting: 'bird-and-ivy', scans: [BUST], over: ['carved'], head: outline(EDGE, [0.09, 0.12, 0.66, 0.76]),      // over: his marble is under what the scan says of him
 });
 const INK = {
   day: { POST: ['#8a2c1e', '#2f2320', '#d2a65c', '#5f7040', '#35607e'], STONE_: '#d6cbb5', WHITE_: '#efeade', DUSK_: '#7d8694', VIOLET_: '#8a60ff', FIELD_: '#8a2c1e', DARK_: '#1d3f45', MORTAR_: '#a8977c' },

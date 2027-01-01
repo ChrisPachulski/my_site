@@ -1,10 +1,11 @@
 // What on a walk through the town holds the page up the first time and never again: against a running dev server, in a headless browser whose shaders the
 // system has never seen (as on a first visit), a visitor is taken along the town's ways twice over, and every frame is timed.
 //
-//   node scripts/measure-first-use.mjs [--url http://localhost:5261/] [--mode day|night] [--runs 1] [--ms 40] [--speed 5] [--way "x,z x,z ..."]
+//   node scripts/measure-first-use.mjs [--url http://localhost:5261/] [--mode day|night] [--runs 1] [--ms 40] [--speed 5] [--way "x,z x,z ..."] [--pause "x,z:s x,z:s ..."]
 //
 // Prints, a run: each wait between two frames that is over --ms on the first round, where the visitor was, and what was new to the card in the half second before it: a program made (link) or first
 // drawn with (draw), and how many kilobytes of pictures and shapes were sent; then how long the longest wait was at those places on the second round. What is as long again was no first use.
+// --pause: points of the way at which the visitor stands still for so many seconds on the first round, and the longest waits in each: what is made ready while somebody stands is made ready there.
 // Before that, the waits while the town was still coming in, from the press of the walk button on: what is made ready ahead is made ready there.
 import { chromium } from '@playwright/test';
 import { loadavg } from 'node:os';
@@ -20,6 +21,8 @@ const GPU = ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '-
 // Down the porch and the piazza, by each side of the fountain, along the branches of the line in the ground (plan.js TRACE), down the street and back.
 const WAY = flag('way') ? flag('way').split(' ').map((p) => p.split(',').map(Number)) : [[0, 20], [0, 48.4], [-22, 48.4], [-22, 60], [-7, 62.4], [22, 62.4], [22, 43.6], [7, 43.6], [7, 34.6], [36, 34.6], [36, 22.4], [36, 34.6], [-36, 34.6], [-36, 19], [-36, 34.6], [-8, 36], [-8, 75.6], [-16, 75.6], [0, 77], [0, 150], [0, 62]];
 
+const PAUSE = (flag('pause') ?? '').split(' ').filter(Boolean).map((p) => { const [at, s] = p.split(':'); return [at.split(',').map(Number), Number(s)]; });
+
 // Before the page is opened. Every shader is made one the system has never compiled (measure-walk.mjs salt()); and what is new to the card is written down with its time.
 function watch(n) {
   const gl = WebGL2RenderingContext.prototype;
@@ -33,6 +36,8 @@ function watch(n) {
     if (to && text.includes('void main()')) text = text.replace('void main()', 'void salted()') + '\nvoid main() { salted(); ' + to + '.x += ' + (frag ? 'step(gl_FragCoord.x, -' + n + '.0)' : 'float(gl_VertexID == -' + n + ')') + '; }\n';
     return shaderSource.call(this, shader, text);
   };
+  seen.busy = [];
+  new PerformanceObserver((list) => { for (const e of list.getEntries()) seen.busy.push([e.startTime, e.duration]); }).observe({ entryTypes: ['longtask'] });      // the page's own work, as against the card's
   let before = performance.now();
   const tick = () => { const now = performance.now(); seen.frames.push([now, now - before]); before = now; requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
@@ -51,22 +56,27 @@ function watch(n) {
       was.apply(this, a);
       const what = a.find((v) => v && typeof v === 'object');
       const size = what ? what.byteLength ?? (what.width ?? 0) * (what.height ?? 0) * 4 : 0;
-      if (size > 50000) seen.sent.push([from, name, Math.round(size / 1024), performance.now() - from]);
+      if (size > 50000) seen.sent.push([from, name + (what.width ? ' ' + what.width + 'x' + what.height + ' ' + what.constructor.name : ''), Math.round(size / 1024), performance.now() - from]);
     };
   }
 }
 
 // Along the way at a steady pace; the frames, and what was new, as [s from the start, ...].
-async function walk([way, speed]) {
+async function walk([way, speed, pauses = []]) {
   const seen = window.__first;
   const { renderer, scene } = window.__world.inspect();
   const named = new Map();
+  const codeOf = (program) => {                                        // how long what it draws with is, and how that begins
+    const gl = renderer.getContext();
+    const text = (gl.getAttachedShaders(program) ?? []).map((s) => gl.getShaderSource(s) ?? '').sort((a, b) => b.length - a.length)[0] ?? '';
+    return text.length + ' letters: ' + (text.split('#define saturate').at(-1).match(/(?:uniform|varying) [^;]*;/g) ?? []).filter((u) => !/isOrtho|viewMatrix|cameraPosition/.test(u)).slice(0, 4).join(' ');
+  };
   const name = (program) => {
     if (named.has(program)) return named.get(program);
     const made = renderer.info.programs.find((p) => p.program === program);
     const by = new Set();
     if (made) scene.traverse((o) => { for (const m of [o.material].flat()) if (m && [...(renderer.properties.get(m).programs?.values() ?? [])].includes(made)) { let p = o; while (p && !p.name) p = p.parent; by.add((m.name || m.type) + ' of ' + (p?.name || '?') + (o.isBatchedMesh ? ' (batch)' : o.isInstancedMesh ? ' (many)' : '') + ' ' + JSON.stringify(m.defines ?? {}).slice(0, 160)); } });
-    const text = made ? made.id + ' ' + made.name + ': ' + ([...by].slice(0, 3).join('; ') || 'nothing in the scene') : 'not three\'s';
+    const text = made ? made.id + ' ' + made.name + ': ' + ([...by].slice(0, 3).join('; ') || 'nothing in the scene, ' + codeOf(program)) : 'not three\'s';
     named.set(program, text);
     return text;
   };
@@ -75,6 +85,10 @@ async function walk([way, speed]) {
   const from = performance.now();
   const frames = [];
   let last = from;
+  let stood = 0;                                                       // ms of it standing
+  let until = 0;
+  const left = way.map((p, i) => ({ at: way.slice(1, i + 1).reduce((s, q, k) => s + Math.hypot(q[0] - way[k][0], q[1] - way[k][1]), 0), s: pauses.find(([q]) => q[0] === p[0] && q[1] === p[1])?.[1] })).filter((p) => p.s);
+  const stands = [];
   let heard = seen.news.length;
   const news = [];
   const put = (gone) => {
@@ -90,7 +104,15 @@ async function walk([way, speed]) {
   await new Promise((done) => {
     const step = () => {
       const now = performance.now();
-      const gone = ((now - from) / 1000) * speed;
+      if (until) {
+        stands.at(-1).push(now - last);
+        stood += now - last;
+        last = now;
+        if (now >= until) until = 0;
+        return requestAnimationFrame(step);
+      }
+      const gone = ((now - from - stood) / 1000) * speed;
+      if (left.length && gone >= left[0].at) { until = now + left.shift().s * 1000; stands.push([]); }
       frames.push([now, now - last, Math.round(gone * 10) / 10, at.map((v) => Math.round(v * 10) / 10)]);
       last = now;
       for (; heard < seen.news.length; heard += 1) { const [when, what, p] = seen.news[heard]; news.push([when, what + ' ' + name(p)]); }
@@ -100,7 +122,7 @@ async function walk([way, speed]) {
     };
     requestAnimationFrame(step);
   });
-  return { frames, news, sent: seen.sent.filter(([when]) => when >= from) };
+  return { frames, news, busy: seen.busy.filter(([t]) => t >= from), stands: stands.map((s) => [s.length, ...s.sort((a, b) => b - a).slice(0, 8).map(Math.round)]), sent: seen.sent.filter(([when]) => when >= from) };
 }
 
 for (let run = 0; run < Number(flag('runs', 1)); run += 1) for (const mode of MODES) {
@@ -118,15 +140,20 @@ for (let run = 0; run < Number(flag('runs', 1)); run += 1) for (const mode of MO
     await page.evaluate(() => window.__village.settled());
     const coming = (await page.evaluate((from) => window.__first.frames.filter(([t]) => t > from).map((f) => f[1]), pressed)).sort((a, b) => b - a);
     console.log(mode + ', coming in: ' + coming.length + ' frames, ' + coming.filter((v) => v > OVER).length + ' over ' + OVER + ' ms, the longest ' + coming.slice(0, 5).map((v) => v.toFixed(0)).join(', '));
-    const [one, two] = [await page.evaluate(walk, [WAY, SPEED]), await page.evaluate(walk, [WAY, SPEED])];
+    const [one, two] = [await page.evaluate(walk, [WAY, SPEED, PAUSE]), await page.evaluate(walk, [WAY, SPEED])];
     const usual = one.frames.map((f) => f[1]).sort((a, b) => a - b)[one.frames.length >> 1];
     const long = one.frames.slice(1).filter(([, ms]) => ms > OVER);
     console.log(mode + ', run ' + (run + 1) + ', load ' + loadavg()[0].toFixed(1) + ': ' + one.frames.length + ' frames, usually ' + usual.toFixed(0) + ' ms; ' + long.length + ' over ' + OVER + ' ms, longest ' + Math.max(...one.frames.slice(1).map((f) => f[1])).toFixed(0) + '; second round ' + two.frames.slice(1).filter(([, ms]) => ms > OVER).length + ', longest ' + Math.max(...two.frames.slice(1).map((f) => f[1])).toFixed(0));
+    one.stands.forEach(([n, ...most], i) => console.log('  standing ' + (i + 1) + ': ' + n + ' frames, the longest ' + most.join(', ')));
     for (const [when, ms, gone, at] of long) {
       const again = Math.max(0, ...two.frames.slice(1).filter((f) => Math.abs(f[2] - gone) < 2).map((f) => f[1]));
       const near = (list) => list.filter(([t]) => t > when - ms - 500 && t <= when);
       const sent = near(one.sent);
       console.log('  ' + ms.toFixed(0) + ' ms at ' + gone + ' m (' + at + '), again ' + again.toFixed(0) + (sent.length ? '; sent ' + sent.reduce((s, e) => s + e[2], 0) + ' kB in ' + sent.reduce((s, e) => s + e[3], 0).toFixed(0) + ' ms' : ''));
+      const busy = one.busy.filter(([t, d]) => t < when && t + d > when - ms);
+      if (busy.length) console.log('      the page itself at work: ' + busy.map(([t, d]) => d.toFixed(0) + ' ms, ' + (when - t).toFixed(0) + ' ms before').join('; '));
+      const large = sent.filter((e) => e[2] > 1500);
+      if (large.length) console.log('      large: ' + large.map((e) => (e[2] / 1024).toFixed(0) + ' MB ' + e[1] + ' ' + (when - e[0]).toFixed(0) + ' ms before').join(', '));
       for (const [t, what] of near(one.news)) console.log('      ' + (when - t).toFixed(0) + ' ms before: ' + what);
     }
     const quiet = one.news.filter(([t]) => !long.some(([when, ms]) => t > when - ms - 500 && t <= when));

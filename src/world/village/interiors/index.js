@@ -37,6 +37,8 @@ const FETCH_IN = 1.6;
 const FETCH_FAR = 24;
 const SURE = 0.2;                                                     // fetched only once that has been so for as many seconds on end: who slides round the fountain comes at the houses beside it for a moment
 const PACES = [9, 40];                                                // the m/s it counts at: over a walk, and no faster than anybody walks, for whoever is, was set down there
+const [STILL, REST, ROUND] = [400, 100, 90];                          // pause(): still for so long (ms), how long between two, and how far from the houses
+const [FIRST, SELDOM] = [15000, 4000];                                // and where nothing covers the town: not in their first so many out there, and so long between two
 const SEEN = 34;                                                      // from further off the room behind an open door is not drawn
 
 const wideOf = ({ wide }, k) => (wide ? (wide[k] * Math.PI) / 180 : WIDE);
@@ -44,11 +46,16 @@ const NONE = Array.from({ length: 8 }, () => [0, 0]);                  // a chun
 
 const inOf = ({ district = 'town' }) => district;
 
-export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
-  const { THREE } = ctx;
+export function makeInteriors(given, { mode, state, ground, maps, leaves }) {
+  const { THREE } = given;
+  // One after another, whichever house asks: two at once are one stop of the page, twice as long.
+  let turn = Promise.resolve();
+  const ctx = { ...given, prime: given.prime && ((root) => (turn = turn.catch(() => {}).then(() => given.prime(root)))) };
   let gone = false;
   let things = null;
   const signs = new Map();
+  const facing = new THREE.Vector3();
+  let [still, busy, rested, came] = [null, false, 0, Infinity];                       // pause()
   let was = null;                                                     // where the visitor was the frame before
   const all = INTERIORS.map((plan) => ({ plan, state: (state[plan.id] ??= { open: 0 }), it: null, job: null, home: null, material: null, leaves: [], shut: [], was: 'far' }));      // home: what its building stands among, once that is there
 
@@ -148,6 +155,19 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
     }
     return { shows: true, planes: through };
   }
+  const near = (x, z) => all.map((r) => [toDoor(r.plan, x, z), r]).filter(([d]) => d < ROUND).sort(([a], [b]) => a - b).map(([, r]) => r);
+  // One part of a house's own shader, if it may still be when it is linked.
+  async function part(r, light, may) {
+    try {
+      const [{ codeOf }, two] = await Promise.all([import('./inside.js'), maps]);
+      r.code ??= await codeOf(ctx, { plan: r.plan, mode, maps: two });
+      if (gone) r.code.gone();
+      else if (may()) await r.code.now(light);
+    } catch (e) {
+      r.refused = true;
+      console.warn('world: no shader ahead for ' + r.plan.id, e);
+    }
+  }
   const own = (id) => all.find((r) => r.ready && r.plan.things.some((t) => t.id === id));
   const heres = (x, z) => all.find((r) => within(r.plan, x, z, 0.6))?.plan ?? null;
 
@@ -181,8 +201,32 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
       }
       return { inside, ...seen };
     },
+    // Each frame of a walk, from when the town begins to come in. The page stops for the moment the card takes over a shader, so the houses' own are made where that is not felt, a part at a time: while something lies over the town (covered: a
+    // panel, a dialog, a match), as many as fit, the nearest house first; and while the visitor stands and looks at one thing, but seldom, not in their first moments out there, and for the two houses they face alone. Never while they walk or turn.
+    pause(camera, covered) {
+      const now = performance.now();
+      if (!still || still.at.distanceTo(camera.position) > 0.03 || still.way.angleTo(camera.quaternion) > 0.01) still = { at: camera.position.clone(), way: camera.quaternion.clone(), from: now };
+      if (busy || now - still.from < STILL || now - rested < (covered ? REST : SELDOM) || (!covered && !(now - came > FIRST))) return;
+      const { x, z } = camera.position;
+      camera.getWorldDirection(facing);
+      let some = near(x, z);
+      if (!covered) some = some.filter(({ plan: { door } }) => { const [dx, dz] = door.out[0] ? [door.front - x, door.mid - z] : [door.mid - x, door.front - z]; return dx * facing.x + dz * facing.z > 0.7 * Math.hypot(dx, dz); }).slice(0, 2);
+      const next = some.find((r) => !r.job && !r.refused && !(r.code && !r.code.left(!covered)));
+      if (!next) return;
+      busy = true;
+      part(next, !covered, () => performance.now() - still.from >= STILL).finally(() => { busy = false; rested = performance.now(); });
+    },
+    // The same behind the still picture of a switch of the register (engine.js), which stays until the other one is there: for so many milliseconds more, the houses nearest to where they stand.
+    async behind({ x, z }, ms) {
+      const end = performance.now() + ms;
+      for (const r of near(x, z)) while (!gone && !r.job && !r.refused && !(r.code && !r.code.left())) {
+        if (performance.now() > end) return;
+        await part(r, false, () => true);
+      }
+    },
     update(t, dt, v) {
-      if (!v.out) { was = null; return; }
+      if (!v.out) { was = null; came = Infinity; return; }
+      if (came === Infinity) came = performance.now();
       const pace = was && dt > 0 ? Math.hypot(v.x - was.x, v.z - was.z) / dt : 0;
       was = { x: v.x, z: v.z };
       for (const r of all) {
@@ -221,10 +265,12 @@ export function makeInteriors(ctx, { mode, state, ground, maps, leaves }) {
     has: (id) => !!own(id),
     here: heres,
     ready: ({ x, z }) => Promise.all(all.filter((r) => r.home && within(r.plan, x, z, 0.6)).map(begin)),
+    // the shader all of them share, before anybody is near one: called once the town's own are made
+    ahead: () => Promise.all([import('./inside.js'), maps]).then(([{ ahead }, two]) => ahead(ctx, { plan: INTERIORS[0], mode, maps: two })).catch((e) => console.warn('world: no inside made ready', e)),
     probe: () => Object.fromEntries(all.map((r) => [r.plan.id, { state: r.ready ? (r.state.open >= 1 ? 'open' : r.state.open > 0 ? 'opening' : 'shut') : r.job ? 'coming' : 'far', open: r.state.open, far: r.far ?? null, triangles: r.it?.triangles ?? 0, shown: !!r.it?.group.visible }])),
     dispose() {
       gone = true;
-      for (const r of all) r.it?.dispose();
+      for (const r of all) { r.it?.dispose(); r.code?.gone(); }
     },
   };
 }
