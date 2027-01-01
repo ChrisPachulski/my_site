@@ -12,11 +12,12 @@
 // thread, skin, a wet eye. dress() adds that to the village's material; the rest of its light is the town's.
 import { gather, painter, rows } from './batch.js';
 import { PARTS, villageMaterial } from './material.js';
-import { height } from './ground.js';
+import { height, makeGround } from './ground.js';
 import { levelsOf } from './bundle.js';
 
 const TURN = 1.15;                                                    // how far a head turns to a visitor, radians
-const NOTICE = 6;                                                     // and from how near
+const NOTICE = [4.5, 6.5];                                             // and from how near: each has their own, and how long they take to (heeds())
+const LOOKERS = new WeakMap();                                        // a village's: who might look at the visitor, how near each is, and when the last of them began to
 const RAD = Math.PI / 180;
 const FEET = 16;                                                       // how far off the soft shade under a pigeon is still told
 // Everybody's body has fewer corners the smaller it is on the screen, by one rule: corners nearer to each other than a step, in metres, are one from where that step is FINE of
@@ -64,20 +65,31 @@ const FACE = `
 uniform vec4 fgHead; uniform float fgHeadPart; uniform vec4 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint; uniform float fgSize; uniform vec4 fgMien;
 varying float vFgPart;
 float fgGloss = 0.0;
+// Pores as a hand's breadth away shows them: round pits a millimetre apart, none beside another in a row. 1 in the middle of one.
+float fgPits(vec3 p) {
+  vec3 i = floor(p - 0.5); float a = 9.0; float deep = 0.0;
+  for (int x = 0; x < 2; x++) for (int y = 0; y < 2; y++) for (int z = 0; z < 2; z++) {
+    vec3 c = i + vec3(x, y, z); vec3 d = c + 0.5 + 0.55 * (vec3(vlHash(c), vlHash(c + 31.0), vlHash(c + 57.0)) - 0.5) - p; float l = dot(d, d);
+    if (l < a) { a = l; deep = vlHash(c + 11.0); }
+  }
+  return (1.0 - smoothstep(0.004, 0.110, a)) * (0.25 + 0.75 * deep);
+}
 float fgFace(vec3 q, float px, inout vec3 paint) {
   float ew = fgAt[0].x; float wide = fgAt[0].y; float brow = fgAt[0].z; float old = fgAt[1].x; float smile = fgAt[1].y; float beard = fgAt[1].z; float red = fgAt[2].x; float bald = max(0.0, fgAt[2].y); float cap = max(0.0, -fgAt[2].y); float tall = fgAt[2].z;
   float ax = abs(q.x); float front = smoothstep(0.040, 0.062, q.z); float relief = 0.0;
   float blot = vlNoise(q * 130.0 + 5.0); float fine = vlNoise(q * 420.0);
   float cloud = vlNoise(q * 46.0 + 13.0); float pore = vlNoise(q * 540.0);
-  paint *= 1.0 + (0.13 * (blot - 0.5) + 0.09 * (cloud - 0.5)) * vec3(0.45, 1.0, 1.15) + (0.10 * (fine - 0.5)) * fgFade(0.0024, px) - 0.13 * smoothstep(0.58, 0.80, pore) * fgFade(0.0022, px);
-  relief += 0.30 * (fine - 0.5) * fgFade(0.0024, px) - 0.34 * smoothstep(0.56, 0.80, pore) * fgFade(0.0022, px);
+  float close = smoothstep(0.00150, 0.00065, px);                      // the noise that is a skin's grain at a metre is a maze of worms at a third of one: it goes, and pits come in its place
+  float pits = close > 0.0 ? close * fgPits(q * 900.0) * fgFade(0.0011, px) * (0.45 + 0.75 * smoothstep(0.040, 0.012, abs(q.x)) * smoothstep(0.030, 0.050, q.y)) : 0.0;
+  paint *= 1.0 + (0.13 * (blot - 0.5) + 0.09 * (cloud - 0.5)) * vec3(0.45, 1.0, 1.15) + (0.10 * (fine - 0.5)) * fgFade(0.0024, px) * mix(1.0, 0.45, close) - 0.13 * smoothstep(0.58, 0.80, pore) * fgFade(0.0022, px) * (1.0 - close) - 0.10 * pits;
+  relief += 0.30 * (fine - 0.5) * fgFade(0.0024, px) * mix(1.0, 0.12, close) - 0.34 * smoothstep(0.56, 0.80, pore) * fgFade(0.0022, px) * (1.0 - close) - 0.045 * pits;
   vec3 left = fgAt[3].xyz;
   bool made = fgAt[0].w > 0.0; vec3 kiss = made ? vec3(fgAt[0].w, fgAt[1].w, fgAt[2].w) : vec3(1.0); float hood = max(0.0, fgAt[3].w - 0.1);      // a face modelled for itself (faces.py, FORMS): its mouth's width and two lips, and how far the skin hangs on its lids
   // a face is not of one colour: yellower over the brow, redder across the middle, cooler round the mouth and the jaw; and none of it is even
   float high = smoothstep(0.104, 0.130, q.y); float low_ = smoothstep(0.046, 0.016, q.y);
   paint *= mix(vec3(1.0), vec3(1.02, 1.015, 0.93), high * front) * mix(vec3(1.0), vec3(0.955, 0.985, 1.03), low_ * smoothstep(-0.05, 0.02, q.z));
   float patch_ = vlNoise(q * 74.0 + 31.0); paint *= mix(vec3(1.0), vec3(1.0, 0.86, 0.82), 0.55 * smoothstep(0.52, 0.86, patch_)) * mix(vec3(1.0), vec3(1.05, 1.07, 1.05), 0.6 * smoothstep(0.46, 0.18, patch_));
-  fgGloss += 0.10 * (vlNoise(q * 210.0 + 9.0) - 0.5) * fgFade(0.0048, px) - 0.09 * smoothstep(0.55, 0.80, pore) * fgFade(0.0022, px);      // and shines unevenly, or it is wax
+  fgGloss += 0.10 * (vlNoise(q * 210.0 + 9.0) - 0.5) * fgFade(0.0048, px) - 0.09 * smoothstep(0.55, 0.80, pore) * fgFade(0.0022, px) * (1.0 - close) - 0.05 * pits;      // and shines unevenly, or it is wax
   // blood: cheeks, the nose's end, ears, chin; and paler over the brow's bone
   vec3 c = (vec3(ax, q.yz) - vec3(0.046 * wide, 0.060, 0.062)) / vec3(0.017, 0.015, 0.022);
   float warm = 0.75 * exp(-dot(c, c)) + 0.85 * exp(-dot(q - vec3(0.0, 0.052, 0.112), q - vec3(0.0, 0.052, 0.112)) / 0.00018) + 0.35 * exp(-dot(q - vec3(0.0, -0.006, 0.090), q - vec3(0.0, -0.006, 0.090)) / 0.00020) + 0.6 * smoothstep(0.080, 0.088, ax) * step(q.z, 0.02);
@@ -213,7 +225,7 @@ float fgCells(vec3 p) {                                              // scales: 
 }
 // The relief of a spot, in millimetres or so, and how much lighter or darker its paint is for it.
 vec2 fgRelief(float kind, vec3 p, vec3 n, float px) {
-  if (kind == 51.0) { float h = 0.10 * (vlNoise(p * 620.0) - 0.5) * fgFade(0.0016, px) + 0.25 * (vlNoise(p * 95.0) - 0.5) * fgFade(0.010, px); return vec2(h, 0.35 * h); }
+  if (kind == 51.0) { float h = 0.10 * (vlNoise(p * 620.0) - 0.5) * fgFade(0.0016, px) * mix(1.0, 0.15, smoothstep(0.00150, 0.00065, px)) + 0.25 * (vlNoise(p * 95.0) - 0.5) * fgFade(0.010, px); return vec2(h, 0.35 * h); }
   if (kind == 52.0) {                                                 // hairs, the strands they lie in, and here and there a pale point: drawn, and hardly raised (raised, a coat was bark)
     vec3 lie = vec3(0.0, -0.955, -0.297);
     float h = fgHair(p, lie, 0.0030, px);
@@ -324,18 +336,47 @@ const need = (source, find, put) => {
 const FACE_OF = 'uniform vec4 fgHead; uniform float fgHeadPart; uniform vec4 fgAt[4]; uniform vec3 fgHairs; uniform vec4 fgLamp; uniform vec3 fgTint; uniform float fgSize; uniform vec4 fgMien;';
 const FOUR = `uniform highp sampler2D fgBook; attribute float fgWho; flat varying float vFgWho;
 mat4 fgFour(int at) { int row = int(fgWho + 0.5); return mat4(texelFetch(fgBook, ivec2(at, row), 0), texelFetch(fgBook, ivec2(at + 1, row), 0), texelFetch(fgBook, ivec2(at + 2, row), 0), texelFetch(fgBook, ivec2(at + 3, row), 0)); }`;
+// The skirt of a short tunic gives way to the legs under it: what a thigh or a calf would come through goes out over it, with the cloth beside, and the hem rises a little.
+// In the hips' own axes, before they are turned. fgLeg: a knee and how thick the leg is there (0: nothing gives), the other knee and how high the hip joints are, and how far
+// each shin goes forward for a metre down, with the room between leg and cloth (walk() has them).
+const GIVE = `
+vec3 fgGive(vec3 p, vec4 a, vec4 b, vec3 shin) {
+  vec2 sum = vec2(0.0); float low = 0.0;
+  for (int i = 0; i < 2; i++) {
+    vec3 knee = i == 0 ? a.xyz : b.xyz;
+    float up = clamp((p.y - knee.y) / max(b.w - knee.y, 0.05), 0.0, 1.0);
+    float r = a.w * (1.0 + 0.10 * up); float z = knee.z * (1.0 - up) + (i == 0 ? shin.x : shin.y) * clamp(knee.y - p.y, 0.0, 1.6 * a.w);
+    float beside = max(0.0, abs(p.x - knee.x) / r - 0.9);
+    vec2 in_ = vec2(z - p.z, p.z - z) + r + shin.z;                 // how deep in the leg the cloth is that lies before it, and that behind it
+    in_ = 0.5 * (in_ + sqrt(in_ * in_ + 0.07 * a.w * a.w)) * exp(-0.45 * beside * beside);
+    sum += in_ * in_; low = max(low, 1.0 - up);
+  }
+  vec2 out_ = 0.92 * sqrt(sum) * smoothstep(-0.6 * a.w, 1.2 * a.w, vec2(p.z, -p.z));
+  return vec3(0.0, 0.20 * low * (out_.x + out_.y), out_.x - out_.y);
+}`;
 function dress(material, { rig, mode }, face, head, book = null) {
   const [at, hair] = face ? [[0, 1, 2, 3].flatMap((k) => [...face.at.slice(k * 3, k * 3 + 3), face.at[12 + k] ?? 0]), rig.color(mode === 'day' ? face.hair[0][0] : face.hair[0][1])] : [Array(16).fill(0), { r: 0, g: 0, b: 0 }];
-  const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] }, fgLamp: { value: [0, 0, 0, 0] }, fgTint: { value: [0, 0, 0] }, fgSize: { value: 1 }, fgMien: { value: face?.mien ?? [1, 1, 1, 0] } };
+  const own = { fgHead: { value: face?.head ?? [0, 0, 0, 0] }, fgHeadPart: { value: head }, fgAt: { value: at }, fgHairs: { value: [hair.r, hair.g, hair.b] }, fgLamp: { value: [0, 0, 0, 0] }, fgTint: { value: [0, 0, 0] }, fgSize: { value: 1 }, fgMien: { value: face?.mien ?? [1, 1, 1, 0] }, fgLegs: { value: new Float32Array(12) } };
   if (book) Object.assign(own, { fgBook: { value: book } });
   material.userData.fg = own;
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => (book ? 'village-throng-8' : 'village-figure-10');
+  material.customProgramCacheKey = () => (book ? 'village-throng-11' : 'village-figure-13');
   material.onBeforeCompile = (shader, renderer) => {
     base(shader, renderer);
     Object.assign(shader.uniforms, own);
-    if (book) shader.vertexShader = '#undef USE_BATCHING\n' + need(need(shader.vertexShader, 'uniform mat4 vlParts[VL_PARTS];', FOUR), 'mat4 vlTurn = vlParts[int(vlPart + 0.5)];', 'vFgWho = fgWho;\nmat4 vlTurn = fgFour(VL_PARTS * 4) * fgFour(4 * int(vlPart + 0.5));');
+    if (book) shader.vertexShader = '#undef USE_BATCHING\n' + need(need(shader.vertexShader, 'uniform mat4 vlParts[VL_PARTS];', FOUR), 'mat4 vlTurn = vlParts[int(vlPart + 0.5)];', 'vFgWho = fgWho;\nmat4 vlTurn = fgFour(VL_PARTS * 4 + 3) * fgFour(4 * int(vlPart + 0.5));');
     shader.vertexShader = need(need(shader.vertexShader, 'attribute float vlPart;', 'attribute float vlPart;\nvarying vec3 vFg; varying vec3 vFgN; varying float vFgPart;'), 'vVl = vlAux;', 'vVl = vlAux;\nvFg = position; vFgN = normal; vFgPart = vlPart;');
+    shader.vertexShader = need(need(need(shader.vertexShader, 'void main() {', (book ? 'vec4 fgLeg(int i) { return texelFetch(fgBook, ivec2(VL_PARTS * 4 + i, int(fgWho + 0.5)), 0); }' : 'uniform vec4 fgLegs[3];\nvec4 fgLeg(int i) { return fgLegs[i]; }') + GIVE + '\nvoid main() {'),
+      'objectNormal = mat3(vlTurn) * objectNormal;', `vec3 fgGiven = vec3(0.0); float fgCloth = floor(vlAux.z + 0.5); vec4 fgA = vlPart < 0.5 && (fgCloth == 56.0 || fgCloth == 57.0 || fgCloth == 63.0) ? fgLeg(0) : vec4(0.0);
+if (fgA.w > 0.0) {
+  vec4 b = fgLeg(1); vec3 shin = fgLeg(2).xyz; fgGiven = fgGive(position, fgA, b, shin);
+  float e = 0.004; vec3 dx = fgGive(position + vec3(e, 0.0, 0.0), fgA, b, shin) - fgGiven; vec3 dy = fgGive(position + vec3(0.0, e, 0.0), fgA, b, shin) - fgGiven; vec3 dz = fgGive(position + vec3(0.0, 0.0, e), fgA, b, shin) - fgGiven;
+  float over = smoothstep(0.0, 0.02, abs(fgGiven.z));                 // pressed together its layers still lie as they did: the outside over the lining, an apron over all
+  dx = dx / e + vec3(1.0, 0.0, 0.0); dy = dy / e + vec3(0.0, 1.0, 0.0); dz = dz / e + vec3(0.0, 0.0, 1.0);
+  objectNormal = normalize(cross(dy, dz) * objectNormal.x + cross(dz, dx) * objectNormal.y + cross(dx, dy) * objectNormal.z);
+  fgGiven.z += over * (0.005 * normal.z + (fgCloth == 57.0 ? 0.005 * sign(fgGiven.z) : 0.0));
+}
+objectNormal = mat3(vlTurn) * objectNormal;`), 'transformed = (vlTurn * vec4(transformed, 1.0)).xyz;', 'transformed = (vlTurn * vec4(transformed + fgGiven, 1.0)).xyz;');
     let f = need(shader.fragmentShader, 'uniform highp sampler2DShadow vlShadow;', (book ? need(GRAIN, FACE_OF, 'uniform highp sampler2D fgBook; flat varying float vFgWho; ' + FACE_OF.replaceAll('uniform ', '')) : GRAIN) + '\nuniform highp sampler2DShadow vlShadow;');
     // After hours, so that nobody is a hole in the dark: more of the sky's light than stone has, the aurora along every edge that is turned from the eye, teal to the north
     // and violet elsewhere, and along the same edges the light of the lamps behind them. Their cloth is a shade paler and warmer than its dye.
@@ -349,14 +390,20 @@ function dress(material, { rig, mode }, face, head, book = null) {
   { vec3 fgOff = normalize(cameraPosition - vVlPos); float fgRim = 1.0 - abs(dot(vlN, fgOff));
     if (fgRim > 0.3) reflectedLight.directDiffuse += vlLamps(normalize(vlN - 0.9 * fgOff)) * mix(diffuseColor.rgb, vec3(0.5), 0.35) * (3.06 * RECIPROCAL_PI * (fgRim - 0.3) * (fgRim - 0.3)); }
   #endif`);
-    f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `${book ? `{ int row = int(vFgWho + 0.5); int at = VL_PARTS * 4 + 4;
+    f = need(f, 'vec3 vlPaint = diffuseColor.rgb;', `${book ? `{ int row = int(vFgWho + 0.5); int at = VL_PARTS * 4 + 7;
   fgHead = texelFetch(fgBook, ivec2(at, row), 0); vec4 last = texelFetch(fgBook, ivec2(at + 5, row), 0); fgHairs = last.rgb; fgHeadPart = last.a;
   for (int i = 0; i < 4; i++) fgAt[i] = texelFetch(fgBook, ivec2(at + 1 + i, row), 0);
   fgLamp = texelFetch(fgBook, ivec2(at + 6, row), 0); vec4 tint = texelFetch(fgBook, ivec2(at + 7, row), 0); fgTint = tint.rgb; fgSize = tint.a; fgMien = texelFetch(fgBook, ivec2(at + 8, row), 0); }
 ` : ''}float fgKind = floor(vVl.z + 0.5); bool fgSleeve = fgKind == 64.0; bool fgHung = fgSleeve || fgKind == 63.0; if (fgHung) fgKind = 56.0;
 #ifndef VL_DAY
+float fgOff = smoothstep(3.0, 7.5, length(cameraPosition - vVlPos));
+float fgFar = fgOff * step(abs(vFgPart - fgHeadPart), 0.5);          // on a face of twelve pixels a stripe is two and an eye is one: both the paler for it
 if (fgKind == 56.0) diffuseColor.rgb = diffuseColor.rgb * vec3(1.14, 1.05, 0.96) + vec3(0.024, 0.018, 0.015);
-else if (fgKind == 52.0 || fgKind == 54.0) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.15 + vec3(0.007, 0.006, 0.008), smoothstep(0.34, 0.06, dot(diffuseColor.rgb, vec3(0.33))));      // a dark coat was a hole over a bright shirt: its hairs have grey in them
+else if (fgKind == 52.0 || fgKind == 54.0) {                          // a dark coat was a hole over a bright shirt, and a badger or a raccoon had no head at eight metres: its dark has grey in it, and the pale marks in it are paler (likeness() has the same)
+  float coat = dot(diffuseColor.rgb, vec3(0.33));
+  vec3 near_ = mix(diffuseColor.rgb, diffuseColor.rgb * 1.15 + vec3(0.007, 0.006, 0.008), smoothstep(0.34, 0.06, coat));      // from close by it is black, and the stripes are sharp in it
+  diffuseColor.rgb = mix(near_, diffuseColor.rgb * (1.0 + 1.1 * smoothstep(0.10, 0.0, coat) + (1.0 + 0.8 * fgFar) * smoothstep(0.07, 0.22, coat)) + vec3(0.018, 0.016, 0.021) * (1.0 + 0.8 * fgFar) * smoothstep(0.20, 0.0, coat), fgOff);
+} else if (fgKind == 60.0) diffuseColor.rgb *= 1.0 + 1.2 * fgFar;
 #endif
 float fgPx = length(fwidth(vFg));
 vec2 fgUp = fgRelief(fgKind, vFg, normalize(vFgN), fgPx);
@@ -596,6 +643,25 @@ function built([broad, deep, belly, limb, neck = 1 + (limb - 1) * 0.6], own, s, 
   if (p.y > at[1]) p.y = at[1] + (p.y - at[1]) * Math.min(1, limb); else if (end < at[1] && p.y < end) p.y = end + (p.y - end) * Math.min(1, limb);
   const by = part === 'forearm' ? 1 + (limb - 1) * (1 - 0.8 * down) : part === 'shin' ? 1 + (limb - 1) * (1 - 0.7 * Math.min(1, (at[1] - p.y) / (0.40 * s))) : limb;
   return p.set(at[0] + (p.x - at[0]) * by, p.y, at[2] + (p.z - at[2]) * by);
+}
+// like.bent: one who leans far over from the waist. A lender stands straight, with the blouse, the belt and the skirt each rigid to a bone of its own, and bent they stood open: the belt and the
+// blouse's edge go with the hips instead, and the cloth over them passes from there to the breast's place within a hand's breadth. Each corner is moved in its own bone's frame, to where that is in the pose held.
+const GIRT = [1.085, 1.235];                                           // from the blouse's edge to where it is all the breast's, at 1.72 m
+function girded({ THREE }, { position, normal, bone }, own, bones, pose) {
+  const size = own.get('pelvis').at[1] / 0.98; const at = []; const turn = [];
+  for (const [name, parent, [x, y, z]] of bones) {
+    const q = bentBy(THREE, pose[name]); const m = new THREE.Matrix4().makeTranslation(x, y, z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(q)).multiply(new THREE.Matrix4().makeTranslation(-x, -y, -z));
+    at.push(parent < 0 ? m : at[parent].clone().multiply(m)); turn.push(parent < 0 ? q : turn[parent].clone().multiply(q));
+  }
+  const [hips, spine, chest] = ['pelvis', 'spine', 'chest'].map((name) => own.get(name).i); const back = new Map([spine, chest].map((i) => [i, [at[i].clone().invert(), turn[i].clone().invert()]]));
+  const p = new THREE.Vector3(); const q = new THREE.Vector3(); const by = new THREE.Quaternion();
+  for (let i = 0; i < position.count; i += 1) {
+    const b = bone(i); if (!back.has(b)) continue;
+    p.fromBufferAttribute(position, i); const up = b === spine ? 0 : ramped(p.y / size, ...GIRT); if (up === 1) continue;
+    const [place, way] = back.get(b);
+    q.copy(p).applyMatrix4(at[hips]); p.applyMatrix4(at[b]).sub(q).multiplyScalar(up).add(q).applyMatrix4(place); position.setXYZ(i, p.x, p.y, p.z);
+    p.fromBufferAttribute(normal, i).applyQuaternion(by.slerpQuaternions(turn[hips], turn[b], up)).applyQuaternion(way); normal.setXYZ(i, p.x, p.y, p.z);
+  }
 }
 // mien: [how broad, how high, how deep, how much broader at the jaw] a head is against the one lent, so that two who wear one head are not twins. The shader undoes it before it draws the face (fgMien).
 const JAW = (y) => Math.min(1, Math.max(-0.6, (0.070 - y) / 0.09));
@@ -907,6 +973,7 @@ function lent({ THREE }, source, bones, joined) {
         ramp: shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
       };
       if (hangs) piece.was = held_;
+      if (like.bent && role === 'body') { if (!N) piece.normal = leant(piece.normal, () => new THREE.Quaternion()); girded({ THREE }, piece, own, bones, pose); }
       (piece.finish === 'pleat' ? cloth : out).push(piece);
     });
     if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : i === 3 && like.years !== undefined ? like.years : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size], mien: like.mien };
@@ -987,12 +1054,13 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   }
   geometry.setAttribute('fgWho', new THREE.BufferAttribute(who, 4));
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
-  const wide = PARTS * 4 + 13;
+  const stands = PARTS * 4 + 3;                                       // a row: the bones, the legs under a tunic (GIVE), and from here how it stands, its face, its light
+  const wide = stands + 13;
   const page = new Float32Array(wide * all.length * 4);
   const unseen = new THREE.MeshBasicMaterial({ visible: false });     // not their own, unseen: the card would make its program, for nobody
   const book = new THREE.DataTexture(page, wide, all.length, 1023, 1015);                 // three's RGBAFormat and FloatType, names rig.js does not hand on
   all.forEach((f, i) => {
-    const row = (i * wide + PARTS * 4 + 4) * 4;
+    const row = (i * wide + stands + 4) * 4;
     page.set(f.fg.fgHead.value, row);
     page.set(f.fg.fgAt.value, row + 4);
     page.set([...f.fg.fgHairs.value, f.fg.fgHeadPart.value], row + 20);
@@ -1030,8 +1098,9 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     seen.sort((p, q) => p[0] - q[0]).forEach(([, i], n) => {
       const { geometry: g, turns, mesh: { matrixWorld } } = all[i];
       page.set(turns, i * wide * 4);
-      page.set(matrixWorld.elements, (i * wide + PARTS * 4) * 4);
-      if (all[i].lamp) page.set([...mid.copy(all[i].lamp.position).applyMatrix4(matrixWorld).toArray(), LAMP], (i * wide + PARTS * 4 + 10) * 4);
+      page.set(matrixWorld.elements, (i * wide + stands) * 4);
+      page.set(all[i].fg.fgLegs.value, (i * wide + PARTS * 4) * 4);
+      if (all[i].lamp) page.set([...mid.copy(all[i].lamp.position).applyMatrix4(matrixWorld).toArray(), LAMP], (i * wide + stands + 10) * 4);
       mesh._multiDrawStarts[n] = (first[i] + g.drawRange.start) * 4;
       mesh._multiDrawCounts[n] = Math.min(g.drawRange.count, g.index.count);
     });
@@ -1098,8 +1167,103 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const who = actor[mode];
   if (who.kind === 'nobody') return nobody(THREE, actor);
   if (who.kind === 'birds') return flock(ctx, actor, uniforms, source);
-  const { bones, pose: held, lift = 0, act = {}, poses = null, calm = 1 } = source.userData;      // calm: how much of its head it gives a visitor
+  const { pose: held, lift = 0, act = {}, poses = null, calm = 1 } = source.userData;      // calm: how much of its head it gives a visitor
+  const bones = [...source.userData.bones];
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
+
+  const ran = actor.pace > 1.6;
+  const robed = actor.robe === true || actor.robe === mode;            // a long dress is rigid to the hips, and a full stride came through it
+  // Under one the legs above its hem are seen by nobody, and came out through it: they end there.
+  function tuck({ attributes: { position, vlPart } }) {
+    const part = (name) => bones.findIndex(([b]) => b === name);
+    const hips = part('pelvis');
+    let hem = Infinity;
+    for (let i = 0; i < position.count; i += 1) if (vlPart.getX(i) === hips) hem = Math.min(hem, position.getY(i));
+    for (const side of ['L', 'R']) {
+      const i = part('shin.' + side);
+      const [knee, ankle] = [bones[i][2], bones[part('foot.' + side)][2]];
+      for (let k = 0; k < position.count; k += 1) {
+        if (vlPart.getX(k) !== i) continue;
+        const y = position.getY(k);
+        const f = 1 - smooth(clamp((y - hem) / 0.06, 0, 1));
+        const to = Math.min(y, hem + 0.05);
+        const [x, z] = [0, 2].map((a) => ankle[a] + ((knee[a] - ankle[a]) * (to - ankle[1])) / (knee[1] - ankle[1]));
+        position.setXYZ(k, x + (position.getX(k) - x) * f, to, z + (position.getZ(k) - z) * f);
+      }
+    }
+  }
+  // The skirt of a child's tunic, which has few corners, in smaller pieces, for it to lie round over a knee (GIVE): each side of a triangle that is over 40 mm long on somebody grown is halved, twice.
+  function finer(part) {
+    if (!/^(pleat|weave|hide)$/.test(part.finish)) return part;
+    const { position: p, normal: n, color: c, index, bone } = part;
+    const hips = bones.findIndex(([name]) => name === 'pelvis');
+    const least = (0.04 * bones[hips][2][1]) / 0.98;
+    const [P, N, C, B] = [[], [], [], []];
+    for (let i = 0; i < p.count; i += 1) { P.push([p.getX(i), p.getY(i), p.getZ(i)]); N.push([n.getX(i), n.getY(i), n.getZ(i)]); C.push([c.getX(i), c.getY(i), c.getZ(i)]); B.push(bone(i)); }
+    let at = Array.from({ length: index.count }, (_, k) => index.getX(k));
+    const many = P.length;
+    for (let pass = 0; pass < 2; pass += 1) {
+      const made = new Map();
+      const half = (a, b) => {
+        if (B[a] !== hips || B[b] !== hips || Math.hypot(...P[a].map((x, k) => x - P[b][k])) < least) return -1;
+        const key = Math.min(a, b) * 1e6 + Math.max(a, b);
+        if (!made.has(key)) { made.set(key, P.length); for (const list of [P, N, C]) list.push(list[a].map((x, k) => (x + list[b][k]) / 2)); B.push(hips); }
+        return made.get(key);
+      };
+      const next = [];
+      for (let t = 0; t < at.length; t += 3) {
+        const three = at.slice(t, t + 3);
+        const mid = three.map((a, k) => half(a, three[(k + 1) % 3]));
+        const cut = mid.filter((x) => x >= 0).length;
+        if (!cut) { next.push(...three); continue; }
+        const k = cut === 1 ? mid.findIndex((x) => x >= 0) : cut === 2 ? (mid.findIndex((x) => x < 0) + 1) % 3 : 0;      // turned so that the first side is cut, and of two the second as well
+        const [a, b, d] = [three[k], three[(k + 1) % 3], three[(k + 2) % 3]];
+        const [ab, bd, da] = [mid[k], mid[(k + 1) % 3], mid[(k + 2) % 3]];
+        if (cut === 1) next.push(a, ab, d, ab, b, d);
+        else if (cut === 2) next.push(ab, b, bd, a, ab, bd, a, bd, d);
+        else next.push(a, ab, da, ab, b, bd, da, bd, d, ab, bd, da);
+      }
+      at = next;
+    }
+    if (P.length === many) return part;
+    const list = (of) => new THREE.BufferAttribute(new Float32Array(of.flat()), 3);
+    return { ...part, position: list(P), normal: list(N), color: { itemSize: 4, getX: (i) => C[i][0], getY: (i) => C[i][1], getZ: (i) => C[i][2] }, index: new THREE.BufferAttribute(new Uint32Array(at), 1), bone: (i) => B[i] };
+  }
+  // The thigh of who walks in a short tunic, which the figures come without: at a step the shin came out from under it with nothing above. As thick as the shin at the
+  // knee, round there, and of its skin. parts: those lent() has.
+  function thigh(parts, side) {
+    const [i, up] = ['shin.', 'thigh.'].map((name) => bones.findIndex(([b]) => b === name + side));
+    const of = parts.find((p) => { for (let k = 0; k < p.position.count; k += 1) if (p.bone(k) === i) return true; return false; });
+    if (!of || parts.some((p) => { for (let k = 0; k < p.position.count; k += 1) if (p.bone(k) === up) return true; return false; })) return null;
+    const [knee, hip] = [bones[i][2], bones[up][2]];
+    let wide = [Infinity, -Infinity];
+    let its = [Infinity, 0];                                           // the corner nearest the middle of the shin, for its colour
+    for (let k = 0; k < of.position.count; k += 1) {
+      if (of.bone(k) !== i) continue;
+      const y = of.position.getY(k);
+      if (y > knee[1] - 0.04 * hip[1]) wide = [Math.min(wide[0], of.position.getX(k)), Math.max(wide[1], of.position.getX(k))];
+      const off = Math.abs(y - knee[1] * 0.75);
+      if (off < its[0]) its = [off, k];
+    }
+    const r = ((wide[1] - wide[0]) / 2) * 1.04;
+    if (!(r > 0)) return null;
+    const N = 12;
+    const l = hip[1] - knee[1];
+    const rings = [...[-1.5, -1, -0.5].map((a) => [r * Math.sin(a), r * Math.cos(a), Math.sin(a)]), [0, r, 0], [l * 0.3, r * 1.12, 0], [l * 0.6, r * 1.28, 0], [l * 0.9, r * 1.36, 0]];
+    const [P, Q, at] = [[], [], []];
+    rings.forEach(([h, wide_, down], n) => {
+      for (let k = 0; k < N; k += 1) {
+        const [s, c] = [Math.sin((k * 2 * Math.PI) / N), Math.cos((k * 2 * Math.PI) / N)];
+        const flat = Math.sqrt(1 - down * down);
+        P.push(knee[0] + ((hip[0] - knee[0]) * h) / l + s * wide_, knee[1] + h, knee[2] + ((hip[2] - knee[2]) * h) / l + c * wide_);
+        Q.push(s * flat, down, c * flat);
+        const [a, b] = [n * N + k, n * N + ((k + 1) % N)];
+        if (n < rings.length - 1) at.push(a, b, b + N, a, b + N, a + N);
+      }
+    });
+    const { color, finish, ramp } = of;
+    return { finish, ramp, position: new THREE.BufferAttribute(new Float32Array(P), 3), normal: new THREE.BufferAttribute(new Float32Array(Q), 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1), color: { itemSize: 4, getX: () => color.getX(its[1]), getY: () => color.getY(its[1]), getZ: () => color.getZ(its[1]) }, bone: () => up };
+  }
 
   const paint = painter(ctx);
   const { steps: lean, from } = who.kind === 'dog' ? DOG : { steps: LEAN, from: LEAN.map((s) => s / FINE) };
@@ -1156,12 +1320,13 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     });
     const joined = new Set();
     const loan = like && !twin ? lent(ctx, source, bones, joined) : null;
-    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, held, false, joined), ...(loan?.parts ?? [])]) {
+    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, held, false, joined), ...(loan?.parts ?? []), ...(actor.path && !robed && loan ? ['L', 'R'].flatMap((side) => thigh(loan.parts, side) ?? []) : [])].map((p) => (ran && !robed && !rough ? finer(p) : p))) {
       const [kind, rough, light = 0] = WEAR[finish];
       mass.add({ geometry: { attributes: { position, normal, color: { ...color, getZ: () => 128 / 255, getW: (i) => bone(i) / 255 } }, index } }, source.matrixWorld.clone().identity(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
       ramps.push({ at: { count: position.count, getZ: color.getZ }, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
     }
     const geometry = mass.build();
+    if (robed) tuck(geometry);
     await breathe();
     dyed(geometry, ramps);
     await breathe();
@@ -1178,6 +1343,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const turns = new Float32Array(PARTS * 16);
   const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, first_.face, bones.findIndex(([name]) => name === 'head')));
   mesh.name = 'actor-' + actor.id;
+  mesh.userData.legs = mesh.material.userData.fg.fgLegs.value;
   mesh.userData.turns = turns;                                        // for whoever takes pictures: the material is the throng's (scripts/shoot-figures.mjs)
   mesh.material.userData.fg.fgSize.value = (bones.find(([name]) => name === 'pelvis')?.[2][1] ?? 0.98) / 0.98;
 
@@ -1204,7 +1370,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   // A dachshund lies in a body of its own (dachshunds.py): of the two what is not wanted goes to a point, and takes no more drawing than its corners.
   const laid = bones.findIndex(([name]) => name === 'laid');
   const upright = laid < 0 || !poses ? [] : bones.flatMap(([name], i) => (/^(neck|head|head~50|ear\.[LR]|lids|laid)$/.test(name) ? [] : [i]));
-  const nap = { flat: false, breath: 0 };
+  // sit, lie: how far into each, for a skin with a shape of its own there; pitch, yaw, roll: how its head is turned from there; ears, wag, lids: what those do (fur.js)
+  // flat: it is in the body it lies in; fade: how much of that is seen, for the quarter of a second in which the one gives way to the other
+  const nap = { flat: false, fade: null, breath: 0, sit: 0, lie: 0, pitch: 0, yaw: 0, roll: 0, ears: 0, wag: 0, lids: 0 };
   function settle() {
     for (const { o, of, share } of halves) o.quaternion.identity().slerp(of.quaternion, share);
     root.updateMatrixWorld(true);
@@ -1212,7 +1380,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     if (laid >= 0) {
       turns[laid * 16 + 5] = 1 + 0.014 * nap.breath;
       turns[laid * 16 + 13] = poses ? poses.down.lie : lift;
-      for (const i of nap.flat ? upright : poses ? [laid] : []) turns.fill(0, i * 16, i * 16 + 15);
+      for (const i of nap.flat && nap.fade === 1 ? upright : poses ? [laid] : []) turns.fill(0, i * 16, i * 16 + 15);
     }
     for (const { name, i, of, to, share, held: h } of slings) if (joined.has(name)) for (let c = 0; c < 16; c += 4) for (let r = 0; r < 3; r += 1) {      // written out: it is done for forty people a frame
       const a = turns[of + c + r]; const b = turns[i + r] * h[c] + turns[i + 4 + r] * h[c + 1] + turns[i + 8 + r] * h[c + 2] + (c === 12 ? turns[i + 12 + r] : 0);
@@ -1260,7 +1428,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   let top = 0;
   let foot = Infinity;                                                 // one on a bale or a rail has its own some way up
   { const { position, vlPart } = geometry.attributes; for (let i = 0; i < position.count; i += 1) { const { y } = v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)); top = Math.max(top, y); foot = Math.min(foot, y); } }
-  const headY = v.setFromMatrixPosition(rest.get('head')?.o.matrixWorld ?? root.matrixWorld).y;
+  let headY = v.setFromMatrixPosition(rest.get('head')?.o.matrixWorld ?? root.matrixWorld).y;
   const beastly = who.kind in BEAST;
   const box = { h: top, r: beastly ? 0.24 : actor.pose === 'sit' ? 0.31 : 0.27 };
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, top * 0.5, 0), top * 0.5 + 0.9);
@@ -1270,7 +1438,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const mid = new THREE.Vector3();
 
   // The head toward the visitor (eye { x, y, z }), or back to what the figure does.
-  function regard(eye, facing, up, dt, reach) {
+  function regard(eye, facing, up, dt, reach, share = 1) {
     let ty = 0;
     let tp = 0;
     let on = 0;
@@ -1280,8 +1448,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       const d = Math.hypot(dx, dz);
       const to = wrap(Math.atan2(dx, dz) - facing);
       if (d < reach && Math.abs(to) < 2.3) {
-        ty = clamp(to, ...(actor.turn ?? [-TURN, TURN]));
-        tp = clamp(-Math.atan2(eye.y - (mesh.position.y + up), d), -0.6, 0.5);
+        ty = share * clamp(to, ...(actor.turn ?? [-TURN, TURN]));
+        tp = share * clamp(-Math.atan2(eye.y - (mesh.position.y + up), d), -0.6, 0.5);
         on = 1;
       }
     }
@@ -1291,11 +1459,39 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     look.on += (on - look.on) * k;
   }
 
+  // Who walks turns the shoulders against the hips by twist (walk()), and the neck gives the rest back: the head goes level. With something held up, on a shoulder or a
+  // head, half as much: it would swing.
+  const twist = { hips: 0, chest: 0 };
+  const counter = ['L', 'R'].some((side) => (held['upperarm.' + side]?.[0] ?? 0) < -45) ? 0.095 : 0.19;
+  // Whether somebody looks at the visitor now. Each notices from a distance of their own and after a moment of their own, no two of them at once. The two nearest go on
+  // looking, and so does who can be asked or stroked; the others look for a second or three and go back to what they do, until the visitor comes again.
+  const own = (n) => { const x = Math.sin(phase * n + n) * 43758.5; return x - Math.floor(x); };      // 0 to 1, theirs alone
+  const asked = !!(actor.verb || actor.touch || actor.stirs || calm === 0);
+  const ways = { near: asked ? 6 : NOTICE[0] + (NOTICE[1] - NOTICE[0]) * own(3), late: 0.45 * own(5), share: asked ? 1 : 0.6 + 0.4 * own(7), long: 1.5 + 1.5 * own(11) };
+  const lookers = LOOKERS.get(ctx) ?? LOOKERS.set(ctx, { all: [], last: -1 }).get(ctx);
+  const mine = { d: 99, since: 0, from: -1 };                          // since: seconds since the visitor came near; from: how far into that they began to look
+  lookers.all.push(mine);
+  function heeds(t, dt, eye) {
+    const [dx, dz] = eye ? [eye.x - mesh.position.x, eye.z - mesh.position.z] : [99, 99];
+    const d = Math.hypot(dx, dz);
+    if (d > ways.near + (mine.since ? 0.4 : 0) || Math.abs(wrap(Math.atan2(dx, dz) - yaw)) > 2.3) { Object.assign(mine, { d: 99, since: 0, from: -1 }); return false; }
+    mine.d = d;
+    mine.since += dt;
+    if (mine.from < 0) {
+      if (mine.since < ways.late || Math.abs(t - lookers.last) < 0.07) return false;
+      mine.from = mine.since;
+      lookers.last = t;
+    }
+    let nearer = 0;
+    for (const o of lookers.all) if (o !== mine && o.d < d - (mine.held ? 0.3 : 0)) nearer += 1;
+    mine.held = asked || nearer < 2;
+    return mine.held || mine.since - mine.from < ways.long;
+  }
   function people(t, dt, eye) {
     const s = t + phase;
     const breath = Math.sin(s * 1.5);
     const sway = Math.sin(s * 0.43);
-    regard(eye, yaw, headY, dt, NOTICE);
+    regard(heeds(t, dt, eye) ? eye : null, yaw, headY, dt, 99, ways.share);
     const give = actor.touch || actor.stirs || calm === 0 ? giving(t, dt, eye) : 0;
     const swell = give * Math.sin(Math.PI * clamp((given.s - 0.5) / 1.9, 0, 1));             // a deep breath,
     const snort = give * Math.sin(Math.PI * clamp((given.s - 2.1) / 0.55, 0, 1));            // and out with it
@@ -1317,8 +1513,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const chest = now('chest');
     raise(lift);
     turn('spine', spine, give && (calm ? (calm < 1 ? -0.10 : -0.03) * give - Math.max(0, spine[0] - 20) * 0.6 * RAD * give : -0.16 * give), 0.02 * sway + (long && calm ? 0.42 * give * look.yaw : (calm < 1 ? 0.16 : 0.03) * side), 0.008 * sway);      // up from what it was at; one in harness keeps its shoulders in it
-    turn('chest', chest, 0.010 * breath + 0.05 * swell - (long ? 0.16 * give : 0), long ? (0.20 + 0.40 * give) * heed * look.yaw : 0, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
-    turn('neck', null, -0.10 * swell - 0.06 * give, 0.32 * heed * look.yaw, -0.10 * side);      // it leans into the hand
+    turn('chest', chest, 0.010 * breath + 0.05 * swell - (long ? 0.16 * give : 0), long ? (0.20 + 0.40 * give) * heed * look.yaw : twist.chest, 0);                      // its hands are on what it works at: only the neck and the head turn to a visitor
+    turn('neck', null, -0.10 * swell - 0.06 * give, 0.32 * heed * look.yaw - twist.hips - twist.chest, -0.10 * side);      // it leans into the hand
     // Looking up from the work: the pose's own tilt of the head and the back is given back.
     const h = now('head');
     if (nods) nods.o.position.y = nods.y + 0.018 * give;               // a sleeper's comes off its paws
@@ -1337,7 +1533,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
 
   // The companion, as companion.js has it: { x, z, yaw, speed, gait, mode, look }, its friends each with a rest of their own.
   const kin = { ...BEAST[who.kind], ...poses };
-  const bends = [...new Set(['stand', 'run', 'sit', 'lie'].flatMap((name) => Object.keys(kin[name] ?? {})))];
+  const bent = () => [...new Set(['stand', 'run', 'sit', 'lie'].flatMap((name) => Object.keys(kin[name] ?? {})))];
+  let bends = bent();
   let down = null;                                                   // how far into each rest it is
   let fast = 0;
   let step = 0;
@@ -1346,22 +1543,28 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const at = actor.friend === undefined ? whole : whole.friends[actor.friend];
     const s = t + phase;
     const ease = 1 - Math.exp(-dt / 0.14);
-    const moving = at.speed > 0.05;
+    const pace = at.speed || at.turn || 0;                             // turning where it stands it steps too
+    const moving = pace > 0.05;
     const rest = moving ? null : at.rest ?? (at.mode === 'sit' || (at.mode === 'home' && kin.waits === 'sit') ? 'sit' : null);
     const to = { sit: rest === 'sit' ? 1 : 0, lie: rest === 'lie' && kin.lie ? 1 : 0 };
     down ??= { ...to };
     for (const name of ['sit', 'lie']) down[name] += (to[name] - down[name]) * (moving ? ease : 1 - Math.exp(-dt / 0.22));
-    fast += ((moving ? clamp(0.25 + at.speed / 8, 0, 1) : 0) - fast) * ease;
-    step += Math.min(at.speed * kin.stride * (1 - 0.55 * fast), 21) * dt;     // no leg goes round faster than an eye can follow
+    if (nap.fade && kin.whole && !to.lie) down.lie = Math.max(down.lie, kin.swap - 0.01);      // on its way up it keeps low till the body it lay in is gone, or it had two heads
+    fast += ((moving ? clamp(0.25 + pace / 8, 0, 1) : 0) - fast) * ease;
     const small = who.kind === 'dog';
-    const swing = moving ? (small ? 0.42 : 0.3) + 0.4 * clamp(at.speed / 6, 0, 1) : 0;
+    const swing = moving ? (small ? 0.42 : 0.3) + 0.4 * clamp(pace / 6, 0, 1) : 0;
+    // One whose legs are measured (dog_move.py, pace) steps as quickly as its paws need to stay where they are, up to what such legs can do: four rounds a second. The rest: no faster than an eye can follow.
+    step += (kin.gait ? Math.min(pace * kin.stride * 0.794 * (0.468 / Math.sin(swing || 1)), 26) : Math.min(pace * kin.stride * (1 - 0.55 * fast), 21)) * dt;
     const bound = small ? smooth(clamp((fast - 0.55) / 0.35, 0, 1)) : 0;                   // from a trot into a gallop: both fore, then both hind
     mesh.position.set(at.x, height(at.x, at.z) + (moving ? Math.abs(Math.sin(step)) * (small ? 0.012 + 0.05 * bound : 0.03) * (1 + fast) : 0), at.z);
     mesh.rotation.y = at.yaw;
     regard(at.look ? eye : null, at.yaw, headY, dt, 9);
-    nap.flat = down.lie > (kin.swap ?? 0.9);
+    nap.flat = (!kin.whole || !!kin.lies) && down.lie > (kin.swap ?? 0.9);
+    const full = nap.flat ? 1 : 0;
+    nap.fade = kin.whole && nap.fade !== null ? nap.fade + clamp(full - nap.fade, -dt / 0.25, dt / 0.25) : full;
     const low = nap.flat ? 1 : down.lie;                               // in the body that lies nothing has moved yet, or its neck stood open under a head on its way up
-    raise((kin.down?.sit ?? 0) * down.sit * (nap.flat ? 0 : 1) + (kin.down?.lie ?? 0) * low);
+    [nap.sit, nap.lie] = [down.sit * (1 - low), low];
+    raise((kin.down?.sit ?? 0) * (kin.whole ? nap.sit : down.sit * (nap.flat ? 0 : 1)) + (kin.down?.lie ?? 0) * low + (kin.gait?.rise ?? 0) * Math.min(1, fast / 0.3));
     const now = {};
     for (const name of bends) now[name] = between(between(between(kin.stand[name], kin.run[name], fast), kin.sit[name], down.sit), kin.lie?.[name], low);
     const p = (name) => now[name] ?? [0, 0, 0];
@@ -1375,9 +1578,14 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     turn('chest', p('chest'), 0.008 * breath - 0.22 * bound * Math.sin(step + 0.5), small ? 0.05 * fast * Math.sin(step) * (1 - bound) : 0);
     for (const [end, side, way] of [['fore', 'L', 1], ['hind', 'R', 1], ['fore', 'R', -1], ['hind', 'L', -1]]) {
       const beat = step * 1 + (way < 0 ? Math.PI * (1 - bound) : 0) + (end === 'hind' ? bound * 2.4 : 0) + (side === 'R' ? 0.35 * bound : 0);
+      const lifted = Math.max(0, Math.cos(beat));                      // this leg is coming forward
+      if (kin.gait) {                                                 // by how its own joints fold for that (world-models/town/dog_move.py)
+        ['.', '-low.', '-paw.'].forEach((joint, k) => turn(end + joint + side, p(end + joint + side), (k ? 0 : swing * Math.sin(beat)) + Math.min(swing, kin.gait.most) * kin.gait[end][k] * lifted));
+        continue;
+      }
       turn(end + '.' + side, p(end + '.' + side), swing * Math.sin(beat));
-      turn(end + '-low.' + side, p(end + '-low.' + side), swing * 0.9 * Math.max(0, Math.cos(beat)) * (end === 'fore' ? 1 : -0.6));
-      turn(end + '-paw.' + side, p(end + '-paw.' + side), swing * 0.5 * Math.max(0, Math.cos(beat)));
+      turn(end + '-low.' + side, p(end + '-low.' + side), swing * 0.9 * lifted * (end === 'fore' ? 1 : -0.6));
+      turn(end + '-paw.' + side, p(end + '-paw.' + side), swing * 0.5 * lifted);
     }
     const wag = at.look ? 1 : at.rest === 'lie' ? 0.12 : 0.35;
     kin.tail.forEach((name, i) => turn(name, p(name), 0, wag * ((small ? 0.62 : 0.36) / kin.tail.length ** 0.4) * Math.sin(s * (at.look && small ? 11 : 2.2) - i * 0.6), 0));
@@ -1392,6 +1600,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     ears.swing += ears.speed * Math.min(dt, 0.04);
     turn('ear.L', p('ear.L'), -look.pitch * 0.4, 0, clamp(ears.swing, -0.3, 1.1) * 0.8);
     turn('ear.R', p('ear.R'), -look.pitch * 0.4, 0, -clamp(ears.swing, -0.3, 1.1) * 0.8);
+    if (kin.lies) Object.assign(nap, { pitch: awake * look.pitch * 0.9, yaw: awake * look.yaw * 0.9, roll: awake * (0.05 * Math.sin(s * 0.5) + tilt), ears: clamp(ears.swing, -0.1, 0.3) * 0.8 + 0.12 * smooth(clamp(Math.sin(s * 0.9) * Math.sin(s * 0.23) * 6 - 4.6, 0, 1)), wag: wag * Math.sin(s * (at.look ? 11 : 2.2)), lids: ((p('lids')[0] + (96 - p('lids')[0]) * wink) * Math.PI) / 180 });
     const beat = fast * 0.42 * Math.sin(step * 1.2) + 0.035 * Math.sin(s * 1.4);
     turn('wing.L', p('wing.L'), 0, 0, beat);
     turn('wing.R', p('wing.R'), 0, 0, -beat);
@@ -1399,12 +1608,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   }
 
   // One who goes somewhere: round actor.path, [x, z] each and back to the first, at actor.pace metres a second, over 1.6 at a run. They wait for a
-  // visitor who is before them; nobody is stopped by them (ground.js has them where at is, which is in something solid already).
-  const way = actor.path && actor.path.map((p, i, all) => { const q = all[(i + 1) % all.length]; return { p, q, l: Math.hypot(q[0] - p[0], q[1] - p[1]) }; });
-  const round_ = way?.reduce((n, w) => n + w.l, 0);
-  let gone = way ? (actor.from ?? 0) % round_ : 0;
-  let pace = 0;
-  let stride = 0;
+  // visitor who is before them, and go round one who stays there (round()), but for the children, who run close behind each other; nobody is stopped by them (ground.js has them where at is, which is in something solid already).
+  const way = actor.path && wayOf(actor.path);
   let floor = null;                                                    // the ground under them, which they step up on to and do not jump
   // Whom material.js has no room to give a shadow to (index.js, nearest()): a soft spot under the feet, and in the open by day a long one from the sun.
   // Those of a district who stay where they are share one mesh of spots, and one draw call; it hangs on the first of them who walks.
@@ -1430,6 +1635,41 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     }
     pads = { spots: pads.spots, from: 5 * pads.used++, paws: ['fore-paw.L', 'fore-paw.R', 'hind-paw.L', 'hind-paw.R'].map((name) => bones.findIndex(([b]) => b === name)) };
   }
+  // How far a foot's sole is under its ankle, and how far behind and before that it reaches (strider()).
+  function sole() {
+    const { position, vlPart } = geometry.attributes;
+    const i = bones.findIndex(([name]) => name === 'foot.L');
+    const [, y, z] = bones[i][2];
+    let [low, near, far] = [Infinity, Infinity, -Infinity];
+    for (let k = 0; k < position.count; k += 1) if (vlPart.getX(k) === i) [low, near, far] = [Math.min(low, position.getY(k)), Math.min(near, position.getZ(k)), Math.max(far, position.getZ(k))];
+    return far > near ? { low: y - low, heel: z - near, toe: (far - z) * 0.9 } : { low: y, heel: 0.05, toe: 0.13 };      // a stand-in may have none
+  }
+  // How far a bent knee reaches from its joint, the shin's own end with it, for the tunic over it to give way; 0 for who has no thigh there.
+  function thick() {
+    const { position, vlPart } = geometry.attributes;
+    const [up, low] = ['thigh.L', 'shin.L'].map((b) => bones.findIndex(([name]) => name === b));
+    const [x, y, z] = bones[low][2];
+    let [r, has] = [0, false];
+    for (let k = 0; k < position.count; k += 1) {
+      const i = vlPart.getX(k);
+      if (i === up) has = true;
+      else if (i === low && position.getY(k) > y) r = Math.max(r, Math.hypot(position.getX(k) - x, position.getY(k) - y, position.getZ(k) - z));
+    }
+    return has ? r : 0;
+  }
+  let calf = way && !robed ? thick() : 0;
+  const limb = way && ['L', 'R'].map((side) => { const [hip, knee, ankle] = ['thigh.', 'shin.', 'foot.'].map((name) => new THREE.Vector3(...bones.find(([b]) => b === name + side)[2])); return { hip, thigh: knee.clone().sub(hip), shin: ankle.sub(knee), a: rest.get('thigh.' + side).o, b: rest.get('shin.' + side).o }; });
+  function give() {
+    const to = mesh.userData.legs;
+    limb.forEach(({ hip, thigh, shin, a, b }, i) => {
+      v.copy(thigh).applyQuaternion(a.quaternion).add(hip).toArray(to, i * 4);
+      v.copy(shin).applyQuaternion(b.quaternion).applyQuaternion(a.quaternion);
+      to[8 + i] = clamp(-v.z / Math.min(v.y, -0.02), -1.4, 1.4);
+    });
+    to[3] = calf;
+    to[10] = calf * (ran ? 0.8 : 0.3);                               // a child's few corners need more room
+    to[7] = limb[0].hip.y;
+  }
   function tread() {
     if (!pads) return;
     const { x: px, y: py, z: pz } = mesh.position;
@@ -1439,8 +1679,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     const { sit = 0 } = down ?? {};
     const { x: sx, y: sy, z: sz } = uniforms.vlSunDir.value;           // how far from under it the sun lays the shade of what is so high, in its own axes
     const thrown = (high) => [(-(sx * cos - sz * sin) / sy) * high, (-(sx * sin + sz * cos) / sy) * high];
-    if (nap.flat) {
-      const [a, b, wide, long] = poses.bed;
+    if (nap.flat || (kin.whole && nap.lie > 0.8)) {
+      const [a, b, wide, long] = kin.bed;
       const [ta, tb] = thrown(0.10);
       put(0, a, b, wide * 0.92, long, 0.95);
       put(1, a + ta, b + tb, wide * 1.1, long * 0.96, 0.66);
@@ -1486,53 +1726,32 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   }
   const shine = actor.verb && !source.userData.glows ? null : shining(ctx, geometry, mesh, source.userData.glows);            // a lantern, a light over a hand, a hoop of it
   const others = way && (WALKERS.get(ctx) ?? WALKERS.set(ctx, []).get(ctx));      // everybody who walks
-  others?.push(mesh.position);
-  let aside = 0;                                                       // metres to their right: two who meet each give way by it
+  const gait = way && strider(THREE, bones, rest, sole(), { ran, robed, lift });
+  // Short steps are quick ones: under a long skirt they go no faster than 124 steps a minute, or 230 at a run.
+  const top_ = way && Math.min(actor.pace, robed ? (ran ? 1.65 : 1.035 * gait.round) : 9);
+  const go = way && rover(actor, way, top_, groundOf(mode), mesh.position, yaw);
+  others?.push({ actor, at: mesh.position, go });
   function walk(t, dt, eye) {
-    const ran = actor.pace > 1.6;
-    const robed = actor.robe === true || actor.robe === mode;            // a long dress is rigid to the hips, and a full stride came through it
-    const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
-    const [ex, ez] = eye ? [eye.x - mesh.position.x, eye.z - mesh.position.z] : [99, 99];
-    const near = Math.hypot(ex, ez);
-    const before = ex * sin + ez * cos;
-    const stop = near < 0.9 || (near < (ran ? 2.6 : 1.9) + (actor.behind ?? 0) && before > 0.45 * near);      // behind: how far they run behind another, who stops first
-    pace += ((stop ? 0 : actor.pace) - pace) * (1 - Math.exp(-dt / (stop ? 0.16 : 0.4)));
-    gone = (gone + pace * dt) % round_;
-    let left = gone;
-    let i = 0;
-    while (left > way[i].l && i < way.length - 1) { left -= way[i].l; i += 1; }
-    const { p: start, q: to, l } = way[i];
-    const [px, pz] = [start[0] + ((to[0] - start[0]) * left) / l, start[1] + ((to[1] - start[1]) * left) / l];
-    const turning = wrap(Math.atan2(to[0] - start[0], to[1] - start[1]) - yaw);
-    yaw += turning * (1 - Math.exp(-dt / 0.28));
-    const met = others.some((o) => { const [dx, dz] = [o.x - mesh.position.x, o.z - mesh.position.z]; return o !== mesh.position && Math.hypot(dx, dz) < 2.4 && dx * sin + dz * cos > -0.3; });
-    aside += ((met && !actor.behind ? 0.55 : 0) - aside) * (1 - Math.exp(-dt / 0.45));
-    const [x_, z_] = [px - aside * Math.cos(yaw), pz + aside * Math.sin(yaw)];
-    const under = height(x_, z_);
+    const near = eye ? Math.hypot(eye.x - mesh.position.x, eye.z - mesh.position.z) : 99;
+    go.step(dt, eye, others);
+    yaw = go.yaw;
+    const under = height(go.x, go.z);
     floor = floor === null || !dt ? under : floor + (under - floor) * (1 - Math.exp(-dt / 0.11));
-    mesh.position.set(x_, floor, z_);
+    mesh.position.set(go.x, floor, go.z);
     mesh.rotation.y = yaw;
     mesh.updateMatrixWorld(true);
+    gait.step(dt, go.speed, go.after, height);
+    Object.assign(twist, { hips: gait.hips(), chest: counter * gait.fore('L') });
     people(t, dt, eye);
-    const tall = headY / 1.55;
-    stride += (pace * dt * 3.1) / (tall * (ran && !robed ? 1.45 : 1));           // radians: two steps, 1.4 m and 2 m at a run, to a round
-    const much = Math.min(1, pace / actor.pace);
-    const swing = (ran ? (robed ? 0.23 : 0.72) : robed ? 0.17 : 0.42) * much;
-    raise(lift + (Math.abs(Math.cos(stride)) - 0.8) * (ran ? 0.055 : 0.022) * much * tall);
-    turn('pelvis', null, 0, 0.09 * much * Math.sin(stride), 0.02 * much * Math.cos(stride));
-    for (const [side, s] of [['L', 0], ['R', Math.PI]]) {
-      const a = Math.sin(stride + s);
-      const lifted = Math.max(0, Math.cos(stride + s));                // this leg is coming forward
-      const knee = (ran ? (robed ? 0.42 : 1.25) : robed ? 0.18 : 0.72) * lifted * much + (ran && !robed ? 0.25 : 0.06) * much;
-      turn('thigh.' + side, null, -swing * a - 0.35 * knee * lifted);
-      turn('shin.' + side, null, knee);
-      turn('foot.' + side, null, 0.45 * swing * a - 0.25 * knee);
-      if (actor.free?.includes(side)) {
-        turn('upperarm.' + side, null, (ran ? 0.55 : 0.38) * a * much);
-        turn('forearm.' + side, null, -(ran ? 0.7 : 0.12) * much + 0.12 * a * much);
-      }
+    gait.stand(go.x, floor, go.z, yaw);
+    if (calf) give();
+    const much = Math.min(1, go.pace / top_);
+    for (const side of actor.free ?? []) {
+      const a = gait.fore(side);
+      turn('upperarm.' + side, null, (ran ? 0.55 : 0.38) * a);
+      turn('forearm.' + side, null, -(ran ? 0.7 : 0.12) * much + 0.12 * a);
     }
-    turn('hoop', null, gone / 0.385);
+    turn('hoop', null, go.gone / 0.385);
     turn('kite', null, 0.07 * Math.sin(t * 2.7), 0.20 * Math.sin(t * 1.3), 0.05 * Math.sin(t * 1.9));
     shaded(0.62);
     if (eye) {
@@ -1547,7 +1766,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   let turn_ = Math.floor(phase * 7) % 3;
   let owed = 0;
   function update(t, dt, eye, at = null) {
-    if (hidden_ && dt && !at && !way) return;                         // nobody sees them breathe
+    if (hidden_ && dt && !at && !way) { mine.d = 99; return; }         // nobody sees them breathe
     if (!actor.verb && !at && !way && dt && off_ > 8) {               // and from over there it is enough on every second frame or third, some of them on each
       owed += dt;
       turn_ = (turn_ + 1) % (off_ > 12 ? 3 : 2);
@@ -1591,7 +1810,13 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
         v.fromBufferAttribute(position, i).applyMatrix4(skin).toArray(P, k * 3);
         v.fromBufferAttribute(normal, i).transformDirection(skin).toArray(N, k * 3);
         const pale = mode !== 'day' && vlAux.getZ(i) === 56 || vlAux.getZ(i) >= 63;             // as dress() has their cloth after hours, and near enough its rim
-        dyed.set(pale ? [color.getX(i) * 1.32 + 0.03, color.getY(i) * 1.21 + 0.024, color.getZ(i) * 1.1 + 0.02] : [color.getX(i), color.getY(i), color.getZ(i)], k * 3);
+        const dark = mode !== 'day' && (vlAux.getZ(i) === 52 || vlAux.getZ(i) === 54);
+        if (dark) {
+          const c = [color.getX(i), color.getY(i), color.getZ(i)];
+          const coat = (c[0] + c[1] + c[2]) * 0.33;
+          const by = 1 + 1.1 * smooth(clamp(1 - coat / 0.10, 0, 1)) + 1.8 * smooth(clamp((coat - 0.07) / 0.15, 0, 1));
+          dyed.set(c.map((x, n) => x * by + [0.032, 0.029, 0.038][n] * smooth(clamp(1 - coat / 0.20, 0, 1))), k * 3);
+        } else dyed.set(pale ? [color.getX(i) * 1.32 + 0.03, color.getY(i) * 1.21 + 0.024, color.getZ(i) * 1.1 + 0.02] : [color.getX(i), color.getY(i), color.getZ(i)], k * 3);
       });
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(P, 3));
@@ -1599,6 +1824,23 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       g.setIndex(list.map((i) => at.get(i)));
       return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
     });
+  }
+  // The joints and the poses of a body that is drawn by somebody else (fur.js): own { joints, poses }, in the order of these bones; lying { bed, lids }: it lies in another, which
+  // takes over when the first is all but down.
+  function adopt(own, lying) {
+    own.joints.forEach(([parent, ...head], i) => {
+      const from = parent < 0 ? [0, 0, 0] : own.joints[parent].slice(1);
+      const { o, back } = joints[i];
+      o.position.set(...head.map((n, k) => n - from[k]));
+      back.makeTranslation(...head.map((n) => -n));
+      rest.get(bones[i][0]).y = o.position.y;
+      bones[i] = [bones[i][0], parent, head];
+    });
+    Object.assign(kin, own.poses, { whole: true }, lying && { lies: true, swap: 0.93, bed: lying.bed, lie: { ...own.poses.lie, lids: [lying.lids, 0, 0] } });
+    bends = bent();
+    headY = bones.find(([name]) => name === 'head')[2][1];
+    box.h = top = kin.top;
+    span.y = top;
   }
   // Their own body, for one who was made rough: { geometry, levels }; and it put on, in the pose they are in. Null for who has it already.
   const fill = first_.rough ? () => embody(source, false) : null;
@@ -1608,10 +1850,265 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     geometry.dispose();
     ({ geometry, levels, joined } = own);
     mesh.geometry = this.geometry = geometry;
+    if (calf) calf = thick();
     settle();                                                          // it has joints the coarse one had not
     this.fill = null;
   }
-  return { id: actor.id, actor, mesh, turns, geometry, fill, take, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, turns, nap, geometry, fill, take, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+}
+
+// A path of [x, z] each and back to the first, its corners rounded: every spot of it is the middle of what lies ROUND metres either side.
+// long: once round; along(s): the spot so many metres on, which way it goes there, and how much of a metre it covers for each of those.
+const ROUND = 0.4;
+export function wayOf(path) {
+  const legs = path.map((p, i) => { const q = path[(i + 1) % path.length]; return { p, q, l: Math.hypot(q[0] - p[0], q[1] - p[1]) }; });
+  const long = legs.reduce((n, w) => n + w.l, 0);
+  const at = (s) => {
+    let left = ((s % long) + long) % long;
+    let i = 0;
+    while (left > legs[i].l && i < legs.length - 1) { left -= legs[i].l; i += 1; }
+    const { p, q, l } = legs[i];
+    return [p[0] + ((q[0] - p[0]) * left) / l, p[1] + ((q[1] - p[1]) * left) / l];
+  };
+  return {
+    long,
+    along(s) {
+      let [x, z] = [0, 0];
+      for (let k = -4; k <= 4; k += 1) { const p = at(s + (ROUND * k) / 4); const w = Math.abs(k) === 4 ? 1 / 16 : 1 / 8; x += p[0] * w; z += p[1] * w; }
+      const [a, b] = [at(s - ROUND), at(s + ROUND)];
+      const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+      return [x, z, Math.atan2(dx, dz), Math.max(0.2, Math.hypot(dx, dz) / (2 * ROUND))];
+    },
+  };
+}
+const GROUNDS = new Map();                                            // a register's ground (ground.js), for the room there is beside a path
+const groundOf = (mode) => { if (!GROUNDS.has(mode)) { const g = makeGround(); g.dress(mode); GROUNDS.set(mode, g); } return GROUNDS.get(mode); };
+
+// Where one who walks is: along way (wayOf()) at top metres a second, waiting for a visitor who is before them, giving way to others they meet. After PATIENCE seconds
+// they go round a visitor who stands still, at PAST metres, on the side that has room (ground; who runs only waits) and is the shorter way of the two, more slowly, and
+// back in behind them. at: where they are drawn, as others see them. others: everybody who walks, { actor, at, go: their rover }.
+// Who runs behind another (actor.behind metres, on the same path) keeps CLOSE metres of path from them and APART as one sees it, for the path comes back beside itself;
+// and who is in front goes easier the further back the other is, and waits at eight metres: they came round the whole path and ran through who was held up.
+const PATIENCE = 1.2;
+const PAST = 0.9;
+const GIVEN = 0.55;                                                    // how far aside they give way
+const CLOSE = 1.2;
+const APART = 1;
+export function rover(actor, way, top, ground, at, yaw) {
+  const ran = actor.pace > 1.6;
+  const me = { x: at.x, z: at.z, yaw, pace: 0, speed: 0, gone: (actor.from ?? 0) % way.long, aside: 0, after };      // pace: along the path; speed: over the ground; aside: metres to the right of it
+  const wait = { x: 0, z: 0, still: 0, held: 0, past: null };
+  let aim = 0;
+  let share = 1;
+  let lean = 0;                                                        // their way against the path's, radians
+  let steep = 0.66;                                                    // and as much of it at most: metres aside for one on
+  let first = true;
+  function round(eye, near, ahead, dt) {
+    if (Math.hypot(eye.x - wait.x, eye.z - wait.z) > 0.3) Object.assign(wait, { x: eye.x, z: eye.z, still: 0, past: null });
+    wait.still += dt;
+    wait.held = ahead && me.pace < 0.1 ? wait.held + dt : 0;
+    if (wait.past !== null || Math.min(wait.still, wait.held) < PATIENCE || near < 0.3) return;
+    wait.held = 0;                                                     // no room on either side: asked again after as long
+    const spots = Array.from({ length: 23 }, (_, i) => way.along(me.gone + i * 0.2));
+    const [x, z, to] = spots.slice(0, 13).reduce((a, b) => (Math.hypot(b[0] - eye.x, b[1] - eye.z) < Math.hypot(a[0] - eye.x, a[1] - eye.z) ? b : a));
+    const theirs = (eye.z - z) * Math.sin(to) - (eye.x - x) * Math.cos(to);      // how far to the right of the path they stand
+    const room = (by) => {                                             // and not on the inside of a corner so sharp that it would lead them backwards
+      const beside = spots.map(([px, pz, a]) => [px - by * Math.cos(a), pz + by * Math.sin(a), a]);
+      return beside.every(([px, pz, a], i) => ground.clear(px, pz) > 0.34 && (!i || (px - beside[i - 1][0]) * Math.sin(a) + (pz - beside[i - 1][1]) * Math.cos(a) > 0.05));
+    };
+    wait.past = [theirs + PAST, theirs - PAST].sort((a, b) => Math.abs(a) - Math.abs(b)).find(room) ?? null;
+    if (wait.past !== null) steep = near < 1.4 ? 2 : 0.66;              // from close by first aside, then on
+  }
+  // Whether by metres to the right of the path, from here on, is ground as high as the path's, with room, and leads on.
+  function level(by) {
+    let last = null;
+    for (let s = -0.3; s < 1.9; s += 0.3) {
+      const [x, z, a] = way.along(me.gone + s);
+      const [px, pz] = [x - by * Math.cos(a), z + by * Math.sin(a)];
+      if (ground && (ground.clear(px, pz) < 0.34 || Math.abs(ground.height(px, pz) - ground.height(x, z)) > 0.04)) return false;
+      if (last && (px - last[0]) * Math.sin(a) + (pz - last[1]) * Math.cos(a) < 0.05) return false;
+      last = [px, pz];
+    }
+    return true;
+  }
+  // How much of their pace the other of the two leaves them.
+  function paired(others) {
+    const other = others.find((o) => o.actor !== actor && o.actor.path === actor.path && !o.actor.behind !== !actor.behind)?.go;
+    if (!other) return 1;
+    const gap = (((actor.behind ? other.gone - me.gone : me.gone - other.gone) % way.long) + way.long) % way.long;
+    if (!actor.behind) return 1 - smooth(clamp((gap - 3.5) / 4.5, 0, 1));
+    const [x, z] = after(0.35);
+    const next = Math.hypot(x - other.x, z - other.z);
+    if (next < APART && next < Math.hypot(me.x - other.x, me.z - other.z)) return 0;
+    return clamp((gap - CLOSE) / (actor.behind - CLOSE), 0, 1);
+  }
+  // How far aside they are s metres of path on.
+  const give = (s) => { const d = aim - me.aside; return me.aside + Math.sign(d) * Math.min(Math.abs(d) * (1 - Math.exp(-s / 0.45)), steep * s); };
+  function step(dt, eye, others) {
+    const [sin, cos] = [Math.sin(me.yaw), Math.cos(me.yaw)];
+    const [ex, ez] = eye ? [eye.x - me.x, eye.z - me.z] : [99, 99];
+    const near = Math.hypot(ex, ez);
+    const before = ex * sin + ez * cos;
+    const ahead = near < 0.9 || (near < (ran ? 2.6 : 1.9) + (actor.behind ?? 0) && before > 0.45 * near);      // behind: how far they run behind another, who stops first
+    if (eye && ground && !ran) round(eye, near, ahead, dt);
+    if (near < 0.25 || near > 4 || before < -0.7) wait.past = null;
+    if (wait.past === null) steep = 0.66;
+    const much = paired(others);                                       // and slower into a bend, the sharper the more
+    const stop = (ahead && wait.past === null) || much < 0.05;
+    me.pace += ((stop ? 0 : wait.past === null ? top * much * (1 - 0.45 * Math.min(1, Math.abs(wrap(way.along(me.gone + 0.8)[2] - way.along(me.gone)[2])) / 2.6)) : top * 0.6 * Math.cos(lean)) - me.pace) * (1 - Math.exp(-dt / (stop ? 0.16 : 0.4)));
+    // Who comes by at arm's length and more is no reason to; and nobody goes up on a crossing stone for it, off a kerb, or round a corner on so short a way that it leads back.
+    const met = others.some((o) => { const [dx, dz] = [o.at.x - me.x, o.at.z - me.z]; return o.at !== at && Math.hypot(dx, dz) < 2.4 && dx * sin + dz * cos > -0.3 && Math.abs(dz * sin - dx * cos + me.aside) < 1.2 + me.aside; });
+    aim = wait.past ?? (met && !actor.behind && level(GIVEN) ? GIVEN : 0);
+    const was = me.aside;
+    const pace = me.pace / Math.max(1, share);
+    const on = pace * dt * share;
+    me.aside = give(on);
+    me.gone = (me.gone + pace * dt) % way.long;
+    const [x, z, to, covers] = way.along(me.gone);
+    // less where the path turns back on itself; and who is aside on the outside of a bend has more ground to cover: at the path's own pace their feet were left behind, and jumped
+    const bend = Math.abs(me.aside) < 0.01 ? 0 : wrap(way.along(me.gone + 0.05)[2] - way.along(me.gone - 0.05)[2]) / 0.1;
+    share = Math.max(0.35 * covers, covers + me.aside * bend);
+    lean = on ? Math.atan2(me.aside - was, on) : 0;
+    me.speed = (pace * share) / Math.cos(lean);
+    me.yaw = first ? to : me.yaw + wrap(to - lean - me.yaw) * (1 - Math.exp(-dt / 0.065));
+    first = false;
+    me.x = x - me.aside * Math.cos(to);
+    me.z = z + me.aside * Math.sin(to);
+  }
+  // [x, z, yaw] of them s metres from here, for a foot to be put there now.
+  function after(s) {
+    if (!s) return [me.x, me.z, me.yaw];
+    const [x, z, to] = way.along(me.gone + s / share);
+    const off = give(s);
+    return [x - off * Math.cos(to), z + off * Math.sin(to), to - Math.atan2(give(s + 0.05) - off, 0.05)];
+  }
+  return Object.assign(me, { step });
+}
+// How one who goes somewhere goes: a foot that is put down stays where it was put, in the town, till it is lifted, and the body is carried over it.
+// A leg is down for DOWN of a round of two steps (60 parts of a hundred at a walk, 36 at a run), and the round is as long as the leg's own reach asks for;
+// so the steps come as quickly as the ground does. Where a foot goes next is asked of the path. The hips ride as high as the leg that stands lets them,
+// and each knee bends by what is left between hip and foot.
+// rest: the joints by name (makeFigure()); foot: how far the sole is under the ankle, and how far behind and before it the foot reaches.
+const DOWN = { walk: 0.60, run: 0.36 };
+export function strider(THREE, bones, rest, foot, { ran = false, robed = false, lift = 0 } = {}) {
+  const at = (name) => bones.find(([b]) => b === name)[2];
+  const flex = robed ? (ran ? 0.75 : 0.4) : 1;                                       // under a long skirt a foot is hardly raised: it came out through the cloth
+  const legs = ['L', 'R'].map((side, i) => {
+    const [hip, knee, ankle] = ['thigh.', 'shin.', 'foot.'].map((name) => at(name + side));
+    const [a, b] = [[knee, hip], [ankle, knee]].map(([p, q]) => [p[1] - q[1], p[2] - q[2]]);
+    return {
+      late: i / 2, wide: hip[0] * (ran ? 0.6 : 0.8), hip: hip.map((v, k) => v - at('pelvis')[k]), side: ankle[0] - hip[0],
+      long: [Math.hypot(...a), Math.hypot(...b)], lean: [a, b].map(([y, z]) => Math.atan2(z, -y)), out: (rest.get('foot.' + side).base[1]) * RAD,
+      thigh: rest.get('thigh.' + side).o, shin: rest.get('shin.' + side).o, foot: rest.get('foot.' + side).o,
+      x: 0, y: 0, z: 0, yaw: 0, tip: 0, air: 0, free: 0, up: false, from: { x: 0, y: 0, z: 0, yaw: 0, tip: 0, p: 0 },      // where its sole is, in the town; tip: the toe lower than the heel, radians
+    };
+  });
+  const fore = ran ? 0.40 : robed ? 0.42 : 0.46;                       // how much of a step's reach is before the hip; the rest is behind it
+  const long = legs[0].long[0] + legs[0].long[1];
+  const reach = 2 * long * Math.sin(ran ? (robed ? 0.36 : 0.45) : robed ? 0.30 : 0.42);      // what a foot covers under the hip while it is down
+  const round = reach / (ran ? DOWN.run : DOWN.walk);
+  const pelvis = rest.get('pelvis');
+  const [turned, back, q, euler, hip] = [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Euler(), new THREE.Vector3()];
+  let p = 0;
+  let much = 0;                                                       // the length of a step now, as a share of a whole one
+  let down = DOWN.walk;
+  let set = false;
+  const phase = (leg) => (p + leg.late) % 1;
+  const put = (leg, [x, z, yaw], on, ground) => { leg.x = x + Math.sin(yaw) * on + Math.cos(yaw) * leg.wide; leg.z = z + Math.cos(yaw) * on - Math.sin(yaw) * leg.wide; leg.yaw = yaw; leg.y = under(leg, ground); };
+  // A foot half over an edge is on the higher of the two.
+  const under = ({ x, z, yaw }, ground) => { const [s, c] = [Math.sin(yaw), Math.cos(yaw)]; return Math.max(ground(x - s * foot.heel * 0.8, z - c * foot.heel * 0.8), ground(x + s * foot.toe * 0.8, z + c * foot.toe * 0.8)); };
+  // dt on, at so many metres a second; path(s): [x, z, yaw] of the body s metres from where it is now; ground: its height at x, z.
+  function step(dt, speed, path, ground) {
+    const least = (0.75 * (ran ? 2.1 : 0.9)) / round;                 // who goes slowly takes short steps, not slow ones
+    const rate = Math.max(speed / round, least);
+    down = ran ? DOWN.walk + (DOWN.run - DOWN.walk) * smooth(clamp((speed - 0.5) / 0.8, 0, 1)) : DOWN.walk;
+    const step_ = (speed * down) / rate;
+    much = Math.min(1, step_ / reach);
+    const here = path(0);
+    if (!set || !dt || legs.some((leg) => Math.hypot(leg.x - here[0], leg.z - here[1]) > 1.6 * long)) {      // set down anywhere: in the middle of a step
+      for (const leg of legs) { const f = phase(leg); Object.assign(leg, { up: false, tip: 0, air: 0, free: 0 }); put(leg, here, step_ * (f < down ? fore - f / down : fore - 1 + (f - down) / (1 - down)), ground); }
+      set = true;
+      if (!dt) return;
+    }
+    const still = speed < 0.03 && legs.every((leg) => !leg.up && Math.abs((leg.x - here[0]) * Math.sin(here[2]) + (leg.z - here[1]) * Math.cos(here[2])) < 0.05);
+    if (!still) p = (p + rate * dt) % 1;
+    for (const leg of legs) {
+      const f = phase(leg);
+      const was = leg.f ?? f;
+      leg.f = f;
+      if (leg.up && f < was) { leg.up = false; put(leg, path(0), step_ * fore - speed * (f / rate), ground); }      // down, where it would have been had the frame ended then
+      if (!leg.up && f >= down) { leg.up = true; const { x, y, z, yaw, tip } = leg; Object.assign(leg.from, { x, y, z, yaw, tip, p: Math.min(f, Math.max(down, was)) }); }
+      if (!leg.up) {
+        const u = f / down;
+        leg.tip = much * flex * (u < 0.16 ? -0.26 * (1 - u / 0.16) : (ran ? 0.80 : 0.46) * Math.max(0, (u - 0.55) / 0.45) ** 2);      // on its heel, flat, and off over its toes
+        leg.air = leg.free = 0;
+        continue;
+      }
+      const { from } = leg;
+      const k = clamp((f - from.p) / (1 - from.p), 0, 1);
+      put(leg, path((speed * (1 - f)) / rate), step_ * fore, ground);
+      const e = smooth(k) + (ran ? 0.8 * k * (1 - k) ** 2 : 0);         // at a run it is on its way as it leaves
+      leg.free = ran ? long * 0.25 * k * (1 - k) : 0;
+      const rise = leg.y > from.y ? smooth(Math.min(1, k * 3)) : smooth(Math.max(0, (k - 0.4) / 0.6));      // up on to a step early, down from one late
+      leg.x = from.x + (leg.x - from.x) * e;
+      leg.z = from.z + (leg.z - from.z) * e;
+      leg.yaw = from.yaw + wrap(leg.yaw - from.yaw) * e;
+      leg.y = Math.max(from.y + (leg.y - from.y) * rise, under(leg, ground));      // and never through the edge
+      leg.tip = from.tip + (-0.26 * much * flex - from.tip) * smooth(Math.min(1, k / 0.8));
+      leg.air = long * (ran ? (robed ? 0.08 : 0.18) : robed ? 0.035 : 0.055) * Math.max(0.5, much) * (1 - ((k - 0.35) / (k < 0.35 ? 0.35 : 0.65)) ** 2);
+    }
+  }
+  const fore_ = (side) => much * Math.cos(phase(legs[side === 'L' ? 0 : 1]) * 2 * Math.PI - 0.2);
+  const hips = () => -0.09 * fore_('L');                              // the hip goes with its leg
+  // The bones for it, of a body that stands at x, y, z and is turned by yaw.
+  function stand(x, y, z, yaw) {
+    const f = phase(legs[0]) * 2 * Math.PI;
+    const tall = long / 0.85;
+    turned.setFromEuler(euler.set(0, hips(), 0.025 * much * Math.sin(f), 'ZYX'));      // higher where a leg stands
+    pelvis.o.quaternion.copy(turned);
+    back.copy(turned).invert();
+    const over = (ran ? 0.006 : 0.016) * tall * much * Math.sin(f);    // over the foot that is down
+    let high = Infinity;
+    for (const leg of legs) {
+      const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
+      const [dx, dz] = [leg.x - x, leg.z - z];
+      const [st, ct] = [Math.sin(leg.tip), Math.cos(leg.tip)];
+      // the ankle over a sole that is tipped on its toe or its heel
+      const [to, edge] = leg.tip > 0 ? [foot.toe, 1] : [foot.heel, -1];
+      const on = foot.low * st + edge * to * (1 - ct);
+      const a = leg.yaw - yaw;
+      hip.set(...leg.hip).applyQuaternion(turned);
+      leg.to = [dx * c - dz * s + on * Math.sin(a) - hip.x - over, leg.y - y + foot.low * ct + edge * to * st + leg.air, dx * s + dz * c + on * Math.cos(a) - hip.z, a];
+      const most = long * (0.999 - 0.007 * much);
+      let its = leg.to[1] + Math.sqrt(Math.max(0, most * most - (leg.to[0] - leg.side) ** 2 - leg.to[2] ** 2)) - hip.y + leg.free;      // free: a runner's foot in the air holds nobody down
+      its = Math.max(its, leg.y - y + pelvis.y - 0.15 * tall);          // and who turns on the spot lets the foot behind go: held by it, a child at the end of the street sat down
+      const k = 0.03 * tall;
+      const h = Math.max(0, k - Math.abs(high - its)) / k;
+      high = Math.min(high, its) - (high < Infinity ? (h * h * k) / 4 : 0);
+      leg.under = hip.y;
+    }
+    if (ran) high = Math.min(high, pelvis.y + lift - long * much * (0.04 + 0.03 * Math.cos(2 * (f - Math.PI * down))));      // a run is low over the foot that is down, and high between two
+    pelvis.o.position.set(over, high, 0);
+    for (const leg of legs) {
+      const [dx, y_, dz, a] = leg.to;
+      const dy = Math.min(-0.05, y_ - high - leg.under);
+      const e = Math.hypot(dx, dy);
+      const roll = Math.atan2(dx, -dy) - Math.asin(clamp(leg.side / e, -1, 1));
+      const [la, lb] = leg.long;
+      const d = Math.min(Math.hypot(e, dz), 0.9998 * (la + lb));
+      const way = Math.atan2(dz, e);
+      const bend = Math.acos(clamp((la * la + d * d - lb * lb) / (2 * la * d), -1, 1));
+      const low = Math.acos(clamp((lb * lb + d * d - la * la) / (2 * lb * d), -1, 1));
+      const thigh = leg.lean[0] - way - bend;
+      const knee = leg.lean[1] - way + low - thigh;
+      leg.thigh.quaternion.copy(back).multiply(q.setFromEuler(euler.set(thigh, 0, roll, 'ZYX')));
+      leg.shin.quaternion.setFromEuler(euler.set(knee, 0, 0, 'ZYX'));
+      q.setFromEuler(euler.set(thigh + knee, 0, roll, 'ZYX')).invert();
+      leg.foot.quaternion.setFromEuler(euler.set(leg.tip, a + leg.out, 0, 'YXZ')).premultiply(q);
+      leg.knee = knee;
+    }
+  }
+  return { step, stand, legs, round, hips, fore: fore_ };      // hips: how they are turned, radians; fore: how far that leg is before the other, 1 to -1
 }
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
