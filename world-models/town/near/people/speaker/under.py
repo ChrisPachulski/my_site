@@ -23,9 +23,30 @@ BEHIND, HEED = 0.008, 0.045
 ###############
 # cut, and pressed in
 ###############
-def cut(tunic: str) -> None:
-    """Leaves out the squares below SEEN, and the corners that were only theirs."""
-    t = dict(np.load(tunic))
+def outward(P: np.ndarray, X: np.ndarray, tree: cKDTree, mid: float, near: float) -> tuple[np.ndarray, np.ndarray]:
+    """Which way is out from him at P, and how far P must go in to lie BEHIND the cloth X that is nearer than near."""
+    far, i = tree.query(P, k=6)
+    way = (P - [0, 0, mid]) * [1, 0, 1]
+    way = way / np.linalg.norm(way, axis=-1, keepdims=True)
+    out = ((P[..., None, :] - X[i]) * way[..., None, :]).sum(-1) + BEHIND
+    return way, np.where(far < near, np.maximum(out, 0), 0).max(-1)
+
+
+def cut(tunic: str, toga: str) -> None:
+    """Leaves out the squares below SEEN, and the corners that were only theirs; what is left goes in under the toga, but for the toga's own edge, beside which it is seen."""
+    t, over = dict(np.load(tunic)), np.load(toga)
+    X = over['X'][over['true'][4:-4, 4:-4].ravel()]
+    tree, mid = cKDTree(X), float(np.median(X[:, 2]))
+    a, b = np.concatenate([t['quads'][:, [k, (k + 1) % 4]] for k in range(4)]).T
+    many = np.bincount(a, minlength=len(t['X'])) + np.bincount(b, minlength=len(t['X']))
+    was = t['X'].copy()
+    for _ in range(5):
+        way, go = outward(t['X'], X, tree, mid, 0.022)
+        for _ in range(6):
+            sum_ = np.bincount(a, go[b], len(go)) + np.bincount(b, go[a], len(go))
+            go = np.maximum(go, 0.9 * sum_ / np.maximum(many, 1))
+        t['X'] = t['X'] - way * go[:, None]
+    print('TUNIC pressed in', int((np.linalg.norm(t['X'] - was, axis=1) > 0.001).sum()), 'corners, at most', np.linalg.norm(t['X'] - was, axis=1).max().round(3))
     keep = (-t['rest'][t['quads']][..., 1] < SEEN).all(1)
     quads, n = t['quads'][keep], len(t['X'])
     used = np.unique(quads)
@@ -57,16 +78,13 @@ def tucked(toga: str) -> None:
     lap = np.arange(n, len(rest))
     deep = int((np.diff(rest[lap, 0]) == 0).argmin()) + 1
     grid = lap.reshape(-1, deep)
-    mid = np.array([0.0, float(np.median(t['X'][:n, 2]))])
+    mid = float(np.median(t['X'][:n, 2]))
     tree = cKDTree(t['X'][:n])
     P = t['X'][lap].reshape(*grid.shape, 3)
     moved = np.zeros(grid.shape)
     for _ in range(8):
-        far, i = tree.query(P, k=6)
-        way = (P - [0, 0, mid[1]]) * [1, 0, 1]
-        way = way / np.linalg.norm(way, axis=-1, keepdims=True)
-        out = ((P[:, :, None] - t['X'][i]) * way[:, :, None]).sum(-1) + BEHIND
-        go = eased(np.where(far < HEED, np.maximum(out, 0), 0).max(-1), 12)
+        way, go = outward(P, t['X'][:n], tree, mid, HEED)
+        go = eased(go, 12)
         P = P - way * go[..., None]
         moved += go
     print('FIRST END', grid.shape, 'pressed in', int((moved > 0.001).sum()), 'corners, at most', moved.max().round(3))
@@ -85,5 +103,5 @@ def tucked(toga: str) -> None:
 # run
 ###############
 where = sys.argv[sys.argv.index('--') + 1:]
-cut(where[0])
+cut(where[0], where[1])
 tucked(where[1])

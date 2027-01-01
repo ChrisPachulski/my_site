@@ -280,11 +280,17 @@ def toga(figure: str, body_: str, tunic_: str, out: str, mm: str) -> None:
     pull = np.concatenate([np.broadcast_to(f, len(p)) for p, f in zip(held, firm)])
     pin, one = np.unique(pin, return_index=True)
     pull, goal = pull[one], s.X[pin].copy()
+    # it comes to rest with the shoulder let go: held firmly to the end two stiff tips stood beside his neck
+    rest_ = np.minimum(pull, np.where(np.isin(pin, held[1]), 0.05, 1))
     soft = s.aB.copy()
     much = float(os.environ.get('SHORT', 1))
-    for stiff, many, damp, k in () if os.environ.get('ROUGH') == '1' else ((10, 30, 0.997, 1), (4, 30, 0.998, 1), (1, 100, 0.9995, 1), (1, 40, 0.996, 0.6), (1, 25, 0.96, 0.6)):      # and at last it is brought to rest
+    # fallen already: only brought to rest again
+    begun_ = os.environ.get('FROM')
+    if begun_:
+        s.X = np.load(begun_)['X'].copy()
+    for stiff, many, damp, k in () if os.environ.get('ROUGH') == '1' else ((10, 30, 0.997, 1), (4, 30, 0.998, 1), (1, 100, 0.9995, 1), (1, 40, 0.996, 0.6), (1, 25, 0.96, 0.6))[3 if begun_ else 0:]:      # and at last it is brought to rest
         s.aB = soft / stiff
-        s.run(max(4, round(many * much)), lambda f: (Vs, Fs), lambda f, k=k: (pin, goal, pull * k), lift=0.006, mu=0.3 if stiff > 1 else 0.55, say=25, steps=30, damp=damp)
+        s.run(max(4, round(many * much)), lambda f: (Vs, Fs), lambda f, k=k: (pin, goal, (rest_ if k < 1 else pull) * k), lift=0.006, mu=0.3 if stiff > 1 else 0.55, say=25, steps=30, damp=damp)
     placed = flat.copy()
     lap = idl.ravel()
     placed[lap] = placed[lap] * [LAP_AT[2], LAP_AT[2], 0] + [LAP_AT[0] * size, LAP_AT[1] * size, 0]
