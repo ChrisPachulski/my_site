@@ -1,14 +1,14 @@
 // Nobody is met close by who did not come through the gates: world-models/town/near/install.sh is the only way into public/world/near.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PAIRS } from '../../src/world/village/pairs.js';
 import { TIME } from '../../src/world/village/one.js';
-import { DEAREST, opened, closed, drawnWith, isSeen, look, sum, wrong, wrongPair } from '../../world-models/town/near/seal.mjs';
+import { DEAREST, TAKEN, opened, closed, drawnWith, isSeen, listed, look, sum, tools, untaken, wrong, wrongPair } from '../../world-models/town/near/seal.mjs';
 
 const folder = new URL('../../public/world/near/', import.meta.url);
 for (const who of readdirSync(folder).filter((f) => f.endsWith('.near')).map((f) => f.slice(0, -5))) {
@@ -40,6 +40,37 @@ test('a look holds for the same shape and sheets under another seal or cost, and
   assert.notEqual(look({ ...one, doc: { ...one.doc, pose: { head: [1, 2, 4] } } }, sheets), was);
   assert.notEqual(look({ ...one, data: Buffer.from([1, 2, 4]) }, sheets), was);
   assert.notEqual(look(one, { ...sheets, skin: 'e' }), was);
+});
+
+test('who was made with a tag that is taken is let in whichever of them stands here, and a changed maker under an old name is not', () => {
+  const tags = Object.fromEntries(TAKEN.map((tag, i) => [tag, { 'body.py': 'same', 'hair.py': 'of ' + i }]));
+  const listOf = (tag) => tags[tag] ?? null;
+  const here = (name, files = tags[name], other = []) => ({ name, now: files, other });
+  for (const tree of TAKEN) for (const made of TAKEN) {
+    assert.equal(untaken({ tools: made }, here(tree), listOf), null, made + ' in a tree of ' + tree);
+    assert.equal(untaken({ tools: made, by: listed(tags[made]) }, here(tree), listOf), null);
+  }
+  const changed = { ...tags['near-tools-4'], 'hair.py': 'changed' };
+  // changed since the freeze; frozen again under the old name; sealed elsewhere by such makers
+  assert.match(untaken({ tools: 'near-tools-4' }, here('near-tools-4', changed, ['hair.py']), listOf), /not those of near-tools-4: hair\.py/);
+  assert.match(untaken({ tools: 'near-tools-4' }, here('near-tools-4', changed), listOf), /not the makers of that tag: hair\.py/);
+  assert.match(untaken({ tools: 'near-tools-3' }, here('near-tools-4', { ...tags['near-tools-4'], 'new.py': 'x' }), listOf), /new\.py/);
+  assert.match(untaken({ tools: 'near-tools-4', by: listed(changed) }, here('near-tools-6'), listOf), /other makers than that tag/);
+  // no other names, and no tag that is not there
+  for (const name of ['near-tools-2', 'near-tools-99', undefined, null]) {
+    assert.match(untaken({ tools: name }, here('near-tools-6'), listOf), /are taken/);
+    assert.match(untaken({ tools: 'near-tools-4' }, here(name, tags['near-tools-4']), listOf), /are taken/);
+  }
+  assert.match(untaken({ tools: 'near-tools-3' }, here('near-tools-4'), (tag) => (tag === 'near-tools-3' ? null : listOf(tag))), /no tag near-tools-3/);
+  // the door's own files are no makers
+  assert.equal(listed({ ...changed, 'seal.mjs': 'a', 'check-skin.mjs': 'b' }), listed(changed));
+  assert.ok(TAKEN.includes(tools().name));
+});
+
+test('no more than one person is allowed to cost more than the others', () => {
+  const people = new URL('../../world-models/town/near/people/', import.meta.url);
+  const more = readdirSync(people).filter((who) => existsSync(new URL(who + '/person.json', people)) && 'allowed' in JSON.parse(readFileSync(new URL(who + '/person.json', people))));
+  assert.ok(more.length <= 1, more.join(', '));
 });
 
 test('over the page\'s own limit at any of the three distances is refused', () => {
@@ -77,4 +108,23 @@ test('a file opened and closed again is the same', () => {
   const now = opened(closed(was));
   assert.deepEqual(now.doc, was.doc);
   assert.deepEqual([...now.data], [...was.data]);
+});
+
+test('the same shape with other sheets is to be timed again, and says whose the cost is', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'put-'));
+  const [there, folder_, made] = ['there', 'out', 'made'].map((n) => { const d = join(dir, n); mkdirSync(d); return d; });
+  const it = opened(readFileSync(new URL('talk-a.near', folder)));
+  const { made: was, ...doc } = it.doc;
+  delete doc.costFrom;
+  const sheets = { cloth: 'a', 'cloth-n': 'b', skin: 'c', 'skin-n': 'd' };
+  for (const n of Object.keys(sheets)) writeFileSync(join(folder_, 'talk-a-' + n + '.avif'), n);
+  const put = (painted) => {
+    writeFileSync(join(there, 'talk-a.near'), closed({ data: it.data, doc: { ...doc, made: { ...was, painted, seen: look({ doc, data: it.data }, painted) } } }));
+    writeFileSync(join(made, 'talk-a.near'), closed({ data: it.data, doc: { ...doc, made: { tools: was.tools, sheets } } }));
+    spawnSync(process.execPath, [fileURLToPath(new URL('../../world-models/town/near/seal.mjs', import.meta.url)), 'put', 'talk-a', join(made, 'talk-a.near'), folder_, there]);
+    return opened(readFileSync(join(folder_, 'talk-a.near'))).doc.costFrom;
+  };
+  assert.equal(put(sheets), undefined);
+  assert.equal(put({ ...sheets, skin: 'e' }), sum(readFileSync(join(there, 'talk-a.near'))));
+  rmSync(dir, { recursive: true });
 });

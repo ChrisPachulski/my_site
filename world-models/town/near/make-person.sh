@@ -1,4 +1,5 @@
 # Somebody of the town dressed in clothes of their own, all but the four pictures' squeezing (make.sh says how). Run from the repository's top, with ROOM_WORK as make.sh has it and in/skins/ as make-plain.sh has it.
+# A new face begins from an accepted one of like age (people/NAME/person.json), in small steps, looked at from 0.45 m after each; never from MakeHuman's own pushed far by its targets.
 # WHO: a folder of people/ and the figure of the town (LIKE: another figure, if they are not one). MANTLE=1: with a mantle. Out in $ROOM_WORK/people/$WHO-dressed/: near/$WHO.near and sheets/.
 # FALLEN=1 leaves the cloths as they fell last; GREY=1 makes it all of one grey. people/$WHO/fall.sh, if there is one, is read in after the tunic has fallen, for cloths of their own: it has step, plainly, $I and $O.
 # It is made with the frozen tools (TOOLS, seal.mjs) or not at all, and measured by check-person.py before it is packed: over a limit, there is no .near. TRIAL=1 goes on in spite of both, and the file says so:

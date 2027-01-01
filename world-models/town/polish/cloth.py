@@ -435,7 +435,21 @@ def spanned(G, front, along, out, under, step, near):
     return G
 
 
-def lap(p, cloth, hem=0.62, tris=1300, border=0.020):
+BENT = 25                                                               # degrees
+
+
+def lap(p, *a, **k):
+    """laid() for who bends no further over it than BENT: at 29 the cloth was creased double between belly and thighs, and showed its black back there in slits. It hangs from the hips, so
+    it is the same lap."""
+    pose, spine = p.pose, p.pose.get('spine', (0, 0, 0))
+    p.pose = {**pose, 'spine': (min(spine[0], BENT), *spine[1:])}
+    try:
+        laid(p, *a, **k)
+    finally:
+        p.pose = pose
+
+
+def laid(p, cloth, hem=0.62, tris=1300, border=0.020):
     """Seated: from the belt over the thighs, sagging between them, and down past the knees: one tube of cloth that bends where the lap does,
     its folds running from the hips to the knees and falling from there."""
     s, b, rr, w = p.s, p.b, dice(p, 'lap'), worn(p)

@@ -1,6 +1,7 @@
 # All of him as light shapes with their places on two sheets, kept in one file for paint.py and pack.py.
 #   blender --background --factory-startup --python shape.py -- FIGURE.json BODY.npz TUNIC.npz MANTLE.npz OUT.npz [LOOK.png]      MANTLE.npz: - for whoever wears none
 # "clothes" in person.json may say: "belt": false; "roll": true (a book roll in the left fist, the old man's if it is not said); "wool": "#b9ae92", the tunic's; "stripes": false, or their colour.
+# "shown" in person.json, beside "clothes": ["head"]: skin of those bones (fig.json's names) that only their own hands and forearms shut in, a chin on a fist, is kept, for it shows as they turn; left out if it is not said.
 # Things of their own come from people/WHO/own.py, if there is one (people/proof-large/own.py is the least of them):
 #   pieces(b, J, share, X, Q, folder, size) -> {name: wear.Piece}      b: BODY.npz; J: {joint: place}; share('hand.R', ...): how much each corner goes with those bones; X, Q: the fallen tunic and its
 #       squares; folder: where BODY.npz lies; size: 1 for one as tall as the old man. Each piece is light already, with V, T, uv (metres of the sheet, as they are to stand there), N, W and kind; how open
@@ -451,7 +452,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     b, t, m = [np.load(f) if f != '-' else None for f in (body_, tunic_, mantle_)]
     fig = json.load(open(figure))
     who, mine = fig['person'], own(fig.get('who'))
-    has = {'belt': True, 'roll': 'targets' in who, **who.get('clothes', {})}
+    has = {'belt': True, 'roll': 'targets' in who, 'fringe': True, **who.get('clothes', {})}
     names, W, V, F = list(b['names']), b['W'].astype(float), b['V'], b['F']
     J = dict(zip(b['jnames'], b['J']))
     size, broad, made, _ = measures(who, J, dict(zip(b['jnames'], b['straight'])) if 'straight' in b else None)      # the heights and breadths below are the old man's, at their size
@@ -461,13 +462,13 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     crossed = who.get('clothes', {}).get('uncrossed', [])     # ["mantle"], ["tunic"] or both: whose folds went through each other, and had teeth there: they are taken out again (apart.py)
     taken = np.zeros_like(X)
     if 'tunic' in crossed:
-        taken = apart(X, tris(t['quads']), t['rest'] * [1, 1, 5.0], rounds=450, step=0.004, say='tunic') - X
+        taken = apart(X, tris(t['quads']), t['rest'] * [1, 1, 5.0], rounds=450, step=0.004, say='tunic', body=(V[:13380], tris(F[skin[F].all(1)]))) - X
         X = X + taken
     in_ = np.zeros_like(X)
     if m is not None:                                         # the two were let fall one after the other: where the tunic still stands out through the mantle it is pressed in under it
         M = wear.eased(m['X'], wear.edges(m['quads']))
         if 'mantle' in crossed:
-            M = apart(M, tris(m['quads']), np.c_[m['rest'][:, :2], np.zeros(len(M))], rounds=450, step=0.004, say='mantle')
+            M = apart(M, tris(m['quads']), np.c_[m['rest'][:, :2], np.zeros(len(M))], rounds=450, step=0.004, say='mantle', body=(V[:13380], tris(F[skin[F].all(1)])))
         N_ = wear.normals(M, tris(m['quads']))
         middle = np.array([0, 0, float(X[:, 2].mean())])
         N_ *= np.where((N_ * ((M - middle) * [1, 0, 1])).sum(1) < 0, -1, 1)[:, None]
@@ -509,13 +510,19 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         keep = near[Q].all(1)
         print(kind, 'squares', len(Q), 'kept', int(keep.sum()))
         dear = (P[:, 1] > 1.27 * size) & (np.abs(P[:, 0]) < 0.15 * broad) & (P[:, 2] > 0) if kind == TABBY else None      # his neck, where one looks
+        spot = has.get('dear', {}).get('tunic' if kind == TABBY else 'mantle')      # and wherever person.json says: {"dear": {"mantle": [[x, y, z], metres round it]}}
+        if spot:
+            on_ = np.linalg.norm(P - spot[0], axis=1) < spot[1]
+            dear = on_ if dear is None else dear | on_
         p, T, uv, N = wear.thin(P, Q[keep], uvq[keep], many, dear)
         if ('tunic' if kind == TABBY else 'mantle') in crossed:      # with fewer corners they do it again
             first, back = whole(p, uv)                        # a seam's two corners stay one
-            q = apart(p[first], back[T], np.c_[uv[first], np.zeros(len(first))] * room, rounds=250, step=0.004, say='as sent')
+            q = apart(p[first], back[T], np.c_[uv[first], np.zeros(len(first))] * room, rounds=250, step=0.004, say='as sent', body=(V[:13380], tris(F[skin[F].all(1)])))
             p, N = q[back], wear.normals(q, back[T])[back]
         if kind == TABBY:
             print('AT THE NECK', int(((p[:, 1] > 1.27 * size) & (np.abs(p[:, 0]) < 0.15 * broad) & (p[:, 2] > 0)).sum()), 'of', len(p))
+        if spot:
+            print('DEAR', 'tunic' if kind == TABBY else 'mantle', int((np.linalg.norm(p[T].mean(1) - spot[0], axis=1) < spot[1]).sum()), 'of', len(T), 'triangles')
         k = cKDTree(P)
         far, i = k.query(p, k=4)
         a = 1 / (far + 1e-4)
@@ -546,13 +553,16 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     side_ = [share('foot.L', 'shin.L') > 0.5, share('foot.R', 'shin.R') > 0.5]
     row = lambda n: np.eye(len(names))[names.index(n)]        # noqa: E731
     for s, on, yaw in (('L', side_[0], math.radians(12)), ('R', side_[1], math.radians(-12))):
-        foot = V[skin & on & (V[:, 1] < 0.25 * size)]
+        g = V[skin & on, 1].min()
+        g = np.array([0, g if g > 0.1 else 0.0, 0])           # who sits has the ground higher up in their frame
+        foot = V[skin & on & (V[:, 1] < g[1] + 0.25 * size)] - g
         ten = foot[foot[:, 1] < 0.04]
         c = ten[:, [0, 2]] - ten[:, [0, 2]].mean(0)
         way = np.linalg.svd(c, full_matrices=False)[2][0]
         yaw = math.atan2(way[0], way[1]) if way[1] > 0 else math.atan2(-way[0], -way[1])
         print('FOOT', s, round(math.degrees(yaw), 1))
-        pieces['sandal' + s] = sandal(wear.tree((V[:13380], F[on[F].all(1)])), foot, yaw, row('foot.' + s))      # its laces are drawn round this leg alone: a child's two stand closer than they reach
+        pieces['sandal' + s] = sandal(wear.tree((V[:13380] - g, F[on[F].all(1)])), foot, yaw, row('foot.' + s))      # its laces are drawn round this leg alone: a child's two stand closer than they reach
+        pieces['sandal' + s].V = pieces['sandal' + s].V + g
     mid = np.array([0.0, float(X[np.abs(X[:, 1] - made['at']) < 0.02][:, 2].mean())])
     if has['belt']:
         pieces['belt'] = belt(X, mid, made['at'])
@@ -561,7 +571,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     pieces['cord'] = joined(spun)
     pieces['cord'].kind[:] = TABBY
     tassels = []
-    if m is not None:
+    if m is not None and has['fringe']:
         pieces['fringe'], tassels = fringe(m, M, WM)
     if has['roll']:
         pieces['roll'] = roll(J)
@@ -596,7 +606,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
         see &= ~((V[:, 1] > 1.38 * size) & (V[:, 0] < -0.115 * broad) & (V[:, 0] > -0.30 * broad) & (share('forearm.R', 'hand.R') < 0.02))      # on top of the shoulder that moves the tunic lies on him whatever he does
     else:                                                    # of others what no cloth lies over, as plain.py asks, whatever they wear
         from skin import landmarks                           # skin.py reads this file, so not before
-        cover = wear.tree((X, t['quads']), *([] if m is None else [(M, m['quads'])]), *[(p.V, p.T) for p in theirs.values() if p.kind[0] in (TABBY, TWILL)])
+        cover = wear.tree((X, t['quads']), *([] if m is None else [(M, m['quads'])]), *[(p.V, p.T) for n, p in theirs.items() if p.kind[0] in (TABBY, TWILL) and not n.startswith('lining')])      # a lining hides no skin: it lies under it
         see = np.zeros(len(V), bool)
         far = lambda i, long_: cover.ray_cast(Vector(V[i] - NB[i] * 0.020), Vector(NB[i]), long_ * size)[0] is None      # noqa: E731      from a little inside: cloth drawn tight lies in the skin as often as on it
         see[:13380] = [far(i, 0.10) for i in range(13380)]
@@ -635,6 +645,15 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     sink = 0.020 * (size if who.get('years', 30) < 18 else 1) * smooth(edge, -0.008, 0.030) * (under < 0.06) * (V[:, 1] > 1.0 * size) * smooth(share('head', 'neck', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R'), 0.5, 0.1)
     sink = np.maximum(sink, under_)
     keep = see[F].all(1) & ((sb[F] > 0.015).any(1) | collar[F].all(1) | (arm | (share('forearm.L', 'hand.L') > 0.5))[F].all(1))      # his left wrist too, seen between the folds
+    for part in who.get('shown', []):                        # what only his own hands shut in, a chin on a fist, shows as he turns: how open it lies is asked again without them
+        hands = share('forearm.L', 'hand.L', 'forearm.R', 'hand.R') > 0.5
+        there = np.flatnonzero(see & (share(part) > 0.5) & ~hands & (sb < 0.10))
+        free = wear.tree((V, F[~hands[F].any(1)]), (X, t['quads']), *([] if m is None else [(M, m['quads'])]), *[(p.V, p.T) for p in theirs.values()])
+        then, more = np.zeros(len(V)), keep.copy()
+        then[there] = wear.sky(free, V[there], NB[there])
+        keep |= see[F].all(1) & (then[F] > 0.015).any(1)
+        sb = np.maximum(sb, 0.5 * then)                       # and not black, for the hand is not always there
+        print('SHOWN', part, int((keep & ~more).sum()), 'squares more, that his hands shut in')
     print('SKIN squares', int(keep.sum()), 'head', int((keep & (share('head')[F] > 0.5).all(1)).sum()))
     if look:
         import show
