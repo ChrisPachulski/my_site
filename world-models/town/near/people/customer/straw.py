@@ -17,7 +17,7 @@ def rim():
     parts = []
     for n, r, at, fat in ((97, 1.0, carried.TALL + 0.003, 0.0068), (61, 0.715, 0.0050, 0.0055)):
         th = np.linspace(0, TAU, n)
-        wave = 0.004 * np.sin(2 * th + 1) if r == 1.0 else 0
+        wave = (0.004 if r == 1.0 else 0.0) * np.sin(2 * th + 1)
         P = np.stack([(carried.WIDE * r + 0.0005) * np.cos(th), at + wave, (carried.DEEP * r + 0.0005) * np.sin(th)], 1)
         parts.append(rod(P, fat * (1 + 0.03 * np.sin(41 * th)), carried.RIM[:2], (carried.RIM[2], carried.RIM[3]), 8, False))
     return parts
