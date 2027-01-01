@@ -107,5 +107,16 @@
    "tunic"
   ],
   "wool": "#c9bb9c"
+ },
+ "wears": {
+  "hair": true,
+  "shoulder": "#aea388",
+  "breast": "#a39880",
+  "hip": "#aba28c",
+  "knee": "#afa58f",
+  "shin": "#aba28c",
+  "feet": "shoes",
+  "belt": false,
+  "holds": []
  }
 }

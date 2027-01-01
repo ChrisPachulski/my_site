@@ -1,4 +1,5 @@
-"""What the magistrate who looks on at the tavern table has that nobody else has (shape.py's first lines say how it is called): so far his skin."""
+"""What the magistrate who looks on at the tavern table has that nobody else has (shape.py's first lines say how it is called): shoes in the place of sandals, a thin tunic under the tunic, and his skin.
+Shoes are the muleteer's (people/mouth-a), the under-tunic is the poet's (people/speaker)."""
 ###############
 # imports
 ###############
@@ -6,8 +7,52 @@ import sys
 
 import hair as hairs
 import numpy as np
+import shoe as shoes
 from paint import grain, rgb
-from wear import smooth, tris
+from shape import DROP, HIDE, SIDE
+from wear import Piece, normals, smooth, tris
+
+###############
+# places on the sheet, where others have a belt
+###############
+UNDER = ((SIDE + 0.02, 1.335 + DROP), (0.76, 0.050))
+
+
+###############
+# the thin tunic under his tunic
+###############
+def lining(b: dict, J: dict, share) -> Piece:
+    """What one sees up his sleeve when he lifts his arm: a second tunic, as close to him as his skin, round the ribs and over the root of the arm."""
+    V, F = b['V'], b['F'][(b['F'] < 13380).all(1)]
+    trunk, arm = share('chest', 'spine', 'pelvis'), share('upperarm.R')
+    far = np.linalg.norm(V - J['upperarm01.R'], axis=1)
+    near = far < 0.18
+    on = (V[:, 1] > 1.02) & (V[:, 1] < J['neck01'][1] - 0.07) & ((trunk > 0.6) | ((arm > 0.3) & near) | ((trunk + arm > 0.8) & near)) & (V[:, 0] < np.where(V[:, 1] > 1.16, -0.085, 0.04))
+    F = F[on[F].all(1)]
+    ids, back = np.unique(F, return_inverse=True)
+    F, N = back.reshape(-1, 4), normals(V, tris(b['F'][(b['F'] < 13380).all(1)]))[ids]
+    P = V[ids] - N * 0.0030
+    uv = np.stack([UNDER[0][0] + 0.02 + 2.2 * (P[:, 2] - P[:, 2].min()).clip(0, 0.32), UNDER[0][1] + 0.005 + 0.10 * (1.43 - P[:, 1]).clip(0, 0.4)], 1)
+    print('LINING', len(F), 'squares')
+    p = Piece(P, np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]), uv, N, b['W'][ids].astype(float))
+    # not as wool: shape.py would leave out his skin over it but for a ring at its edge, and check-person.py and check-skin.py would count that ring as skin come through
+    p.kind[:] = HIDE
+    return p
+
+
+###############
+# called by shape.py
+###############
+def pieces(b: dict, J: dict, share, X: np.ndarray, Q: np.ndarray, folder: str, size: float) -> dict:
+    """Shoes where shape.py has put sandals, and the under-tunic."""
+    names, V, F = [str(n) for n in b['names']], b['V'], b['F']
+    row = np.eye(len(names))
+    skin_, out, N = np.arange(len(V)) < 13380, {}, normals(V, tris(F))
+    for k, s in enumerate('LR'):
+        p = shoes.shoe(V, F, N, skin_ & (share('foot.' + s, 'shin.' + s) > 0.5) & (V[:, 1] < 0.25), row[names.index('foot.' + s)], k + 21)
+        p.uv[:, 1] += DROP
+        out['sandal' + s] = p
+    return {**out, 'lining': lining(b, J, share)}
 
 
 ###############

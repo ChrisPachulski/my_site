@@ -25,6 +25,8 @@ CLEAR = 0.010
 BEGUN, THROWN = 46, 200
 # how high over the ground that stops, and where it is whole: below his elbow both hang free
 LOW = (0.98, 1.10)
+# the strip's first edge: what is further before the arm's joint than the first is drawn back to at most so much more, metres
+DRAWN = (0.015, 0.030)
 # the first end lies so far behind the toga, and heeds it from so near, metres
 BEHIND, HEED = 0.008, 0.045
 
@@ -101,9 +103,24 @@ def eased(go: np.ndarray, rounds: int) -> np.ndarray:
     return out
 
 
-def over_begun(toga: str) -> None:
-    """What is thrown over the shoulder goes out over the strip the toga begins with, which it had gone through: under the strip there is his arm, outside it nothing."""
+def eased_step(x: np.ndarray, a: float, b: float) -> np.ndarray:
+    """0 at a, 1 at b, even between."""
+    k = np.clip((x - a) / (b - a), 0, 1)
+    return k * k * (3 - 2 * k)
+
+
+def over_begun(toga: str, body: str | None = None) -> None:
+    """What is thrown over the shoulder goes out over the strip the toga begins with, which it had gone through: under the strip there is his arm, outside it nothing.
+    With his body: on top of the shoulder it goes up and not out, and the strip's first edge, which lay on his breast beside the throw, is drawn back under it."""
     t = dict(np.load(toga))
+    joint = None
+    if body:
+        b = np.load(body)
+        joint = b['J'][[str(n) for n in b['jnames']].index('upperarm01.L')]
+        first = t['true'][:BEGUN].ravel()
+        P = t['X'][first]
+        ahead = np.maximum(P[:, 2] - joint[2] - DRAWN[0], 0)
+        t['X'][first, 2] -= (ahead - DRAWN[1] * np.tanh(ahead / DRAWN[1])) * eased_step(P[:, 1], joint[1] - 0.30, joint[1] - 0.05)
     grid, strip = t['true'][THROWN:], t['X'][t['true'][:BEGUN].ravel()]
     tree, mid = cKDTree(strip), float(np.median(t['X'][t['true'], 2]))
     P = t['X'][grid].copy()
@@ -113,6 +130,10 @@ def over_begun(toga: str) -> None:
         far, i = tree.query(P, k=6)
         way = (P - [0, 0, mid]) * [1, 0, 1]
         way = way / np.linalg.norm(way, axis=-1, keepdims=True)
+        if joint is not None:
+            k = eased_step(P[..., 1], joint[1] - 0.08, joint[1] + 0.03)[..., None]
+            way = way * (1 - k) + np.array([0, 1.0, 0]) * k
+            way = way / np.linalg.norm(way, axis=-1, keepdims=True)
         out = ((strip[i] - P[..., None, :]) * way[..., None, :]).sum(-1) + BEHIND
         go = np.where(far < UNDER, np.maximum(out, 0), 0).max(-1)
         P = P + way * (eased(go, 12) * fade)[..., None]
@@ -154,9 +175,9 @@ def tucked(toga: str) -> None:
 # run
 ###############
 where = sys.argv[sys.argv.index('--') + 1:]
-# called with the toga alone, before shoulder.py, the thrown part is let out; called with all three, after it, the rest is pressed in
-if len(where) == 1:
-    over_begun(where[0])
+# called with the toga alone, or with the toga and his body, before shoulder.py, the thrown part is let out; called with all three, after it, the rest is pressed in
+if len(where) < 3:
+    over_begun(*where)
 else:
     pressed(*where)
     tucked(where[1])
