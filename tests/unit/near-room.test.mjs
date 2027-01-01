@@ -31,7 +31,9 @@ test('who keeps the visitor further off is named, was timed from there, and is s
 test('everybody else is as wide as ever, and no way is shut or opened by a room', () => {
   const { solids } = makeGround();
   const things = solids.filter((s) => !s.hull);
-  for (const s of things) if (FOLK.some((a) => a.id === s.id) && !(s.id in ROOM)) assert.equal(s.r, BODY, s.id);
+  const others = FOLK.filter((a) => a.verb !== 'call' && !(a.id in ROOM));
+  assert.ok(others.length > 30);
+  for (const a of others) assert.ok(things.some((s) => s.id === a.id && s.x === a.at[0] && s.z === a.at[1] && s.r === BODY), a.id);
   const slopes = (list) => joinsOf(list).map(({ id, only }) => id + (only ?? '')).sort();
   assert.deepEqual(slopes(things), slopes(things.map((s) => (s.id in ROOM ? { ...s, r: BODY } : s))));
 });
