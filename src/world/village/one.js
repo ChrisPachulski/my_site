@@ -33,11 +33,11 @@ export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {
       const last = held;
       sum = 0;
       for (const [one, cost] of drawn) if (!next.has(one)) sum += cost;      // they are going
-      for (const one of next) if (last.has(one) || drawn.has(one)) sum += all.get(one).cost;
+      for (const one of next) if (last.has(one)) sum += all.get(one).cost;
       for (const one of [...next]) {
-        if (last.has(one) || drawn.has(one)) continue;
-        if (sum && sum + all.get(one).cost > time) next.delete(one);
-        else sum += all.get(one).cost;
+        if (last.has(one)) continue;
+        if (sum && sum + all.get(one).cost > time) next.delete(one);      // one still fading who would come back goes on fading
+        if (next.has(one) || drawn.has(one)) sum += all.get(one).cost;
       }
       held = next;
       for (const one of new Set([...last, ...next])) if (one !== who && last.has(one) !== next.has(one)) one.wake();
@@ -115,6 +115,7 @@ export function comesAndGoes(long = FADE) {
   let [much, last] = [0, null];
   return {
     get busy() { return last !== null; },
+    drop() { [much, last] = [0, null]; },                               // let go of while they stood there: who is fetched again comes anew
     show(here, at) {
       const to = here ? 1 : 0;
       if (much === to) { last = null; return much; }

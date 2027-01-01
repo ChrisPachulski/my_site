@@ -1,5 +1,6 @@
 // A film of somebody near doing what they do: DEV=<address> node world-models/town/near/shoot-film.mjs OUTFOLDER [id] [seconds]
 import { createRequire } from 'node:module';
+import { sent, stamp } from './stamp.mjs';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const [out, id = 'talk-a', long = '16'] = process.argv.slice(2);
 const size = { width: 1280, height: 960 };
@@ -8,6 +9,7 @@ try {
   const context = await browser.newContext({ viewport: size, recordVideo: { dir: out, size } });
   const page = await context.newPage();
   const began = Date.now();
+  const files = sent(page);
   await page.addInitScript(() => localStorage.setItem('display-mode', 'office-hours'));
   await page.goto(process.env.DEV, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('html[data-world="live"]', { timeout: 120000 });
@@ -29,6 +31,7 @@ try {
   await page.waitForTimeout(9000);
   await look(1.4);
   await page.waitForTimeout(800);
+  console.log('STAMP', await stamp(page, files, id));
   console.log('FROM', ((Date.now() - began) / 1000).toFixed(1));
   await page.waitForTimeout(Number(long) * 1000);
   await context.close();
