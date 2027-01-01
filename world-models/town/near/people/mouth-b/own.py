@@ -11,37 +11,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gear                                                  # noqa: E402
 from gear import APRON, BAND, BELT, LARGE, POCKET, PURSE, RIVET, STAFF, STRAP, THONG      # noqa: E402
 from paint import grain, laid, rgb                           # noqa: E402
-from shape import TUNIC_AT                                   # noqa: E402
 from wear import smooth, unit                                # noqa: E402
 
-TAN, BROWN, BLACK, PALE, ASH, THREAD = (rgb(c) for c in ('#7d5f45', '#43342a', '#1b1512', '#a58b6b', '#7f766b', '#ae9d7e'))
+TAN, BROWN, PALE, ASH, THREAD = (rgb(c) for c in ('#7d5f45', '#43342a', '#a58b6b', '#7f766b', '#ae9d7e'))
 BIB = 0.310                                                  # metres of apron above the belt, as apron.py cuts it
 
 
 def pieces(b, J, share, X, Q, folder, size):
     return gear.pieces(b, J, share, X, Q, dict(np.load(folder + '/apron.npz')), size)
-
-
-def skin(P, N, W, names, J, on):
-    """What the forge leaves on him: soot in the creases of his hands, thickest about the knuckles, thinner up the forearm, where he has wiped it off again."""
-    n = len(P)
-    up, tint, laid_, much, dull = np.zeros(n), np.ones((n, 3)), np.tile(rgb('#33271f'), (n, 1)), np.zeros(n), np.zeros(n)
-    cloud, fine, streak = [grain(on.shape, size, seed=240 + i)[on] for i, size in enumerate((22, 5, (3, 18)))]
-    line = np.exp(-(np.minimum(np.abs(grain(on.shape, (2.0, 9), seed=245)[on]), np.abs(grain(on.shape, (9, 2.0), seed=246)[on])) / 0.16) ** 2)
-    share = lambda b: W[:, names.index(b)]                    # noqa: E731
-    for g in 'LR':
-        E, H = J['lowerarm01.' + g], J['wrist.' + g]
-        hand, t = share('hand.' + g), ((P - E) @ (H - E)) / ((H - E) @ (H - E))
-        arm = share('forearm.' + g) * smooth(t, 0.35, 1.0)
-        joints = np.zeros(n)
-        for f in range(1, 6):
-            for j in (1, 2, 3):
-                joints = np.maximum(joints, np.exp(-(np.linalg.norm(P - J[f'finger{f}-{j}.{g}'], axis=1) / 0.0125) ** 4))
-        dirty = hand * (0.09 + 0.12 * smooth(cloud, -0.6, 1.4) + 0.10 * joints + line * (0.05 + 0.22 * joints)) + arm * (0.16 * smooth(cloud + 0.6 * streak, 0.2, 1.9) + 0.12 * line * smooth(cloud, -0.5, 1.0))
-        much = np.maximum(much, dirty * (0.80 + 0.20 * smooth(fine, -1, 1)))
-        dull = np.maximum(dull, 0.14 * hand + 0.10 * arm)
-        up -= 0.00008 * hand * line
-    return up, tint, laid_, much.clip(0, 0.6), dull
 
 
 def over(c, much, on):
@@ -71,27 +48,8 @@ def ground(shape, px, seed, used=0.0, tan=TAN):
     return c, 0.00013 * pore + 0.00009 * hair, cloud
 
 
-def burnt(c, up, a, b, spots, rough):
-    """Where sparks and hot scale fell on it: nearly black, a raised rim, scorched brown round it. spots: (across, down, how large, how long it is, which way)."""
-    for x, y, r, long, way in spots:
-        near = (np.abs(a - x) < r * long * 2.4) & (np.abs(b - y) < r * long * 2.4)
-        i, j = np.flatnonzero(near.any(1)), np.flatnonzero(near.any(0))
-        if not len(i) or not len(j):
-            continue
-        q = (slice(i[0], i[-1] + 1), slice(j[0], j[-1] + 1))
-        u, v = a[q] - x, b[q] - y
-        d = np.hypot((u * math.cos(way) + v * math.sin(way)) / long, v * math.cos(way) - u * math.sin(way)) / r + 0.20 * rough[q] + 0.16 * np.sin(3 * np.arctan2(v, u) + 40 * way)
-        through = (way * 7.3) % 1 < 0.45                      # the others only marked it
-        c[q] = over(c[q], 0.45 * smooth(d, 2.0, 0.9), BROWN * 0.72)
-        c[q] = over(c[q], (0.88 if through else 0.58) * smooth(d, 1.10, 0.62), BLACK if through else BROWN * 0.38)
-        c[q] = over(c[q], 0.20 * smooth(d, 0.45, 0.1) * through, ASH)
-        deep = min(1.0, r / 0.004) * (0.75 if through else 0.18)
-        up[q] += deep * (0.0007 * np.exp(-(((d - 1.0) / 0.20) ** 2)) - 0.0010 * smooth(d, 0.85, 0.4))
-    return c, up
-
-
 def apron(s, col, high, k):
-    """The hide itself: used darkest over the belly, scuffed on whatever stands forward, burnt in groups, sewn along the bib, pale at its cut edge."""
+    """The hide itself: used darkest over the belly, scuffed on whatever stands forward, sewn along the bib, pale at its cut edge."""
     h, w = int(1.345 * k), int(1.262 * k)
     r = (slice(0, h), slice(0, w))
     y, x = (np.mgrid[0:h, 0:w] + 0.5) / k
@@ -130,17 +88,8 @@ def apron(s, col, high, k):
         u, v = (a - x0) * math.cos(way) + (b - y0) * math.sin(way), (b - y0) * math.cos(way) - (a - x0) * math.sin(way)
         cut = smooth(np.abs(v - bow * u * u), 0.0011, 0.0003) * smooth(np.abs(u), long, long * 0.3) * smooth(rough, -1.4, 0.2)
         c, up = over(c, 0.45 * cut, PALE), up - 0.00025 * cut
-    spots = []
-    for x0, y0, wide, many in ((-0.03, 0.13, 0.034, 9), (0.075, 0.235, 0.040, 11), (-0.10, 0.30, 0.030, 6), (0.03, 0.47, 0.055, 9), (0.16, 0.60, 0.050, 9), (-0.13, 0.67, 0.060, 8), (0.0, 0.42, 0.20, 12)):
-        for _ in range(many):
-            spots.append((x0 + q.normal(0, wide), y0 + q.normal(0, wide), 0.0011 + 0.0058 * q.random() ** 3.2, 1 + 0.8 * q.random() ** 2, q.uniform(0, math.pi)))
-    c, up = burnt(c, up, a, b, spots, rough)
-    # the bib is two halves sewn together, and turned over once and sewn along its top and sides
+    # one plain hide, turned over once and sewn along the bib's top and sides
     bib = smooth(b, BIB + 0.13, BIB + 0.09)
-    seam = smooth(b, BIB + 0.030, BIB + 0.015)
-    c = c * (1 - 0.55 * np.exp(-((a / 0.0011) ** 2)) * seam)[..., None]
-    up = up - 0.0011 * np.exp(-((a / 0.0013) ** 2)) * seam + 0.0004 * np.exp(-(((np.abs(a) - 0.005) / 0.003) ** 2)) * seam
-    c, up = sewn(c, up, np.abs(a), b, 0.0048, 3, much=seam)
     side = nd.gaussian_filter(np.abs(np.gradient(d, axis=1)), 2) > nd.gaussian_filter(np.abs(np.gradient(d, axis=0)), 2)
     c, up = sewn(c, up, d, np.where(side, b, a), 0.0090, 1, much=bib)
     # cut and rubbed: pale at the very edge, darker where fingers have greased it just inside
@@ -186,8 +135,6 @@ def pocket(col, high, k):
     c, up, cloud = ground(a.shape, px, 120, 0.05 + 0.45 * hand)
     rough = grain(a.shape, 1.6, seed=127)
     c = over(c, 0.45 * hand * smooth(cloud, -1.2, 0.8), BROWN * 0.55)
-    q = np.random.default_rng(128)
-    c, up = burnt(c, up, a, b, [(q.uniform(-0.07, 0.07), q.uniform(0.05, 0.18), 0.0011 + 0.0045 * q.random() ** 3, 1.2, q.uniform(0, 3)) for _ in range(13)], rough)
     fold = np.exp(-(((b - 0.021) / 0.0011) ** 2))             # the turned hem of its mouth
     c, up = c * (1 - 0.45 * fold)[..., None], up + 0.0010 * smooth(b, 0.021, 0.019) - 0.0004 * fold
     c, up = sewn(c, up, b, a, 0.0170, 5)
@@ -220,26 +167,6 @@ def staff(col, high, k):
     return col, high
 
 
-def singed(s, col, high, x, y, k):
-    """His tunic: a few sparks went past the apron, and soot where his arms rub."""
-    q, room = np.random.default_rng(151), float(s['room'])
-    cx, top = TUNIC_AT[0]
-    r = (slice(int((top - 0.005) * k), col.shape[0]), slice(int((cx - 0.52) * k), int((cx + 0.52) * k)))
-    a, b = (x[r] - cx) * room, (y[r] - top) * room
-    cloud, rough = grain(a.shape, 11, seed=152), grain(a.shape, 1.4, seed=153)
-    arm = smooth(np.abs(a), 0.24, 0.39) * smooth(b, 0.30, 0.10)
-    soot = arm * 0.30 * smooth(cloud, -0.8, 1.5) + 0.20 * smooth(np.abs(a), 0.31, 0.37) * smooth(b, 0.45, 0.9) * smooth(cloud, 0.0, 1.8)
-    c = over(col[r], soot, rgb('#4f463c'))
-    for _ in range(34):
-        wide = q.random() < 0.6
-        x0, y0 = (-q.uniform(0.22, 0.41), q.uniform(0.02, 0.22)) if wide else (q.uniform(-0.36, 0.36), q.uniform(0.02, 1.02))
-        d = np.hypot(a - x0, b - y0) / (0.0012 + 0.0036 * q.random() ** 2.5) + 0.16 * rough
-        c = over(c, 0.50 * smooth(d, 2.1, 0.9), rgb('#7a5a38'))
-        c = over(c, 0.85 * smooth(d, 1.0, 0.6), rgb('#2a1f18'))
-    col[r] = c
-    return col, high
-
-
 def paint(s, col, high, x, y, k):
     room = (slice(0, int(1.35 * k)), slice(0, col.shape[1]))
     c, up, _ = ground(col[room].shape[:2], k * 1.6, 100, 0.15)
@@ -263,4 +190,4 @@ def paint(s, col, high, x, y, k):
     col, high = staff(col, high, k)
     r = (slice(int((RIVET[1] - 0.004) * k), int((RIVET[1] + 0.036) * k)), slice(int((RIVET[0] - 0.004) * k), int((RIVET[0] + 0.036) * k)))
     col[r], high[r] = rgb('#8f6b38') * (1 + 0.10 * grain(col[r].shape[:2], 1.2, seed=231))[..., None], 0
-    return singed(s, col, high, x, y, k)
+    return col, high

@@ -8,20 +8,20 @@
   "caucasian": 1
  },
  "features": {
-  "head/head-round": 0.45,
+  "head/head-round": 0.65,
   "head/head-age-incr": 0.4,
-  "head/head-fat-incr": 0.55,
+  "head/head-fat-incr": 0.6,
   "nose/nose-width3-incr": 0.45,
   "nose/nose-scale-vert-decr": 0.3,
   "nose/nose-volume-incr": 0.25,
   "nose/nose-point-up": 0.15,
-  "cheek/l-cheek-volume-incr": 0.55,
-  "cheek/r-cheek-volume-incr": 0.55,
+  "cheek/l-cheek-volume-incr": 0.6,
+  "cheek/r-cheek-volume-incr": 0.6,
   "forehead/forehead-scale-vert-incr": 0.15,
   "eyes/l-eye-bag-incr": 0.3,
   "eyes/r-eye-bag-incr": 0.3,
-  "eyes/l-eye-eyefold-down": 0.2,
-  "eyes/r-eye-eyefold-down": 0.25,
+  "eyes/l-eye-eyefold-down": 0.1,
+  "eyes/r-eye-eyefold-down": 0.15,
   "mouth/mouth-laugh-lines-in": 0.35,
   "ears/l-ear-scale-incr": 0.2,
   "ears/r-ear-scale-incr": 0.2,
@@ -33,11 +33,13 @@
   "arms/r-lowerarm-muscle-incr": 0.35,
   "hands/l-hand-fingers-diameter-incr": 0.4,
   "hands/r-hand-fingers-diameter-incr": 0.4,
-  "torso/torso-scale-horiz-incr": 0.3
+  "torso/torso-scale-horiz-incr": 0.3,
+  "head/head-scale-vert-decr": 0.25,
+  "mouth/mouth-angles-up": 0.25
  },
  "face": {
-  "mouth-corner-puller": 0.36,
-  "eyebrows-{}-inner-up": -0.5,
+  "mouth-corner-puller": 0.44,
+  "eyebrows-{}-inner-up": -0.65,
   "eyebrows-left-extern-up": 0.3,
   "eye-{}-slit": 0.16
  },
