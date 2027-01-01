@@ -103,8 +103,8 @@ def breast(b, names):
     V, F, W = b['V'], np.array(b['F']), b['W'].astype(float)
     F = F[(F < 13380).all(1)]
     neck = V[W[:, names.index('neck')] > 0.5][:, 1].min()
-    trunk = W[:, [names.index(q) for q in ('spine', 'chest')]].sum(1) > 0.9
-    f = F[(trunk & (V[:, 1] > neck - 0.34) & (V[:, 1] < neck - 0.06) & (np.abs(V[:, 0]) < 0.17))[F].all(1)]
+    trunk = W[:, [names.index(q) for q in ('spine', 'chest')]].sum(1) > 0.6
+    f = F[(trunk & (V[:, 1] > neck - 0.34) & (V[:, 1] < neck) & (np.abs(V[:, 0]) < 0.21))[F].all(1)]
     ids, T = np.unique(f, return_inverse=True)
     T = np.concatenate([T.reshape(-1, 4)[:, [0, 1, 2]], T.reshape(-1, 4)[:, [0, 2, 3]]])
     N = normals(V, np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]))[ids]
@@ -147,8 +147,8 @@ def skin(R, N, W, names, J, here):
     turns = 0.5 + 0.5 * np.sin(TAU * far[:, 0] / 0.0013 + a * np.sign(own[:, 1] - 0.5) + TAU * own[:, 2])
     lies = smooth((far[:, 1] - far[:, 0]) / wide, 0.02, 0.40)      # 0 between two coils
     there = smooth(hairy, 0.75 * own[:, 0], 0.75 * own[:, 0] + 0.22)
-    grey = np.where(own[:, 1] < 0.42, 0.85, 0.30) + 0.25 * (own[:, 2] - 0.5)
-    dark, pale = rgb('#171311'), rgb('#77706a')
+    grey = np.where(own[:, 1] < 0.42, 0.62, 0.32) + 0.20 * (own[:, 2] - 0.5)
+    dark, pale = rgb('#171311'), rgb('#6c655f')
     laid_[on] = dark + (pale - dark) * ((0.45 + 0.55 * turns) * lies * grey)[:, None]
     much[on], dull[on] = there * (0.90 + 0.10 * lies), 0.45 * there
     more[on] = there * (0.00040 * lies + 0.00008 * turns)
