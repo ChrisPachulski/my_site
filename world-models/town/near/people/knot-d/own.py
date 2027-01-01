@@ -1,5 +1,5 @@
 """What the small boy in the ring of four has that nobody else has: his belt drawn on under the blouse, a little purse, a strap round his left wrist;
-on his tunic a brown patch, flour and the marks of his hands; on his skin freckles, a burnt nose and dusty shins. shape.py's first lines say how this is called."""
+on his tunic a brown patch and a little flour; on his skin freckles and dusty shins. shape.py's first lines say how this is called."""
 ###############
 # imports
 ###############
@@ -133,7 +133,7 @@ def pieces(b: dict, J: dict, share: Callable, X: np.ndarray, Q: np.ndarray, fold
 # his skin
 ###############
 def skin(P: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, on: np.ndarray) -> tuple:
-    """Freckles, a burnt nose, flour on one cheek; elbows, knuckles, knees and shins of one who kneels in the dust. Measures are a grown head's (skin.py)."""
+    """Freckles and a light flush; elbows, knuckles, knees and shins of one who kneels in the dust. Measures are a grown head's (skin.py)."""
     n = len(P)
     noise = lambda size, i: grain(on.shape, size, seed=260 + i)[on]  # noqa: E731
     share = lambda *q: W[:, [names.index(i) for i in q]].sum(1)  # noqa: E731
@@ -145,22 +145,20 @@ def skin(P: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, on: 
     ball = lambda c, r, d=0.03: np.exp(-(((x - c[0]) / r[0]) ** 2 + ((P[:, 1] - eye[1] - c[1]) / r[1]) ** 2 + ((P[:, 2] - eye[2] - c[2]) / d) ** 2)) * face  # noqa: E731
     # the photographs' lids are red as from crying: his are not
     lids = np.exp(-(((x - eye[0] - 0.004) / 0.028) ** 2 + ((P[:, 1] - eye[1]) / 0.019) ** 2) ** 2) * face
-    tint *= 1 + lids[:, None] * ([-0.01, 0.07, 0.11] + smooth(x - eye[0], 0.006, 0.018)[:, None] * [0.0, 0.10, 0.11])
-    # the sun: the nose's bridge and tip, the tops of the cheeks, a little on the brow
-    burnt = np.clip(0.55 * ball((0.0, -0.030, 0.035), (0.013, 0.020)) + 0.34 * ball((0.040, -0.030, 0.012), (0.019, 0.013)) + 0.25 * ball((0.0, 0.040, 0.02), (0.045, 0.014), 0.05), 0, 1) * (0.8 + 0.2 * smooth(fine, -1, 1))
-    tint *= 1 - burnt[:, None] * [0.01, 0.13, 0.12]
-    where = np.clip(ball((0.0, -0.026, 0.035), (0.020, 0.016)) + ball((0.030, -0.030, 0.015), (0.026, 0.017)) + 0.35 * ball((0.0, 0.042, 0.02), (0.05, 0.016), 0.05), 0, 1)
-    spots = np.maximum(0.62 * smooth(noise(1.1, 6), 1.55, 2.15), 0.70 * smooth(noise(1.6, 7), 1.95, 2.55)) * smooth(where, 0.15, 0.65) * (0.55 + 0.45 * smooth(cloud, -1, 1))
-    tint *= 1 - 0.95 * spots[:, None] * [0.20, 0.31, 0.37]
-    cheek = np.exp(-((((P[:, 0] - 0.047) * 0.8 + (P[:, 1] - eye[1] + 0.052) * 0.6) / 0.020) ** 2 + (((P[:, 1] - eye[1] + 0.052) * 0.8 - (P[:, 0] - 0.047) * 0.6) / 0.009) ** 2)) * face
-    flour = 0.50 * cheek * smooth(streak + 0.7 * fine, -0.6, 1.3)
-    laid, much, dull = laid * (1 - flour[:, None]) + rgb('#dccfbb') * flour[:, None], np.maximum(much, flour), np.maximum(dull, 0.25 * flour)
+    # one even fair skin over nose, mouth and chin, where the photographs are red and blotched; then a light flush on the cheeks alone
+    even = np.clip(0.85 * ball((0.0, -0.030, 0.035), (0.020, 0.022), 0.05) + 0.80 * ball((0.0, -0.072, 0.02), (0.044, 0.020), 0.05) + 0.45 * ball((0.040, -0.035, 0.0), (0.030, 0.030), 0.05), 0, 1)
+    lips = ball((0.0, -0.0580, 0.02), (0.0200, 0.0060))
+    laid, much = np.tile(rgb('#c69b7f'), (n, 1)), np.maximum(much, np.maximum(0.62 * even * (1 - 0.55 * lips), 0.60 * lids))
+    tint *= 1 - 0.42 * ball((0.041, -0.036, 0.008), (0.019, 0.014))[:, None] * (0.85 + 0.15 * smooth(fine, -1, 1))[:, None] * [0.01, 0.13, 0.11]
+    where = np.clip(ball((0.0, -0.022, 0.035), (0.018, 0.012)) + ball((0.030, -0.028, 0.015), (0.024, 0.014)), 0, 1)
+    spots = np.maximum(0.60 * smooth(noise(0.9, 6), 1.95, 2.45), 0.60 * smooth(noise(1.3, 7), 2.25, 2.75)) * smooth(where, 0.15, 0.65) * (0.55 + 0.45 * smooth(cloud, -1, 1))
+    dot = 0.80 * spots
+    laid, much = laid * (1 - smooth(dot, 0.02, 0.10)[:, None]) + rgb('#8f5f42') * smooth(dot, 0.02, 0.10)[:, None], np.maximum(much * (1 - smooth(dot, 0.02, 0.10)), dot)
     # fair brows are lost against the skin: a little more of their own shade under them
     bone = {'eye': eye, 'brow': [np.linspace(0.010, 0.050, 9), [0.015, 0.017, 0.018, 0.019, 0.019, 0.019, 0.019, 0.018, 0.017]]}
-    tint *= 1 - 0.22 * (face * browed(P[:, 0], P[:, 1], P[:, 2], bone, 0.9, 0.001))[:, None] * [0.85, 0.90, 0.95]
-    # the mouth's corners are pale in the photographs, and the chin wet
-    tint *= 1 - 0.14 * ball((0.0210, -0.0560, 0.02), (0.0055, 0.0050))[:, None] * [0.7, 1.0, 1.0]
-    dull = np.maximum(dull, 0.16 * np.clip(ball((0.0, -0.073, 0.02), (0.022, 0.010)) + ball((0.022, -0.058, 0.02), (0.010, 0.010)), 0, 1))
+    tint *= 1 - 0.28 * (face * browed(P[:, 0], P[:, 1], P[:, 2], bone, 1.0, 0.001))[:, None] * [0.80, 0.92, 1.0]
+    # no wet on nose, mouth and chin: in the sun it stood there in small light flecks
+    dull = np.maximum(dull, 0.24 * even)
     size = np.linalg.norm(J['wrist.R'] - J['lowerarm01.R']) / 0.262
     for g in 'LR':
         S, E, H = J['upperarm01.' + g], J['lowerarm01.' + g], J['wrist.' + g]
@@ -224,11 +222,8 @@ def patched(base: np.ndarray, up: np.ndarray, a: np.ndarray, b: np.ndarray) -> t
 
 
 def marked(base: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """In front: where he wiped four floury fingers down his right side, a smear on his belly, and something he ate."""
-    slow, fine, dry = grain(a.shape, 16, seed=311), grain(a.shape, 4, seed=312), grain(a.shape, (9, 1.3), seed=313)
-    for x0, y0, long, much in ((-0.196, 0.496, 0.046, 0.42), (-0.179, 0.505, 0.056, 0.50), (-0.162, 0.505, 0.052, 0.46), (-0.147, 0.495, 0.038, 0.36)):
-        u, v = a - x0 + 0.20 * (b - y0), (b - y0) / long
-        base = over(base, '#cbbfa9', much * np.exp(-(u / (0.0070 * (1 - 0.25 * np.clip(v, 0, 1)))) ** 4) * smooth(v, -0.06, 0.04) * smooth(v, 1.0, 0.45) * smooth(dry + 0.6 * fine, -1.3, 0.9))
+    """In front: a smear of flour on his belly, and something he ate."""
+    slow, fine = grain(a.shape, 16, seed=311), grain(a.shape, 4, seed=312)
     base = over(base, '#cbbfa9', 0.13 * np.exp(-(((a - 0.015) / 0.055) ** 2 + ((b - 0.245) / 0.035) ** 2)) * smooth(slow + 0.8 * fine, 0.0, 1.5))
     spot = np.hypot(a + 0.030, (b - 0.155) * 0.8) / 0.0125 + 0.16 * slow + 0.10 * fine
     return base * (1 - 0.09 * smooth(spot, 1.05, 0.8) - 0.08 * np.exp(-((spot - 1.0) / 0.10) ** 2))[..., None]
