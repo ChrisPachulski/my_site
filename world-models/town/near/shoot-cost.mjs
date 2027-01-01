@@ -18,7 +18,7 @@ const [who, like = who, folder] = process.argv.slice(2);
 if (!who) { console.error('shoot-cost.mjs WHO [LIKE FOLDER], or WHO+OTHER: more than one person is in public/world/near'); process.exit(1); }
 const names = like.split('+');
 const WIDE = 10;
-const FILLS = 0.15;      // of the picture, at the nearest: who is not in the view costs nothing, and up to 1 Jan 2027 the clock looked over a child's head
+const FILLS = 0.10;      // of the picture, at the nearest (the fair child fills 0.129, and 0.049 when the clock looked over his head): who is not in the view costs nothing, and up to 1 Jan 2027 the clock looked over a child's head
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
   page.on('pageerror', (e) => errors.push(e.message));
