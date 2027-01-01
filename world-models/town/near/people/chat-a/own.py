@@ -7,7 +7,7 @@ from scipy import ndimage as nd
 
 import shoe as shoes
 from paint import grain, rgb
-from shape import BRONZE, DROP, HIDE, SIDE, held
+from shape import BRONZE, DROP, HIDE, SIDE, TUNIC_AT, held
 from wear import TAU, Piece, joined, normals, rod, smooth, tris, unit
 
 PURSE, THONG, GOLD = ((SIDE + 0.02, 2.14), (0.40, 0.17)), ((SIDE + 0.45, 2.14), (0.30, 0.030)), ((SIDE + 0.45, 2.20), (0.30, 0.040))      # where each lies on the sheet, in the book roll's place, for he has none
@@ -71,7 +71,12 @@ def ring(b, J, hand):
     way = unit(c - a)
     mid = a + (c - a) * 0.52
     V = b['V'][:13380][hand[:13380] > 0.5]
-    near = V[(np.abs((V - mid) @ way) < 0.004) & (np.linalg.norm(V - mid, axis=1) < 0.017)]
+    own = np.linalg.norm(V - mid - ((V - mid) @ way)[:, None] * way, axis=1)
+    for f in (3, 5):                                          # not the fingers beside it
+        p, q = J[f'finger{f}-1.R'], J[f'finger{f}-2.R']
+        u = unit(q - p)
+        own = np.where(own < np.linalg.norm(V - p - ((V - p) @ u)[:, None] * u, axis=1), own, 9)
+    near = V[(np.abs((V - mid) @ way) < 0.004) & (own < 0.014)]
     near = near - way * ((near - mid) @ way)[:, None]
     back = unit(np.cross(J['finger2-1.R'] - J['finger5-1.R'], way))
     back = back * -np.sign(back @ (J['finger4-3.R'] - a - way * ((J['finger4-3.R'] - a) @ way)))
@@ -81,9 +86,9 @@ def ring(b, J, hand):
     o = mid + side * (x.max() + x.min()) / 2 + back * (y.max() + y.min()) / 2
     wide, tall = np.ptp(x) / 2 + 0.0008, np.ptp(y) / 2 + 0.0008
     print('RING', len(near), 'corners of the finger,', round(wide * 2000, 1), 'by', round(tall * 2000, 1), 'mm')
-    hoop = rod(o + np.outer(np.cos(t), back) * tall + np.outer(np.sin(t), side) * wide, 0.0013 + 0.0007 * (np.cos(t) > 0.6), *GOLD, 9, False)
+    hoop = rod(o + np.outer(np.cos(t), back) * tall + np.outer(np.sin(t), side) * wide, 0.0009 + 0.0004 * (np.cos(t) > 0.6), *GOLD, 9, False)
     k = np.linspace(0, TAU, 25)
-    rows = [(0.0052, 0.0006), (0.0054, 0.0016), (0.0044, 0.0023), (0.0001, 0.0021)]
+    rows = [(0.0040, 0.0006), (0.0042, 0.0014), (0.0034, 0.0020), (0.0001, 0.0018)]
     P = np.concatenate([o + back * (tall + h) + np.outer(np.cos(k), way) * r * 0.85 + np.outer(np.sin(k), side) * r for r, h in rows])
     I = np.arange(len(P)).reshape(len(rows), -1)              # noqa: E741
     i, j, l, m = I[:-1, :-1].ravel(), I[:-1, 1:].ravel(), I[1:, 1:].ravel(), I[1:, :-1].ravel()      # noqa: E741
@@ -134,7 +139,20 @@ def dyed(s, col, high, x, y, k):
     for at, wide in ((0.070, 0.0085), (0.094, 0.0030)):
         band = smooth(np.abs(edge - at) + 0.0005 * pick, wide + 0.0008, wide - 0.0008)[..., None]
         base = base * (1 - band) + rgb('#2c2422') * (1 + 0.08 * yarn)[..., None] * band
-    col[r] = base * np.clip(light, 0.55, 1.75)[..., None] ** 0.75
+    # worn: dust up from the hem, its own wool rubbed to felt where it slides on his arm and hip, lint, and a darn in yarn that was nearly the right colour
+    dust = smooth(my - b, 0.20, 0.0) * (0.35 + 0.65 * smooth(slow + 0.5 * pick, -0.8, 1.2))
+    base = base * (1 - 0.34 * dust[..., None]) + rgb('#9a8a72') * 0.34 * dust[..., None]
+    felt = smooth(grain(a.shape, (18, 34), seed=204) + 0.3 * slow, 1.3, 2.2)[..., None]
+    base = base * (1 - 0.22 * felt) + rgb('#8b7e6e') * 0.22 * felt
+    lint = nd.gaussian_filter(smooth(grain(a.shape, (0.8, 1.7), seed=205), 3.2, 3.8), 0.9)[..., None]
+    base = base * (1 - 0.5 * lint) + rgb('#b9ab95') * 0.5 * lint
+    for at, up, w, h in ((1.12, my - 0.31, 0.030, 0.021), (2.05, my - 0.24, 0.018, 0.025)):
+        u, v = a - at, b - up
+        box = smooth(np.maximum(np.abs(u + 0.002 * np.sin(v * 1700)) / w, np.abs(v + 0.002 * np.sin(u * 1500)) / h), 1.08, 0.88)
+        over = nd.gaussian_filter((np.sin(u * TAU / 0.0046) * np.sin(v * TAU / 0.0046) > 0) * 1.0, 0.7)
+        base = base * (1 - box[..., None]) + rgb('#6b5a4c') * (0.82 + 0.25 * over)[..., None] * box[..., None]
+        high[r] += box * (0.0006 + 0.0006 * over)
+    col[r] = base * np.clip(light, 0.6, 1.5)[..., None] ** 0.45
     x0, y0 = SIDE, 2.530 + DROP
     f = (slice(int(y0 * k), int((2.558 + DROP) * k)), slice(int(x0 * k), None))
     col[f] = rgb('#5d5145') * ((col[f] @ [0.3, 0.55, 0.15]) / (rgb('#4f2a22') @ [0.3, 0.55, 0.15]))[..., None]
@@ -156,8 +174,37 @@ def shod(col, high, x, y, k):
     high[r] = 0.00020 * grain(z, 1.1, seed=221) - 0.0006 * crack
 
 
+def soiled(s, col, x, y, k):
+    """His tunic is washed every month and eaten over every day: oil on the breast, a splash of wine, and a right cuff that has lain on many counters. Written on the front alone."""
+    room, (c, t) = float(s['room']), TUNIC_AT[0]
+    for u, v, size, much, hue in ((-0.030, 0.335, 0.016, 0.20, '#8c7448'), (-0.012, 0.372, 0.008, 0.24, '#8c7448'), (0.052, 0.410, 0.011, 0.18, '#8c7448'), (0.085, 0.300, 0.007, 0.42, '#7a3b3c'), (0.092, 0.322, 0.004, 0.45, '#7a3b3c'), (0.078, 0.333, 0.0028, 0.45, '#7a3b3c')):
+        r, a, b = place(((c + u / room - 0.03, t + v / room - 0.03), (0.06, 0.06)), x, y, k)
+        d = np.hypot(a - 0.03, (b - 0.03) * 0.85) * room / size + 0.16 * grain(a.shape, 9, seed=int(1000 * v)) + 0.06 * grain(a.shape, 2.5, seed=int(1000 * v) + 1)
+        on = much * smooth(d, 1.05, 0.80) * (0.75 + 0.25 * smooth(d, 0.6, 0.95))      # darkest at its edge, where it dried
+        col[r] = col[r] * (1 - on[..., None]) + rgb(hue) * on[..., None]
+
+
+def skin(R, N, W, names, J, here):
+    """A man who eats and drinks well: red over nose and cheeks with fine veins, a shine on brow and nose, and a pale dent of his other ring. Measures are a grown head's (skin.py)."""
+    n = len(R)
+    x, y, z = R.T
+    more, tint, laid, much, dull = np.zeros(n), np.ones((n, 3)), np.zeros((n, 3)), np.zeros(n), np.zeros(n)
+    mid, fine = [grain(here.shape, q, seed=p)[here] for q, p in ((7, 241), (2.2, 242))]
+    eye = J['eye.L']
+    head = smooth(W[:, names.index('head')], 0.4, 0.8) * smooth(z, eye[2] - 0.060, eye[2] - 0.030)
+    ball = lambda c, r, d=0.03: np.exp(-(((np.abs(x) - c[0]) / r[0]) ** 2 + ((y - eye[1] - c[1]) / r[1]) ** 2 + ((z - eye[2] - c[2]) / d) ** 2)) * head      # noqa: E731
+    nose, cheek = ball((0.0, -0.040, 0.04), (0.016, 0.014)), ball((0.043, -0.032, 0.01), (0.020, 0.016), 0.04)
+    red = np.clip(0.9 * nose + 0.8 * cheek, 0, 1) * (0.75 + 0.25 * smooth(mid, -1, 1))
+    tint *= 1 - red[:, None] * [0.02, 0.15, 0.14]
+    vein = smooth(np.abs(grain(here.shape, 3.2, seed=243)[here]), 0.07, 0.01) * np.clip(nose + 0.7 * cheek, 0, 1)
+    tint *= 1 - vein[:, None] * [0.05, 0.20, 0.17]
+    dull -= 0.07 * nose + 0.06 * ball((0.0, 0.045, 0.02), (0.040, 0.018), 0.05) + 0.02 * fine * nose
+    return more, tint, laid, much, dull
+
+
 def paint(s, col, high, x, y, k):
     dyed(s, col, high, x, y, k)
+    soiled(s, col, x, y, k)
     shod(col, high, x, y, k)
     r, a, b = place(PURSE, x, y, k)                           # darkest and smoothest at the neck, where hands go; pale where coins have pushed for years
     ray = grain(a.shape, (16, 1.6), seed=232) * smooth(b, 0.080, 0.015)

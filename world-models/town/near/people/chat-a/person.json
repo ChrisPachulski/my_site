@@ -10,7 +10,7 @@
   "features": {
     "head/head-round": 0.55,
     "head/head-fat-incr": 0.8,
-    "head/head-age-incr": 0.4,
+    "head/head-age-incr": 0.65,
     "head/head-scale-horiz-incr": 0.2,
     "forehead/forehead-scale-vert-incr": 0.15,
     "nose/nose-volume-incr": 0.45,
@@ -50,6 +50,8 @@
   "sun": 0.55,
   "hair": {
     "style": "short",
+    "hairs": 7,
+    "fat": 0.095,
     "colour": "#46311f",
     "grey": 0.22,
     "beard": "full",
@@ -71,8 +73,10 @@
     "eye-{}-slit": 0.12
   },
   "clothes": {
-    "mantle": {"wide": 1.05, "over": 0.4, "edge": [[64, 1.279], [72, 1.331], [84, 1.387], [100, 1.404], [118, 1.365], [140, 1.287], [165, 1.218], [190, 1.175], [225, 1.104], [270, 1.07], [320, 1.049], [360, 1.053], [380, 1.07]]},
-    "wool": "#b6a888",
+    "belt": false,
+    "uncrossed": ["mantle", "tunic"],
+    "mantle": {"wide": 1.15, "hem": 0.2, "over": 0.4, "edge": [[64, 1.279], [72, 1.331], [84, 1.387], [100, 1.404], [118, 1.365], [140, 1.287], [165, 1.218], [190, 1.175], [225, 1.104], [270, 1.07], [320, 1.049], [360, 1.053], [380, 1.07]]},
+    "wool": "#a39576",
     "stripes": "#43292c",
     "tunic": {
         "slit": 0.13,
@@ -88,5 +92,6 @@
     "R": {
       "like": "talk"
     }
-  }
+  },
+  "wears": {"hair": true, "shoulder": "#a08d70", "breast": "#a39579", "hip": "#66594c", "knee": "#756857", "shin": "#75685a", "feet": "shoes", "belt": false, "holds": ["L"]}
 }
