@@ -21,6 +21,8 @@ UNDER = 0.040
 SKIN = 0.004
 # with his arm up it stays so far off it, for shape.py evens that shape out
 CLEAR = 0.010
+# a pleat's inner side lies so far under the cloth over it, metres, found in so many rounds
+LAYER, ROUNDS = 0.004, 5
 # the strip the toga begins with, and what is thrown over it, in its rows
 BEGUN, THROWN = 46, 200
 # how high over the ground that stops, and where it is whole: below his elbow both hang free
@@ -57,6 +59,41 @@ def surface(body: str, lifted: bool = False) -> tuple[np.ndarray, np.ndarray]:
     N = np.stack([sum(np.bincount(F[:, k], n[:, c], len(V)) for k in range(4)) for c in range(3)], 1)
     N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
     return V, N
+
+
+def layered(P: np.ndarray, rest: np.ndarray, quads: np.ndarray, V: np.ndarray, N: np.ndarray, skin: cKDTree) -> np.ndarray:
+    """A pleat's inner side, which looks at him, lies under the cloth over it that looks out: with his arm up it had come through that in grey spots."""
+    a, b = np.concatenate([quads[:, [k, (k + 1) % 4]] for k in range(4)]).T
+    many = np.maximum(np.bincount(a, minlength=len(P)) + np.bincount(b, minlength=len(P)), 1)
+    P, was = P.copy(), P
+    # his right breast, shoulder and sleeve; the neckline is not touched
+    here = (P[:, 0] < -0.09) & (P[:, 1] > 1.20)
+    for _ in range(ROUNDS):
+        n = np.cross(P[quads[:, 2]] - P[quads[:, 0]], P[quads[:, 3]] - P[quads[:, 1]])
+        n = np.stack([sum(np.bincount(quads[:, k], n[:, c], len(P)) for k in range(4)) for c in range(3)], 1)
+        n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+        i = skin.query(P)[1]
+        out, looks = N[i], (n * N[i]).sum(1)
+        inner, outer = np.flatnonzero(here & (looks < -0.15)), np.flatnonzero(here & (looks > 0.15))
+        far, j = cKDTree(P[outer]).query(P[inner], k=12, distance_upper_bound=0.014)
+        there = np.isfinite(far)
+        j = outer[np.where(there, j, 0)]
+        # another layer, and not the same one round the bend
+        there &= np.linalg.norm(rest[j] - rest[inner][:, None], axis=2) > 0.025
+        over = ((P[inner][:, None] - P[j]) * out[inner][:, None]).sum(2) + LAYER
+        over = np.where(there & (over < 2.5 * LAYER), np.maximum(over, 0), 0)
+        room = np.maximum(((P[inner] - V[i[inner]]) * out[inner]).sum(1) - SKIN, 0)
+        down, up = np.zeros(len(P)), np.zeros(len(P))
+        down[inner] = np.minimum(over.max(1), room)
+        # where he leaves no room under it, the cloth over it goes out instead
+        np.maximum.at(up, j.ravel(), np.maximum(over - room[:, None], 0).ravel())
+        for _ in range(3):
+            down = np.maximum(down, 0.7 * (np.bincount(a, down[b], len(P)) + np.bincount(b, down[a], len(P))) / many)
+            up = np.maximum(up, 0.8 * (np.bincount(a, up[b], len(P)) + np.bincount(b, up[a], len(P))) / many)
+        P = P + out * (np.where(looks > 0.15, up, 0) - np.where(looks < 0.15, down, 0))[:, None]
+    gone = np.linalg.norm(P - was, axis=1)
+    print('TUNIC pleats with the arm up laid in order', int((gone > 0.001).sum()), 'corners, at most', gone.max().round(3))
+    return P
 
 
 def pressed(tunic: str, toga: str, body: str) -> None:
@@ -98,6 +135,7 @@ def pressed(tunic: str, toga: str, body: str) -> None:
             go = np.maximum(go, 0.9 * (np.bincount(a, go[b], len(go)) + np.bincount(b, go[a], len(go))) / np.maximum(many, 1)) * moves
         t['act'] = t['act'] + N[i] * go[:, None]
         back = np.maximum(back, go)
+    t['act'] = layered(t['act'], t['rest'], t['quads'], V, N, skin)
     print('TUNIC with the arm up let out', int((back > 0.001).sum()), 'corners, at most', back.max().round(3))
     np.savez_compressed(tunic, **t)
 
