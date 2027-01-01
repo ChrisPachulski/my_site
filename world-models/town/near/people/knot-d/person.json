@@ -18,7 +18,7 @@
    0.3
   ]
  ],
- "eyes": "#56656f",
+ "eyes": "#5b3c21",
  "sun": 0.28,
  "hair": {
   "style": "short",
@@ -28,7 +28,8 @@
   "tilt": 0.001,
   "line": -0.003,
   "bulk": 1.15,
-  "long": 0.89
+  "long": 0.89,
+  "edge": 0.4
  },
  "plain": {
   "cloth": "#5d564f",
@@ -38,7 +39,8 @@
  "face": {
   "mouth-corner-puller": 0.32,
   "eyebrows-{}-inner-up": -0.14,
-  "eyebrows-{}-extern-up": 0.06
+  "eyebrows-{}-extern-up": 0.06,
+  "eye-{}-closure": 0.17
  },
  "features": {
   "cheek/l-cheek-volume-incr": 0.08,
@@ -52,7 +54,10 @@
   "chin/chin-width-decr": 0.25,
   "ears/l-ear-wing-incr": 0.38,
   "ears/r-ear-wing-incr": 0.28,
-  "nose/nose-scale-vert-decr": 0.1
+  "nose/nose-scale-vert-decr": 0.1,
+  "mouth/mouth-angles-up": 0.33,
+  "chin/chin-cleft-decr": 0.3,
+  "chin/chin-prominent-decr": 0.12
  },
  "clothes": {
   "tunic": {
@@ -125,12 +130,12 @@
   "holds": []
  },
  "gaze": 1,
- "ring": 0.45,
+ "ring": 0.7,
  "cost": [
   0.48,
   0.36,
   0.32
  ],
  "iris": 0.275,
- "lid": 0.25
+ "lid": 0.38
 }

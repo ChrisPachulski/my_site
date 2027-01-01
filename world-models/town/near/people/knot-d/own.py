@@ -21,6 +21,7 @@ from wear import TAU, Piece, joined, rod, smooth, swept, unit
 PURSE = ((0.05, 0.12), (0.30, 0.15))                          # on the sheet, metres: across and down, and how large
 THONG = ((0.40, 0.12), (0.20, 0.03))
 BAND = ((0.40, 0.20), (0.24, 0.03))
+LASH = ((0.70, 0.12), (0.06, 0.03))
 Y = np.array([0, 1.0, 0])
 BAG, SMALL, NARROW = -66.0, 0.72, 0.76                        # degrees round from his front; the purse and the belt to a man's
 PATCH = (0.052, 0.590, 0.040, 0.0475)                         # metres from his middle and down from the shoulder; half its width and height
@@ -110,6 +111,33 @@ def wristlet(V: np.ndarray, wrist: np.ndarray, elbow: np.ndarray) -> Piece:
     return piece
 
 
+def lashes(V: np.ndarray, J: dict) -> Piece:
+    """Fair brown lashes one can see from half a metre: the shared ones are drawn for dark hair, and are lost on him. V: the body's corners, lash strips and all."""
+    q, parts = np.random.default_rng(41), []
+    low = [set(range(14751, 14760)) | {14765, 14767, 14768, 14770} | set(range(14776, 14785)) | {14792, 14793} | set(range(14818, 14842)) | set(range(14855, 14867))]
+    low.append({i + 125 for i in low[0]})
+    for g, first, under in (('L', 14742, low[0]), ('R', 14867, low[1])):
+        eye = J['eye.' + g]
+        for upper, ids in ((True, np.array(sorted(set(range(first, first + 125)) - under))), (False, np.array(sorted(under)))):
+            far = np.linalg.norm(V[ids] - eye, axis=1)
+            a, e = [V[k[np.argsort(V[k, 0])]] for k in (ids[far < np.quantile(far, 0.20)], ids[far > np.quantile(far, 0.78)])]
+            n = 30 if upper else 15
+            t = (np.arange(n) + q.uniform(-0.3, 0.3, n)).clip(0, n - 1) / (n - 1)
+            root, tip = [np.stack([np.interp(t, np.linspace(0, 1, len(A)), A[:, c]) for c in range(3)], 1) for A in (a, e)]
+            way = unit(tip - root + 0.0011 * q.standard_normal((n, 3)))
+            for r, w, long in zip(root, way, q.uniform(0.0044, 0.0060, n) if upper else q.uniform(0.0022, 0.0032, n)):
+                side, lift = unit(np.cross(w, unit(r - eye))), (0.0011 if upper else -0.0003) * Y
+                s = np.linspace(0, 1, 4)[:, None]
+                line = r + w * long * s + lift * s**2
+                half = (0.00017 if upper else 0.00011) * np.array([1.0, 0.85, 0.55, 0.12])[:, None]
+                P = np.concatenate([line - side * half, line + side * half])
+                T = [t_ for k in range(3) for t_ in ((k, k + 1, k + 5), (k, k + 5, k + 4))]
+                parts.append(Piece(P, T, np.tile([LASH[0][0] + LASH[1][0] / 2, LASH[0][1] + LASH[1][1] / 2], (8, 1)), np.tile(unit(r - eye), (8, 1))))
+    out = joined(parts)
+    out.kind[:] = HIDE
+    return out
+
+
 def pieces(b: dict, J: dict, share: Callable, X: np.ndarray, Q: np.ndarray, folder: str, size: float) -> dict:
     """Belt, purse and wrist strap, each with the bones it goes with."""
     with np.load(folder + '/tunic.npz') as t:
@@ -125,8 +153,11 @@ def pieces(b: dict, J: dict, share: Callable, X: np.ndarray, Q: np.ndarray, fold
     arm = skin & (share('forearm.L', 'hand.L') > 0.9)
     band = wristlet(b['V'][arm], J['wrist.L'], J['lowerarm01.L'])
     band.W = np.tile(np.eye(len(b['names']))[[str(n) for n in b['names']].index('forearm.L')], (len(band.V), 1))
+    hairs = lashes(b['V'], J)
+    hairs.W = np.tile(np.eye(len(b['names']))[[str(n) for n in b['names']].index('head')], (len(hairs.V), 1))
+    print('LASHES', len(hairs.T), 'triangles; GIRDLE on the sheet', girdle.uv.min(0).round(3), girdle.uv.max(0).round(3))
     print('WAIST', len(near), 'corners from', near.min(0).round(3), 'to', near.max(0).round(3))
-    return {'girdle': girdle, 'purse': bag, 'band': band}
+    return {'girdle': girdle, 'purse': bag, 'band': band, 'lashes': hairs}
 
 
 ###############
@@ -153,6 +184,9 @@ def skin(P: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, on: 
     even = face * (1 - 0.55 * lips) * (1 - 0.5 * pits).clip(0, 1) * (1 - 0.8 * brows).clip(0, 1) * smooth(np.abs(P[:, 0]), 0.088, 0.072)
     laid, much = np.tile(rgb('#cba686'), (n, 1)) * (1 + 0.010 * cloud + 0.010 * fine + 0.012 * noise(1.5, 8))[:, None], np.maximum(much, 0.80 * even)
     tint *= 1 - 0.17 * ball((0.039, -0.034, 0.008), (0.021, 0.016))[:, None] * (0.85 + 0.15 * smooth(fine, -1, 1))[:, None] * [0.01, 0.13, 0.11]
+    # lids and the bone of the brow look down on warm paving, and its light made them orange: cooler by as much
+    hollow = np.exp(-(((x - eye[0] + 0.004) / 0.031) ** 2 + ((P[:, 1] - eye[1] - 0.013) / 0.013) ** 2) ** 2) * face
+    tint *= 1 + hollow[:, None] * [-0.04, 0.01, 0.30]
     where = np.clip(ball((0.0, -0.022, 0.035), (0.018, 0.012)) + ball((0.030, -0.028, 0.015), (0.024, 0.014)), 0, 1)
     spots = np.maximum(0.60 * smooth(noise(0.9, 6), 1.95, 2.45), 0.60 * smooth(noise(1.3, 7), 2.25, 2.75)) * smooth(where, 0.15, 0.65) * (0.55 + 0.45 * smooth(cloud, -1, 1))
     dot = 0.46 * spots
@@ -264,7 +298,7 @@ def paint(s: dict, col: np.ndarray, high: np.ndarray, x: np.ndarray, y: np.ndarr
     """The sheet with his tunic, purse and wrist strap on it."""
     col, high = col.copy(), high.copy()
     tunic(s, col, high, x, y, k)
-    for spot, dye, seed in ((PURSE, '#6b4528', 331), (THONG, '#8b6b48', 334), (BAND, '#c4a985', 337)):
+    for spot, dye, seed in ((PURSE, '#6b4528', 331), (THONG, '#8b6b48', 334), (BAND, '#c4a985', 337), (LASH, '#8f6d44', 340)):
         r, a, b = place(spot, x, y, k)
         v = b / spot[1][1]
         ray = np.maximum(grain(a.shape, (16, 1.6), seed=seed) * smooth(v, 0.55, 0.1), 0) if spot is PURSE else 0.0
