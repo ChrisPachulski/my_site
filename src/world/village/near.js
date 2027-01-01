@@ -301,8 +301,11 @@ const CLOTH = `
       vec2 th = (m + stray) / 0.00125; vec2 nr = floor(th);
       vec2 odd = fract(sin(nr * 12.9898 + 4.1) * 43758.5453); vec2 part = fract(sin(floor(th.yx / 60.0) * 7.31 + nr * 3.7) * 9631.77);
       c.rgb *= 1.0 - near * (1.0 - dyed) * (0.09 * step(0.975, odd.x) * step(0.6, part.x) + 0.11 * step(0.96, odd.y) * step(0.5, part.y) - 0.08 * step(odd.y, 0.05));
-      vec2 cell = floor(m / 0.045); vec2 at = (cell + 0.2 + 0.6 * fract(sin(cell.yx * 31.7 + cell * 17.3) * 5123.1)) * 0.045; float burr = (1.0 - smoothstep(0.0006, 0.0021, length((m - at) * vec2(0.6, 1.0)))) * step(0.78, fract(dot(cell, vec2(0.37, 0.71)))) * (1.0 - dyed);
-      c.rgb *= 1.0 + 0.10 * burr * near; lean += (m - at) / 0.0021 * burr * near * 0.35;
+      vec2 cell = floor(m / 0.045);
+      if (fract(dot(cell, vec2(0.37, 0.71))) >= 0.78) {      // one cell in five has a burr
+        vec2 at = (cell + 0.2 + 0.6 * fract(sin(cell.yx * 31.7 + cell * 17.3) * 5123.1)) * 0.045; float burr = (1.0 - smoothstep(0.0006, 0.0021, length((m - at) * vec2(0.6, 1.0)))) * (1.0 - dyed);
+        c.rgb *= 1.0 + 0.10 * burr * near; lean += (m - at) / 0.0021 * burr * near * 0.35;
+      }
     }
     if (kind < 1.5) c.rgb *= 1.0 - 0.07 * (slack - 0.5) * (1.0 - dyed);
     float slub = 2.0 * broad.r;      // threads spun thicker and thinner, dyed deeper and paler
