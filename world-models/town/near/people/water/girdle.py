@@ -1,6 +1,6 @@
 # Her girdle: a length of red wool wound twice round her and tied before her, a little to her left, its two ends hanging over the skirt with a tassel of undyed threads at each.
 #   girdle(X, quads, lines, mid) -> Piece      X: the corners of the tunic it is tied over; lines: what windings() says of that tunic before it was drawn in; mid: her middle there
-#   drawn(X, mid, at) -> the tunic's corners as it holds them, which come first
+#   drawn(X, mid, lines, blouse) -> the tunic's corners as it holds them, which come first
 import math
 
 import numpy as np
@@ -13,6 +13,7 @@ from wear import joined, rod, swept, unit
 # On the sheet, metres: the winding and the knot, the two ends, the tassels. x, y, wide, tall
 BAND, ENDS, TUFT = (0.860, 1.245, 1.160, 0.085), ((0.040, 0.800, 0.300, 0.050), (0.040, 0.880, 0.300, 0.050)), (0.400, 0.800, 0.100, 0.050)
 TIED = 11.0                                                  # degrees to her left of her middle
+CLOTH = 0.024                                                # metres of gathered wool between her and the girdle, at most
 
 
 DEG = np.linspace(-180, 180, 97)[:-1]
@@ -24,10 +25,11 @@ def about(X, mid):
     return np.degrees(np.arctan2(X[:, 0] - mid[0], X[:, 2] - mid[1])), np.hypot(X[:, 0] - mid[0], X[:, 2] - mid[1])
 
 
-def windings(X, mid, at):
-    """How high each of the two turns lies at each of DEG, and how far out: where the tunic is drawn in, its folds bridged."""
+def windings(X, mid, at, trunk):
+    """How high each of the two turns lies at each of DEG, and how far out: where the tunic is drawn in, its folds bridged, but never further than CLOTH from herself (trunk: her corners). Without that it lay
+    5 cm off her where the tunic is bunched, and the hand on it stood in a pit."""
     (a, r), rad, out = about(X, mid), np.radians(DEG), []
-    for go, (up, tilt, off) in enumerate(((-0.011, 0.007, 0.0030), (0.012, -0.009, 0.0065))):
+    for go, (up, tilt, off) in enumerate(((-0.011, 0.007, 0.0030), (0.012, -0.009, 0.0105))):
         y = at - 0.012 * np.cos(rad) + up + tilt * np.sin(rad + 0.8 * go) + 0.002 * np.sin(3 * rad + go)
         near = np.abs(X[:, 1] - np.interp(a, DEG, y, period=360)) < 0.014
         d = np.abs((a[None, near] - DEG[:, None] + 180) % 360 - 180)
@@ -35,6 +37,12 @@ def windings(X, mid, at):
         q = np.interp(DEG, DEG[np.isfinite(q)], q[np.isfinite(q)], period=360)
         for _ in range(2):
             q = np.maximum(q, np.convolve(np.pad(q, 7, 'wrap'), K, 'valid'))
+        b, s = about(trunk, mid)
+        near = np.abs(trunk[:, 1] - np.interp(b, DEG, y, period=360)) < 0.020
+        d = np.abs((b[None, near] - DEG[:, None] + 180) % 360 - 180)
+        her = np.array([s[near][w < 8].max() if (w < 8).any() else np.nan for w in d])
+        her = np.interp(DEG, DEG[np.isfinite(her)], her[np.isfinite(her)], period=360)
+        q = np.minimum(q, her + CLOTH)
         out.append((y, np.convolve(np.pad(q, 7, 'wrap'), K, 'valid') + off + 0.0012 * np.sin(5 * rad + 2 * go)))
     return out
 
@@ -56,10 +64,10 @@ def under(P, mid, most):
     return Q
 
 
-def drawn(X, mid, at):
-    """The tunic as it is held by the girdle: nothing of it stands out through the turns, and above and below them it swells out again."""
-    a, r = about(X, mid)
-    lines = windings(X, mid, at)
+def drawn(X, mid, lines, blouse):
+    """The tunic as it is held by the girdle: nothing of it stands out through the turns, and above and below them it swells out again. blouse: how far up from the girdle's line each corner was cut; what
+    of it hangs out below is tucked in behind the skirt."""
+    a, _ = about(X, mid)
     most = np.full(len(X), 9.0)
     for y, q in lines:
         d = X[:, 1] - np.interp(a, DEG, y, period=360)
@@ -67,7 +75,12 @@ def drawn(X, mid, at):
         d = np.maximum(np.where(d > 0, 2.2 * (d - 0.021 + over), -d - 0.021), 0)
         low = X[:, 1] < np.interp(a, DEG, y, period=360)     # what is caught under it does not hang out in a roll below
         most = np.minimum(most, np.interp(a, DEG, q, period=360) - 0.0070 + np.where(low, 0.5 * d + 40 * np.maximum(d - 0.06, 0), 1.1 * d + 40 * np.maximum(d - 0.03, 0)))
-    return under(X, mid, most)
+    Q = under(X, mid, most)
+    low = X[:, 1] - np.interp(a, DEG, (lines[0][0] + lines[1][0]) / 2, period=360)
+    tuck = 0.035 * wear.smooth(low, -0.008, -0.028) * wear.smooth(blouse, 0.0, 0.020)
+    _, r = about(Q, mid)
+    Q[:, [0, 2]] = np.array(mid) + (Q[:, [0, 2]] - mid) * ((r - tuck) / np.maximum(r, 1e-6))[:, None]
+    return Q
 
 
 def beneath(P, hand, mid, gap):
@@ -76,10 +89,10 @@ def beneath(P, hand, mid, gap):
     wide = float(np.median(s))
     flat = lambda q, y: np.stack([np.radians(q) * wide, y], 1)      # noqa: E731    laid flat about her: round her, up
     at, down = flat(a, P[:, 1]), flat(b, hand[:, 1])
-    near, most = cKDTree(down).query_ball_point(at, 0.050), np.full(len(P), 9.0)
+    near, most = cKDTree(down).query_ball_point(at, 0.070), np.full(len(P), 9.0)
     for i, q in enumerate(near):
         if q:                                                 # and it comes up again slowly round the hand
-            most[i] = (s[q] - gap + 2 * np.maximum(np.linalg.norm(down[q] - at[i], axis=1) - 0.014, 0)).min()
+            most[i] = (s[q] - gap + 1.3 * np.maximum(np.linalg.norm(down[q] - at[i], axis=1) - 0.014, 0)).min()
     return under(P, mid, most)
 
 
@@ -108,9 +121,9 @@ def girdle(X, quads, lines, mid):
         return P
     c = on(TIED)
     # the knot: one end up behind both windings, over them and through, and the other across it
-    P = soft([c + Y * 0.036 - out * 0.003, c + Y * 0.034 + out * 0.012, c + Y * 0.016 + out * 0.024 + side * 0.002, c - Y * 0.004 + out * 0.027 + side * 0.004, c - Y * 0.026 + out * 0.018 + side * 0.004, c - Y * 0.036 + out * 0.002], 16)
-    parts.append(swept(P, unit(P - (c - out * 0.02)), 0.031 + 0.005 * np.cos(np.linspace(-2, 2, 16)), 0.0075, BAND[:2], (0.10, BAND[3]), bow=0.45))
-    P = soft([c - side * 0.034 - Y * 0.004 + out * 0.004, c - side * 0.024 + Y * 0.002 + out * 0.015, c + out * 0.0215 - Y * 0.012, c + side * 0.022 - Y * 0.016 + out * 0.014, c + side * 0.032 - Y * 0.012 + out * 0.003], 14)
+    P = soft([c + Y * 0.028 - out * 0.026, c + Y * 0.035 + out * 0.003, c + Y * 0.018 + out * 0.017 + side * 0.002, c - Y * 0.004 + out * 0.021 + side * 0.004, c - Y * 0.026 + out * 0.014 + side * 0.004, c - Y * 0.037 + out * 0.001, c - Y * 0.030 - out * 0.026], 18)
+    parts.append(swept(P, unit(P - (c - out * 0.02)), 0.031 + 0.005 * np.cos(np.linspace(-2, 2, 18)), 0.0075, BAND[:2], (0.10, BAND[3]), bow=0.45))
+    P = soft([c - side * 0.036 - Y * 0.004 - out * 0.004, c - side * 0.024 + Y * 0.002 + out * 0.009, c + out * 0.0155 - Y * 0.012, c + side * 0.022 - Y * 0.016 + out * 0.009, c + side * 0.034 - Y * 0.012 - out * 0.004], 14)
     parts.append(swept(P, unit(P - (c - out * 0.02)), 0.022, 0.0070, (BAND[0] + 0.2, BAND[1]), (0.09, BAND[3]), bow=0.40))
     rng = np.random.default_rng(8)
     for g, long, uv in ((-1, 0.215, ENDS[0]), (1, 0.180, ENDS[1])):

@@ -26,6 +26,14 @@ def main(figure, body_, tunic, out):
     t = dict(np.load(tunic))
     t['X'] = t.get('loose', t['X'])                          # as it fell, before it was pressed under the cloth below
     X = wear.eased(t['X'], wear.edges(t['quads']), 8)
+    # where the hem has turned up over her foot it is let down again: eased with what is round it
+    E = wear.edges(t['quads'])
+    curl = ((X[:, 1] < 0.16) & (np.abs(wear.normals(X, wear.tris(t['quads']))[:, 1]) > 0.55)).astype(float)
+    near = cKDTree(X[curl > 0]).query(X)[0] if curl.any() else np.full(len(X), 9.0)
+    much = (wear.smooth(near, 0.060, 0.015) * wear.smooth(X[:, 1], 0.24, 0.14))[:, None]
+    for _ in range(60):
+        X = X + much * (wear.eased(X, E, 1) - X)
+    print('HEM turned up', int(curl.sum()), 'corners')
     M = jar.stands(fig, np.concatenate([skin, X]), UNDER)
     # it falls on one closed skin, her body as high as the tunic lies on it: the tunic's own folds have faces that look inward, and they flung it about.
     # veil.py makes the body thicker for a tunic it does not know; that much is taken off again
@@ -82,7 +90,17 @@ def main(figure, body_, tunic, out):
     P, N, X, at = d['P'], wear.normals(d['P'], wear.tris(d['Q'])), t['X'], json.loads(str(t['cut']))['at']
     mid = (0.0, float(X[np.abs(X[:, 1] - at) < 0.02][:, 2].mean()))
     hand = skin[b['W'][:13380][:, [names.index('hand.R'), names.index('forearm.R')]].sum(1) > 0.9]
-    in_ = girdle.beneath(girdle.drawn(X, mid, at), hand, mid, 0.021) - X
+    hers = b['W'][:13380][:, [names.index(n) for n in ('pelvis', 'spine', 'chest')]].sum(1) > 0.9
+    trunk = skin[hers]
+    lines = girdle.windings(X, mid, at, trunk)
+    Y, much = X, wear.smooth(cKDTree(hand).query(X)[0], 0.075, 0.035)[:, None]      # a fold as deep as a pocket by her thumb: eased, or one saw into it
+    for _ in range(50):
+        Y = Y + much * (wear.eased(Y, E, 1) - Y)
+    in_ = girdle.beneath(girdle.drawn(Y, mid, lines, t['rest'][:, 1] + fig['person']['clothes']['tunic']['belt']), hand, mid, 0.021) - X
+    for _ in range(3):                                        # but not into her: what lay under her skin by the thumb was left out as unseen, and the tunic had a hole there
+        far, i = cKDTree(trunk).query(X + in_)
+        go = np.where((much[:, 0] > 0) & (X[:, 1] > at + 0.040) & (far < 0.040), np.maximum(0.003 - ((X + in_ - trunk[i]) * NS[hers][i]).sum(1), 0), 0)
+        in_ = in_ + NS[hers][i] * go[:, None]
     in_ = np.where(np.linalg.norm(in_, axis=1, keepdims=True) > 0.001, in_, wear.eased(in_, wear.edges(t['quads']), 4))
     for _ in range(8):
         far, i = cKDTree(P).query(X + in_)

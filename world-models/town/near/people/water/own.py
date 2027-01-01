@@ -34,7 +34,7 @@ def pieces(b, J, share, X, Q, folder, size):
     veil.W = veil.W * (1 - go[:, None]) + row('head') * go[:, None]
     # the girdle goes with the waist, its ends with the hips
     mid = np.array([0.0, float(loose[np.abs(loose[:, 1] - at) < 0.02][:, 2].mean())])
-    tie = girdle.girdle(X, Q, girdle.windings(loose, mid, at), mid)
+    tie = girdle.girdle(X, Q, girdle.windings(loose, mid, at, V[body & (share('pelvis', 'spine', 'chest') > 0.9)]), mid)
     tie.V = girdle.beneath(tie.V, V[body & (share('hand.R', 'forearm.R') > 0.9)], mid, 0.009)
     N = wear.normals(f['P'], wear.tris(f['Q']))               # behind her it lies under the head cloth
     for _ in range(6):
