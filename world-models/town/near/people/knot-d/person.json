@@ -21,13 +21,13 @@
  "sun": 0.28,
  "hair": {
   "style": "short",
-  "colour": "#a07c45",
+  "colour": "#a98e5f",
   "arms": 0,
-  "brows": 0.45,
+  "brows": 0.8,
   "tilt": 0.001,
   "line": -0.008,
   "bulk": 1.15,
-  "long": 0.95
+  "long": 0.92
  },
  "plain": {
   "cloth": "#5d564f",
@@ -68,7 +68,7 @@
   "belt": false,
   "roll": false,
   "stripes": false,
-  "wool": "#57504a",
+  "wool": "#6b5d4c",
   "apart": true
  },
  "hands": {

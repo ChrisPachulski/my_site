@@ -8,6 +8,7 @@ import math
 from collections.abc import Callable
 
 import numpy as np
+from hair import browed
 from paint import grain, rgb
 from scipy import ndimage as nd
 from shape import DROP, HIDE, TUNIC_AT, lent
@@ -154,6 +155,9 @@ def skin(P: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, on: 
     cheek = np.exp(-((((P[:, 0] - 0.047) * 0.8 + (P[:, 1] - eye[1] + 0.052) * 0.6) / 0.020) ** 2 + (((P[:, 1] - eye[1] + 0.052) * 0.8 - (P[:, 0] - 0.047) * 0.6) / 0.009) ** 2)) * face
     flour = 0.50 * cheek * smooth(streak + 0.7 * fine, -0.6, 1.3)
     laid, much, dull = laid * (1 - flour[:, None]) + rgb('#dccfbb') * flour[:, None], np.maximum(much, flour), np.maximum(dull, 0.25 * flour)
+    # fair brows are lost against the skin: a little more of their own shade under them
+    bone = {'eye': eye, 'brow': [np.linspace(0.010, 0.050, 9), [0.015, 0.017, 0.018, 0.019, 0.019, 0.019, 0.019, 0.018, 0.017]]}
+    tint *= 1 - 0.22 * (face * browed(P[:, 0], P[:, 1], P[:, 2], bone, 0.9, 0.001))[:, None] * [0.85, 0.90, 0.95]
     # the mouth's corners are pale in the photographs, and the chin wet
     tint *= 1 - 0.14 * ball((0.0210, -0.0560, 0.02), (0.0055, 0.0050))[:, None] * [0.7, 1.0, 1.0]
     dull = np.maximum(dull, 0.16 * np.clip(ball((0.0, -0.073, 0.02), (0.022, 0.010)) + ball((0.022, -0.058, 0.02), (0.010, 0.010)), 0, 1))
@@ -224,8 +228,8 @@ def marked(base: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
     slow, fine, dry = grain(a.shape, 16, seed=311), grain(a.shape, 4, seed=312), grain(a.shape, (9, 1.3), seed=313)
     for x0, y0, long, much in ((-0.196, 0.496, 0.046, 0.42), (-0.179, 0.505, 0.056, 0.50), (-0.162, 0.505, 0.052, 0.46), (-0.147, 0.495, 0.038, 0.36)):
         u, v = a - x0 + 0.20 * (b - y0), (b - y0) / long
-        base = over(base, '#b3a58f', much * np.exp(-(u / (0.0070 * (1 - 0.25 * np.clip(v, 0, 1)))) ** 4) * smooth(v, -0.06, 0.04) * smooth(v, 1.0, 0.45) * smooth(dry + 0.6 * fine, -1.3, 0.9))
-    base = over(base, '#b3a58f', 0.24 * np.exp(-(((a - 0.015) / 0.055) ** 2 + ((b - 0.245) / 0.035) ** 2)) * smooth(slow + 0.8 * fine, 0.0, 1.5))
+        base = over(base, '#cbbfa9', much * np.exp(-(u / (0.0070 * (1 - 0.25 * np.clip(v, 0, 1)))) ** 4) * smooth(v, -0.06, 0.04) * smooth(v, 1.0, 0.45) * smooth(dry + 0.6 * fine, -1.3, 0.9))
+    base = over(base, '#cbbfa9', 0.13 * np.exp(-(((a - 0.015) / 0.055) ** 2 + ((b - 0.245) / 0.035) ** 2)) * smooth(slow + 0.8 * fine, 0.0, 1.5))
     spot = np.hypot(a + 0.030, (b - 0.155) * 0.8) / 0.0125 + 0.16 * slow + 0.10 * fine
     return base * (1 - 0.09 * smooth(spot, 1.05, 0.8) - 0.08 * np.exp(-((spot - 1.0) / 0.10) ** 2))[..., None]
 
@@ -244,18 +248,18 @@ def tunic(s: dict, col: np.ndarray, high: np.ndarray, x: np.ndarray, y: np.ndarr
         # the man's bars of thicker yarn, which looked like grain in wood on his small folds
         grey = grey / nd.gaussian_filter(grey, (0, 40)).clip(0.8, 1.2)
         base = wool * (grey * (1 + 0.055 * cloud + 0.035 * fine))[..., None]
-        base = over(base, '#7d7467', 0.30 * smooth(b, 0.16, 0.0) * smooth(cloud + 0.5 * fine, -1.2, 1.2))
+        base = over(base, '#85786a', 0.30 * smooth(b, 0.16, 0.0) * smooth(cloud + 0.5 * fine, -1.2, 1.2))
         low = cut['long'] - b
-        base = over(base, '#87765d', (0.34 * smooth(low, 0.13, 0.0) + 0.20 * smooth(low, 0.022, 0.004)) * (0.35 + 0.65 * smooth(fine + 0.7 * cloud, -1.0, 1.3)))
+        base = over(base, '#8c7a5c', (0.34 * smooth(low, 0.13, 0.0) + 0.20 * smooth(low, 0.022, 0.004)) * (0.35 + 0.65 * smooth(fine + 0.7 * cloud, -1.0, 1.3)))
         neck = np.hypot(np.maximum(np.abs(a) - cut['slit'], 0), b)
-        base = over(base, '#8e8372', 0.55 * smooth(neck, 0.0125, 0.0115) * smooth(neck, 0.0045, 0.0055))
+        base = over(base, '#968a74', 0.55 * smooth(neck, 0.0125, 0.0115) * smooth(neck, 0.0045, 0.0055))
         broad = nd.gaussian_filter(high[r], 2.5)
         up = 0.60 * (high[r] - broad) + 0.14 * broad  # a man's creases are too large for him
         if front:
             base, up = patched(marked(base, a, b), up, a, b)
         else:
             sat = np.exp(-(((a) / 0.13) ** 4 + ((b - 0.47) / 0.060) ** 2))  # where he sits down
-            base = over(base, '#8a7a63', 0.34 * sat * smooth(cloud + 0.9 * fine, -0.9, 1.3))
+            base = over(base, '#8e7d63', 0.34 * sat * smooth(cloud + 0.9 * fine, -0.9, 1.3))
         col[r], high[r] = base * there[..., None], up
 
 
