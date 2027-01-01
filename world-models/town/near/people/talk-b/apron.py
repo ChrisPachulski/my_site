@@ -18,7 +18,7 @@ sys.modules.update({name: MagicMock() for name in ('bpy', 'mathutils', 'mathutil
 
 import numpy as np  # noqa: E402
 from scipy.ndimage import gaussian_filter1d  # noqa: E402
-from scipy.spatial import ConvexHull  # noqa: E402
+from scipy.spatial import ConvexHull, cKDTree  # noqa: E402
 
 import cloth  # noqa: E402
 import wear  # noqa: E402
@@ -33,7 +33,7 @@ BIB, SKIRT = 0.345, 0.455                     # metres of hide above and below t
 OUTLINE = [(0.0, 0.122), (0.03, 0.128), (0.12, 0.146), (0.19, 0.170), (0.245, 0.220), (0.295, 0.275), (0.345, 0.298), (0.45, 0.322), (0.63, 0.352), (0.80, 0.372)]  # down from the bib's edge: half its width, metres
 OFF = 0.0055                                 # metres from the wool to the middle of the hide
 BEND, WEIGHT = 1.1e-3, 1.7                   # newton metres; kg a square metre
-FALLS = ((6.0, 25, 0.996), (2.0, 35, 0.998), (1.0, 60, 0.9990), (1.0, 25, 0.990))  # stiffness, frames, how much of its speed it keeps
+FALLS = ((12.0, 25, 0.996), (6.0, 35, 0.998), (4.0, 60, 0.9990), (4.0, 25, 0.990))  # stiffness, frames, how much of its speed it keeps
 
 ###############
 # The hide as it is cut
@@ -154,11 +154,12 @@ def fallen(flat: np.ndarray, ids: np.ndarray, tie: int, G: np.ndarray, him: dict
     V = np.concatenate([him['V'], him['X']])
     T = np.concatenate([him['F'], him['Q'] + len(him['V'])])
     waist = ids[tie - 1 : tie + 2].ravel()
-    corner = np.concatenate([ids[:3, 5:11].ravel(), ids[:3, -11:-5].ravel()])
+    corner = ids[:3, 4:-4].ravel()  # all its upper edge: a hide as stiff as this does not fold between two straps
     pin = np.concatenate([waist, corner])
     drawn = G.reshape(-1, 3)[waist] - [0, 0, 0.003]
-    up = G.reshape(-1, 3)[corner] - [0, 0.024, 0.002]  # let down a finger's breadth, so that the bib bows and creases over the belly
-    firm = np.concatenate([np.full(len(waist), 0.5), np.full(len(corner), 0.35)])
+    up = G.reshape(-1, 3)[corner] - [0, 0.009, 0.002]  # let down half a finger's breadth, so that the bib bows a little over the belly
+    strap = np.tile(np.abs(np.arange(ids.shape[1])[4:-4] - ids.shape[1] // 2) > 22, 3)
+    firm = np.concatenate([np.full(len(waist), 0.5), np.where(strap, 0.35, 0.12)])
     held = lambda f: (pin, np.concatenate([drawn, up]), firm)  # noqa: E731
     soft = sheet.aB.copy()
     for stiff, many, damp in FALLS:
@@ -183,6 +184,21 @@ def set_in(X: np.ndarray, flat: np.ndarray, quads: np.ndarray, tie: int) -> np.n
     return X + n * np.maximum(out, 0).reshape(-1, 1)
 
 
+def over_wool(X: np.ndarray, quads: np.ndarray, him: dict) -> np.ndarray:
+    """The hide eased out wherever a fold of the tunic still comes through it."""
+    wool, out = him['X'], wear.normals(him['X'], him['Q'])
+    n = wear.normals(X, wear.tris(quads))
+    n = n * np.sign(n[:, 2].mean())
+    links, moved = wear.edges(quads), np.zeros_like(X)
+    for _ in range(8):
+        far, i = cKDTree(wool).query(X + moved, k=6)
+        facing = (out[i] * n[:, None]).sum(2) > 0.2  # not the far side of a fold
+        need = np.where((far < 0.022) & facing, ((wool[i] - (X + moved)[:, None]) * n[:, None]).sum(2) + OFF - 0.001, 0).max(1)
+        moved = wear.eased(moved + n * np.maximum(need, 0)[:, None], links, 2)
+    print('LIFTED', int((np.linalg.norm(moved, axis=1) > 0.001).sum()), 'corners, at most', np.linalg.norm(moved, axis=1).max().round(4))
+    return X + moved
+
+
 ###############
 # Run
 ###############
@@ -191,6 +207,6 @@ FLAT, IDS, TIE = flat_hide()
 HIM = worn(FIGURE, BODY, TUNIC)
 LAID = laid(FLAT, HIM, TIE) + rumpled(FLAT, TIE)
 HUNG, QUADS = fallen(FLAT, IDS, TIE, LAID, HIM)
-FELL = set_in(HUNG, FLAT, QUADS, TIE)
+FELL = over_wool(set_in(HUNG, FLAT, QUADS, TIE), QUADS, HIM)
 np.savez_compressed(OUT, X=FELL, laid=LAID.reshape(-1, 3), flat=FLAT.reshape(-1, 2), quads=QUADS, ids=IDS, tie=TIE, bib=BIB, at=HIM['tie'])
 print('APRON', len(QUADS), 'squares, tied at', round(float(HIM['tie']), 3), 'from', FELL[:, 1].min().round(3), 'to', FELL[:, 1].max().round(3), 'wide', np.ptp(FELL[:, 0]).round(3), 'moved at most', np.linalg.norm(FELL - LAID.reshape(-1, 3), axis=1).max().round(3))

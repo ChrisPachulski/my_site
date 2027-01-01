@@ -17,7 +17,7 @@ from scipy import ndimage as nd                              # noqa: E402
 from scipy.spatial import cKDTree                            # noqa: E402
 
 import wear                                                  # noqa: E402
-from shape import BRONZE, HIDE, ROLL, evened, lent           # noqa: E402
+from shape import BRONZE, HIDE, ROLL, evened, held, lent     # noqa: E402
 from wear import Piece, TAU, joined, rod, smooth, swept, unit      # noqa: E402
 
 # the hide lies where the old man's mantle does on the sheet, larger than it is, for one comes to it with one's nose; all else beside it. (x, y) where a thing begins, metres of sheet
@@ -105,7 +105,20 @@ def taut(way, on, off, many=110, times=700):
     return P, O
 
 
-def straps(a, J, X, on, tie, back):
+def clear(P, O, on, wide, off):
+    """The strap P lifted, all of a piece, until neither its middle nor its edges lie in the cloth."""
+    side = unit(np.cross(np.gradient(P, axis=0), O)) * wide / 2
+    need = np.zeros(len(P))
+    for q in (P - side, P, P + side):
+        for i, p in enumerate(q):
+            c, n, _, far = on.find_nearest(Vector(p))
+            n = np.array(n) * np.sign(np.array(n) @ O[i] + 1e-9)
+            need[i] = max(need[i], off - (p - np.array(c)) @ n if far < 0.04 else 0)
+    need = nd.gaussian_filter1d(nd.maximum_filter1d(need, 7), 3.0, mode='nearest')
+    return P + O * need[:, None]
+
+
+def straps(a, J, X, on, tie, back, real):
     """One over each shoulder, sewn to the bib's corners, crossed between the shoulder blades and put under the belt behind."""
     out, ids = [], a['ids']
     N = wear.normals(a['X'], wear.tris(a['quads']))
@@ -116,6 +129,7 @@ def straps(a, J, X, on, tie, back):
         top = top[top[:, 1].argmax()] + [0, 0.012, 0]
         blade, low = np.array([0.0, tie + 0.215, back(0.0, tie + 0.215) - 0.012]), np.array([-g * 0.120, tie - 0.010, back(-g * 0.120, tie) - 0.0030])      # under the belt
         P, O = taut([begin + out_ * 0.004, top, blade, low], on, 0.0035 + 0.0034 * k)
+        P[2:-4] = clear(P, O, real, 0.030, 0.0022 + 0.0030 * k)[2:-4]
         P = np.concatenate([[foot + out_ * 0.0036], P])
         O = np.concatenate([[out_], O])
         near = smooth(np.linalg.norm(P - begin, axis=1), 0.05, 0.0)[:, None]
@@ -238,7 +252,7 @@ def band(skin, J, s, k):
     over = (f * N[T].sum(1)).sum(1) < 0
     T[over] = T[over][:, ::-1]
     parts = [Piece(V, T, uv, N)]
-    at = lambda j, t, off: Wr + way * np.interp(j, range(len(along)), along) + (u * math.cos(t) + v * math.sin(t)) * (np.interp(j, range(len(along)), R[:, 0]) + off)      # noqa: E731
+    at = lambda j, t, off: Wr + way * np.interp(j, range(len(along)), along) + (u * math.cos(t) + v * math.sin(t)) * (np.interp(j, range(len(along)), R[:, np.abs(th - t % TAU).argmin()]) + off)      # noqa: E731
     for j in (1.0, 2.5, 4.0):
         parts.append(rod([at(j, t, o) for t, o in ((-0.34, 0.001), (-0.28, 0.0046), (0.0, 0.0050), (0.28, 0.0046), (0.34, 0.001))], 0.0013, THONG, (0.05, 0.018), 5, False))
     p = joined([with_none(q) for q in parts])
@@ -246,9 +260,16 @@ def band(skin, J, s, k):
     return p
 
 
-def staff(size):
+def staff(size, J):
     """A cut branch as the town has it (forecourt.py, leaning): thicker above, a little bowed, with the knots of its twigs."""
-    foot, top = np.array([-0.10, 0.004, 0.40]) * size, np.array([-0.06, 1.30, 0.27]) * size
+    foot, top = np.array([-0.10, 0.004, 0.40]) * size, np.array([-0.06, 1.30, 0.27]) * size      # where the town has it
+    low, high = held(J, 'R'), held(J, 'L')
+    off = lambda c: np.linalg.norm(np.cross(c - foot, unit(top - foot)))      # noqa: E731
+    lean = lambda a: math.degrees(math.acos(min(1.0, abs(float(a @ unit(top - foot))))))      # noqa: E731
+    print('STAFF right hand', low[0].round(3), 'off it', off(low[0]).round(4), 'turned', round(lean(low[1]), 1), 'room', np.round(low[2], 4), '| left hand', high[0].round(3), 'off it', off(high[0]).round(4), 'turned', round(lean(high[1]), 1), 'room', np.round(high[2], 4))
+    if abs(low[0][1] - high[0][1]) > 0.06:                    # through the middle of both fists, from the ground to the height the town gives it
+        a = (high[0] - low[0]) / (high[0][1] - low[0][1])
+        foot, top = low[0] + a * (foot[1] - low[0][1]), low[0] + a * (top[1] - low[0][1])
     way = unit(top - foot)
     x = unit(np.cross(way, [0, 0, 1.0]))
     y = np.cross(way, x)
@@ -279,9 +300,12 @@ def pieces(b, J, share, X, Q, a, size):
     tie = float(a['at'])
     row = lambda n: np.eye(len(names))[names.index(n)]        # noqa: E731
     trunk = skin & (share('pelvis', 'spine', 'chest') > 0.9)
-    cloth = wear.tree((X, Q), (V[:13380], b['F'][(share('chest', 'spine', 'pelvis', 'neck')[b['F']] > 0.5).all(1)]))
+    # a taut strap goes over the small folds and not into each
+    even = wear.eased(X, wear.edges(Q), 60, 0.5)
+    even += wear.normals(X, wear.tris(Q)) * 0.0020
+    cloth = wear.tree((even, Q), (V[:13380], b['F'][(share('chest', 'spine', 'pelvis', 'neck')[b['F']] > 0.5).all(1)]))
     back = lambda x, y: X[(np.abs(X[:, 0] - x) < 0.03) & (np.abs(X[:, 1] - y) < 0.03)][:, 2].min()      # noqa: E731
-    out = {'apron': hide(a), 'pocket': pocket(a), 'straps': straps(a, J, X, cloth, tie, back)}
+    out = {'apron': hide(a), 'pocket': pocket(a), 'straps': straps(a, J, X, cloth, tie, back, wear.tree((X, Q)))}
     side = X[np.abs(X[:, 0]) < 0.235 * size]                  # no sleeve
     under = out['straps'].V[out['straps'].V[:, 2] < 0]
     out['belt'], on = belt(np.concatenate([side, a['X'], np.repeat(under, 6, 0)]), tie)
@@ -290,7 +314,7 @@ def pieces(b, J, share, X, Q, a, size):
     for k, s in enumerate('LR'):
         out['band' + s] = band(arms, J, s, k)
         out['band' + s].W = np.tile(row('forearm.' + s), (len(out['band' + s].V), 1))
-    out['staff'] = staff(size)
+    out['staff'] = staff(size, J)
     out['staff'].W = np.tile(row('hand.R'), (len(out['staff'].V), 1))
     legs = [names.index(n + s) for n in ('thigh.', 'shin.', 'foot.') for s in 'LR']
     WA = lent(a['X'], None, V, W, skin & (share('pelvis', 'spine', 'chest', 'thigh.L', 'thigh.R') > 0.95), 10)

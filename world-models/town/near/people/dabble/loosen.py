@@ -1,5 +1,5 @@
-"""Loosens the sharp fold on top of his left shoulder in the fallen tunic: one looked into it from before him as into a hole.
-fall.sh runs it after every fall, with TUNIC and BODY, the two .npz files of make-person.sh; it writes TUNIC anew, once only."""
+"""Loosens the sharp fold on top of his left shoulder in the fallen tunic, into which one looked from before him as into a hole, and the ragged one under it on his breast.
+fall.sh runs it after every fall, with TUNIC and BODY, the two .npz files of make-person.sh; it writes TUNIC anew, each place once only."""
 ###############
 # imports
 ###############
@@ -15,8 +15,9 @@ from scipy.spatial import cKDTree  # noqa: E402
 ###############
 # where, and how much
 ###############
-ACROSS, DOWN, SOFT = (0.020, 0.172), 0.066, 0.022             # metres of the cloth as it lies flat: from his middle, from the shoulder's seam, and how wide the edge of it is
-TURNS, CLEAR = 300, 0.0040                                    # rounds of evening; metres off the skin
+ACROSS, DOWN, SOFT = (0.020, 0.172), 0.066, 0.022         # metres of the cloth as it lies flat: from his middle, from the shoulder's seam, and how wide the edge of it is
+CREASE, FAINT = ((0.040, 0.200), (0.040, 0.210)), 0.080   # the second place, on the front alone: from his middle, from the shoulder's seam; and how wide its lower edge is
+TURNS, CREASE_TURNS, CLEAR = 300, 90, 0.0040              # rounds of evening in the one and the other; metres off the skin
 
 
 ###############
@@ -43,10 +44,10 @@ def skin_of(places: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarr
     return places, out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
 
 
-def loosened(cloth: np.ndarray, much: np.ndarray, even: csr_matrix, skin: np.ndarray, out: np.ndarray) -> np.ndarray:
+def loosened(cloth: np.ndarray, much: np.ndarray, even: csr_matrix, skin: np.ndarray, out: np.ndarray, turns: int) -> np.ndarray:
     """The cloth evened where much says so, and kept off the skin."""
     now, tree, on = cloth.copy(), cKDTree(skin), np.flatnonzero(much > 0.01)
-    for turn in range(TURNS):
+    for turn in range(turns):
         now = now + 0.5 * much[:, None] * (even @ now - now)
         if turn % 10 == 9:
             near = tree.query(now[on], k=6)[1]
@@ -60,12 +61,13 @@ def loosened(cloth: np.ndarray, much: np.ndarray, even: csr_matrix, skin: np.nda
 # run
 ###############
 tunic, body = dict(np.load(os.environ['TUNIC'])), np.load(os.environ['BODY'])
-if 'loosened' not in tunic:
-    flat = tunic['rest']
-    much = step(flat[:, 0], ACROSS[0], ACROSS[0] + SOFT) * step(-flat[:, 0], -ACROSS[1], SOFT - ACROSS[1]) * step(flat[:, 1], -DOWN, SOFT - DOWN)
-    whole = body['F'][(body['F'] < 13380).all(1)]             # MakeHuman's own skin comes first in its file
-    moved = loosened(tunic['X'], much, mean_of_neighbours(tunic['quads'], len(flat)), *skin_of(body['V'][:13380], whole)) - tunic['X']
-    np.savez_compressed(os.environ['TUNIC'], **{**tunic, 'X': tunic['X'] + moved, 'act': tunic['act'] + moved, 'loosened': True})
-    print('LOOSENED', int((np.linalg.norm(moved, axis=1) > 0.0005).sum()), 'corners, at most', round(float(np.linalg.norm(moved, axis=1).max()) * 1000, 1), 'mm')
-else:
-    print('LOOSENED before')
+flat, whole = tunic['rest'], body['F'][(body['F'] < 13380).all(1)]      # MakeHuman's own skin comes first in its file
+shoulder = step(flat[:, 0], ACROSS[0], ACROSS[0] + SOFT) * step(-flat[:, 0], -ACROSS[1], SOFT - ACROSS[1]) * step(flat[:, 1], -DOWN, SOFT - DOWN)
+breast = (flat[:, 2] > 0) * step(flat[:, 0], CREASE[0][0], CREASE[0][0] + SOFT) * step(-flat[:, 0], -CREASE[0][1], SOFT - CREASE[0][1]) * step(-flat[:, 1], CREASE[1][0], CREASE[1][0] + SOFT) * step(flat[:, 1], -CREASE[1][1], FAINT - CREASE[1][1])
+done = int(tunic.get('loosened', 0))                          # how many of the places are done in this file
+now = tunic['X']
+for much, turns in ((shoulder, TURNS), (breast, CREASE_TURNS))[done:]:
+    now = loosened(now, much, mean_of_neighbours(tunic['quads'], len(flat)), *skin_of(body['V'][:13380], whole), turns)
+moved = now - tunic['X']
+np.savez_compressed(os.environ['TUNIC'], **{**tunic, 'X': now, 'act': tunic['act'] + moved, 'loosened': 2})
+print('LOOSENED', 2 - done, 'places,', int((np.linalg.norm(moved, axis=1) > 0.0005).sum()), 'corners, at most', round(float(np.linalg.norm(moved, axis=1).max()) * 1000, 1), 'mm')
