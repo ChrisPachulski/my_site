@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 
 from hair import scalp
 from paint import grain, rgb
-from shape import DROP, HIDE, ROLL, SIDE, held
+from shape import DROP, ROLL, SIDE, held
 from wear import Piece, TAU, joined, normals, rod, smooth, unit
 
 LINE = 0.010                                                 # as person.json has it: how much higher his hair begins
@@ -18,8 +18,6 @@ SLIDE = np.array([-0.0055, -0.050, -0.0020])                 # half the way his 
 PAGE = (SIDE + 0.004, 1.889 + DROP, 0.797, 0.452)            # the written side's place on the sheet: x, y, across, down
 BACK = (SIDE + 0.004, 2.346 + DROP, 0.797, 0.110)            # the side without writing, and the rolls' outside
 WOOD, ENDS = (SIDE + 0.004, 1.175 + DROP, 0.500, 0.045), (SIDE + 0.560, 1.172 + DROP, 0.120, 0.120)
-
-DARK = (SIDE + 0.710, 1.172 + DROP, 0.050, 0.050)            # one plain dark spot
 
 
 def between(J):
@@ -95,21 +93,7 @@ def pieces(b, J, share, X, Q, folder, size):
     for q in (front, back):
         t = s_.ravel()[:, None]
         q.W = wl * (1 - t) + wr * t
-    return {'page': front, 'verso': back, 'rollL': left, 'rollR': right, 'breast': breast(b, names)}
-
-
-def breast(b, names):
-    """What one sees down the open neck of his tunic where his skin is no longer sent: a plain dark shape a finger's breadth in, or one looked through him."""
-    V, F, W = b['V'], np.array(b['F']), b['W'].astype(float)
-    F = F[(F < 13380).all(1)]
-    neck = V[W[:, names.index('neck')] > 0.5][:, 1].min()
-    trunk = W[:, [names.index(q) for q in ('spine', 'chest')]].sum(1) > 0.6
-    f = F[(trunk & (V[:, 1] > neck - 0.34) & (V[:, 1] < neck) & (np.abs(V[:, 0]) < 0.21))[F].all(1)]
-    ids, T = np.unique(f, return_inverse=True)
-    T = np.concatenate([T.reshape(-1, 4)[:, [0, 1, 2]], T.reshape(-1, 4)[:, [0, 2, 3]]])
-    N = normals(V, np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]))[ids]
-    print('BREAST', len(ids), 'corners')
-    return Piece(V[ids] - N * 0.006, T, np.tile(np.array(DARK[:2]) + DARK[2] / 2, (len(ids), 1)), N, W[ids], HIDE)
+    return {'page': front, 'verso': back, 'rollL': left, 'rollR': right}
 
 
 def papyrus(shape, k, seed, along=0):
@@ -131,6 +115,14 @@ def skin(R, N, W, names, J, here):
     rest = np.load(sys.argv[sys.argv.index('--') + 3])['rest']      # paint.py's BODY.npz
     m = landmarks(rest)
     m = landmarks(rest / (float(m['eye'][0] / 0.030 + (m['crown'][1] - m['eye'][1]) / 0.114) / 2))
+    # in the shade of the porch there is no sun to tell brow from eye from cheek: what stands out is a little paler and shines with the sky, what lies in a little darker
+    head, x = W[:, names.index('head')], np.abs(R[:, 0])
+    ball = lambda at, *r: np.exp(-(((x - at[0]) / r[0]) ** 2 + ((R[:, 1] - at[1]) / r[1]) ** 2 + ((R[:, 2] - at[2]) / r[2]) ** 2)) * head      # noqa: E731
+    eye, nose, mouth, chin = (m[q] for q in ('eye', 'nose', 'mouth', 'chin'))
+    out = np.max([0.9 * ball((0.018, eye[1] + 0.040, eye[2] + 0.02), 0.030, 0.020, 0.04), 0.8 * ball((0.030, eye[1] + 0.020, eye[2] + 0.01), 0.020, 0.006, 0.03), ball((0.046, eye[1] - 0.026, eye[2] - 0.004), 0.017, 0.012, 0.03), ball((0.0, nose[1] + 0.018, nose[2] - 0.006), 0.007, 0.026, 0.03), 0.8 * ball((0.0, chin[1] + 0.018, mouth[2]), 0.018, 0.012, 0.03)], axis=0)
+    lies_in = np.maximum(ball((0.020, eye[1] + 0.008, eye[2]), 0.016, 0.006, 0.03), 0.8 * ball((0.048, mouth[1] + 0.008, mouth[2] - 0.03), 0.014, 0.020, 0.04))
+    tint *= (1.04 + 0.30 * out - 0.16 * lies_in)[:, None] * (1 + out[:, None] * [-0.06, 0.02, 0.06])
+    dull -= 0.06 * head + 0.15 * out
     on = np.flatnonzero((R[:, 1] > m['ear'][1] - 0.06) & (W[:, names.index('head')] > 0.3))
     hairy = nd.gaussian_filter1d(scalp(*R[on].T, m, LINE).astype(float), 0.1)
     on, hairy = on[hairy > 0.01], hairy[hairy > 0.01]
@@ -210,8 +202,6 @@ def paint(s, col, high, x, y, k):
     q = np.hypot(u, v) / (0.46 * ENDS[2])
     turn = 0.5 + 0.5 * np.sin(TAU * (q * 9 + np.arctan2(v, u) / TAU) + 0.5 * grain(q.shape, 4, seed=341))
     col[r], high[r] = rgb('#a8977a') * (0.35 + 0.70 * turn)[..., None], 0
-    r = area(DARK)
-    col[r], high[r] = rgb('#4a3122'), 0
     # his cloak: undyed, creamy, the bands across its ends in the red of his tunic
     if 'idm' in s:
         m = np.asarray(s['idm']).shape
