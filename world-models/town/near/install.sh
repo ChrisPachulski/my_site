@@ -6,6 +6,7 @@ WHO=${1:?WHO}; export KEEP; cd "$(git rev-parse --show-toplevel)" || exit 2
 FROM=${2:-hd-out/$WHO}; T=world-models/town/near; N=public/world/near
 node $T/seal.mjs fit $WHO $FROM/near/$WHO.near $FROM/sheets || exit 3
 node $T/check-plain.mjs $WHO $FROM/near/$WHO.near $FROM/sheets || exit 3
+node $T/check-skin.mjs $WHO $FROM/near/$WHO.near || exit 3
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 if [ -n "$KEEP" ]; then
   node $T/seal.mjs same $N/$WHO.near $FROM/near/$WHO.near || exit 3
