@@ -8,7 +8,7 @@ node $T/seal.mjs fit $WHO $FROM/near/$WHO.near $FROM/sheets || exit 3
 node $T/check-plain.mjs $WHO $FROM/near/$WHO.near $FROM/sheets || exit 3
 W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
 if [ -n "$KEEP" ]; then
-  node -e 'import(process.argv[1]).then(({ opened, sum }) => { const fs = require("fs"); const [a, b] = process.argv.slice(2).map((f) => sum(opened(fs.readFileSync(f)).data)); if (a !== b) { console.error("the one there has another shape"); process.exit(1); } })' "$PWD/$T/seal.mjs" $N/$WHO.near $FROM/near/$WHO.near || exit 3
+  node $T/seal.mjs same $N/$WHO.near $FROM/near/$WHO.near || exit 3
   cp $N/$WHO-*.avif $W/ || exit 3
 else
   q() { avifenc --ignore-exif --ignore-xmp --ignore-profile "$@" > $W/log 2>&1 || { cat $W/log; exit 3; }; }

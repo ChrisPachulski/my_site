@@ -4,9 +4,9 @@
 //   node world-models/town/near/check-plain.mjs WHO FIGURE.json            before any cloth falls: by what person.json says they will be. FIGURE.json: figure.mjs's, or the one they are held by, if they have another
 // LIKE=ID: the figure of the town they stand in for, if it is not called WHO. step.sh runs it by itself, before the first cloth falls and after the file is packed, and stops there if it fails.
 // One line a part: what the plain figure has, what the near one has, how far apart, the limit. It fails (exit 1) on hair against none or of another colour; on a colour of their clothes at the shoulder, breast,
-// hip, knee or shin; on bare skin where the other is clothed; on hands, things held, belts, height, and what is on their feet. Exit 2: nothing could be compared.
+// hip, knee or shin; on bare skin where the other is clothed; on how much of breast, belly and lap each of their cloths covers (of a packed file only); on hands, things held, belts, height, and what is on their feet. Exit 2: nothing could be compared.
 // person.json, for what is not made yet:
-//   "wears"    {"hair": true (seen on the upper half of their head; not if they are bald or veiled), "shoulder": "#8a4f36", "breast": ..., "hip": ..., "knee": ..., "shin": "skin", "feet": "sandals" (or "shoes", "bare"), "belt": true, "holds": ["L"]}      a colour each, or "skin"
+//   "wears"    {"hair": true (seen on the upper half of their head; not if they are bald or veiled), "shoulder": "#8a4f36", "breast": ..., "hip": ..., "knee": ..., "shin": "skin", "feet": "sandals" (or "shoes", "bare"), "belt": true, "holds": ["L"], "small": ["R"]}      a colour each, or "skin"; small: a thing held that is under SMALL across, a coin: it may be in "holds" too, and is not counted
 //   "differs"  {"hair": "why", ...}: a part that is to be another; its line is written, and does not fail. Only the lead writes one.
 // The plain one is put together by the site's own figures.js and the near one read by the site's own near.js, so neither can be told here otherwise than a visitor has it.
 import { execFileSync } from 'node:child_process';
@@ -23,7 +23,10 @@ const ROOT = new URL('../../../', import.meta.url);
 const ZONES = ['shoulder', 'breast', 'hip', 'knee', 'shin'];
 // From the accepted ones: each is a little over the furthest that any of them is from their plain figure.
 // (31 Dec 2026, smith, porter, schoolmaster, woman with the jar, fair child: colour 20, hair 21, cover 0.18, bare 0.46, hands 44, held 68, height 56, belt 0.17; the reader, who was not: cover 0.79, colour 25, hands 244, held 232)
-const LIMIT = { colour: 22, hair: 26, cover: 0.35, bare: 0.5, hands: 50, held: 90, height: 70, belt: 0.5 };
+// share, how much of a band is of another cloth, or bare: the six who were in by then have 0.27 at the breast and 0.51 at the belly (the old man) and 0.16 at the lap (the smith); the muleteer, whose
+// wrap lay round his waist where the plain one's goes over the shoulder, 0.37 at the breast.
+const LIMIT = { colour: 22, hair: 26, cover: 0.35, bare: 0.5, hands: 50, held: 90, height: 70, belt: 0.5, share: { breast: 0.30, belly: 0.55, lap: 0.20 } };
+const TWO = 20;                                                        // as far apart as this two cloths are two: less, and light and wear make as much of one
 const SMALL = 0.030;                                                   // metres: a thing held that is no larger, a coin, is about three pixels where the near one takes over, and is not counted
 const [who, source, sheets] = process.argv.slice(2);
 if (!who) { console.error('check-plain.mjs WHO [FILE.near SHEETS | FIGURE.json]'); process.exit(2); }
@@ -139,6 +142,13 @@ function measured(it, J, size) {
   const shoulder = []; for (const side of ['L', 'R']) for (const t of [0.45, 0.65, 0.85]) for (const dz of [-0.03, 0, 0.03]) { const p = mid(J.neck, J['upperarm.' + side], t); shoulder.push(hit(new V(p.x, p.y + 0.5 * size, p.z + dz * size), new V(0, -1, 0), body)); }
   const at = { shoulder, breast: round(mid(J.spine, sh, 0.6), mid(J.spine, sh, 0.6).y, trunk), hip: round(hip, hip.y - 0.06 * size, trunk), knee: round(knee, knee.y, trunk), shin: round(mid(ankle, knee, 0.45), mid(ankle, knee, 0.45).y, trunk) };
   for (const z of ZONES) { const there = at[z].filter(Boolean); const worn = there.filter((t) => t.of !== 'skin'); out[z] = { n: there.length, each: at[z].map((t) => (t?.of === 'cloth' ? t.colour : null)), bare: 1 - worn.length / Math.max(1, there.length), colour: mean(worn.filter((t) => t.of === 'cloth').map((t) => t.colour)) ?? mean(worn.map((t) => t.colour)) }; }
+  // what of them each kind of cloth covers, skirt or cloak or tunic, asked from all round at three bands of the trunk
+  const up = (t) => mid(J.pelvis, sh, t); const low = mid(hip, knee, 0.5);
+  out.bands = Object.fromEntries([['breast', up(0.62), up(0.92)], ['belly', up(0.12), up(0.42)], ['lap', low, up(-0.08)]].map(([name, from, to]) => {
+    const got = []; for (let h = 0; h < 6; h += 1) { const c = from.clone().lerp(to, (h + 0.5) / 6); const list = trunk.filter((q) => { const y = q.at.map((p) => p.y); return Math.min(...y) <= c.y && Math.max(...y) >= c.y; });
+      for (let k = 0; k < 36; k += 1) { const a = (k * Math.PI) / 18; const way = new V(-Math.sin(a), 0, -Math.cos(a)); got.push(hit(c.clone().addScaledVector(way, -0.8 * size), way, list)); } }
+    return [name, got.filter(Boolean).map((t) => (t.of === 'cloth' ? t.colour : t.of))];
+  }));
   // leather or metal all round the waist
   const waist = [0.02, -0.03, -0.07].map((dy) => round(J.spine, J.spine.y + dy * size, trunk)).map((got) => got.filter((t) => t?.of === 'hide' || t?.of === 'thing').length / got.length);
   out.belt = Math.max(...waist);
@@ -176,7 +186,7 @@ if (!before) {
   if (need.length) { console.log('FAILED ' + who + ': person.json does not say what they will have: "wears" lacks ' + need.join(', ') + '. Their plain figure has\n  "wears": ' + JSON.stringify({ hair: A.cover > 0.35, ...Object.fromEntries(ZONES.map((z) => [z, A[z].bare > 0.5 ? 'skin' : hex(A[z].colour)])), feet: A.feet, belt: A.belt > 0.5, holds: ['L', 'R'].filter((s) => A.holds[s]) })); process.exit(1); }
   const J = joints(fig.bones, fig.pose); const move = (s) => J['hand.' + s].clone().sub(plain.joints['hand.' + s]);
   B = { ...Object.fromEntries(ZONES.map((z) => [z, { n: 72, bare: wears[z] === 'skin' ? 1 : 0, colour: wears[z] === 'skin' ? null : unhex(wears[z]) }])), feet: wears.feet, belt: wears.belt ? 1 : 0, height: A.height * (person.taller ?? 1), cover: wears.hair ? Math.max(0.9, A.cover) : Math.min(0.1, A.cover), hair: unhex(hair.colour ?? '#a2958a'),
-    hands: Object.fromEntries(['L', 'R'].map((s) => [s, A.hands[s].clone().add(move(s))])), holds: Object.fromEntries(['L', 'R'].map((s) => [s, wears.holds.includes(s) ? (A.holds[s] ?? A.hands[s]).clone().add(move(s)) : null])) };
+    hands: Object.fromEntries(['L', 'R'].map((s) => [s, A.hands[s].clone().add(move(s))])), holds: Object.fromEntries(['L', 'R'].map((s) => [s, wears.holds.includes(s) && !wears.small?.includes(s) ? (A.holds[s] ?? A.hands[s]).clone().add(move(s)) : null])) };
   if (hair.grey) B.hair = B.hair.map((v) => v + (0.75 - v) * hair.grey);
 }
 let [failed, lines] = [0, 0];
@@ -184,6 +194,24 @@ const line = (part, a, b, off, limit, bad) => {
   const why = person.differs?.[part]; lines += 1; if (bad && !why) failed += 1;
   console.log((bad ? (why ? 'differs ' : 'FAILED  ') : 'ok      ') + part.padEnd(10) + ' plain ' + String(a).padEnd(18) + ' near ' + String(b).padEnd(18) + ' apart ' + String(off).padEnd(8) + ' limit ' + limit + (bad && why ? '   wanted: ' + why : ''));
 };
+// The two cloths of the plain one by their colours, or one if they are as good as one; and how much of a band is of each, of leather and bare. The near one's are found in the same way, and each is the plain one's that it is most like: theirs may all be a little darker.
+function twoOf(colours) {
+  if (!colours.length) return [];
+  const tone = colours.map(lab); const off = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  let two = [tone.reduce((a, b) => (b[0] < a[0] ? b : a)), tone.reduce((a, b) => (b[0] > a[0] ? b : a))];
+  for (let n = 0; n < 12; n += 1) { const sets = [[], []]; for (const t of tone) sets[off(t, two[0]) <= off(t, two[1]) ? 0 : 1].push(t); two = two.map((c, i) => mean(sets[i]) ?? c); }
+  return off(...two) < TWO ? [mean(tone)] : two;
+}
+function asThose(two, those) {
+  const off = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  if (two.length < 2 || those.length < 2) return two;
+  return off(two[0], those[0]) + off(two[1], those[1]) <= off(two[0], those[1]) + off(two[1], those[0]) ? two : [two[1], two[0]];
+}
+function shares(list, two) {
+  const many = {}; const off = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+  for (const q of list) { const kind = typeof q === 'string' ? q : two.length < 2 ? 'cloth' : 'cloth ' + (off(lab(q), two[0]) <= off(lab(q), two[1]) ? 1 : 2); many[kind] = (many[kind] ?? 0) + 1 / list.length; }
+  return many;
+}
 const some = (n) => (n > 0.5 ? 'hair' : n > 0.2 ? 'some hair' : 'none'); const mm = (v) => Math.round(v * 1000) + ' mm'; const place = (p) => (p ? p.toArray().map((v) => v.toFixed(2)).join(' ') : 'nothing');
 line('hair', some(A.cover) + ' ' + A.cover.toFixed(2), some(B.cover) + ' ' + B.cover.toFixed(2), Math.abs(A.cover - B.cover).toFixed(2), LIMIT.cover, Math.abs(A.cover - B.cover) > LIMIT.cover);
 if (A.cover > 0.2 && B.cover > 0.2) { const d = apart(A.hair, B.hair); line('hair-tone', hex(A.hair), hex(B.hair), d.toFixed(0), LIMIT.hair, d > LIMIT.hair); }
@@ -194,6 +222,16 @@ for (const z of ZONES) {
   const ways = a.each.map((q, i) => { const to = b.each ? b.each[i] : b.colour; return q && to ? apart(q, to) : null; }).filter((q) => q !== null).sort((p, q) => p - q);
   const d = a.bare <= 0.5 && b.bare <= 0.5 && ways.length ? ways[Math.floor(ways.length / 2)] : 0; const bare = Math.abs(a.bare - b.bare);
   line(z, say(a), say(b), d ? d.toFixed(0) : 'bare ' + bare.toFixed(2), d ? LIMIT.colour : LIMIT.bare, d > LIMIT.colour || bare > LIMIT.bare);
+}
+if (!before) {
+  const [two, near_] = [A, B].map((q) => twoOf(Object.values(q.bands).flat().filter((c) => typeof c !== 'string')));
+  const theirs = near_.length === two.length ? asThose(near_, two) : two;
+  if (process.env.TELL) console.log('cloths', JSON.stringify([two, near_].map((q) => q.map((c) => c.map(Math.round)))));
+  for (const band of Object.keys(A.bands)) {
+    const [a, b] = [shares(A.bands[band], two), shares(B.bands[band], theirs)]; const say = (q) => Object.entries(q).sort().map(([k, v]) => k.replace('cloth ', 'c') + ' ' + v.toFixed(2)).join(' ');
+    const d = [...new Set([...Object.keys(a), ...Object.keys(b)])].reduce((n, k) => n + Math.abs((a[k] ?? 0) - (b[k] ?? 0)) / 2, 0);
+    line('of-' + band, say(a), say(b), d.toFixed(2), LIMIT.share[band], d > LIMIT.share[band]);
+  }
 }
 for (const s of ['L', 'R']) {
   const d = A.hands[s] && B.hands[s] ? A.hands[s].distanceTo(B.hands[s]) * 1000 : Infinity; line('hand-' + s, place(A.hands[s]), place(B.hands[s]), Math.round(d) + ' mm', LIMIT.hands + ' mm', d > LIMIT.hands);

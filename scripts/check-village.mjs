@@ -377,12 +377,14 @@ async function run(browser, mode) {
       return { opened, count: renderer.info.memory.textures, left };
     }, open);
   };
-  const before = await held();
 
-  // A register switch outdoors, and back.
-  await put(6, 45, [20, 60]);
-  await page.waitForTimeout(400);
-  for (const next of [mode === 'day' ? 'night' : 'day', mode]) {
+  // A register switch outdoors, and back, twice: the first time some of the town is drawn that had not been yet, and the card holds five or so more for it (31 Dec 2026: 175, 180, 180, 180).
+  // What the second leaves behind is a leak.
+  let before = null;
+  for (const [round, next] of [[0, mode === 'day' ? 'night' : 'day'], [0, mode], [1, mode === 'day' ? 'night' : 'day'], [1, mode]]) {
+    if (round && !before) before = await held();
+    await put(6, 45, [20, 60]);
+    await page.waitForTimeout(400);
     const was = await state();
     await page.getByRole('radio', { name: next === 'day' ? 'Office hours' : 'After hours' }).click({ force: true });
     const swapped = await until((m) => window.__village.probe().mode === m && window.__village.probe().built, next, 90000);
@@ -394,7 +396,7 @@ async function run(browser, mode) {
     await page.waitForTimeout(12000);                                  // the register left is kept for 10 s after the switch was last reached for (engine.js HOLD_MS), and only then given up
   }
   const after = await held();
-  check('the switch there and back leaves no texture behind', before.opened && after.opened && after.left.length === 0 && after.count <= before.count, before.count + ' before, ' + after.count + ' after' + (after.left.length ? ', left of ' + [...new Set(after.left)].join(' ') : '') + (before.opened && after.opened ? '' : ', the house did not open'));
+  check('a second switch there and back leaves no texture behind', before.opened && after.opened && after.left.length === 0 && after.count <= before.count, before.count + ' before, ' + after.count + ' after' + (after.left.length ? ', left of ' + [...new Set(after.left)].join(' ') : '') + (before.opened && after.opened ? '' : ', the house did not open'));
 
   // Back in by keys, and up the stair.
   await put(0, 36, [0, 10], 1.6);
