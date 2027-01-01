@@ -69,11 +69,13 @@ def _cells(V0, V1, T, lo, n, size, r):
 
 
 @njit(cache=True, fastmath=True, parallel=True)
-def _touch(P, V, N, T, lo, n, size, r, first, lists, hit, wts):
-    """Each corner's nearest triangle within r, or -1."""
+def _touch(P, V, N, T, lo, n, size, r, first, lists, hit, wts, part, one, heeds):
+    """Each corner's nearest triangle within r of those whose part is this one, or -1; and -1 for whoever does not heed it."""
     for i in prange(len(P)):
         px, py, pz = P[i, 0], P[i, 1], P[i, 2]
         hit[i] = -1
+        if not heeds[i]:
+            continue
         x, y, z = int((px - lo[0]) / size), int((py - lo[1]) / size), int((pz - lo[2]) / size)
         if not (px >= lo[0] and py >= lo[1] and pz >= lo[2] and 0 <= x < n[0] and 0 <= y < n[1] and 0 <= z < n[2]):
             continue
@@ -81,6 +83,8 @@ def _touch(P, V, N, T, lo, n, size, r, first, lists, hit, wts):
         best = r * r
         for q in range(first[cell], first[cell + 1]):
             t = lists[q]
+            if part[t] != one:
+                continue
             a, b, d = T[t, 0], T[t, 1], T[t, 2]
             u, v = _near(px, py, pz, V[a, 0], V[a, 1], V[a, 2], V[b, 0], V[b, 1], V[b, 2], V[d, 0], V[d, 1], V[d, 2])
             k = 1 - u - v
@@ -176,36 +180,37 @@ def _steps(X, U, w, dt, steps, S, L, aS, B, aB, pin, to0, to1, hold, C0, C1, CN,
                 for e in range(3):
                     P[i, e] += hold[q] * (to0[q, e] + (to1[q, e] - to0[q, e]) * k - P[i, e])
         k0 = s / steps
-        for i in range(n):
-            t = hit[i]
-            if t < 0 or w[i] == 0:
-                continue
-            u, v = wts[i, 0], wts[i, 1]
-            A, B_, D = T[t, 0], T[t, 1], T[t, 2]
-            a, c = 1 - u - v, 1 - k
-            b0 = a * (C0[A, 0] * c + C1[A, 0] * k) + u * (C0[B_, 0] * c + C1[B_, 0] * k) + v * (C0[D, 0] * c + C1[D, 0] * k)
-            b1 = a * (C0[A, 1] * c + C1[A, 1] * k) + u * (C0[B_, 1] * c + C1[B_, 1] * k) + v * (C0[D, 1] * c + C1[D, 1] * k)
-            b2 = a * (C0[A, 2] * c + C1[A, 2] * k) + u * (C0[B_, 2] * c + C1[B_, 2] * k) + v * (C0[D, 2] * c + C1[D, 2] * k)
-            n0, n1, n2 = a * CN[A, 0] + u * CN[B_, 0] + v * CN[D, 0], a * CN[A, 1] + u * CN[B_, 1] + v * CN[D, 1], a * CN[A, 2] + u * CN[B_, 2] + v * CN[D, 2]
-            l = (n0 * n0 + n1 * n1 + n2 * n2) ** 0.5 + 1e-12
-            n0, n1, n2 = n0 / l, n1 / l, n2 / l
-            far = (P[i, 0] - b0) * n0 + (P[i, 1] - b1) * n1 + (P[i, 2] - b2) * n2
-            if far < lift[i]:
-                push = min(lift[i] - far, 0.002)
-                P[i, 0] += n0 * push; P[i, 1] += n1 * push; P[i, 2] += n2 * push      # noqa: E702
-                g = k - k0                                   # how far what it lies on has moved in this step
-                m0 = (a * (C1[A, 0] - C0[A, 0]) + u * (C1[B_, 0] - C0[B_, 0]) + v * (C1[D, 0] - C0[D, 0])) * g
-                m1 = (a * (C1[A, 1] - C0[A, 1]) + u * (C1[B_, 1] - C0[B_, 1]) + v * (C1[D, 1] - C0[D, 1])) * g
-                m2 = (a * (C1[A, 2] - C0[A, 2]) + u * (C1[B_, 2] - C0[B_, 2]) + v * (C1[D, 2] - C0[D, 2])) * g
-                s0, s1, s2 = P[i, 0] - X[i, 0] - m0, P[i, 1] - X[i, 1] - m1, P[i, 2] - X[i, 2] - m2
-                f = s0 * n0 + s1 * n1 + s2 * n2
-                s0, s1, s2 = s0 - n0 * f, s1 - n1 * f, s2 - n2 * f
-                l = (s0 * s0 + s1 * s1 + s2 * s2) ** 0.5
-                if l > 0:
-                    f = min(1.0, mu[i] * max(push, tack) / l)
-                    P[i, 0] -= s0 * f; P[i, 1] -= s1 * f; P[i, 2] -= s2 * f      # noqa: E702
-            if P[i, 1] < 0.012:
-                P[i, 1] = 0.012
+        for one in range(len(hit)):                           # out of each thing it heeds, one after the other
+            for i in range(n):
+                t = hit[one, i]
+                if t < 0 or w[i] == 0:
+                    continue
+                u, v = wts[one, i, 0], wts[one, i, 1]
+                A, B_, D = T[t, 0], T[t, 1], T[t, 2]
+                a, c = 1 - u - v, 1 - k
+                b0 = a * (C0[A, 0] * c + C1[A, 0] * k) + u * (C0[B_, 0] * c + C1[B_, 0] * k) + v * (C0[D, 0] * c + C1[D, 0] * k)
+                b1 = a * (C0[A, 1] * c + C1[A, 1] * k) + u * (C0[B_, 1] * c + C1[B_, 1] * k) + v * (C0[D, 1] * c + C1[D, 1] * k)
+                b2 = a * (C0[A, 2] * c + C1[A, 2] * k) + u * (C0[B_, 2] * c + C1[B_, 2] * k) + v * (C0[D, 2] * c + C1[D, 2] * k)
+                n0, n1, n2 = a * CN[A, 0] + u * CN[B_, 0] + v * CN[D, 0], a * CN[A, 1] + u * CN[B_, 1] + v * CN[D, 1], a * CN[A, 2] + u * CN[B_, 2] + v * CN[D, 2]
+                l = (n0 * n0 + n1 * n1 + n2 * n2) ** 0.5 + 1e-12
+                n0, n1, n2 = n0 / l, n1 / l, n2 / l
+                far = (P[i, 0] - b0) * n0 + (P[i, 1] - b1) * n1 + (P[i, 2] - b2) * n2
+                if far < lift[i]:
+                    push = min(lift[i] - far, 0.002)
+                    P[i, 0] += n0 * push; P[i, 1] += n1 * push; P[i, 2] += n2 * push      # noqa: E702
+                    g = k - k0                                 # how far what it lies on has moved in this step
+                    m0 = (a * (C1[A, 0] - C0[A, 0]) + u * (C1[B_, 0] - C0[B_, 0]) + v * (C1[D, 0] - C0[D, 0])) * g
+                    m1 = (a * (C1[A, 1] - C0[A, 1]) + u * (C1[B_, 1] - C0[B_, 1]) + v * (C1[D, 1] - C0[D, 1])) * g
+                    m2 = (a * (C1[A, 2] - C0[A, 2]) + u * (C1[B_, 2] - C0[B_, 2]) + v * (C1[D, 2] - C0[D, 2])) * g
+                    s0, s1, s2 = P[i, 0] - X[i, 0] - m0, P[i, 1] - X[i, 1] - m1, P[i, 2] - X[i, 2] - m2
+                    f = s0 * n0 + s1 * n1 + s2 * n2
+                    s0, s1, s2 = s0 - n0 * f, s1 - n1 * f, s2 - n2 * f
+                    l = (s0 * s0 + s1 * s1 + s2 * s2) ** 0.5
+                    if l > 0:
+                        f = min(1.0, mu[i] * max(push, tack) / l)
+                        P[i, 0] -= s0 * f; P[i, 1] -= s1 * f; P[i, 2] -= s2 * f      # noqa: E702
+                if P[i, 1] < 0.012:
+                    P[i, 1] = 0.012
         most = 4.0 * dt
         for i in range(n):
             d0, d1, d2 = P[i, 0] - X[i, 0], P[i, 1] - X[i, 1], P[i, 2] - X[i, 2]
@@ -246,14 +251,18 @@ class Sheet:
         self.B = runs.astype(np.int32)
         self.aB = np.full(len(runs), h * h / bend)
 
-    def run(self, frames, collider, pins=None, lift=0.004, mu=0.45, thick=None, damp=0.9995, every=5, steps=25, dt=1 / 60, say=None, muS=0.12, reach=0.022, tack=0.0004):
-        """collider(f): (V, triangles) at frame f. pins(f): (corners, where to, how firmly 0..1) at frame f."""
+    def run(self, frames, collider, pins=None, lift=0.004, mu=0.45, thick=None, damp=0.9995, every=5, steps=25, dt=1 / 60, say=None, muS=0.12, reach=0.022, tack=0.0004, parts=None):
+        """collider(f): (V, triangles) at frame f. pins(f): (corners, where to, how firmly 0..1) at frame f.
+        parts: (which part of the collider each triangle is, 0 up; [which corners heed that part, ...]), where a body lies against itself, as an arm against the breast: by the nearest
+        triangle of all, a corner in such a fold is pushed out of the one into the other and stays there. Unsaid it is all one part, heeded by all."""
         thick = thick or self.h * 0.72
         n = len(self.X)
         lift = np.broadcast_to(np.asarray(lift, float), (n,)).copy()
         mu = np.broadcast_to(np.asarray(mu, float), (n,)).copy()
-        hit, wts = np.full(n, -1, np.int64), np.zeros((n, 2))
         V0, T = collider(0)
+        part, heeds = parts or (np.zeros(len(T), int), [np.ones(n, bool)])
+        part, heeds = np.asarray(part, np.int64), np.asarray(heeds, bool)
+        hit, wts = np.full((len(heeds), n), -1, np.int64), np.zeros((len(heeds), n, 2))
         for f in range(frames):
             V1, T = collider(f + 1)
             lo = np.minimum(V0.min(0), V1.min(0)) - 0.05
@@ -266,7 +275,8 @@ class Sheet:
             for s in range(0, steps, every):
                 k0, k1 = s / steps, (s + every) / steps
                 C0, C1 = V0 + (V1 - V0) * k0, V0 + (V1 - V0) * k1
-                _touch(self.X, C0, N, T, lo, dims, size, reach, first, lists, hit, wts)
+                for one in range(len(heeds)):
+                    _touch(self.X, C0, N, T, lo, dims, size, reach, first, lists, hit[one], wts[one], part, one, heeds[one])
                 pairs = _pairs(self.X, thick * 1.5, self.rest, self.h * 1.6, n * 24) if thick > 0 else np.zeros((0, 2), np.int32)
                 _steps(self.X, self.U, self.w, dt / steps, every, self.S, self.L, self.aS, self.B, self.aB, np.asarray(b[0], np.int64), a[1] + (b[1] - a[1]) * k0, a[1] + (b[1] - a[1]) * k1, np.asarray(b[2], float), C0, C1, N, T, hit, wts, lift, mu, pairs, thick, muS, damp, tack)
             V0 = V1
