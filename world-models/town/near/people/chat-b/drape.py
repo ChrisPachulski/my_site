@@ -19,4 +19,15 @@ def stands(fig, *_):
 
 
 drape.jar = types.SimpleNamespace(stands=stands, jar=lambda *_: (np.array([[0, 0, 0], [0.001, 0, 0], [0, 0.001, 0]]), np.array([[0, 1, 2]]), None, None))
-drape.main(*sys.argv[sys.argv.index('--') + 1:])
+# The jar woman's right hand lies on her hip, and her tunic is drawn in under it. This one holds hers out before her: for these scripts she has an arm with no hand, and nothing is drawn in.
+figure, body_, tunic, out = sys.argv[sys.argv.index('--') + 1:]
+b = dict(np.load(body_))
+names, W = [str(n) for n in b['names']], b['W'].copy()
+for n in ('forearm.R', 'hand.R'):
+    W[:, names.index('upperarm.R')] += W[:, names.index(n)]
+    W[:, names.index(n)] = 0
+b['W'] = W
+mine, beneath = out.replace('.npz', '-body.npz'), drape.girdle.beneath
+np.savez_compressed(mine, **b)
+drape.girdle.beneath = lambda P, hand, mid, gap: beneath(P, hand, mid, gap) if len(hand) else P
+drape.main(figure, mine, tunic, out)
