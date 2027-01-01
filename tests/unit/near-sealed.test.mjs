@@ -1,13 +1,13 @@
 // Nobody is met close by who did not come through the gates: world-models/town/near/install.sh is the only way into public/world/near.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { TIME } from '../../src/world/village/one.js';
-import { DEAREST, opened, closed, drawnWith, isSeen, look, sum, wrong } from '../../world-models/town/near/seal.mjs';
+import { DEAREST, opened, closed, drawnWith, isSeen, look, mayCost, sum, wrong } from '../../world-models/town/near/seal.mjs';
 
 const folder = new URL('../../public/world/near/', import.meta.url);
 for (const who of readdirSync(folder).filter((f) => f.endsWith('.near')).map((f) => f.slice(0, -5))) {
@@ -30,15 +30,25 @@ test('a look holds for the same shape and sheets under another seal or cost, and
   assert.notEqual(look(one, { ...sheets, skin: 'e' }), was);
 });
 
+test('no more than one person is allowed to cost more than the others', () => {
+  const people = new URL('../../world-models/town/near/people/', import.meta.url);
+  const more = readdirSync(people).filter((who) => existsSync(new URL(who + '/person.json', people)) && 'allowed' in JSON.parse(readFileSync(new URL(who + '/person.json', people))));
+  assert.ok(more.length <= 1, more.join(', '));
+});
+
 test('over the page\'s own limit at any of the three distances is refused', () => {
   assert.equal(DEAREST, TIME);
   const dir = mkdtempSync(join(tmpdir(), 'dear-'));
   const it = opened(readFileSync(new URL('talk-a.near', folder)));
-  const said = (cost) => { writeFileSync(join(dir, 'talk-a.near'), closed({ ...it, doc: { ...it.doc, cost, costHair: [1, 1, 0.563] } })); return wrong('talk-a', pathToFileURL(dir + '/')).filter((w) => / ms at /.test(w)); };
+  const said = (cost, person = {}) => { writeFileSync(join(dir, 'talk-a.near'), closed({ ...it, doc: { ...it.doc, cost, costHair: [1, 1, 0.563] } })); return wrong('talk-a', pathToFileURL(dir + '/'), person).filter((w) => / ms at /.test(w)); };
   const [just, over, more] = [0, 0.01, 0.1].map((v) => +(TIME + v).toFixed(2));
   assert.deepEqual(said([just, just, just]), []);
   assert.deepEqual(said([just, over, 0.5]), [over + ' ms at 0.9 m']);
   assert.deepEqual(said([more, 1, over]), [more + ' ms at 0.6 m', over + ' ms at 2.2 m']);
+  // one person may be allowed more by name, and no more than that
+  assert.deepEqual(said([more, 1, over], { allowed: more }), []);
+  assert.deepEqual(said([+(more + 0.01).toFixed(2), 1, 0.5], { allowed: more }), [+(more + 0.01).toFixed(2) + ' ms at 0.6 m']);
+  for (const allowed of [undefined, null, '1.5', 0, NaN]) assert.equal(mayCost({ allowed }), DEAREST);
   rmSync(dir, { recursive: true });
 });
 
