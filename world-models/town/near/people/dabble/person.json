@@ -124,5 +124,6 @@
    "round": 0.03
   }
  ],
+  "wears": {"hair": true, "shoulder": "#6a5842", "breast": "#6b5944", "hip": "#6b5a45", "knee": "#77644c", "shin": "skin", "feet": "sandals", "belt": false, "holds": ["R"]},
   "cost": [0.8, 0.53, 0.42]
 }

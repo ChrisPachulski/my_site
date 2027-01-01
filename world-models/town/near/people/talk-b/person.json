@@ -107,5 +107,6 @@
       "grip": 0.03
     }
   },
+  "wears": {"hair": true, "shoulder": "#a5977d", "breast": "#a4977c", "hip": "#a0947b", "knee": "#9d8f75", "shin": "skin", "feet": "sandals", "belt": true, "holds": ["R"]},
   "cost": [0.99, 0.73, 0.44]
 }
