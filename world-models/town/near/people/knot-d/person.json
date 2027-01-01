@@ -17,7 +17,7 @@
    0.3
   ]
  ],
- "eyes": "#66786f",
+ "eyes": "#77745f",
  "sun": 0.28,
  "hair": {
   "style": "short",
@@ -27,7 +27,7 @@
   "tilt": 0.001,
   "line": -0.008,
   "bulk": 1.15,
-  "long": 1.5
+  "long": 0.95
  },
  "plain": {
   "cloth": "#5d564f",
@@ -40,27 +40,73 @@
   "eyebrows-{}-extern-up": 0.14
  },
  "features": {
-  "cheek/l-cheek-volume-incr": 0.3,
-  "cheek/r-cheek-volume-incr": 0.3,
+  "cheek/l-cheek-volume-incr": 0.15,
+  "cheek/r-cheek-volume-incr": 0.15,
   "head/head-round": 0.3,
   "nose/nose-scale-horiz-decr": 0.1,
   "nose/nose-point-up": 0.25,
-  "mouth/mouth-lowerlip-volume-incr": 0.2,
+  "mouth/mouth-lowerlip-volume-incr": 0.05,
   "ears/l-ear-wing-incr": 0.15,
-  "ears/r-ear-wing-incr": 0.2
+  "ears/r-ear-wing-incr": 0.2,
+  "chin/chin-width-decr": 0.3
  },
  "clothes": {
   "tunic": {
+   "half": 0.262,
+   "sleeve": 0.285,
+   "deep": 0.155,
+   "long": 0.715,
+   "slit": 0.06,
+   "neck": 0.052,
+   "throat": 0.862,
+   "nape": 0.896,
+   "belt": 0.376,
+   "at": 0.634,
    "lowered": 240
   },
-  "belt": true,
+  "belt": false,
   "roll": false,
   "stripes": false,
   "wool": "#57504a",
   "apart": true
  },
  "hands": {
-  "L": "loose",
+  "L": {
+   "like": "flat",
+   "wrist": [
+    30,
+    0,
+    -30
+   ],
+   "finger1": [
+    2,
+    8,
+    10
+   ],
+   "finger2": [
+    10,
+    16,
+    10,
+    3
+   ],
+   "finger3": [
+    11,
+    17,
+    10
+   ],
+   "finger4": [
+    12,
+    18,
+    11,
+    -2
+   ],
+   "finger5": [
+    12,
+    18,
+    11,
+    -5
+   ]
+  },
   "R": "loose"
  }
 }
