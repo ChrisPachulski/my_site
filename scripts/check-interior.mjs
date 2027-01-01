@@ -159,7 +159,8 @@ try {
       await page.evaluate(PUT, { at: far, look: deep });
       await rest(page, 1500);
       const beside = INTERIORS.filter((r) => r.id !== plan.id && toDoor(r, ...far) < r.near);      // whose door this stand is near: what they share is then asked for on their account
-      const early = asked.filter(of).filter((u) => !beside.length || u.includes('/' + plan.id));
+      // Scripts may come before, the shared ones and a house's own: shaders are made of them while nobody moves (interiors/index.js pause()). But not its file, with its shapes and its light, and nothing is built.
+      const early = asked.filter(of).filter((u) => !/\.js(\?|$)/.test(u)).filter((u) => !beside.length || u.includes('/' + plan.id));
       const was = await state();
       say('nothing of it is fetched or built ' + (plan.near + 1.5) + ' m from the door', early.length === 0 && was.state === 'far' && was.triangles === 0, early.join(' ') || was.state);
       say('its shut door stops a visitor', await page.evaluate(([x, z]) => window.__village.ground.still(x, z), spot(-1.5)) < 0);
@@ -347,7 +348,8 @@ try {
       await page.evaluate((id) => { window.__in = id; }, plan.id);
       const inward = await drawn([spot(-9)[0] + 0.01, spot(-9)[1]]);
       const outward = await drawn(spot(8));
-      say('nothing of the town is drawn with the back to the door, and it is there through it', inward.calls < 40 && !inward.others.length && inward.triangles < 128000 && outward.triangles > inward.triangles, inward.calls + ' draw calls and ' + inward.triangles + ' triangles' + (inward.others.length ? ', and the insides of ' + inward.others.join(' ') : '') + '; ' + outward.calls + ' and ' + outward.triangles);
+      // 48 calls: a mesh of a room is drawn in two parts where it has both the room's own kinds and those all rooms share (look.js split()). others: what is of the town.
+      say('nothing of the town is drawn with the back to the door, and it is there through it', inward.calls < 48 && !inward.others.length && inward.triangles < 128000 && outward.triangles > inward.triangles, inward.calls + ' draw calls and ' + inward.triangles + ' triangles' + (inward.others.length ? ', and the insides of ' + inward.others.join(' ') : '') + '; ' + outward.calls + ' and ' + outward.triangles);
 
       // Out again by keys, backwards from inside.
       const open = await page.evaluate(([x, z]) => window.__village.ground.snap(x, z, 0.32), spot(-2.6));      // or as near to that as nothing stands
