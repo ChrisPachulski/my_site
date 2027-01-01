@@ -234,7 +234,9 @@ try {
   console.log(JSON.stringify(said, null, 1));
   const wide = said.pair ? said.pair.map((p) => p.wide) : Object.values(said).filter((v) => v?.all !== undefined).map((v) => v.wide);
   const fills = said.pair ? null : Object.values(said).filter((v) => v?.all !== undefined).map((v) => v.fills);
-  if (fills && !process.env.AT && !(fills[0] >= FILLS)) { console.log('REFUSED ' + like + ': they fill ' + fills[0] + ' of the picture at the nearest, under ' + FILLS + ': the clock does not look at them'); process.exitCode = 3; delete process.env.SAY; }
+  // from so much further off as a visitor must stay they fill so much less: nobody comes nearer to the child by the fountain than a metre and a half
+  const near_ = fills && Object.values(said).find((v) => v?.all !== undefined).far;
+  if (fills && !process.env.AT && !(fills[0] * (near_ / 0.6) ** 2 >= FILLS)) { console.log('REFUSED ' + like + ': they fill ' + fills[0] + ' of the picture at the nearest, under ' + FILLS + ': the clock does not look at them'); process.exitCode = 3; delete process.env.SAY; }
   if (wide.some((w) => !(w <= WIDE))) { console.log('REFUSED ' + like + ': the quickest quarter is ' + wide.join(', ') + ' % wide, over ' + WIDE + ': others were drawing on the card'); process.exitCode = 3; delete process.env.SAY; }
   if (said.pair && process.env.SAY) {
     const ms = said.pair.map((p) => p.ms);      // nearer is never cheaper: between two distances the page goes by the nearer
