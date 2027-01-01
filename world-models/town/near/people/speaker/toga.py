@@ -1,4 +1,4 @@
-"""The long toga of the speaker and of the watcher, after the schoolmaster's short one (people/knot-a/toga.py): to the ankle, and with a sweep hanging across the breast.
+"""The long toga of the speaker and of the watcher, after the schoolmaster's short one (people/knot-a/toga.py): to the ankle, its band flat across the breast.
 Its first end, before the left leg, is a piece of its own and lies on the sheet over a part of the back. Written as mantle.py writes a mantle, so that shape.py takes it for one.
 python3.11 people/speaker/toga.py -- FIGURE.json BODY.npz TUNIC.npz OUT.npz MESH_MM, with NEAR_LIBS as make-person.sh has it. Another man's measures: person.json, "toga"."""
 ###############
@@ -28,16 +28,16 @@ from measures import measures                                # noqa: E402
 BEGIN, FAN = 78, 296
 # how high its straight edge is, on the old man
 EDGE = [(64, 1.40), (72, 1.46), (84, 1.525), (100, 1.545), (118, 1.53), (140, 1.505), (165, 1.465), (190, 1.405), (225, 1.30), (255, 1.215), (280, 1.185), (300, 1.195)]
-HEM = [(64, 0.17), (120, 0.13), (180, 0.12), (240, 0.14), (270, 0.16), (300, 0.13)]
-DEEP = [(0, 1.34), (0.5, 1.46), (1.1, 1.52), (1.7, 1.47), (2.3, 1.28), (3.1, 0.74)]
+HEM = [(64, 0.20), (120, 0.16), (180, 0.15), (240, 0.17), (270, 0.19), (300, 0.16)]
+DEEP = [(0, 1.31), (0.5, 1.43), (1.1, 1.49), (1.7, 1.44), (2.3, 1.25), (3.1, 0.74)]
 # the band across the breast: how broad, in how many folds; and the pleats it lies in on shoulder and arm
 BAND, FOLDS, PLEATS = 0.135, 6, 9
 # its first end: from where to where round him, how high it is tucked in, and its hem
-LAP = (4, 74, 0.98, 0.11)
-# where it lies along the sheet, over the back
-LAP_AT = 0.95
-# how far it hangs down before him, metres; which part of its depth hangs furthest, and how much of it does
-SWEEP = (0.19, 0.24, 0.17)
+LAP = (4, 74, 0.98, 0.14)
+# where its corner lies on the sheet and how small: under the end, where the round edge leaves room. Over the back it drew a white slit there
+LAP_AT = (3.06, 0.92, 0.58)
+# a sweep: how far it hangs down before him, metres, and none as it is: three falls in three it was drawn into a point on his breast; which part of its depth hangs furthest, and how much of it does
+SWEEP = (0.0, 0.30, 0.28)
 # how far it goes back before it hangs
 OVER = 0.10
 
@@ -162,17 +162,17 @@ def toga(figure: str, body_: str, tunic_: str, out: str, mm: str) -> None:
     for _ in range(8):
         path[1:-1] = (path[:-2] + 2 * path[1:-1] + path[2:]) / 4
     # the sweep: the rows over his breast hang down between hip and shoulder, and so are longer
-    sag = down * size * np.exp(-(((share_v - mostly) / wide_) ** 2)) * smooth(share_v, 0.0, 0.10)
+    sag = down * size * np.exp(-(((share_v - mostly) / wide_) ** 2))
     hang = np.sin(math.pi * tt ** 0.9) ** 1.3
     low_ = path[..., 1] - hang[:, None] * sag
     an = np.arctan2(path[..., 0] - mid[0], path[..., 2] - mid[1])
-    r = np.maximum(np.hypot(path[..., 0] - mid[0], path[..., 2] - mid[1]), far_out(outer(A), np.degrees(an), low_) + 0.022) + 0.030 * hang[:, None] * sag / (down * size)
+    r = np.maximum(np.hypot(path[..., 0] - mid[0], path[..., 2] - mid[1]), far_out(outer(A), np.degrees(an), low_) + 0.022) + (0.045 if down else 0.0) * hang[:, None] * smooth(share_v, mostly + 0.32, mostly - 0.06)      # what hangs over lies outside of what it hangs over
     path = np.stack([mid[0] + np.sin(an) * r, low_, mid[1] + np.cos(an) * r], -1)
     along = np.concatenate([np.zeros((1, nv + 1)), np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=2), axis=0)])
     long = along[-1] * (1.03 + 0.085 * np.sin(math.pi * share_v ** 0.8))      # how far it is to the ridge, row by row: they come to it one after another; with some to spare over the belly, which hangs in long folds
     long = np.convolve(np.pad(long, 12, 'edge'), np.ones(25) / 25, 'valid')
     print('ROUND', round(n0 * h, 3), 'ACROSS', long[[0, nv // 2, -1]].round(3), 'RIDGE', round(gone[-1], 3))
-    end = float(os.environ.get('END', 3.60)) * size
+    end = float(os.environ.get('END', 3.50)) * size
     n1 = round(end / h) - n0
     if n1 * h < long.max() + 0.12:
         raise SystemExit('it does not reach over his arm')
@@ -256,8 +256,10 @@ def toga(figure: str, body_: str, tunic_: str, out: str, mm: str) -> None:
     held, firm = [ids[first][:, :max(2, round(0.03 / h))].ravel()], [0.10]
     ridge = n0 + np.round(long / h).astype(int)
     held.append(np.array([ids[min(ridge[j] + i, nu), j] for j in range(nv + 1) for i in range(max(2, round(0.03 / h)))]))
-    firm.append(0.05)
-    held.append(ids[np.flatnonzero(deg_ > 112)][:, 0])       # its straight edge is drawn tight from the shoulder round to his right side: left to itself it fell outward and bared his back
+    # firm on the shoulder
+    firm.append(np.repeat(0.05 + 0.45 * smooth(share_v, 0.70, 0.45), max(2, round(0.03 / h))))
+    # its straight edge is drawn tight from the shoulder round to his right side: left to itself it fell outward and bared his back
+    held.append(ids[np.flatnonzero(deg_ > 112)][:, 0])
     firm.append(0.045)
     for d in np.arange(196, FAN + 1, 14):                    # not above: held there, a point of it stood up behind his shoulder
         i = int(np.abs(deg_ - d).argmin())
@@ -266,10 +268,16 @@ def toga(figure: str, body_: str, tunic_: str, out: str, mm: str) -> None:
         low = [j for j in range(1, nv - 1) if l_[j] <= l_[j - 1] and l_[j] < l_[j + 1]]
         held.append(np.array([ids[min(max(i + e, 0), nu), j] for j in low for e in (-1, 0, 1)]))
         firm.append(0.08 if d < 245 else 0.05)
+    low = [j for j in range(1, nv - 1) if (l_ := np.linalg.norm(lift, axis=1))[j] <= l_[j - 1] and l_[j] < l_[j + 1]]
+    # and on across the breast, its straight edge with them: left free there the band rose by a hand and gathered in one point
+    for along_ in np.arange(0.12, 0.90, 0.13):
+        rows = n0 + np.round(along_ * long / h).astype(int)
+        held.append(np.array([ids[min(rows[j] + e, nu), j] for j in [0, 1, *low] for e in (-1, 0, 1)]))
+        firm.append(0.05)
     held.append(idl[:, :2].ravel())
     firm.append(0.5)
     pin = np.concatenate(held).astype(int)
-    pull = np.concatenate([np.full(len(p), f) for p, f in zip(held, firm)])
+    pull = np.concatenate([np.broadcast_to(f, len(p)) for p, f in zip(held, firm)])
     pin, one = np.unique(pin, return_index=True)
     pull, goal = pull[one], s.X[pin].copy()
     soft = s.aB.copy()
@@ -279,9 +287,9 @@ def toga(figure: str, body_: str, tunic_: str, out: str, mm: str) -> None:
         s.run(max(4, round(many * much)), lambda f: (Vs, Fs), lambda f, k=k: (pin, goal, pull * k), lift=0.006, mu=0.3 if stiff > 1 else 0.55, say=25, steps=30, damp=damp)
     placed = flat.copy()
     lap = idl.ravel()
-    placed[lap, 0] += LAP_AT
-    placed[lap, 1] += np.interp(placed[lap, 0], *deep) - nl * h      # its hem on the round edge
-    placed[lap, 2] = 0
+    placed[lap] = placed[lap] * [LAP_AT[2], LAP_AT[2], 0] + [LAP_AT[0] * size, LAP_AT[1] * size, 0]
+    if (placed[lap, 1] < np.interp(placed[lap, 0], *deep) + 0.02).any() or (placed[lap, :2] > placed[:idl[0, 0], :2].max(0)).any():
+        raise SystemExit('the first end finds no room on the sheet')
     # paint.py looks a place up by metres down the sheet: this is which corner lies there
     at = np.minimum(np.round(np.arange(nv + 1)[None] * h * nv / wide[:, None]).astype(int), nv)
     np.savez_compressed(out, X=s.X, rest=placed, quads=quads, ids=np.take_along_axis(ids, at, 1), true=ids, h=h, begun=begun)
