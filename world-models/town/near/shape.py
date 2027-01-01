@@ -621,7 +621,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     if 'targets' not in who:
         young = who.get('years', 30) < 18
         collar = skin & (share('neck', 'chest', 'spine') > 0.35) & (V[:, 1] > J['neck01'][1] - (0.13 if young else 0.25) * size)
-        for ring in range(1, 3 if young else 5):
+        for ring in range(1, 5):
             more = np.zeros(len(V), bool)
             more[F[(see & skin)[F].any(1)]] = True
             more &= collar & ~see
@@ -632,7 +632,7 @@ def main(figure, body_, tunic_, mantle_, out, look=None):
     under, i = cKDTree(X).query(V)
     a, b_ = np.abs(t['rest'][i][:, 0]), -t['rest'][i][:, 1]
     edge = np.minimum(np.hypot(np.maximum(a - made['slit'], 0), b_), np.where(b_ < made['deep'], np.abs(t['rest'][:, 0]).max() - a, 9))
-    sink = 0.020 * smooth(edge, -0.008, 0.030) * (under < 0.06) * (V[:, 1] > 1.0 * size) * smooth(share('head', 'neck', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R'), 0.5, 0.1)
+    sink = 0.020 * (size if 'targets' not in who else 1) * smooth(edge, -0.008, 0.030) * (under < 0.06) * (V[:, 1] > 1.0 * size) * smooth(share('head', 'neck', 'upperarm.L', 'upperarm.R', 'forearm.L', 'forearm.R', 'hand.L', 'hand.R'), 0.5, 0.1)
     sink = np.maximum(sink, under_)
     keep = see[F].all(1) & ((sb[F] > 0.015).any(1) | collar[F].all(1) | (arm | (share('forearm.L', 'hand.L') > 0.5))[F].all(1))      # his left wrist too, seen between the folds
     print('SKIN squares', int(keep.sum()), 'head', int((keep & (share('head')[F] > 0.5).all(1)).sum()))
