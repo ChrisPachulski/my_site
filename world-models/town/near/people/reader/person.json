@@ -41,7 +41,7 @@
     "eyebrows-{}-inner-up": -0.22,
     "eyebrows-{}-extern-up": 0.12,
     "eye-{}-slit": 0.1,
-    "eye-{}-closure": 0.2,
+    "eye-{}-closure": 0.08,
     "mouth-compression": 0.1
   },
   "skin": [
@@ -100,6 +100,10 @@
     "roll": false,
     "neck": 0.068,
     "slit": 0.13
+  },
+  "reads": {
+    "down": 28,
+    "aside": 7
   },
   "cost": [0.96, 0.72, 0.47]
 }
