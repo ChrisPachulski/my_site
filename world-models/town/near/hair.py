@@ -26,7 +26,7 @@ HEADS = {
     'short': dict(flat=1, hairs=11, steps=3, wide=1.25, long=[0.85, 1.12], fat=0.075, wave=0.020, tone=[0.22, 0.85], odd=0, stray=0.30),
     'tied': dict(flat=1, hairs=6, steps=3, wide=1.20, long=[1.0, 1.12], fat=0.088, wave=0.010, tone=[0.20, 0.90], odd=0, stray=0.14),
     'bald': dict(flat=1, hairs=10, steps=3, wide=1.65, long=[0.60, 1.35], fat=0.070, wave=0.055, tone=[0.50, 1.0], odd=0, stray=0.65),
-    'woolly': dict(flat=0, hairs=18, steps=2, wide=1.7, long=[0.70, 1.25], fat=0.150, wave=0.30, tone=[0.10, 0.80], odd=0, stray=0.9),
+    'woolly': dict(flat=0, hairs=10, steps=4, wide=1.7, long=[0.60, 1.10], fat=0.165, wave=0.42, tone=[0.08, 0.60], odd=0, stray=0.9),
     'curly': dict(flat=2, hairs=5, steps=4, wide=1.15, long=[0.97, 1.08], fat=0.085, wave=0.012, tone=[0.15, 0.85], odd=0, stray=0.10),
 }
 HEADS['covered'] = HEADS['tied']
@@ -448,7 +448,7 @@ def woolly(P, D, m, how, q, put):
     lean = q.standard_normal((k, 3))
     lean = unit(lean - n * (lean * n).sum(1, keepdims=True))
     side, long = unit(np.cross(n, lean)), cut[:, None]
-    put(p - n * 0.0004, p + n * long * 0.62 + lean * long * 0.95, p + n * long * 0.50 + lean * long * 0.25 + side * long * 1.05, n, side, 0.0064, 2 + 8 * np.where(q.random(k) < 0.45, 3, 2))
+    put(p - n * 0.0004, p + n * long * 0.85 + lean * long * 0.85, p + n * long * 0.28 + lean * long * 0.30 + side * long * 0.75, n, side, 0.0064, 2 + 8 * np.where(q.random(k) < 0.45, 3, 2))
     print('WOOLLY', k)
 
 

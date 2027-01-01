@@ -1,19 +1,25 @@
 # The reader's book: a sheet of papyrus open between two rolls, one in each fist, wound on rods; and the pale wool of his cloak, which the shared scripts dye as the old man's.
 import math
+import sys
 
 import numpy as np
 from scipy import ndimage as nd
+from scipy.spatial import cKDTree
 
+from hair import scalp
 from paint import grain, rgb
-from shape import DROP, ROLL, SIDE, held
+from shape import DROP, HIDE, ROLL, SIDE, held
 from wear import Piece, TAU, joined, normals, rod, smooth, unit
 
+LINE = 0.010                                                 # as person.json has it: how much higher his hair begins
 TALL, THICK = 0.236, 0.0005                                  # the sheet from edge to edge, metres, and its own thickness
 LEFT, RIGHT, STICK = 0.0170, 0.0150, 0.0052                  # how thick what he has read and what is still to come are wound, and the rods in them
 SLIDE = np.array([-0.0055, -0.050, -0.0020])                 # half the way his right hand goes as he follows the lines (the pose's act)
 PAGE = (SIDE + 0.004, 1.889 + DROP, 0.797, 0.452)            # the written side's place on the sheet: x, y, across, down
 BACK = (SIDE + 0.004, 2.346 + DROP, 0.797, 0.110)            # the side without writing, and the rolls' outside
 WOOD, ENDS = (SIDE + 0.004, 1.175 + DROP, 0.500, 0.045), (SIDE + 0.560, 1.172 + DROP, 0.120, 0.120)
+
+DARK = (SIDE + 0.710, 1.172 + DROP, 0.050, 0.050)            # one plain dark spot
 
 
 def between(J):
@@ -89,7 +95,21 @@ def pieces(b, J, share, X, Q, folder, size):
     for q in (front, back):
         t = s_.ravel()[:, None]
         q.W = wl * (1 - t) + wr * t
-    return {'page': front, 'verso': back, 'rollL': left, 'rollR': right}
+    return {'page': front, 'verso': back, 'rollL': left, 'rollR': right, 'breast': breast(b, names)}
+
+
+def breast(b, names):
+    """What one sees down the open neck of his tunic where his skin is no longer sent: a plain dark shape a finger's breadth in, or one looked through him."""
+    V, F, W = b['V'], np.array(b['F']), b['W'].astype(float)
+    F = F[(F < 13380).all(1)]
+    neck = V[W[:, names.index('neck')] > 0.5][:, 1].min()
+    trunk = W[:, [names.index(q) for q in ('spine', 'chest')]].sum(1) > 0.9
+    f = F[(trunk & (V[:, 1] > neck - 0.34) & (V[:, 1] < neck - 0.06) & (np.abs(V[:, 0]) < 0.17))[F].all(1)]
+    ids, T = np.unique(f, return_inverse=True)
+    T = np.concatenate([T.reshape(-1, 4)[:, [0, 1, 2]], T.reshape(-1, 4)[:, [0, 2, 3]]])
+    N = normals(V, np.concatenate([F[:, [0, 1, 2]], F[:, [0, 2, 3]]]))[ids]
+    print('BREAST', len(ids), 'corners')
+    return Piece(V[ids] - N * 0.006, T, np.tile(np.array(DARK[:2]) + DARK[2] / 2, (len(ids), 1)), N, W[ids], HIDE)
 
 
 def papyrus(shape, k, seed, along=0):
@@ -101,6 +121,40 @@ def papyrus(shape, k, seed, along=0):
     c = rgb('#b3a07c') * (1 + 0.045 * up + 0.030 * down + 0.030 * broad + 0.045 * cloud)[..., None]
     dark = smooth(up + 0.5 * speck, 2.0, 3.0)
     return c * (1 - 0.35 * dark)[..., None], 0.00010 * up + 0.00005 * down
+
+
+def skin(R, N, W, names, J, here):
+    """His skin less red than the pictures it is made of; and under his cropped hair what is too fine to grow: coils 2 to 3 mm wide, grey and dark, with the shade between them, single ones where it begins."""
+    from skin import landmarks                                # it reads this file, so not before
+    n = len(R)
+    more, tint, laid_, much, dull = np.zeros(n), np.tile([0.74, 0.87, 0.95], (n, 1)), np.zeros((n, 3)), np.zeros(n), np.zeros(n)
+    rest = np.load(sys.argv[sys.argv.index('--') + 3])['rest']      # paint.py's BODY.npz
+    m = landmarks(rest)
+    m = landmarks(rest / (float(m['eye'][0] / 0.030 + (m['crown'][1] - m['eye'][1]) / 0.114) / 2))
+    on = np.flatnonzero((R[:, 1] > m['ear'][1] - 0.06) & (W[:, names.index('head')] > 0.3))
+    hairy = nd.gaussian_filter1d(scalp(*R[on].T, m, LINE).astype(float), 0.1)
+    on, hairy = on[hairy > 0.01], hairy[hairy > 0.01]
+    P, q, wide = R[on], np.random.default_rng(77), 0.0025
+    low = P.min(0) - wide
+    net = np.stack(np.meshgrid(*[np.arange(a, b + wide, wide) for a, b in zip(low, P.max(0) + wide)], indexing='ij'), -1).reshape(-1, 3)
+    net = net[cKDTree(P[::7]).query(net)[0] < 1.5 * wide]
+    net = net + q.uniform(-0.38, 0.38, net.shape) * wide
+    far, i = cKDTree(net).query(P, k=2)
+    side = unit(np.cross(N[on], [0.3, 1.0, 0.2]))
+    v = P - net[i[:, 0]]
+    a = np.arctan2((v * side).sum(1), (v * np.cross(N[on], side)).sum(1))
+    own = q.random((len(net), 3))[i[:, 0]]
+    turns = 0.5 + 0.5 * np.sin(TAU * far[:, 0] / 0.0013 + a * np.sign(own[:, 1] - 0.5) + TAU * own[:, 2])
+    lies = smooth((far[:, 1] - far[:, 0]) / wide, 0.02, 0.40)      # 0 between two coils
+    there = smooth(hairy, 0.75 * own[:, 0], 0.75 * own[:, 0] + 0.22)
+    grey = np.where(own[:, 1] < 0.42, 0.85, 0.30) + 0.25 * (own[:, 2] - 0.5)
+    dark, pale = rgb('#171311'), rgb('#77706a')
+    laid_[on] = dark + (pale - dark) * ((0.45 + 0.55 * turns) * lies * grey)[:, None]
+    much[on], dull[on] = there * (0.90 + 0.10 * lies), 0.45 * there
+    more[on] = there * (0.00040 * lies + 0.00008 * turns)
+    tint[on] = 1 - (1 - tint[on]) * (1 - there[:, None])
+    print('COILS', len(net))
+    return more, tint, laid_, much, dull
 
 
 def written(h, w, across, down, seed=5):
@@ -142,9 +196,12 @@ def paint(s, col, high, x, y, k):
     grime = smooth(np.minimum(down, 1 - down), 0.10, 0.0) * smooth(grain((h, w), 14, seed=313), -1.0, 1.4)
     col[r], high[r] = c * (1 - 0.22 * grime)[..., None], up * 2
     r = area(BACK)
-    c, up = papyrus(col[r].shape[:2], k * 0.35, 321, 1)
+    h, w = col[r].shape[:2]                                   # its reeds stand upright here; a texel is 0.4 mm up and 4 mm across
+    reeds, fine, under, cloud = grain((h, 1), 1.6, seed=321), grain((h, w), (0.8, 60), seed=322), grain((h, w), (30, 1.1), seed=323), grain((h, w), (5, 50), seed=324)
+    seam = smooth(np.abs(np.diff(reeds, axis=0, prepend=reeds[:1])), 0.9, 1.6)
     hand = np.exp(-(((x[r] - BACK[0]) / BACK[2] - 0.5) / 0.20) ** 2)      # brown where hands have had it
-    col[r], high[r] = c * (0.93 - 0.20 * hand)[..., None] * [1.0, 0.98, 0.94], up * 2
+    c = rgb('#a89a7e') * (1 + 0.030 * reeds + 0.026 * fine + 0.008 * under + 0.030 * cloud)[..., None] * (1 - 0.07 * seam)[..., None]
+    col[r], high[r] = c * (0.95 - 0.17 * hand)[..., None] * [1.0, 0.985, 0.95], 0.00008 * fine
     r = area(WOOD)
     line = grain(col[r].shape[:2], (1.0, 18), seed=331)
     col[r], high[r] = rgb('#4a2d1b') * (1 + 0.16 * line)[..., None], 0.0002 * line
@@ -153,6 +210,8 @@ def paint(s, col, high, x, y, k):
     q = np.hypot(u, v) / (0.46 * ENDS[2])
     turn = 0.5 + 0.5 * np.sin(TAU * (q * 9 + np.arctan2(v, u) / TAU) + 0.5 * grain(q.shape, 4, seed=341))
     col[r], high[r] = rgb('#a8977a') * (0.35 + 0.70 * turn)[..., None], 0
+    r = area(DARK)
+    col[r], high[r] = rgb('#4a3122'), 0
     # his cloak: undyed, creamy, the bands across its ends in the red of his tunic
     if 'idm' in s:
         m = np.asarray(s['idm']).shape
