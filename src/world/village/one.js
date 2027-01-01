@@ -52,6 +52,8 @@ export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {
       }
       for (const one of new Set([...last, ...next])) if (one !== who && last.has(one) !== next.has(one)) one.wake();
       if (held.has(who) && all.get(who).out) who.wake();
+      // from this frame on they are drawn: who asks after them in it must count them, or takes their place while they still come
+      if (held.has(who) && !drawn.has(who)) drawn.set(who, { cost: now?.real ?? now?.cost ?? time, soon: now?.cost ?? time, far: now?.far ?? Infinity });
       return held.has(who);
     },
   };
