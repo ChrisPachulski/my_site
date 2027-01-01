@@ -69,7 +69,7 @@ def skin(R, N, W, names, J, here):
     for s in 'LR':                                            # and grey brows leave the skin under them blue
         e = R - J['eye.' + s]
         brow = np.exp(-(e[:, 0] / 0.026) ** 4 - ((e[:, 1] - 0.031) / 0.011) ** 2) * (e[:, 2] > -0.02) * on('head')
-        tint *= 1 - brow[:, None] * [0.0, 0.07, 0.17]
+        tint *= 1 - brow[:, None] * [0.02, 0.10, 0.23]
     # one smear where she put back a hair with the back of her hand
     e = J['eye.R']
     smear = np.exp(-(((R[:, 0] - e[0] + 0.026) * 0.8 + (R[:, 1] - e[1] - 0.030) * 0.6) / 0.017) ** 2 - ((-(R[:, 0] - e[0] + 0.026) * 0.6 + (R[:, 1] - e[1] - 0.030) * 0.8) / 0.0055) ** 2) * (R[:, 2] > e[2] - 0.05) * on('head')

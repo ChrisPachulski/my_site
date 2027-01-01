@@ -53,7 +53,7 @@ def pieces(b, J, share, X, Q, folder, size):
     under = hands[np.linalg.norm((hands - middle)[:, [0, 2]], axis=1) < 0.90 * loaf.R]
     middle[1] = np.percentile(under[:, 1] + (under[:, 2] - middle[2]) * math.tan(TILT), 96)
     print('LOAF at', middle.round(3), 'over', len(under), 'corners of her hands')
-    bread = wear.Piece(v + middle, t, uv, n, np.tile((row('hand.L') + row('hand.R')) / 2, (len(v), 1)), CLAY)
+    bread = wear.Piece(v + middle, t, uv, n, np.tile(row('chest'), (len(v), 1)), CLAY)      # as the plain figure's: both arms go with the breast
     light, wear.thin = wear.thin, thinned
     veil = plain.sewn(f['P'], f['Q'], 11000, (f['on'] + VEIL)[f['Q']], b, share, body & (share('head', 'neck', 'chest', 'upperarm.R', 'upperarm.L') > 0.9))
     wear.thin = light
