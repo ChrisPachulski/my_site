@@ -474,6 +474,7 @@ WORN = {
     'madder': [['#4e3431', '#541f3a'], ['#926a5f', '#b05064'], ['#bda891', '#cca880']],
     'woad': [['#303a41', '#243264'], ['#6b7a81', '#5c78b0'], ['#b1a997', '#b8acb4']],
     'olive': [['#3a3b2b', '#1e4644'], ['#717259', '#4c9880'], ['#a1946a', '#ccaa6c']],
+    'chalk': [['#8f897c', '#777082'], ['#e2dccd', '#b6b1c0'], ['#cfc8b8', '#a8a2b4']],
     'plum': [['#38303a', '#3e2a78'], ['#6d5f69', '#8462c0'], ['#a99983', '#ccaa70']],
 }
 
@@ -755,7 +756,7 @@ def orating(p, body, orb):
     ring = []
     for k in range(-7, 8):                                           # a wreath, open over the brow
         a = math.pi + k * 0.375
-        M = place(0.083 * math.sin(a), 0.148 - 0.018 * math.cos(a), -0.012 + 0.100 * math.cos(a), math.degrees(a) + (90 if k < 0 else -90)) @ rot_('z', 0) @ rot_('x', 62)
+        M = place(0.094 * math.sin(a), 0.148 - 0.018 * math.cos(a), -0.012 + 0.111 * math.cos(a), math.degrees(a) + (90 if k < 0 else -90)) @ rot_('z', 0) @ rot_('x', 62)
         ring += [P_.shell(leaf, [('#26331c', '#1c2c28'), ('#5d7238', '#3c6850'), ('#9aa65a', '#6c9870')], 'plain', 0.9 + 0.5 * (k % 3 == 0), 20).xf(M)]
     size = np.diag([p.s, p.s, p.s, 1.0])
     size[:3, 3] = p.J['head']
@@ -1127,7 +1128,7 @@ COMPANY = {
         'reader-d': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-d', 1.70, 0.95, reading_open, dict(body='client-d', head='watcher-d', limbs='caster', less=('arms', 'feet'), skin=DARK, clean=True, hair=PEPPER, years=0.7, dye={'blue': 'linen', 'cream': 'russet'}, hem=(0.16, 0.50, 0.9, 0.22), build=(0.90, 0.92, 0.0, 0.85), mien=(0.96, 1.02, 1.0, -0.03)), 0.019, body='client-d', frame=(0.004, 0.016), stoop=9)),
         'porter-d': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-d', 1.72, 1.14, shouldering, dict(body='caster', head='player-d0', skin='b', dye={'cream': 'wool'}, less=('#6a6a70', '#8a5f38'), build=(1.06, 1.04, 0.0, 1.14), mien=(1.03, 0.98, 1.02, 0.05)), frame=(-0.014, -0.008))),
         'stroller-d': (7.5, 55.0, (7.5, 56.0), somebody('stroller-d', 1.70, 0.92, strolling, dict(holds='chat-b-d', body='water-d', head='water-d', skin='b', limbs='caster-boy', dye={'cream': 'woad', 'red': 'ochre', 'sage': 'woad'}, less=('#b8683c',), build=(0.95, 0.95, 0.0, 0.92), mien=(0.98, 1.02, 1.0, -0.02)), frame=(0.014, 0.006))),
-        'speaker-d': (-16.7, 77.2, (-19.5, 73.6), somebody('speaker-d', 1.78, 1.06, orating, dict(body='watcher-d', head='watcher-d', skin='a', hair='white', years=0.8, dye={'toga': 'linen', 'cream': 'linen'}, build=(1.10, 1.10, 0.050, 1.05), mien=(0.97, 1.05, 1.0, -0.02)), body='watcher-d', orb=False, frame=(-0.004, 0.0))),
+        'speaker-d': (-16.7, 77.2, (-19.5, 73.6), somebody('speaker-d', 1.78, 1.06, orating, dict(body='watcher-d', head='watcher-d', skin='a', hair='white', years=0.8, dye={'toga': 'chalk', 'cream': 'chalk'}, build=(1.10, 1.10, 0.050, 1.05), mien=(0.97, 1.05, 1.0, -0.02)), body='watcher-d', orb=False, frame=(-0.004, 0.0))),
         'listen-a-d': (-20.2, 72.8, (-16.7, 77.2), somebody('listen-a-d', 1.65, 1.0, saying, dict(body='client-d', head='caster', skin='d', hair='brown', dye={'blue': 'woad', 'cream': 'flax'}, build=(1.05, 1.08, 0.040, 1.0), mien=(1.02, 0.97, 1.0, 0.03)), body='client-d', turn_=-6, has='tablets', frame=(-0.008, 0.006))),
         'listen-b-d': (-18.2, 73.0, (-16.7, 77.2), somebody('listen-b-d', 1.79, 1.02, leaning, dict(holds='talk-b-d', body='caster', head='watcher-d', skin='c', hair='black', dye={'cream': 'rust', 'brown': 'flax'}, less=('#6a6a70', '#8a5f38'), build=(0.92, 0.92, 0.0, 0.95), mien=(0.96, 1.04, 1.0, -0.03)), frame=(0.010, 0.004))),
         'listen-c-d': (-16.4, 73.7, (-16.7, 77.2), somebody('listen-c-d', 1.22, 0.96, clasped, dict(holds='knot-c-d', body='caster-boy', head='caster-boy', skin='e', dye={'red': 'linen', 'ochre': 'rust', 'cream': 'flax'}, size=1.16, build=(0.90, 0.95, 0.0, 0.86, 0.74)), up=16, frame=(0.004, 0.0))),
