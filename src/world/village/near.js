@@ -273,6 +273,8 @@ function hairs(THREE, seed) {
 
 // ---- the shaders ----
 
+// A hair goes with one bone, and with the whole of it.
+const HAIR_TURN = 'mat4 vlTurn = vlParts[int(nfWho.x + 0.5)];';
 const TURN = `mat4 vlTurn = vlParts[int(nfWho.x + 0.5)] * nfMuch.x + vlParts[int(nfWho.y + 0.5)] * nfMuch.y + vlParts[int(nfWho.z + 0.5)] * nfMuch.z + vlParts[int(nfWho.w + 0.5)] * nfMuch.w;`;
 // The town's daylight (material.js), as much of it as falls on somebody who stands in the open: the sun, the sky and the warm paving, the shade of what stands round them, and
 // their own. No lamps, no shops, no room. How much of the town's sun a corner has, and how much sunlit ground lies before it, is worked out at the corners.
@@ -287,7 +289,11 @@ vec3 nfAir(vec3 n, float open_, float sunny, float ground) {
   return sum + back * (1.0 - 0.85 * sunny);
 }`;
 const CORNERS = `
-attribute vec4 nfWho; attribute vec4 nfMuch; attribute vec2 nfSort; attribute vec2 nfAt; uniform mat4 vlParts[${PARTS}];
+attribute vec4 nfWho; attribute vec2 nfSort;
+#ifndef NF_HAIR
+attribute vec4 nfMuch;
+#endif
+attribute vec2 nfAt; uniform mat4 vlParts[${PARTS}];
 #ifdef NF_CLOTH
 attribute vec3 nfGive; uniform float nfFar; uniform sampler2D nfColour; varying vec4 vNfDye;
 // CLOTH_LIT's numbers for wool in shade were found for undyed wool, the brown of its stripes, and a madder red mantle. How far another dye is from those, and what its own shade is:
@@ -310,7 +316,12 @@ vec2 nfSeen(vec3 p) {
 }
 #endif
 #ifdef NF_HAIR
-attribute vec3 nfWay; attribute float nfFat; uniform vec3 nfDye[3]; uniform float nfHue; uniform float nfTall; uniform float nfMore; varying vec3 vNfLit; varying float vNfThin; varying float vNfOne;
+attribute vec3 nfWay; attribute float nfFat; attribute float nfStep; uniform vec4 nfSkull; uniform vec3 nfDye[3]; uniform float nfHue; uniform float nfTall; uniform float nfMore; varying vec3 vNfLit;
+#ifdef NF_ONE
+varying float vNfThin;
+#else
+varying float vNfLane;
+#endif
 #else
 varying vec2 vNfSort; varying vec3 vNfRest; varying vec3 vVlPos; varying vec3 vVlNormal; varying vec2 vNfTown;
 #endif
@@ -324,7 +335,11 @@ ${LIGHT}
 #endif
 invariant gl_Position; uniform float nfShown;
 void main() {
+  #ifdef NF_HAIR
+  ${HAIR_TURN}
+  #else
   ${TURN}
+  #endif
   mat4 m = modelMatrix * vlTurn; vec3 at = position;
   #ifdef NF_CLOTH
   at += nfGive * nfFar;
@@ -335,8 +350,14 @@ void main() {
   if (nfSort.x > 5.5) vNf = nfSeen(position);
   #endif
   #if !defined(NF_FIRST)
-  vec3 n = mat3(m) * normal; n /= max(length(n), 0.001); float ground = nfGround(w.xyz, n); float town = nfTownOn(w.xyz + n * 0.07);
+  #ifdef NF_HAIR
+  // Behind a ball inside his own head nothing of it is seen, and it is not lit: so far inside that the next spots of the same hair are behind it too. Not while they come or go: then there are holes in the skin.
+  vec3 ray = w.xyz - cameraPosition; float off = length(ray); ray /= off; vec3 skull = nfSkull.xyz - cameraPosition; float along = dot(skull, ray); float inside = nfSkull.w - nfStep;
+  if (nfShown == 1.0 && inside > 0.0 && off > along + nfStep && along > 0.0 && dot(skull, skull) - along * along < inside * inside) { vNfLit = vec3(0.0); gl_Position = vec4(0.0); return; }
+  #endif
+  vec3 n = mat3(m) * normal; n /= max(length(n), 0.001);
   #ifndef NF_HAIR
+  float ground = nfGround(w.xyz, n); float town = nfTownOn(w.xyz + n * 0.07);
   vNfSort = nfSort; vNfRest = position; vVlPos = w.xyz; vVlNormal = n; vNfTown = vec2(town, ground);
   #ifdef NF_SKIN
   vNfFace = normal;
@@ -348,26 +369,34 @@ void main() {
   #endif
   #ifdef NF_HAIR
   vec3 way = normalize(mat3(m) * nfWay); vec3 to = normalize(cameraPosition - w.xyz);
-  bool one = nfSort.x > 1.5; float of = nfSort.x - 2.0; float t = nfAt.y; float level = floor(nfSort.y * 0.5); float tone = one ? nfSort.y - 2.0 * level : 0.45 + 0.4 * fract(nfSort.y * 0.5);
+  #ifdef NF_ONE
+  const bool one = true;
+  #else
+  const bool one = false;
+  #endif
+  float of = nfSort.x - 2.0; float t = nfAt.y; float level = floor(nfSort.y * 0.5); float tone = one ? nfSort.y - 2.0 * level : 0.45 + 0.4 * fract(nfSort.y * 0.5);
   if (!one && level < 0.5) tone = 0.72;
   float open_ = !one ? 0.55 * mix(0.20, 1.0, smoothstep(0.1, 0.9, t)) : of > 2.5 ? 0.9 : mix(0.13, 1.0, smoothstep(0.0, 0.75, t));
   if (level > 0.5) open_ = (level < 1.5 ? 0.22 : level < 2.5 ? 0.58 : 0.95) * (one ? 1.0 : 0.62);      // lies so deep in the hair
   vec3 c = mix(mix(nfDye[0], nfDye[1], min(1.0, tone * 2.0)), nfDye[2], max(0.0, tone * 2.0 - 1.0)) * mix(0.58, 1.0, open_);
-  float ndl = dot(n, vlSunDir); float sunny = town * smoothstep(-0.20, 0.08, ndl);
+  float ndl = dot(n, vlSunDir); float sunny = ndl > -0.20 ? nfTownOn(w.xyz + n * 0.07) * smoothstep(-0.20, 0.08, ndl) : 0.0; float sun = 0.0;      // where no sun comes no shade is looked up
+  if (sunny > 0.0) {
   vec3 s = (nfShadeM * vec4(w.xyz + n * (0.005 + 0.013 * (1.0 - clamp(ndl, 0.0, 1.0))), 1.0)).xyz;
   float own = all(greaterThan(s, vec3(0.002))) && all(lessThan(s, vec3(0.998))) ? textureLod(nfShade, vec3(s.xy, s.z - 0.0012), 0.0) : 1.0;
-  float sun = sunny * own * smoothstep(0.02, 0.30, open_ + 0.06); sunny *= mix(0.45, 1.0, sun) * smoothstep(0.05, 0.50, ndl);
-  vec3 ind = nfAir(n, 0.12 + 0.88 * open_, sunny, sunny > 0.97 || n.y > 0.97 ? 0.85 : ground) * c * 0.3183;
+  sun = sunny * own * smoothstep(0.02, 0.30, open_ + 0.06); }
+  sunny *= mix(0.45, 1.0, sun) * smoothstep(0.05, 0.50, ndl);
+  vec3 ind = nfAir(n, 0.12 + 0.88 * open_, sunny, sunny > 0.97 || n.y > 0.97 ? 0.85 : nfGround(w.xyz, n)) * c * 0.3183;
   ind = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * vec3(1.12, 1.0, 0.86), ind, nfHue) * 1.38;
-  float g = sqrt(max(0.0, 1.0 - pow(dot(way, normalize(vlSunDir + to)), 2.0))); vec3 light = nfSunOf * vlSun;
-  vNfLit = ind + light * sun * (c * (0.3183 * 1.16 * max(ndl, 0.0)) + open_ * (one && of > 2.5 ? 0.12 : 1.0) * (0.055 * pow(g, 90.0) + c * (0.07 * pow(g, 14.0) + 0.10 * max(0.0, -ndl))));
+  vNfLit = ind;
+  if (sun > 0.0) { float g = sqrt(max(0.0, 1.0 - pow(dot(way, normalize(vlSunDir + to)), 2.0))); vNfLit += nfSunOf * vlSun * sun * (c * (0.3183 * 1.16 * max(ndl, 0.0)) + open_ * (one && of > 2.5 ? 0.12 : 1.0) * (0.055 * pow(g, 90.0) + c * (0.07 * pow(g, 14.0) + 0.10 * max(0.0, -ndl)))); }
   // A hair is drawn at least a pixel and a half wide and as faint as it is thinner than that.
-  vNfThin = 1.0; vNfOne = one ? 1.0 : nfSort.x;
-  if (one) {
+  #ifdef NF_ONE
     vec3 out_ = normalize(cross(mat3(viewMatrix) * way, mv.xyz) + 1e-7); float px = -mv.z * 2.0 / (projectionMatrix[1][1] * nfTall);
     float fat = 0.5 * nfFat * nfMore * mix(1.0, 0.45, t * t); float half_ = max(fat, 0.75 * px); vNfThin = fat / half_;
     mv.xyz += out_ * ((nfAt.x * 2.0 - 1.0) * half_);
-  }
+  #else
+  vNfLane = nfSort.x;
+  #endif
   #endif
   gl_Position = projectionMatrix * mv;
   if (nfShown < 1.0) { vec4 nearer = projectionMatrix * (mv + vec4(0.0, 0.0, 0.10, 0.0)); gl_Position.z = nearer.z / nearer.w * gl_Position.w; }      // while they come or go, before the plain figure in the same place
@@ -467,17 +496,23 @@ const SKIN = `
   nfFineN.xy = clamp(lean, -0.9, 0.9); diffuseColor.rgb = c.rgb;
 }`;
 const HAIR = `
-uniform sampler2D nfFine; uniform float nfShown; varying vec2 vNf; varying vec3 vNfLit; varying float vNfThin; varying float vNfOne;
+uniform sampler2D nfFine; uniform float nfShown; varying vec2 vNf; varying vec3 vNfLit;
+#ifdef NF_ONE
+varying float vNfThin;
+#else
+varying float vNfLane;
+#endif
 void main() {
   float a; vec3 c = vNfLit;
-  if (vNfOne > 0.995) a = min(1.0, 1.7 * vNfThin) * (1.0 - smoothstep(0.35, 1.0, abs(vNf.x * 2.0 - 1.0)));
-  else {
-    vec4 h = texture2D(nfFine, vec2((floor(vNfOne * 4.0 + 0.01) + 0.02 + 0.96 * vNf.x) / 4.0, vNf.y));
+  #ifdef NF_ONE
+  a = min(1.0, 1.7 * vNfThin) * (1.0 - smoothstep(0.35, 1.0, abs(vNf.x * 2.0 - 1.0)));
+  #else
+    vec4 h = texture2D(nfFine, vec2((floor(vNfLane * 4.0 + 0.01) + 0.02 + 0.96 * vNf.x) / 4.0, vNf.y));
     float wide = length(fwidth(vNf * vec2(64.0, 256.0)));
     a = smoothstep(0.0, 1.0, (h.g - 0.42) / max(fwidth(h.g), 0.0001) + 0.5); a = mix(a, smoothstep(0.16, 0.40, h.g), smoothstep(2.0, 6.0, wide));
     a *= 0.70 * smoothstep(0.02, 0.35, vNf.y) * (1.0 - smoothstep(0.50, 0.92, vNf.y)) * (1.0 - smoothstep(0.30, 0.50, abs(vNf.x - 0.5)));      // the flat ones have no edge
     c *= 0.70 + 0.60 * h.r;
-  }
+  #endif
   a *= nfShown;
   if (a < 0.04) discard;
   gl_FragColor = vec4(c, a);
@@ -525,9 +560,9 @@ function topOf({ attributes: { position } }) {
   return top;
 }
 
-function clad({ THREE }, uniforms, own, sort, first, dots) {
+function clad({ THREE }, uniforms, own, sort, first, dots, one) {
   const m = new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}), ...(own.nfGaze && !first ? { NF_GAZE: '' } : {}) }, vertexShader: CORNERS,
+    side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}), ...(one ? { NF_ONE: '' } : {}), ...(own.nfGaze && !first ? { NF_GAZE: '' } : {}) }, vertexShader: CORNERS,
     fragmentShader: first ? (dots ? DOTS : 'void main() {}') : sort === 'hair' ? HAIR : SHARED + (sort === 'cloth' ? '\nvarying vec4 vNfDye;' : '\nvarying vec3 vNfFace;') + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
   });
   m.name = 'village-near-' + sort + (first ? '-first' : '');
@@ -723,6 +758,100 @@ function spun(THREE, g, { doc, data }) {
   return whole;
 }
 
+// The corners laid down as they are asked for, so that the card finds those of one triangle beside each other.
+function inOrder(THREE, g) {
+  const I = g.index.array;
+  const n = g.attributes.position.count;
+  const to = new Uint32Array(n).fill(n);
+  let many = 0;
+  for (let i = 0; i < I.length; i += 1) { if (to[I[i]] === n) { to[I[i]] = many; many += 1; } I[i] = to[I[i]]; }
+  for (const [name, { array, itemSize, normalized }] of Object.entries(g.attributes)) {
+    const out = new array.constructor(many * itemSize);
+    for (let i = 0; i < n; i += 1) if (to[i] < n) for (let c = 0; c < itemSize; c += 1) out[to[i] * itemSize + c] = array[i * itemSize + c];
+    g.setAttribute(name, new THREE.BufferAttribute(out, itemSize, normalized));
+  }
+  return g;
+}
+
+// The triangles of a cloth or a skin one beside another (Sander, Nehab and Barczak 2007): a corner that the card has just worked out is not worked out again for the next triangle it is in.
+const KEPT = 16;      // corners a card remembers, at the least
+function besides(THREE, g) {
+  const I = g.index.array;
+  const n = g.attributes.position.count;
+  const from = new Uint32Array(n + 1);
+  for (const i of I) from[i + 1] += 1;
+  for (let i = 0; i < n; i += 1) from[i + 1] += from[i];
+  const [left, fill] = [Uint32Array.from({ length: n }, (_, i) => from[i + 1] - from[i]), from.slice(0, n)];
+  const at = new Uint32Array(I.length);
+  for (let k = 0; k < I.length; k += 1) { at[fill[I[k]]] = (k / 3) | 0; fill[I[k]] += 1; }
+  const [when, done, out] = [new Int32Array(n).fill(-KEPT - 1), new Uint8Array(I.length / 3), new (n < 65536 ? Uint16Array : Uint32Array)(I.length)];      // half the bytes to fetch where they do
+  const back = [];
+  let [now, filled, next, one] = [0, 0, 0, 0];
+  while (one >= 0) {
+    const round = [];
+    for (let k = from[one]; k < from[one + 1]; k += 1) {
+      const t = at[k];
+      if (done[t]) continue;
+      done[t] = 1;
+      for (let c = 0; c < 3; c += 1) {
+        const i = I[t * 3 + c];
+        out[filled] = i;
+        filled += 1;
+        round.push(i);
+        back.push(i);
+        left[i] -= 1;
+        if (now - when[i] > KEPT) { when[i] = now; now += 1; }
+      }
+    }
+    let best = -1;
+    one = -1;
+    for (const i of round) if (left[i]) { const age = now - when[i]; const worth = age + 2 * left[i] <= KEPT ? age : 0; if (worth > best) [best, one] = [worth, i]; }
+    while (one < 0 && back.length) { const i = back.pop(); if (left[i]) one = i; }
+    while (one < 0 && next < n) { if (left[next]) one = next; next += 1; }
+  }
+  g.setIndex(new THREE.BufferAttribute(out, 1));
+  return inOrder(THREE, g);
+}
+
+// The same triangles for who asks only where they are, the look for depth and the sun's: corners in one place that go with the same bones are one.
+function bare(THREE, g) {
+  const list = ['position', 'nfWho', 'nfMuch', 'nfGive'].map((name) => g.attributes[name]).filter(Boolean);
+  const met = new Map();
+  const same = Uint32Array.from({ length: g.attributes.position.count }, (_, i) => {
+    let key = '';
+    for (const { array, itemSize } of list) for (let c = 0; c < itemSize; c += 1) key += array[i * itemSize + c] + ' ';
+    if (!met.has(key)) met.set(key, i);
+    return met.get(key);
+  });
+  const out = new THREE.BufferGeometry();
+  for (const [name, a] of Object.entries(g.attributes)) out.setAttribute(name, a);
+  out.setIndex(new THREE.BufferAttribute(g.index.array.map((i) => same[i]), 1));
+  return out;
+}
+
+// How big a ball has room in their head, { at, r }: what is behind it is behind their skin (CORNERS). Held against every triangle of the skin, the mouth's inside and the eyes too.
+function skullOf(THREE, { attributes: { position, nfWho, nfMuch }, index }, bone) {
+  const P = position.array;
+  const [lo, hi, p] = [new THREE.Vector3(9, 9, 9), new THREE.Vector3(-9, -9, -9), new THREE.Vector3()];
+  for (let i = 0; i < position.count; i += 1) { let much = 0; for (let c = 0; c < 4; c += 1) if (nfWho.array[i * 4 + c] === bone) much += nfMuch.array[i * 4 + c]; if (much > 250) { p.fromArray(P, i * 3); lo.min(p); hi.max(p); } }
+  const best = { at: lo.clone().add(hi).multiplyScalar(0.5), r: 0 };
+  if (hi.x < lo.x) return best;
+  const near = [];
+  for (let t = 0; t < index.count; t += 3) {
+    const three = [0, 1, 2].map((c) => index.array[t + c] * 3);
+    if (Math.hypot(P[three[0]] - best.at.x, P[three[0] + 1] - best.at.y, P[three[0] + 2] - best.at.z) > 0.25) continue;
+    near.push([...three, Math.max(...three.map((a, c) => { const b = three[(c + 1) % 3]; return (P[a] - P[b]) ** 2 + (P[a + 1] - P[b + 1]) ** 2 + (P[a + 2] - P[b + 2]) ** 2; })) / 3]);
+  }
+  // no spot of a triangle is further from the nearest of its corners than its longest side by the root of three
+  const room = ({ x, y, z }) => { let least = 1; for (const [a, b, c, off] of near) for (const k of [a, b, c]) least = Math.min(least, (P[k] - x) ** 2 + (P[k + 1] - y) ** 2 + (P[k + 2] - z) ** 2 - off); return Math.sqrt(Math.max(0, least)); };
+  best.r = room(best.at);
+  for (let go = 0.02; go > 0.002; go /= 2) for (let more = true; more;) {
+    more = false;
+    for (const way of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { p.set(...way).multiplyScalar(go).add(best.at); const r = room(p); if (r > best.r + 1e-4) { best.at.copy(p); best.r = r; more = true; } }
+  }
+  return best;
+}
+
 // What grows round each guide that is sent, by what it is of: flat locks that fill the depth, and single hairs over them: how many, in how many steps, how far round
 // the guide (of its width) and how much longer or shorter; how thick in mm; how it waves, of its length; and its tones, 0 dark, 1 white.
 const GROWN = [
@@ -749,7 +878,8 @@ function grownHair(THREE, { doc, data }) {
   const [P, N, D] = [0, 1, 2].map(() => new Float32Array(corners * 3));
   const [A, S] = [0, 1].map(() => new Float32Array(corners * 2));
   const fat = new Float32Array(corners);
-  const [whose, much] = [new Uint8Array(corners * 4), new Uint8Array(corners * 4)];
+  const whose = new Uint8Array(corners * 4);
+  const step = new Float32Array(corners);                              // how far off the next spots of the same hair or lock are, at most
   const [flat, hairs] = [[], []];
   const next = chance(99);
   const some = ([lo, hi]) => lo + (hi - lo) * next();
@@ -762,8 +892,10 @@ function grownHair(THREE, { doc, data }) {
     S.set([lane, tone], at * 2);
     fat[at] = wide;
     whose[at * 4] = bone;
-    much[at * 4] = 255;
     at += 1;
+  };
+  const steps = (from, row) => {
+    for (let i = from; i < at; i += 1) for (let j = Math.max(from, i - 2 * row); j < i; j += 1) { const far = Math.hypot(P[i * 3] - P[j * 3], P[i * 3 + 1] - P[j * 3 + 1], P[i * 3 + 2] - P[j * 3 + 2]); step[i] = Math.max(step[i], far); step[j] = Math.max(step[j], far); }
   };
   const bow = (t) => { p.copy(a).multiplyScalar((1 - t) ** 2).addScaledVector(b, 2 * t * (1 - t)).addScaledVector(c, t * t); d.copy(b).sub(a).multiplyScalar(1 - t).addScaledVector(c, t).addScaledVector(b, -t).normalize(); };
   for (let k = 0; k < locks; k += 1) {
@@ -775,6 +907,7 @@ function grownHair(THREE, { doc, data }) {
     const guide = [0, 3, 6].map((o) => new THREE.Vector3().fromArray(ends, k * 9 + o));
     const long = guide[2].distanceTo(guide[0]);
     for (let n = 0; n < (thick(k) ? how.flat : 0); n += 1) {
+      const from = at;
       [a, b, c].forEach((v, i) => v.copy(guide[i]).addScaledVector(u, -0.0012 * i));
       const [lane, tone] = [Math.floor(next() * 4) / 4 + 0.01, next()];
       for (let i = 0; i < 5; i += 1) for (let j = 0; j < 3; j += 1) {
@@ -785,6 +918,7 @@ function grownHair(THREE, { doc, data }) {
         if (i && j) flat.push(at - 4, at - 3, at - 1, at - 1, at - 3, at);
         put(x + 0.5, level ? (end ? 0.12 + 0.86 * t : 0.06 + 0.5 * t) : t, lane, tone + 2 * level, 0, who[k]);
       }
+      steps(from, 3);
     }
     for (let n = 0; n < how.hairs; n += 1) {
       const [x, y, more] = [(next() - 0.5) * wide * how.wide, (next() - 0.5) * wide * 0.7, some(how.long)];
@@ -801,6 +935,7 @@ function grownHair(THREE, { doc, data }) {
       const [turn, over] = [next() * 6.283, 3 + 5 * next()];
       const tone = next() < how.odd ? 0.10 + 0.4 * next() : some(how.tone);
       const mine = [];
+      const from = at;
       for (let i = 0; i <= how.steps; i += 1) {
         const t = i / how.steps;
         bow(t);
@@ -811,6 +946,7 @@ function grownHair(THREE, { doc, data }) {
           put(j, level ? (end ? 0.3 + 0.7 * t : 0.15 + 0.3 * t) : t, 2 + kind(k), tone + 2 * level, how.fat / 1000, who[k]);
         }
       }
+      steps(from, 2);
       hairs.push(mine);
     }
   }
@@ -821,10 +957,10 @@ function grownHair(THREE, { doc, data }) {
   let filled = flat.length;
   for (const h of hairs) { face.set(h, filled); filled += h.length; }
   const h = new THREE.BufferGeometry();
-  for (const [name, array, size] of [['position', P, 3], ['normal', N, 3], ['nfWay', D, 3], ['nfAt', A, 2], ['nfSort', S, 2], ['nfFat', fat, 1]]) h.setAttribute(name, new THREE.BufferAttribute(array, size));
+  for (const [name, array, size] of [['position', P, 3], ['normal', N, 3], ['nfWay', D, 3], ['nfAt', A, 2], ['nfSort', S, 2], ['nfFat', fat, 1], ['nfStep', step, 1]]) h.setAttribute(name, new THREE.BufferAttribute(array, size));
   h.setAttribute('nfWho', new THREE.BufferAttribute(whose, 4));
-  h.setAttribute('nfMuch', new THREE.BufferAttribute(much, 4, true));
   h.setIndex(new THREE.BufferAttribute(face, 1));
+  inOrder(THREE, h);
   h.addGroup(0, flat.length, 0);
   h.addGroup(flat.length, many - flat.length, 1);
   h.userData = { flat: flat.length, all: many };
@@ -850,7 +986,7 @@ function shapes(THREE, { doc, data }) {
       rows(data, m.give, m.gives, 3, 2).forEach((v, i) => { far[which[(i / 3) | 0] * 3 + (i % 3)] = (v - 32768) * 0.0005; });
       g.setAttribute('nfGive', new THREE.BufferAttribute(far, 3));
     }
-    out[m.name] = m.name === 'skin' ? rounded(THREE, g) : spun(THREE, g, { doc, data });      // thin things with sharp edges, his belt and his hems, are only crumpled by it
+    out[m.name] = besides(THREE, m.name === 'skin' ? rounded(THREE, g) : spun(THREE, g, { doc, data }));      // thin things with sharp edges, his belt and his hems, are only crumpled by it
   }
   out.hair = grownHair(THREE, { doc, data });
   return out;
@@ -891,6 +1027,9 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     const [what, cloth, clothN, skin, skinN] = await Promise.all([opened(file('.near'), signal), picture(ctx, file('-cloth.avif'), signal, true), picture(ctx, file('-cloth-n.avif'), signal), picture(ctx, file('-skin.avif'), signal, true), picture(ctx, file('-skin-n.avif'), signal)]);
     const back = heldBack(THREE, what.doc);
     const geometry = shapes(THREE, what);
+    await new Promise((done) => { setTimeout(done); });              // a frame in between: all of it at once would be a hitch
+    const skull = skullOf(THREE, geometry.skin, what.doc.bones.findIndex(([b]) => b === 'head'));
+    const depths = { cloth: bare(THREE, geometry.cloth), skin: bare(THREE, geometry.skin) };
     const { looks, tabby, twill, broad, fluff, pores: pore, hairs: strands } = shared(ctx);
     const shadeM = { value: new THREE.Matrix4() };
     const look = { value: looks[0].map };
@@ -903,6 +1042,8 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     const rise = { value: 0 };
     const [tall, more] = [{ value: 1000 }, { value: 1 }];               // pixels the picture is high; and how much thicker each hair is where fewer are drawn
     const size = new THREE.Vector2();
+    const head = what.doc.bones.findIndex(([b]) => b === 'head');
+    const [ball, heart] = [{ value: new THREE.Vector4() }, new THREE.Vector3()];
     // the eyes of who reads (skin.py, "reads"): mid, their two middles; frame, which way is left, up and ahead of them; at, where the sheet has the eye
     const book = what.doc.eyes;
     const [aside, up, ahead] = (book?.frame ?? []).map((v) => new THREE.Vector3(...v));
@@ -915,10 +1056,10 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       u.copy(up).multiplyScalar(Math.cos(down)).addScaledVector(a_, Math.sin(down));
       a_.multiplyScalar(Math.cos(down)).addScaledVector(up, -Math.sin(down));
     });
-    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: { ...own(skin, skinN, pore), ...eyed }, hair: { ...own(null, null, strands), nfTall: tall, nfMore: more, nfDye: { value: (what.doc.hair.dye ?? DYES).map((v) => new THREE.Vector3(...v)) }, nfHue: { value: what.doc.hair.dye ? 0.45 : 0.18 } } };
+    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: { ...own(skin, skinN, pore), ...eyed }, hair: { ...own(null, null, strands), nfTall: tall, nfMore: more, nfSkull: ball, nfDye: { value: (what.doc.hair.dye ?? DYES).map((v) => new THREE.Vector3(...v)) }, nfHue: { value: what.doc.hair.dye ? 0.45 : 0.18 } } };
     const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { vlParts: { value: turns } }, vertexShader: `attribute vec4 nfWho; attribute vec4 nfMuch; uniform mat4 vlParts[${PARTS}]; void main() { ${TURN} gl_Position = projectionMatrix * modelViewMatrix * vlTurn * vec4(position, 1.0); }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
     for (const [sort, maps] of Object.entries(parts)) {
-      const material = clad(ctx, light, maps, sort);
+      const material = clad(ctx, light, maps, sort, false, false, sort === 'hair');      // the single hairs; the flat locks have a shader of their own
       // the flat locks keep no depth: a hair behind their thin ends is still to be seen
       const mesh = new THREE.Mesh(geometry[sort], sort === 'hair' ? [Object.assign(clad(ctx, light, maps, sort), { depthWrite: false }), material] : material);
       mesh.name = 'near-' + sort;
@@ -929,7 +1070,8 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     // All of him but his hair is drawn first for its depth alone, so that no fold behind another is worked out only to be covered.
     for (const sort of ['cloth', 'skin']) {
       const [whole, dotted] = [false, true].map((dots) => clad(ctx, light, parts[sort], sort, true, dots));
-      const mesh = new THREE.Mesh(geometry[sort], whole);
+      const mesh = new THREE.Mesh(depths[sort], whole);
+      mesh.geometry.boundingSphere = geometry[sort].boundingSphere;      // out of the view together, or the one would be drawn and the other not
       Object.assign(mesh.userData, { whole, dotted });                // a shader that can leave dots out costs 0.08 ms more, so it is there only while they come or go
       mesh.name = 'near-first-' + sort;
       mesh.renderOrder = -11.5;
@@ -950,6 +1092,8 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       return one.target;
     };
     const shade = () => {
+      heart.copy(skull.at).applyMatrix4(m.fromArray(turns, head * 16)).applyMatrix4(f.mesh.matrixWorld);
+      ball.value.set(heart.x, heart.y, heart.z, skull.r - 0.004);      // less the breadth of a hair: from nine metres it is drawn three millimetres wide
       mid.setFromMatrixPosition(f.mesh.matrixWorld).add({ x: 0, y: 0.92, z: 0 });
       camera.position.copy(mid).addScaledVector(uniforms.vlSunDir.value, 3);
       camera.lookAt(mid);
@@ -958,7 +1102,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       light.nfSunOf.value.copy(sun.color).multiplyScalar(sun.intensity);
       const was = renderer.getRenderTarget();
       const auto = renderer.autoClear;
-      cast.children = [group.children[0], group.children[1]];          // lent, not moved
+      cast.children = [group.children[3], group.children[4]];          // lent, not moved
       cast.matrixWorldAutoUpdate = false;
       renderer.autoClear = true;
       renderer.setRenderTarget(mine());
