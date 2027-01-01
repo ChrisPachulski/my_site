@@ -140,7 +140,7 @@ def skin(R: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, here
     n = len(R)
     share = lambda *q: W[:, [names.index(i) for i in q]].sum(1)  # noqa: E731
     cloud, fine, tiny = [grain(here.shape, q, seed=p)[here] for q, p in ((22, 571), (4, 572), (1.3, 573))]
-    tint, dull = np.ones((n, 3)), np.zeros(n)
+    tint, dull, skull = np.ones((n, 3)), np.zeros(n), np.zeros(n)
     eye, x, y = J['eye.L'], np.abs(R[:, 0]), R[:, 1]
     face = share('head') * smooth(R[:, 2], eye[2] - 0.06, eye[2] - 0.03)
     oval = lambda cx, cy, rx, ry: np.exp(-(((x - eye[0] - cx) / rx) ** 2 + ((y - eye[1] - cy) / ry) ** 2) ** 2) * face  # noqa: E731
@@ -175,6 +175,18 @@ def skin(R: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, here
     # measured in his place: the brow came out paler and greyer than cheeks and chin
     tint *= 1 - (face * smooth(y, eye[1] + 0.012, eye[1] + 0.030))[:, None] * [0.0, 0.045, 0.085]
     tint *= 1 - 0.50 * some * ball(0.0, -0.038, 0.017, 0.017)[:, None] * [0.0, 0.11, 0.17]
+    # skin.py keeps a whole oval round the ear free of hair: under dark hair the skull in it showed as a bald patch with a hard edge
+    for side in (-1, 1):
+        r = np.sqrt(((y - ear[1]) / 0.037) ** 2 + ((R[:, 2] - ear[2]) / 0.025) ** 2)
+        mine = (np.sign(R[:, 0]) == side) & (share('head') > 0.5) & (x > ear[0] - 0.022)
+        flat = lambda q: np.c_[np.ones(len(q)), q[:, 1] - ear[1], q[:, 2] - ear[2], (q[:, 1] - ear[1]) ** 2, (q[:, 2] - ear[2]) ** 2]  # noqa: E731
+        ring = mine & (r > 1.05) & (r < 1.4) & (R[:, 2] < ear[2] + 0.020)
+        bone = flat(R) @ np.linalg.lstsq(flat(R[ring]), x[ring], rcond=None)[0]
+        skull = np.maximum(skull, mine * smooth(r, 1.25, 1.10) * smooth(x - bone, 0.0050, 0.0025))
+    # beside the ear, where scalp() leaves nothing out
+    skull *= hairs.scalp(np.full(n, 0.03), y, R[:, 2], dict(eye=eye, ear=ear), 0.015)
+    print('SKULL round the ears', int((skull > 0.5).sum()), 'spots')
+    over('#7a5a46', 0.95 * skull)
     # the bridge of the nose and the hollows beside it have the sky's light alone, and came out violet
     tint *= 1 - ball(0.014, -0.014, 0.024, 0.016)[:, None] * [-0.03, 0.01, 0.12]
     tint *= 1 - 0.45 * some * (level * smooth(x, out - 0.022, out - 0.010))[:, None] * [0.0, 0.14, 0.13]
@@ -191,12 +203,12 @@ def skin(R: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, here
     # the photograph's pores and lines, less where its own brows, lips and lids were
     clear = (1 - lips) * (1 - oval(0.0, 0.001, 0.021, 0.011)) * (1 - 0.7 * oval(0.002, 0.024, 0.030, 0.008))
     on = (share('head', 'neck') > 0.3) & (R[:, 2] > eye[2] - 0.11)
-    old = photographed(R, on) * clear * bald
+    old = photographed(R, on) * clear * bald * (1 - skull)
     pits = smooth(tiny, 0.7, 2.0) * (0.35 * face + 0.65 * np.clip(ball(0.0, -0.036, 0.020, 0.022) + ball(0.036, -0.032, 0.022, 0.020), 0, 1)) * clear
     more = 0.0021 * np.clip(old, -0.16, 0.10) - 0.00005 * pits - 0.00075 * lines
     tint *= (1 + 0.60 * np.clip(old, -0.16, 0.10) - 0.035 * pits)[:, None] ** [0.8, 1.0, 1.05]
     # grey at the temples: near.js greys all of the hair alike, so here it is the roots that are light
-    temple = (1 - bald) * smooth(R[:, 2], ear[2] + 0.060, ear[2] + 0.030) * smooth(R[:, 2], ear[2] - 0.030, ear[2] - 0.005) * smooth(y, ear[1] + 0.055, ear[1] + 0.030)
+    temple = np.maximum(1 - bald, skull) * smooth(R[:, 2], ear[2] + 0.060, ear[2] + 0.030) * smooth(R[:, 2], ear[2] - 0.030, ear[2] - 0.005) * smooth(y, ear[1] + 0.055, ear[1] + 0.030)
     over('#a39a90', 0.75 * temple * (0.6 + 0.4 * smooth(tiny, -1, 1)))
     # the barber's nick, on the left side of his jaw
     nick = np.exp(-(((R[:, 0] - 0.034 - 0.3 * (y - mouth + 0.026)) / 0.0005) ** 2 + ((y - mouth + 0.026) / 0.0026) ** 2) ** 2) * face

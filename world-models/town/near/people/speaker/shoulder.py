@@ -10,6 +10,7 @@ import sys
 sys.path.append(os.environ['NEAR_LIBS'])
 import numpy as np
 from scipy import ndimage as nd
+from scipy.spatial import cKDTree
 
 ###############
 # how it is done
@@ -22,6 +23,8 @@ LEFT = (0.02, 0.07)
 SOFT = 0.016
 # the row from which the toga is thrown over, as in under.py
 THROWN = 200
+# two corners of the throw are two layers of it from so many rows or columns apart, if they stand so near beside each other; and so far under the other lies the lower one, metres
+APART, BESIDE, DEEPER = 4, 0.006, 0.005
 
 
 ###############
@@ -36,6 +39,27 @@ def heights(P: np.ndarray, lowest: float) -> np.ndarray:
     top = nd.grey_closing(top, 5)
     near = nd.distance_transform_edt(top < lowest, return_distances=False, return_indices=True)
     return nd.gaussian_filter(top[tuple(near)], 2.0)
+
+
+def beneath(P: np.ndarray, fell: np.ndarray, on: np.ndarray) -> np.ndarray:
+    """The throw lies in folds over itself on the shoulder, and evened out one looked through the other in a little hook: what fell under something lies clearly under it again."""
+    row, col = np.indices(on.shape)
+    row, col, where = row[on], col[on], np.nonzero(on.ravel())[0]
+    Q, was, go = P.reshape(-1, 3)[where], fell[on], np.zeros(on.size)
+    i, j = cKDTree(Q[:, [0, 2]]).query_pairs(BESIDE, output_type='ndarray').T
+    two = np.maximum(np.abs(row[i] - row[j]), np.abs(col[i] - col[j])) > APART
+    i, j = i[two], j[two]
+    # i is the one that fell lower
+    i, j = np.where(was[i] < was[j], i, j), np.where(was[i] < was[j], j, i)
+    gap = Q[j, 1] - Q[i, 1]
+    tight = (gap < DEEPER) & (gap > -DEEPER)
+    np.maximum.at(go, where[i[tight]], (DEEPER - gap)[tight])
+    go = go.reshape(on.shape)
+    for _ in range(4):
+        q = np.pad(go, 1, 'edge')
+        go = np.maximum(go, 0.8 * (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) / 4)
+    print('FOLDS laid under each other', int((go > 0.001).sum()), 'corners, at most', go.max().round(3))
+    return P - go[..., None] * [0, 1.0, 0]
 
 
 def shoulder(body_: str, tunic_: str, toga_: str) -> None:
@@ -58,6 +82,8 @@ def shoulder(body_: str, tunic_: str, toga_: str) -> None:
     for _ in range(int(os.environ.get('EVEN', 0))):
         q = np.pad(P, ((1, 1), (1, 1), (0, 0)), 'edge')
         P = P * (1 - much) + much * (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) / 4
+    if int(os.environ.get('EVEN', 0)):
+        P = beneath(P, X[grid][..., 1], ((over > 0.004) & (k > 0.5))[grid])
     g['X'][grid] = P
     np.savez_compressed(toga_, **g)
 
