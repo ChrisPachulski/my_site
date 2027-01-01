@@ -1,13 +1,25 @@
 // Nobody is met close by who did not come through the gates: world-models/town/near/install.sh is the only way into public/world/near.
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { opened, closed, isSeen, look, sum, wrong } from '../../world-models/town/near/seal.mjs';
+import { PAIRS } from '../../src/world/village/pairs.js';
+import { opened, closed, isSeen, look, sum, wrong, wrongPair } from '../../world-models/town/near/seal.mjs';
 
 const folder = new URL('../../public/world/near/', import.meta.url);
 for (const who of readdirSync(folder).filter((f) => f.endsWith('.near')).map((f) => f.slice(0, -5))) {
   test(`${who} is sealed, with the pictures they were sealed with`, () => assert.deepEqual(wrong(who, folder), []));
 }
+
+test('two are let in by what they cost together only where it was measured of the very files that are there', () => {
+  for (const pair of PAIRS) assert.deepEqual(wrongPair(pair, folder), [], pair.who.join(' and '));
+  const all = PAIRS.flatMap(({ who }) => who);
+  assert.equal(new Set(all).size, all.length, 'nobody is in two pairs');
+  const who = ['talk-a', 'talk-b'];
+  const near = who.map((name) => sum(readFileSync(new URL(name + '.near', folder))));
+  const good = { who, near, at: [0.6, 0.9, 2.2], cost: [1.2, 0.9, 0.5], card: 'AMD Radeon' };
+  assert.deepEqual(wrongPair(good, folder), []);
+  for (const bad of [{ near: near.toReversed() }, { near: [near[0], sum(Buffer.from('another'))] }, { near: undefined }, { who: ['talk-a', 'nobody'] }, { who: ['talk-a', 'talk-a'] }, { card: 'Apple M4' }, { card: undefined }, { cost: [1.21, 0.9, 0.5] }, { cost: [0.9, 1, 0.5] }, { cost: [1, 0.5] }, { cost: [1, null, 0.5] }, { at: [0.9, 1.5, 2.2] }, { at: [0.6, 0.9, 1.5] }]) assert.notDeepEqual(wrongPair({ ...good, ...bad }, folder), [], JSON.stringify(bad));
+});
 
 test('only the very file that was looked at counts as seen', () => {
   const file = sum(Buffer.from('one'));

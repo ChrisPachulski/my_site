@@ -3,7 +3,7 @@
 // before anybody came and after all were let go again (FORGET in near.js). A visitor in the square must find all of them, and nobody may be asked for from farther off than FETCH.
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { costs, TIME } from '../../../src/world/village/one.js';
+import { costs, TIME, total } from '../../../src/world/village/one.js';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const FETCH = 16;
 const AWAY = 32;
@@ -113,7 +113,7 @@ try {
       step();
     }), [f.x, f.z, side]);
   }
-  const frames = (await page.evaluate(() => window.__frames)).map((now) => ({ now, ms: now.reduce((n, [who, far]) => n + costs(table[who], far), 0) }));
+  const frames = (await page.evaluate(() => window.__frames)).map((now) => ({ now, ms: total(now.map(([id, far]) => ({ id, ms: costs(table[id], far), far }))) }));
   say(frames.length > 0, 'frames judged, every one with two or more: ' + frames.length + '; the longest frame of all took ' + Math.round(await page.evaluate(() => window.__longest)) + ' ms');
   const told = ({ now, ms }) => ms.toFixed(2) + ' ms: ' + now.map(([who, far, much]) => who + ' at ' + far.toFixed(1) + ' m, ' + Math.round(much * 100) + '% there').join('; ');
   const worst = (list) => list.toSorted((p, q) => q.ms - p.ms)[0];

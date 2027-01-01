@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { amongFirst, closest, comesAndGoes, costs, fetching, risen } from '../../src/world/village/one.js';
+import { amongFirst, closest, comesAndGoes, costs, fetching, risen, total } from '../../src/world/village/one.js';
 
 const person = () => ({ woken: 0, wake() { this.woken += 1; } });
 // somebody so many radians from the middle of a view one radian wide to each side
@@ -46,14 +46,17 @@ test('who is fading does not come back while another stands there and both would
 });
 
 // Six who stand as they do round the fountain, and a visitor who jumps from anywhere to close before anybody, or walks, at five frames a second: no frame may draw more than there is time for.
-test('however few the frames and however far the jump, all who are drawn stay under the time', () => {
-  const people = [['talk-a', 0, 0, [1.16, 0.88, 0.5]], ['talk-b', 1.6, 0.3, [0.99, 0.73, 0.44]], ['knot-a', 4, 2, [0.77, 0.6, 0.35]], ['knot-b', 5.2, 2.4, [1.03, 0.63, 0.41]], ['dabble', 1.5, 3.5, [0.8, 0.53, 0.42]], ['water', 3, 4.5, [1.09, 0.83, 0.44]]];
-  let [frames, two, fading] = [0, 0, 0];
+const SQUARE = [['talk-a', 0, 0, [1.16, 0.88, 0.5]], ['talk-b', 1.6, 0.3, [0.99, 0.73, 0.44]], ['knot-a', 4, 2, [0.77, 0.6, 0.35]], ['knot-b', 5.2, 2.4, [1.03, 0.63, 0.41]], ['dabble', 1.5, 3.5, [0.8, 0.53, 0.42]], ['water', 3, 4.5, [1.09, 0.83, 0.44]]];
+// the same by the cost of two who sit together, and a third beside them
+const BENCH = [['teller', 0, 0, [1.1, 0.85, 0.5]], ['hearer', 0.61, 0, [1.0, 0.8, 0.45]], ['talk-b', 2.2, 0.4, [0.99, 0.73, 0.44]], ['dabble', 1.4, 2.6, [0.5, 0.4, 0.3]]];
+const TOGETHER = [{ who: ['teller', 'hearer'], at: [0.6, 0.9, 1.5, 2.2], cost: [1.19, 1.05, 0.9, 0.7] }];
+for (const [name, people, pairs] of [['all who are drawn stay under the time', SQUARE, []], ['so do two who were timed together, whoever is beside them, and neither is drawn without the other', BENCH, TOGETHER]]) test('however few the frames and however far the jump, ' + name, () => {
+  let [frames, two, fading, together] = [0, 0, 0, 0];
   const visit = (spots, dt) => {
-    const place = closest();
+    const place = closest({ pairs });
     const all = people.map(([name, x, z, table]) => {
       const fade = comesAndGoes();
-      const one = { name, x, z, table, fade, much: 0, speed: 0, was: null, wake() {}, cut() { fade.drop(); one.much = 0; } };
+      const one = { id: name, name, x, z, table, fade, much: 0, speed: 0, was: null, wake() {}, cut() { fade.drop(); one.much = 0; } };
       return one;
     });
     spots.forEach(([x, z, yaw], i) => {
@@ -63,11 +66,13 @@ test('however few the frames and however far the jump, all who are drawn stay un
         if (one.was !== null) one.speed = Math.min(3, Math.max(0, (one.was - far) / dt));
         one.was = far;
         const turn = Math.abs(Math.atan2(Math.sin(Math.atan2(one.x - x, one.z - z) - yaw), Math.cos(Math.atan2(one.x - x, one.z - z) - yaw)));
-        const now = far < 9 ? { off: Math.max(0, turn - Math.atan2(0.3, far)), half: 0.6, far, cost: costs(one.table, far - one.speed * 0.6), real: costs(one.table, far) } : null;
+        const now = far < 9 ? { off: Math.max(0, turn - Math.atan2(0.3, far)), half: 0.6, far, near: far - one.speed * 0.6, cost: costs(one.table, far - one.speed * 0.6), real: costs(one.table, far) } : null;
         one.much = one.fade.show(place.asks(one, now, at, one.much), at);
       }
       const seen = all.filter((one) => one.much > 0);
-      const ms = seen.reduce((n, one) => n + costs(one.table, one.was), 0);
+      const ms = total(seen.map((one) => ({ id: one.id, ms: costs(one.table, one.was), far: one.was })), pairs);
+      const [a, b] = pairs.length ? all.slice(0, 2).sort((p, q) => q.much - p.much) : [];
+      if (a?.much === 1 && Math.max(a.was, b.was) < 8) { assert.ok(b.much > 0, `${a.name} at ${a.was.toFixed(1)} m without ${b.name} at ${b.was.toFixed(1)} m`); together += b.much === 1; }
       [frames, two, fading] = [frames + 1, two + (seen.length > 1), fading + seen.some((one) => one.much < 1)];
       assert.ok(ms <= 1.2 + 1e-9, `${ms.toFixed(2)} ms: ${seen.map((one) => `${one.name} at ${one.was.toFixed(1)} m, ${one.much.toFixed(2)}`).join('; ')}`);
     });
@@ -83,7 +88,30 @@ test('however few the frames and however far the jump, all who are drawn stay un
       visit(Array.from({ length: 30 }, (_, i) => before(bx, bz, Math.max(0.6, 5 - i * 0.9))), 0.6);
     }
   }
-  assert.ok(frames > 5000 && two > 500 && fading > 500, [frames, two, fading].join(' '));
+  assert.ok(frames > 2000 && two > 500 && fading > 200 && (!pairs.length || together > 500), [frames, two, fading, together].join(' '));
+});
+
+test('two who were timed together cost that, by the nearer of them, and a third adds his own', () => {
+  const pairs = [{ who: ['a', 'b'], at: [0.6, 0.9, 2.2], cost: [1.1, 0.9, 0.6] }];
+  const [a, b, c] = [['a', 0.8, 0.95], ['b', 0.7, 1.4], ['c', 0.4, 3]].map(([id, ms, far]) => ({ id, ms, far }));
+  const near = (x, y) => assert.ok(Math.abs(x - y) < 1e-9, x + ' and not ' + y);
+  near(total([a, b], pairs), 0.9);
+  near(total([b, c, a], pairs), 1.3);
+  near(total([a, b], []), 1.5);                                       // without a timing the sum counts
+  near(total([a, c], pairs), 1.2);
+  near(total([{ ...a, far: 0.3 }, b], pairs), 1.1);
+  near(total([{ ...a, far: 0.89 }, b], pairs), 1.1);                  // between two distances the nearer one's
+  near(total([{ ...a, far: 9 }, { ...b, far: 9 }], pairs), 0.8);      // never less than either alone,
+  near(total([{ ...a, ms: 0.2 }, { ...b, ms: 0.3 }], pairs), 0.5);    // or more than both
+});
+
+test('two who were timed together come and go together, and without a timing one of them does', () => {
+  const pairs = [{ who: ['a', 'b'], at: [0.6, 0.9, 2.2], cost: [1.19, 1, 0.6] }];
+  const seen = (place, off, c) => { const all = [{ id: 'a', wake() {} }, { id: 'b', wake() {} }, { id: 'c', wake() {} }]; return settled(place, [[all[0], at(off, 1, 0.6)], [all[1], at(off + 0.8, 0.9, 0.9)], [all[2], at(c, 0.3)]], 0); };
+  assert.deepEqual(seen(closest({ pairs }), 0.1, 0.9), [true, true, false]);
+  assert.deepEqual(seen(closest({ pairs }), 0.6, 0.9), [true, true, false]);      // the second a little out of the view
+  assert.deepEqual(seen(closest({ pairs }), 0.6, 0.1), [false, false, true]);     // somebody else has the first place: the two do not fit beside
+  assert.deepEqual(seen(closest({ pairs: [] }), 0.1, 2), [true, false, false]);
 });
 
 test('whoever is outside the view does not count, however near', () => {

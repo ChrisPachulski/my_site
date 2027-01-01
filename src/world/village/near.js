@@ -995,7 +995,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     return { group, follow, reads, shade, thinned, free, cost: what.doc.cost };
   }
 
-  const me = { shown, wake, cut() { fade.drop(); shown.value = 0; f.worn = false; if (state) state.group.visible = false; wake(); } };
+  const me = { id: name, shown, wake, cut() { fade.drop(); shown.value = 0; f.worn = false; if (state) state.group.visible = false; wake(); } };
   const walk = { far: null, at: 0, speed: 0 };                         // how fast the visitor comes nearer, metres a second: somebody is as dear as they will be once another has faded
   const load = fetching(fetched, { done: (they) => { state = they; f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => console.warn('world: nobody nearer', e), wake });
   const forgotten = () => {
@@ -1026,7 +1026,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const at = performance.now() / 1000;
       if (walk.far !== null && at > walk.at) walk.speed += (Math.min(3, Math.max(0, (walk.far - far) / (at - walk.at))) - walk.speed) * (1 - Math.exp((walk.at - at) / 0.1));
       Object.assign(walk, { far, at });
-      const here = place.asks(me, state && far < SHOWN ? { ...inView(camera), far, cost: costs(state.cost, far - walk.speed * 2 * FADE), real: costs(state.cost, far) } : null, at, shown.value);
+      const here = place.asks(me, state && far < SHOWN ? { ...inView(camera), far, near: far - walk.speed * 2 * FADE, cost: costs(state.cost, far - walk.speed * 2 * FADE), real: costs(state.cost, far) } : null, at, shown.value);
       if (!state) return;
       shown.value = fade.show(here, at);
       if (fade.busy) wake();

@@ -1,56 +1,72 @@
+import { PAIRS } from './pairs.js';
+
 // Few people are drawn as they are at arm's reach (near.js): it is dear. Of those in view, whoever stands nearest the middle of it has the first place, and the next one another as
 // long as the two together stay under the time there is. Nobody outside the view has one. Whoever has a place keeps it until another is nearer the middle by a good step, a little
 // outside the view too and for LAG seconds after: a turn of the head flips nobody.
 export const [TIME, MOST, STEP, LAG] = [1.2, 2, 0.12, 0.5];      // milliseconds; people; radians; seconds
 
-export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {}) {
+export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG, pairs = PAIRS } = {}) {
   const all = new Map();                                       // who -> where they were when last they asked
   let held = new Set();
   const drawn = new Map();                                     // who -> what they cost, while anything of them is drawn: for a moment after their place is gone too
+  const soon = (one, q) => ({ id: one.id, ms: q.cost, far: q.near ?? q.far });
+  const here = (one, q) => ({ id: one.id, ms: q.real ?? q.cost, far: q.far });
+  const sum = (list) => total(list, pairs);
+  const mate = (one, others) => { const id = pairs.find(({ who }) => who.includes(one.id))?.who.find((w) => w !== one.id); return id && [...others].find((q) => q.id === id); };
   return {
-    // who: anything with wake(), called when their place was given or taken while another asked, or time alone will take it. now: null when they cannot be shown, or
+    // who: anything with wake(), called when their place was given or taken while another asked, or time alone will take it; id: their name, for pairs.js. now: null when they cannot be shown, or
     // { off, half, far, cost }: radians from the middle of the view to the nearest of them, half the view's width, metres, milliseconds. at: seconds. much: how far they are drawn now, 0 to 1.
-    // now.real: what they cost where they stand, if cost is what they soon will. Gives whether they have a place. One who comes waits until whoever goes has faded, if all of them together would
-    // take longer than there is. And where those who are drawn take longer after all, for a visitor was set down elsewhere or the frames are few, whoever is going is gone at once, the furthest
-    // first: who.cut() must leave nothing of them in this very frame.
+    // now.real: what they cost where they stand, if cost is what they soon will, and now.near how far off they will be then. Gives whether they have a place. One who comes waits until whoever goes has
+    // faded, if all of them together would take longer than there is. And where those who are drawn take longer after all, for a visitor was set down elsewhere or the frames are few, whoever is going
+    // is gone at once, the furthest first: who.cut() must leave nothing of them in this very frame. Two who were measured together (pairs.js) have a place both or neither, once both can be shown.
     asks(who, now, at, much = 0) {
-      if (much > 0) drawn.set(who, { cost: now?.real ?? now?.cost ?? drawn.get(who)?.cost ?? time, soon: now?.cost ?? drawn.get(who)?.soon ?? time, far: now?.far ?? Infinity });
-      else drawn.delete(who);
+      if (much > 0) {
+        const was = drawn.get(who) ?? { soon: { id: who.id, ms: time, far: 0 }, here: { id: who.id, ms: time, far: 0 } };
+        drawn.set(who, now ? { soon: soon(who, now), here: here(who, now), far: now.far } : { ...was, far: Infinity });
+      } else drawn.delete(who);
       if (!now) all.delete(who);
       else {
         const seen = now.off < now.half + (held.has(who) ? 0.50 : 0.25) ? at : all.get(who)?.seen ?? -Infinity;
         all.set(who, { ...now, seen, out: seen !== at });
       }
       const rank = ([one, q]) => q.off + 0.02 * q.far + (q.out ? 9 : 0) - (held.has(one) ? step : 0);
-      const list = [...all].filter(([one, q]) => !q.out || (held.has(one) && at - q.seen < lag)).sort((p, q) => rank(p) - rank(q));
+      const may = (one) => { const q = all.get(one); return !q.out || (held.has(one) && at - q.seen < lag); };
+      const met = new Set();
+      const units = [];                                                // who has a place together, whoever is first of them
+      for (const [one] of [...all].sort((p, q) => rank(p) - rank(q))) {
+        if (met.has(one)) continue;
+        const other = mate(one, all.keys());
+        const both = other && sum([one, other].map((q) => soon(q, all.get(q)))) <= time ? [one, other] : [one];
+        for (const q of both) met.add(q);
+        if (both.some(may)) units.push(both);
+      }
       const next = new Set();
-      let sum = 0;
-      for (const [one, { cost }] of list) {
+      const given = [];
+      for (const both of units) {
         if (next.size === most) break;
         // the first has a place whatever they cost; one who would only just fit is not let in, or they would come and go at every step
-        if (next.size && sum + cost > time * (held.has(one) ? 1 : 0.95)) continue;
-        next.add(one);
-        sum += cost;
+        if (next.size && (next.size + both.length > most || sum([...next, ...both].map((q) => soon(q, all.get(q)))) > time * (both.every((q) => held.has(q)) ? 1 : 0.95))) continue;
+        for (const q of both) next.add(q);
+        given.push(both);
       }
       const last = held;
-      sum = 0;
-      for (const [one, { soon }] of drawn) if (!next.has(one)) sum += soon;      // they are going
-      for (const one of next) if (last.has(one)) sum += all.get(one).cost;
-      for (const one of [...next]) {
-        if (last.has(one)) continue;
-        if (sum && sum + all.get(one).cost > time) next.delete(one);      // one still fading who would come back goes on fading
-        if (next.has(one) || drawn.has(one)) sum += all.get(one).cost;
+      const there = [...drawn].filter(([one]) => !next.has(one)).map(([, q]) => q.soon);      // they are going
+      for (const one of next) if (last.has(one)) there.push(soon(one, all.get(one)));
+      for (const both of given) {
+        const come = both.filter((q) => !last.has(q));
+        const theirs = come.map((q) => soon(q, all.get(q)));
+        if (there.length && sum([...there, ...theirs]) > time) for (const q of come) next.delete(q);      // one still fading who would come back goes on fading
+        come.forEach((q, i) => { if (next.has(q) || drawn.has(q)) there.push(theirs[i]); });
       }
       held = next;
-      sum = 0;
-      for (const one of new Set([...drawn.keys(), ...next])) sum += drawn.get(one)?.cost ?? all.get(one).real ?? all.get(one).cost;
-      for (const [one, { cost }] of [...drawn].filter(([q]) => !next.has(q)).sort(([, p], [, q]) => q.far - p.far)) {
-        if (sum <= time) break;
-        drawn.delete(one);
-        one.cut?.();
-        sum -= cost;
+      const shown = new Map([...new Set([...drawn.keys(), ...next])].map((one) => [one, drawn.get(one)?.here ?? here(one, all.get(one))]));
+      const going = [...drawn].filter(([q]) => !next.has(q)).sort(([, p], [, q]) => q.far - p.far).map(([q]) => q);
+      for (const one of going) {
+        if (sum([...shown.values()]) <= time) break;
+        for (const q of [one, mate(one, going)]) if (q && shown.delete(q)) { drawn.delete(q); q.cut?.(); }
       }
       for (const one of new Set([...last, ...next])) if (one !== who && last.has(one) !== next.has(one)) one.wake();
+      if (held.has(who) && !drawn.has(who)) drawn.set(who, { soon: soon(who, now), here: here(who, now), far: now.far });      // from this frame on something of them is there, before they ask again
       if (held.has(who) && all.get(who).out) who.wake();
       return held.has(who);
     },
@@ -64,6 +80,17 @@ export function costs(table, far) {
   if (far <= MEASURED[0]) return table[0];
   for (let i = 1; i < 3; i += 1) if (far < MEASURED[i]) return table[i - 1] + ((table[i] - table[i - 1]) * Math.log(far / MEASURED[i - 1])) / Math.log(MEASURED[i] / MEASURED[i - 1]);
   return table[2];
+}
+
+// What all of them cost together, each { id, ms, far }. Two who were timed together (pairs.js) cost what was measured then, at the last place no farther off than the nearer of them is,
+// and never more than their sum or less than either alone; whoever is beside them adds their own.
+export function total(list, pairs = PAIRS) {
+  let sum = list.reduce((n, q) => n + q.ms, 0);
+  for (const { who, at, cost } of pairs) {
+    const [a, b] = who.map((id) => list.find((q) => q.id === id));
+    if (a && b) sum -= Math.max(0, a.ms + b.ms - Math.max(a.ms, b.ms, cost[Math.max(0, at.findLastIndex((d) => d <= Math.min(a.far, b.far)))]));
+  }
+  return sum;
 }
 
 // And only a few are kept ready: with everybody in the forum fetched at once a visitor would wait for people they never go up to.

@@ -9,6 +9,7 @@
 //   node seal.mjs same A.near B.near             whether two files have the same shape, pose and colours, whatever their seals: for KEEP=1 in install.sh
 //   node seal.mjs carry WHO FILE.near SHEETS     who was looked at when "seen" was the sum of the whole file: if it is that of this one, "seen" and the seal of who is installed are put into the new form
 //   node seal.mjs put WHO FILE.near FOLDER [THERE]       the finished file, with the sums of the four squeezed pictures in FOLDER, 800 kB and 1.2 ms at most. THERE: the folder of who is installed now
+//   node seal.mjs pair TIMING.json               what two cost together (shoot-cost.mjs A+B, SAY=TIMING.json), put into src/world/village/pairs.js: only of the two files that are there, timed on the deathstar
 // person.json, "seen": the sum of what was looked at in shoot-seen.mjs's pictures: the shape, the four sheets as they were painted, and of the file's head what has to do with their looks (pose, bones, dyes,
 // eyes), not its seal nor what it costs. No number tells whether eyes, lips and a face are alive: only the lead writes it, and whoever comes out otherwise when made again is looked at again. "timed": the sum of the file their "cost" was measured of (set-cost.mjs). If that is another one, the cost is good for now where the
 // one that is there has as many triangles, within 2 in a hundred, and "costFrom" in the file says whose it is: they are to be timed again before all of it goes on line.
@@ -17,6 +18,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { PAIRS } from '../../../src/world/village/pairs.js';
 
 export const SHEETS = ['cloth', 'cloth-n', 'skin', 'skin-n'];
 export const [MOST, DEAREST] = [800_000, 1.2];      // bytes, the file and its pictures; milliseconds at 0.6 m
@@ -75,6 +77,22 @@ export function wrong(who, folder) {
     !(doc.cost?.length === 3) && 'nobody has measured what it costs',
     doc.cost?.[0] > DEAREST && doc.cost[0] + ' ms at 0.6 m',
     size > MOST && Math.round(size / 1000) + ' kB',
+  ].filter(Boolean);
+}
+
+// Why two may not be let in by what was measured of them together, in the words of wrong()
+const CARD = /Radeon/;                                                 // the deathstar's: another card's milliseconds are others
+export function wrongPair({ who, near, at, cost, card } = {}, folder) {
+  if (!(who?.length === 2 && who[0] !== who[1])) return ['not two people'];
+  const file = (name) => new URL(name + '.near', folder);
+  const numbers = Array.isArray(at) && Array.isArray(cost) && at.length === cost.length && [...at, ...cost].every((n) => Number.isFinite(n) && n > 0);
+  return [
+    ...who.map((name, i) => (!existsSync(file(name)) ? name + ' is not there' : near?.[i] !== ofFile(file(name)) && 'another ' + name + ' was timed than is there')),
+    !CARD.test(card) && 'not timed on the deathstar: ' + card,
+    !numbers && 'no milliseconds for every distance',
+    numbers && !(at[0] <= 0.6 && at.at(-1) >= 2.2 && at.length > 2 && at.every((d, i) => !i || d > at[i - 1])) && 'not timed from 0.6 to 2.2 m',
+    numbers && cost.some((ms, i) => i && ms > cost[i - 1]) && 'dearer from farther off',
+    numbers && Math.max(...cost) > DEAREST && Math.max(...cost) + ' ms together',
   ].filter(Boolean);
 }
 
@@ -159,6 +177,17 @@ function run([what, ...rest]) {
     const faults = wrong(who, new URL('file://' + folder + '/'));
     if (faults.length) fail(who + ':', faults.join('; '));
     console.log(who + ': whole, sealed with', doc.made.tools);
-  } else fail('seal.mjs tools | freeze | made | fit | look | same | carry | put');
+  } else if (what === 'pair') {
+    const it = JSON.parse(readFileSync(rest[0]));
+    const faults = wrongPair(it, new URL('../../../public/world/near/', HERE));
+    if (faults.length) fail((it.who ?? []).join(' and ') + ':', faults.join('; '));
+    const list = PAIRS.filter(({ who }) => !(it.who.includes(who[0]) && it.who.includes(who[1])));
+    const taken = list.find(({ who }) => who.some((name) => it.who.includes(name)));
+    if (taken) fail('one of them is timed with another already:', taken.who.join(' and '));
+    const { who, near, at, cost, card } = it;
+    const path = new URL('../../../src/world/village/pairs.js', HERE);
+    writeFileSync(path, readFileSync(path, 'utf8').replace(/export const PAIRS = [^]*$/, () => 'export const PAIRS = [\n' + [...list, { who, near, at, cost, card }].map((p) => '  ' + JSON.stringify(p) + ',\n').join('') + '];\n'));
+    console.log(who.join(' and ') + ':', cost.join(' / '), 'ms at', at.join(' / '), 'm');
+  } else fail('seal.mjs tools | freeze | made | fit | look | same | carry | put | pair');
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) run(process.argv.slice(2));
