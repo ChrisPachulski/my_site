@@ -995,6 +995,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const load = fetching(fetched, { done: (they) => { state = they; f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => console.warn('world: nobody nearer', e), wake });
   const forgotten = () => {
     load.drop();
+    fade.drop();
     shown.value = 0;
     f.worn = false;
     state?.free();
