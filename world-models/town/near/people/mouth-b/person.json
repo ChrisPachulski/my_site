@@ -20,8 +20,8 @@
   "forehead/forehead-scale-vert-incr": 0.15,
   "eyes/l-eye-bag-incr": 0.3,
   "eyes/r-eye-bag-incr": 0.3,
-  "eyes/l-eye-eyefold-down": 0.1,
-  "eyes/r-eye-eyefold-down": 0.15,
+  "eyes/l-eye-eyefold-down": 0,
+  "eyes/r-eye-eyefold-down": 0.05,
   "mouth/mouth-laugh-lines-in": 0.35,
   "ears/l-ear-scale-incr": 0.2,
   "ears/r-ear-scale-incr": 0.2,
@@ -41,7 +41,8 @@
   "mouth-corner-puller": 0.44,
   "eyebrows-{}-inner-up": -0.65,
   "eyebrows-left-extern-up": 0.3,
-  "eye-{}-slit": 0.16
+  "eye-{}-slit": 0.03,
+  "eye-{}-opened-up": 0.25
  },
  "skin": [
   [

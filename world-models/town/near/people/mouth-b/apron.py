@@ -208,6 +208,17 @@ def over_wool(X: np.ndarray, quads: np.ndarray, him: dict, shape: tuple[int, int
     return X + moved
 
 
+def filled(X: np.ndarray, ids: np.ndarray) -> np.ndarray:
+    """The hollow under the bib's upper edge drawn out to where a hide hung from two straps would go straight; broadly, so that a narrow crease stays."""
+    Z = X[:, 2].reshape(ids.shape)
+    out, (a, b) = np.zeros(ids.shape), (1, 16)
+    t = np.linspace(0, 1, b - a + 1)[:, None]
+    out[a : b + 1] = np.maximum(Z[a] * (1 - t) + Z[b] * t + 0.004 * np.sin(np.pi * t) - Z[a : b + 1], 0)
+    out = 0.90 * gaussian_filter(out, (1.2, 4.0), mode='nearest')
+    print('FILLED at most', round(float(out.max()) * 1000, 1), 'mm')
+    return X + np.stack([0 * out, 0 * out, out], -1).reshape(-1, 3)
+
+
 ###############
 # Run
 ###############
@@ -217,7 +228,7 @@ HIM = worn(FIGURE, BODY, TUNIC)
 LAID = laid(FLAT, HIM, TIE) + rumpled(FLAT, TIE)
 HUNG, QUADS = fallen(FLAT, IDS, TIE, LAID, HIM)
 BENT = set_in(HUNG, FLAT, QUADS, TIE)
-FELL = over_wool(BENT, QUADS, HIM, IDS.shape)
+FELL = filled(over_wool(BENT, QUADS, HIM, IDS.shape), IDS)
 if rough(FELL, IDS, TIE) > 5:
     raise SystemExit(f'Error: the bib is broken into ragged folds, {rough(FELL, IDS, TIE)} mm, limit 5')
 print('APRON rough, mm: laid', rough(LAID, IDS, TIE), 'fallen', rough(HUNG, IDS, TIE), 'set', rough(BENT, IDS, TIE), 'lifted', rough(FELL, IDS, TIE))
