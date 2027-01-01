@@ -7,15 +7,17 @@ const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blo
 let failed = 0;
 const say = (ok, what) => { if (!ok) failed += 1; console.log(ok ? 'ok  ' : 'FAIL', what); };
 async function entered(prepare = () => {}) {
-  const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+  const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   page.warned = [];
+  page.heard = [];
+  page.on('console', (m) => { if (/warn|error/.test(m.type())) page.heard.push(m.text()); });
   page.on('console', (m) => { if (/nobody nearer/.test(m.text())) page.warned.push(m.text()); });
   page.on('pageerror', (e) => say(false, 'the page: ' + e.message));
   await prepare(page);
   await page.addInitScript(() => localStorage.setItem('display-mode', 'office-hours'));
   await page.goto(process.env.DEV, { waitUntil: 'domcontentloaded' });
   for (let go = 0; ; go += 1) {
-    try { await page.waitForSelector('html[data-world="live"]', { timeout: 50000 }); break; } catch (e) { if (go > 3) throw e; await page.reload({ waitUntil: 'domcontentloaded' }); }
+    try { await page.waitForSelector('html[data-world="live"]', { timeout: 50000 }); break; } catch (e) { console.log('not live, try', go, page.heard.slice(0, 5).join(' | ').slice(0, 600)); if (go > 3) throw e; await page.reload({ waitUntil: 'domcontentloaded' }); }
   }
   await page.locator('.walk-enter').click({ timeout: 60000 });
   await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 180000 });
