@@ -489,13 +489,14 @@ def ramp_of(cloth):
 PLUMB = {'client-n': 'brown'}                                        # whose cloak was draped on one who bends over a table: on another it is turned to hang as it did (figures.js, lent())
 
 
-def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, skin=None, hair=None, build=None, mien=None, years=None):
+def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, skin=None, hair=None, build=None, mien=None, years=None, bent=False):
     """size: the head's, against the body it is on. limbs: whose arms, hands and feet, where the body lent has none of its own. holds: who has the same thing in the same
     hand, and lends that too: it is in the file once. skin, hair: of heads.SKINS and heads.HAIRS, instead of what that head has.
     build: (how broad, how deep, how far the belly stands out in metres, how thick the limbs, and for a child the neck) against the body lent
     (figures.js, built()).
     palm (districts/east_cast.py): the left hand is the lent body's right one, in a mirror.
-    mien: (how broad, how high, how deep, how much broader at the jaw) the head against the one lent; years: how old its face is drawn, 0 to 1."""
+    mien: (how broad, how high, how deep, how much broader at the jaw) the head against the one lent; years: how old its face is drawn, 0 to 1.
+    bent: who leans far over from the waist: the belt and the blouse's edge stay with the hips, and the blouse bends above them (figures.js, girded())."""
     p.like = {**{k: v for k, v in (('body', body), ('head', head), ('limbs', limbs)) if v}, 'size': size, 'dye': [[P_.CLOTH[a][1][0], ramp_of(b)] for a, b in (dye or {}).items()], 'less': [P_.CLOTH[c][1][0] if c in P_.CLOTH else c for c in less], **({'holds': holds} if holds else {}), **({'plumb': P_.CLOTH[PLUMB[body]][1][0]} if body in PLUMB else {})}
     if build:
         p.like['build'] = list(build)
@@ -503,6 +504,8 @@ def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, ski
         p.like['mien'] = list(mien)
     if years is not None:
         p.like['years'] = years
+    if bent:
+        p.like['bent'] = True
     if skin:
         p.like['skin'] = [list(c) for c in heads.SKINS[skin]]
         if skin in 'be':                                             # with brown eyes, whatever that head's are
@@ -1054,7 +1057,7 @@ SITS = SEAT - 0.845
 COMPANY = {
     'day': {
         'water-d': (4.34, 55.85, (2.0, 53.6), water_woman),
-        'dabble-d': (3.66, 54.15, (0.0, 54.15), somebody('dabble-d', 1.20, 1.0, dabbling, dict(body='caster-boy', head='caster-boy', skin='b', hair='black', dye={'red': 'dun', 'ochre': 'linen', 'cream': 'flax'}, size=1.12, build=(1.0, 1.08, 0.020, 1.0, 0.80)), 0.34, calm=0.35)),
+        'dabble-d': (3.66, 54.15, (0.0, 54.15), somebody('dabble-d', 1.20, 1.0, dabbling, dict(body='caster-boy', head='caster-boy', skin='b', hair='black', dye={'red': 'dun', 'ochre': 'linen', 'cream': 'flax'}, size=1.12, build=(1.0, 1.08, 0.020, 1.0, 0.80), bent=True), 0.34, calm=0.35)),
         'talk-a-d': (3.4, 46.6, (4.5, 45.4), somebody('talk-a-d', 1.80, 0.95, saying, dict(body='client-d', head='player-d1', skin='a', hair='white', dye={'blue': 'rust', 'cream': 'linen'}, build=(0.90, 0.90, 0.0, 0.88), mien=(0.95, 1.04, 1.0, -0.04)), body='client-d', up=0.05, turn_=4, frame=(0.018, 0.012))),
         'talk-b-d': (4.5, 45.4, (3.4, 46.6), somebody('talk-b-d', 1.72, 1.12, leaning, dict(body='caster', head='client-d', skin='b', hair='brown', dye={'cream': 'flax', 'brown': 'dun'}, less=('#6a6a70', '#8a5f38'), build=(1.10, 1.14, 0.050, 1.05), mien=(1.05, 0.97, 1.02, 0.06)))),
         'chat-a-d': (-9.6, 40.6, (-8.2, 41.3), somebody('chat-a-d', 1.68, 1.06, saying, dict(body='watcher-d', head='caster', skin='c', hair='brown', dye={'toga': 'wool', 'cream': 'linen'}, build=(1.14, 1.16, 0.060, 1.08), mien=(1.04, 0.98, 1.0, 0.05)), body='watcher-d', turn_=-4, has='purse', frame=(-0.010, 0.0))),
@@ -1086,7 +1089,7 @@ COMPANY = {
     },
     'night': {
         'water-n': (4.34, 55.85, (2.0, 53.6), somebody('water-n', 1.50, 1.0, jar_on_shoulder, dict(body='watcher-n', head='player-n1', dye={'blue': 'ochre', 'cream': 'plum'}, size=0.80), 0.16)),
-        'dabble-n': (3.66, 54.15, (0.0, 54.15), somebody('dabble-n', 1.20, 1.0, dabbling, dict(body='bellows-mouse', head='bellows-mouse', dye={'ochre': 'olive', 'red': 'ochre'}, less=('#8a5f38',)), 0.34, calm=0.35)),
+        'dabble-n': (3.66, 54.15, (0.0, 54.15), somebody('dabble-n', 1.20, 1.0, dabbling, dict(body='bellows-mouse', head='bellows-mouse', dye={'ochre': 'olive', 'red': 'ochre'}, less=('#8a5f38',), bent=True), 0.34, calm=0.35)),
         'talk-a-n': (3.4, 46.6, (4.5, 45.4), somebody('talk-a-n', 1.66, 1.0, saying, dict(less=('tail',), body='client-n', head='client-n', dye={'teal': 'teal', 'brown': 'ochre'}), body='client-n', up=0.05, turn_=4)),
         'talk-b-n': (4.5, 45.4, (3.4, 46.6), somebody('talk-b-n', 1.82, 1.25, leaning, dict(body='bellows-mouse', head='player-n0', dye={'ochre': 'red', 'red': 'ochre'}, less=('#8a5f38',)))),
         'chat-a-n': (-9.6, 40.6, (-8.2, 41.3), somebody('chat-a-n', 1.52, 1.0, saying, dict(less=('tail',), body='client-n', head='raccoon-banker', dye={'teal': 'olive', 'brown': 'rust'}), body='client-n', turn_=-4, has='purse')),
