@@ -997,7 +997,7 @@ function lent({ THREE }, source, bones, joined) {
       if (!under && role === 'body' && under_ && finish === 'weave' && middle !== under_) laidOn(o, true);      // and the tunic under a cloak
     };
     s.traverse((o) => laidOn(o));
-    if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : i === 3 && like.years !== undefined ? like.years : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size], mien: like.mien };
+    if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : i === 3 && like.years !== undefined ? like.years : i === 5 && like.beard !== undefined ? like.beard : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size], mien: like.mien };
   }
   out.push(...tailored({ THREE }, cloth, bones, pose, quick, joined));
   // What is in the hands, if another has the same.
