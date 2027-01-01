@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { opened, closed, drawnWith, isSeen, look, sum, wrong } from '../../world-models/town/near/seal.mjs';
+import { TIME } from '../../src/world/village/one.js';
+import { DEAREST, opened, closed, drawnWith, isSeen, look, sum, wrong } from '../../world-models/town/near/seal.mjs';
 
 const folder = new URL('../../public/world/near/', import.meta.url);
 for (const who of readdirSync(folder).filter((f) => f.endsWith('.near')).map((f) => f.slice(0, -5))) {
@@ -29,13 +30,15 @@ test('a look holds for the same shape and sheets under another seal or cost, and
   assert.notEqual(look(one, { ...sheets, skin: 'e' }), was);
 });
 
-test('over 1.2 ms at any of the three distances is refused', () => {
+test('over the page\'s own limit at any of the three distances is refused', () => {
+  assert.equal(DEAREST, TIME);
   const dir = mkdtempSync(join(tmpdir(), 'dear-'));
   const it = opened(readFileSync(new URL('talk-a.near', folder)));
   const said = (cost) => { writeFileSync(join(dir, 'talk-a.near'), closed({ ...it, doc: { ...it.doc, cost, costHair: [1, 1, 0.563] } })); return wrong('talk-a', pathToFileURL(dir + '/')).filter((w) => / ms at /.test(w)); };
-  assert.deepEqual(said([1.2, 1.2, 1.2]), []);
-  assert.deepEqual(said([1.19, 1.21, 0.5]), ['1.21 ms at 0.9 m']);
-  assert.deepEqual(said([1.3, 1, 1.25]), ['1.3 ms at 0.6 m', '1.25 ms at 2.2 m']);
+  const [just, over, more] = [0, 0.01, 0.1].map((v) => +(TIME + v).toFixed(2));
+  assert.deepEqual(said([just, just, just]), []);
+  assert.deepEqual(said([just, over, 0.5]), [over + ' ms at 0.9 m']);
+  assert.deepEqual(said([more, 1, over]), [more + ' ms at 0.6 m', over + ' ms at 2.2 m']);
   rmSync(dir, { recursive: true });
 });
 

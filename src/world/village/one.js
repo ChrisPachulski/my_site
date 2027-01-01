@@ -1,6 +1,7 @@
 // Few people are drawn as they are at arm's reach (near.js): it is dear. Of those in view, whoever stands nearest the middle of it has the first place, and the next one another as
 // long as the two together stay under the time there is. Nobody outside the view has one. Whoever has a place keeps it until another is nearer the middle by a good step, a little
 // outside the view too and for LAG seconds after: a turn of the head flips nobody.
+// TIME is the one limit there is: what two may take together, and what one alone may (seal.mjs, shoot-cost.mjs). Whoever is drawn alone is drawn whatever they cost.
 export const [TIME, MOST, STEP, LAG] = [1.2, 2, 0.12, 0.5];      // milliseconds; people; radians; seconds
 
 export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {}) {

@@ -17,11 +17,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { MEASURED, hairShare } from '../../../src/world/village/one.js';
+import { MEASURED, TIME, hairShare } from '../../../src/world/village/one.js';
 
 export const SHEETS = ['cloth', 'cloth-n', 'skin', 'skin-n'];
 export const CARD = /Radeon/;      // the deathstar's: another card's milliseconds are others
-export const [MOST, DEAREST] = [800_000, 1.2];      // bytes, the file and its pictures; milliseconds, at every distance that is timed
+export const [MOST, DEAREST] = [800_000, TIME];      // bytes, the file and its pictures; milliseconds, at every distance that is timed: the page's own limit, which is moved in one.js alone
 const HERE = new URL('./', import.meta.url);
 export const sum = (bytes) => createHash('sha1').update(bytes).digest('hex');
 const ofFile = (path) => sum(readFileSync(path));
