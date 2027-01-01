@@ -93,6 +93,12 @@ for (const { id, room, door, windows } of INTERIORS) {
 const names = [...readFileSync(new URL('paints.py', FROM), 'utf8').matchAll(/'([a-z-]+)': \(/g)].map((m) => m[1]);
 check('paints.js and paints.py name the same paints in the same order', JSON.stringify(names) === JSON.stringify(Object.keys(PAINTS)), names.length + ' and ' + Object.keys(PAINTS).length);
 
+// How far from a door its room's files are asked for (interiors/index.js): within the room's own near, and sooner for who comes at a jog or a run.
+const doors = readFileSync(new URL('../src/world/village/interiors/index.js', import.meta.url), 'utf8');
+const set = (name) => JSON.parse(new RegExp('^const ' + name + ' = ([^;]+);', 'm').exec(doors)[1]);
+const [FETCH_IN, FETCH_FAR, PACES] = ['FETCH_IN', 'FETCH_FAR', 'PACES'].map(set);
+const reach = (r, pace) => (pace > PACES[0] && pace < PACES[1] ? Math.max(r.near, Math.min(FETCH_FAR, pace * FETCH_IN)) : r.near);
+
 // A page with the visitor in walk mode and the town standing round them. One that does not come up is tried once more, and then it is that building's failure, not the run's.
 async function arrive(mode) {
   for (let tries = 0; ; tries += 1) {
@@ -136,6 +142,19 @@ try {
       const far = beyond[at_];
       const deep = [(room.x[0] + room.x[1]) / 2, (room.z[0] + room.z[1]) / 2];
 
+      // Where the visitor is on every frame from here on, and at what pace.
+      await page.evaluate(() => {
+        window.__been = [];
+        let was = null;
+        const look = (t) => {
+          const { x, z } = window.__walk.state();
+          if (!was || x !== was.x || z !== was.z) window.__been.push([x, z, was && t > was.t ? (Math.hypot(x - was.x, z - was.z) * 1000) / (t - was.t) : 0]);
+          was = { x, z, t };
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
+
       // Nothing of it, from further off than near.
       await page.evaluate(PUT, { at: far, look: deep });
       await rest(page, 1500);
@@ -169,10 +188,13 @@ try {
       await until(page, (id) => window.__village.probe().interiors[id].open > 0.9, plan.id, 30000);
       let at = await hold(page, 'KeyW', (p) => into(p) > 1.6, 25000);
       say('W walks in through the door', into(at) > 1.0 && !short, 'stopped ' + into(at).toFixed(2) + ' m past the wall' + (into(at) > 1.0 ? '' : ' by ' + await stops(at)) + (late ? ', having waited for the door' : '') + (short && '; ' + short));
-      // Another room's file may come too, if the way here passes that near its door, as the smithy's does on the way to the next one along.
+      // Another room's file may come too, if the way here came within reach of its door, as the smithy's does on the way to the next one along.
       const got = asked.filter(of).filter((u) => /\.room/.test(u)).map((u) => u.split('/').at(-1).split('?')[0]);
-      const passed = INTERIORS.filter((r) => r.id !== plan.id && toDoor(r, ...far) < r.near + plan.near).map((r) => r.id + '-' + mode + '.room');
-      say('its one file came once, and only this register\'s', got.filter((n) => n === plan.id + '-' + mode + '.room').length === 1 && got.every((n) => n === plan.id + '-' + mode + '.room' || passed.includes(n)) && new Set(got).size === got.length, got.join(' '));
+      const been = await page.evaluate(() => window.__been);
+      const name = (r) => r.id + '-' + mode + '.room';
+      const passed = INTERIORS.filter((r) => r.id !== plan.id && been.some(([x, z, pace]) => toDoor(r, x, z) < reach(r, pace))).map(name);
+      const astray = got.filter((n) => n !== name(plan) && !passed.includes(n));      // the other register's among them
+      say('its one file came once, only this register\'s, and another room\'s only if the way came within reach of its door', got.filter((n) => n === name(plan)).length === 1 && !astray.length && new Set(got).size === got.length, got.map((n) => { const r = INTERIORS.find((q) => name(q) === n); return n + (r && r !== plan ? ' (from ' + Math.min(...been.map(([x, z]) => toDoor(r, x, z))).toFixed(1) + ' m)' : ''); }).join(' ') + (astray.length ? ', NOT to be asked for: ' + astray.join(' ') : ''));
       const wide = await until(page, (id) => window.__village.probe().interiors[id].open === 1, plan.id, 6000);
       say('the door stands open while they are in', wide, String((await state()).open));
 
