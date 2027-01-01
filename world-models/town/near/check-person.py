@@ -29,7 +29,7 @@ WIDE, DOTS = 0.70, 360                                        # metres across a 
 # The first five are square millimetres, the largest spot seen from any place. YOUNG: of a child, who is half as broad; bits of skin stood out along the inside of a boy's neckline.
 LIMITS = {'into the body, neck': 420, 'into the body, elsewhere': 1700, 'inside of the skin, neck': 230, 'inside of the skin, elsewhere': 520, 'skin through cloth, elsewhere': 190,
           'child, trunk on the colour sheet': 0, 'child, trunk on the relief sheet': 0, 'nose redder than the cheeks': 3.4, 'hair, triangles': 100000, 'lone tufts in a beard': 10, 'laces on the other leg': 0,
-          'cloth through a bare arm, mm': 90}
+          'cloth through a bare arm, mm': 90, 'child, bare from neck to knee': 0}
 YOUNG = {'into the body, neck': 240, 'inside of the skin, neck': 85}
 DEEP = 0.010                                                  # metres under the body's own skin from which a look goes into it
 
@@ -334,12 +334,42 @@ def trunk_of(body: dict, d: dict, sheets: str, names: list) -> dict:
     return {'child, trunk on the colour sheet': spread[0], 'child, trunk on the relief sheet': spread[1]}
 
 
+def covered(body: dict, d: dict, pieces: dict, fig: dict) -> dict:
+    """Bare skin of a child's trunk, hip or thigh above the knee that is drawn: the largest spot from any place, at rest and in what they do, in square millimetres."""
+    names = [str(n) for n in body['names']]
+    i = cKDTree(body['V'][:BODY]).query(d['skin.V'])[1]
+    W, high_ = body['W'][i], body['rest'][i][:, 1]
+    neck = body['rest'][:BODY][body['W'][:BODY][:, names.index('neck')] > 0.5][:, 1].min()
+    at = dict(zip([str(n) for n in body['jnames']], body['straight']))
+    trunk = (W[:, [names.index(n) for n in ('pelvis', 'spine', 'chest')]].sum(1) > 0.5) & (high_ < neck - 0.085)
+    legs = (W[:, [names.index(n) for n in ('thigh.L', 'thigh.R')]].sum(1) > 0.5) & (high_ > max(at['lowerleg01.L'][1], at['lowerleg01.R'][1]) + 0.02)
+    V = np.concatenate([d['skin.V'], *[p['V'] for p in pieces.values()]])
+    Wall = np.concatenate([d['skin.W'], *[p['W'] for p in pieces.values()]])
+    off = np.cumsum([len(d['skin.V'])] + [len(p['V']) for p in pieces.values()])
+    T = np.concatenate([d['skin.T'], *[p['T'] + o for p, o in zip(pieces.values(), off)]])
+    his = np.concatenate([((trunk | legs) & (d['skin.kind'] == 0))[d['skin.T']].all(1), np.zeros(len(T) - len(d['skin.T']), bool)])
+    rest = np.linalg.inv(posed(fig['bones'], fig['pose']))
+    to = dict(zip([str(n) for n in body['jnames']], body['J']))['root']
+    best = (0.0, '')
+    for pose, angles in {'rest': fig['pose'], 'act': {**fig['pose'], **fig['act']}}.items():
+        P = moved(V, Wall, posed(fig['bones'], angles) @ rest)
+        for high in EYES:
+            for far in OFF[1:]:
+                for side in range(SIDES):
+                    a = 2 * math.pi * side / SIDES
+                    eye = np.array([to[0] + far * math.sin(a), high, to[2] + far * math.cos(a)])
+                    z, who = drawn(seen_from(eye, to, 1.3, 650, P), T, 650)
+                    size = largest((who >= 0) & his[who], (z * 1.3 / 650 / np.linalg.norm(eye - to)) ** 2)
+                    best = (size, f'{pose}, eye at {high}, {far} m, {45 * side} degrees') if size > best[0] else best
+    return {'child, bare from neck to knee': best}
+
+
 def measured(figure: str, body_: str, shape: str, sheets: str) -> dict:
     fig, body, s, d = json.load(open(figure)), dict(np.load(body_)), np.load(shape, allow_pickle=True), dict(np.load(sheets + '/dressed.npz', allow_pickle=True))
     names = [str(n) for n in body['names']]
     pieces = {n[:-2]: {k: s[n[:-1] + k] for k in ('V', 'T', 'W', 'uv')} | {'cloth': bool(np.isin(s[n[:-1] + 'kind'], (1, 2)).mean() > 0.5) and n[:-2] not in ('cord', 'fringe')} for n in s.files if n.endswith('.V')}
     return {**looked_through(body, (body['V'] - s['NB'] * s['sink'][:, None])[:BODY], d, pieces, fig), **through_a_limb(body, d, pieces, names),
-            **(trunk_of(body, d, sheets, names) if fig['person'].get('years', 30) < 18 else {}), **face_of(body, d, picture(sheets + '/skin.png'), names), **hair_of(d), 'laces on the other leg': laces_of(body, pieces, names)}
+            **({**covered(body, d, pieces, fig), **trunk_of(body, d, sheets, names)} if fig['person'].get('years', 30) < 18 else {}), **face_of(body, d, picture(sheets + '/skin.png'), names), **hair_of(d), 'laces on the other leg': laces_of(body, pieces, names)}
 
 
 def judged(found: dict, limits: dict) -> list[tuple]:
