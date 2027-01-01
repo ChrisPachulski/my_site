@@ -127,7 +127,7 @@ def straps(a, J, X, on, tie, back, real):
         foot, begin, out_ = a['X'][ids[5, col]], a['X'][ids[1, col]], N[ids[2, col]]
         top = X[(np.abs(X[:, 0] - g * 0.105) < 0.012) & (np.abs(X[:, 1] - J['neck01'][1]) < 0.12)]
         top = top[top[:, 1].argmax()] + [0, 0.012, 0]
-        blade, low = np.array([0.0, tie + 0.215, back(0.0, tie + 0.215) - 0.012]), np.array([-g * 0.120, tie - 0.010, back(-g * 0.120, tie) - 0.0030])      # under the belt
+        blade, low = np.array([0.0, tie + 0.215, back(0.0, tie + 0.215) - 0.012]), np.array([-g * 0.120, tie - 0.001, back(-g * 0.120, tie) - 0.0030])      # under the belt, and not out again below it
         P, O = taut([begin + out_ * 0.004, top, blade, low], on, 0.0035 + 0.0034 * k)
         P[2:-4] = clear(P, O, real, 0.030, 0.0022 + 0.0030 * k)[2:-4]
         P = np.concatenate([[foot + out_ * 0.0036], P])
@@ -305,9 +305,17 @@ def pieces(b, J, share, X, Q, a, size):
     cloth = wear.tree((even, Q), (V[:13380], b['F'][(share('chest', 'spine', 'pelvis', 'neck')[b['F']] > 0.5).all(1)]))
     back = lambda x, y: X[(np.abs(X[:, 0] - x) < 0.03) & (np.abs(X[:, 1] - y) < 0.03)][:, 2].min()      # noqa: E731
     out = {'apron': hide(a), 'pocket': pocket(a), 'straps': straps(a, J, X, cloth, tie, back, wear.tree((X, Q)))}
-    side = X[np.abs(X[:, 0]) < 0.235 * size]                  # no sleeve
+    side = a.get('girt', X)                                   # the cloth before tucked.py put some of it behind the belt
+    side = side[np.abs(side[:, 0]) < 0.235 * size]            # no sleeve
     under = out['straps'].V[out['straps'].V[:, 2] < 0]
-    out['belt'], on = belt(np.concatenate([side, a['X'], np.repeat(under, 6, 0)]), tie)
+    worn = np.concatenate([side, a['X'], np.repeat(under, 6, 0)])
+    out['belt'], on = belt(worn, tie)
+    deg, far, mid = girdle(worn, tie)                         # both straps go in behind it: one end had lain over it, the other came through
+    S = out['straps'].V
+    d, r = np.degrees(np.arctan2(S[:, 0] - mid[0], S[:, 2] - mid[1])), np.hypot(S[:, 0] - mid[0], S[:, 2] - mid[1])
+    most = np.interp(d, deg, far, period=360) + 1.4 * np.maximum(S[:, 1] - (tie - 0.010 * np.cos(np.radians(d)) + 0.020), 0)
+    go = np.where((S[:, 2] < mid[1]) & (S[:, 1] < tie + 0.07), np.maximum(r - most, 0), 0)
+    S[:, [0, 2]] -= (S[:, [0, 2]] - mid) * (go / r)[:, None]
     out['purse'] = purse(on, cloth)
     arms = wear.tree((V[:13380], b['F'][(share('forearm.L', 'hand.L', 'forearm.R', 'hand.R')[b['F']] > 0.3).all(1)]))
     for k, s in enumerate('LR'):
