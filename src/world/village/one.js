@@ -58,13 +58,17 @@ export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {
 }
 
 // What somebody costs at so many metres, in milliseconds, between the three distances it was measured at (shoot-cost.mjs); as dear as the dearest may be where nobody has measured.
-const MEASURED = [0.6, 0.9, 2.2];
+export const MEASURED = [0.6, 0.9, 2.2];
 export function costs(table, far) {
   if (!table) return TIME;
   if (far <= MEASURED[0]) return table[0];
   for (let i = 1; i < 3; i += 1) if (far < MEASURED[i]) return table[i - 1] + ((table[i] - table[i - 1]) * Math.log(far / MEASURED[i - 1])) / Math.log(MEASURED[i] / MEASURED[i - 1]);
   return table[2];
 }
+
+// How many of their single hairs are drawn at so many metres: past a metre and a half fewer, and each a little thicker. What somebody costs is timed with these (shoot-cost.mjs), and a cost that does not
+// say so is refused (seal.mjs).
+export const hairShare = (far) => Math.min(1, Math.max(0.22, (1.5 / Math.max(far, 0.1)) ** 1.5));
 
 // And only a few are kept ready: with everybody in the forum fetched at once a visitor would wait for people they never go up to.
 export function amongFirst(many) {

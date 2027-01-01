@@ -1,8 +1,12 @@
 // Nobody is met close by who did not come through the gates: world-models/town/near/install.sh is the only way into public/world/near.
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { opened, closed, isSeen, look, sum, wrong } from '../../world-models/town/near/seal.mjs';
+import { fileURLToPath } from 'node:url';
+import { opened, closed, drawnWith, isSeen, look, sum, wrong } from '../../world-models/town/near/seal.mjs';
 
 const folder = new URL('../../public/world/near/', import.meta.url);
 for (const who of readdirSync(folder).filter((f) => f.endsWith('.near')).map((f) => f.slice(0, -5))) {
@@ -19,10 +23,28 @@ test('a look holds for the same shape and sheets under another seal or cost, and
   const sheets = { cloth: 'a', 'cloth-n': 'b', skin: 'c', 'skin-n': 'd' };
   const one = { doc: { pose: { head: [1, 2, 3] }, made: { tools: 'one' }, cost: [1, 1, 1] }, data: Buffer.from([1, 2, 3]) };
   const was = look(one, sheets);
-  assert.equal(look({ ...one, doc: { ...one.doc, made: { tools: 'two' }, cost: [2, 2, 2], costFrom: 'x' } }, sheets), was);
+  assert.equal(look({ ...one, doc: { ...one.doc, made: { tools: 'two' }, cost: [2, 2, 2], costFrom: 'x', costHair: [1, 1, 1] } }, sheets), was);
   assert.notEqual(look({ ...one, doc: { ...one.doc, pose: { head: [1, 2, 4] } } }, sheets), was);
   assert.notEqual(look({ ...one, data: Buffer.from([1, 2, 4]) }, sheets), was);
   assert.notEqual(look(one, { ...sheets, skin: 'e' }), was);
+});
+
+test('a cost is good only with the hair the page draws at each distance, and numbers by hand are not taken', () => {
+  assert.equal(drawnWith([1, 1, 0.563]), true);
+  for (const hair of [undefined, null, [], [0.563, 0.563, 0.563], [1, 1], [1, 1, 1]]) assert.equal(drawnWith(hair), false);
+  const dir = mkdtempSync(join(tmpdir(), 'cost-'));
+  const near = sum(readFileSync(new URL('talk-a.near', folder)));
+  const good = { who: 'talk-a', near, at: [0.6, 0.9, 2.2], cost: [1, 0.9, 0.5], hair: [1, 1, 0.563], card: 'AMD Radeon' };
+  const refused = (...words) => spawnSync(process.execPath, [fileURLToPath(new URL('../../world-models/town/near/set-cost.mjs', import.meta.url)), ...words], { encoding: 'utf8' });
+  const file = join(dir, 'said.json');
+  for (const [bad, why] of [[{ hair: undefined }, /how many of the hairs/], [{ hair: [0.563, 0.563, 0.563] }, /not what the page draws/], [{ near: 'another' }, /another file/], [{ card: 'Apple M4' }, /deathstar/], [{ who: 'talk-b' }, /who was timed/], [{ cost: [1, 1] }, /three numbers/]]) {
+    writeFileSync(file, JSON.stringify({ ...good, ...bad }));
+    const said = refused('talk-a', file);
+    assert.equal(said.status, 1, JSON.stringify(bad));
+    assert.match(said.stderr, why);
+  }
+  assert.match(refused('talk-a', '1.16', '0.88', '0.50').stderr, /no numbers by hand/);
+  rmSync(dir, { recursive: true });
 });
 
 test('a file opened and closed again is the same', () => {
