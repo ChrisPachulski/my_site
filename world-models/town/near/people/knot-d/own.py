@@ -146,17 +146,19 @@ def skin(P: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, on: 
     # the photographs' lids are red as from crying: his are not
     lids = np.exp(-(((x - eye[0] - 0.004) / 0.028) ** 2 + ((P[:, 1] - eye[1]) / 0.019) ** 2) ** 2) * face
     # one even fair skin where the photographs are red and blotched; then a light flush on the cheeks alone. His lips are left as they are
-    lips = ball((0.0, -0.0560, 0.02), (0.0240, 0.0090), 0.05)
-    even = np.maximum(smooth(ball((0.016, -0.030, 0.03), (0.044, 0.030), 0.07), 0.10, 0.50), 0.75 * smooth(ball((0.038, -0.050, 0.0), (0.045, 0.040), 0.07), 0.10, 0.50)) * (1 - lips).clip(0, 1)
-    laid, much = np.tile(rgb('#cba686'), (n, 1)) * (1 + 0.010 * cloud + 0.010 * fine + 0.012 * noise(1.5, 8))[:, None], np.maximum(much, np.maximum(0.75 * even, 0.45 * lids))
+    lips = smooth(ball((0.0, -0.0570, 0.02), (0.0260, 0.0100), 0.05), 0.25, 0.60)
+    pits = ball((0.0080, -0.0350, 0.035), (0.0055, 0.0040))
+    bone = {'eye': eye, 'brow': [np.linspace(0.010, 0.050, 9), [0.015, 0.017, 0.018, 0.019, 0.019, 0.019, 0.019, 0.018, 0.017]]}
+    brows = face * browed(P[:, 0], P[:, 1], P[:, 2], bone, 1.0, 0.001)
+    even = face * (1 - 0.55 * lips) * (1 - 0.5 * pits).clip(0, 1) * (1 - 0.8 * brows).clip(0, 1) * smooth(np.abs(P[:, 0]), 0.088, 0.072)
+    laid, much = np.tile(rgb('#cba686'), (n, 1)) * (1 + 0.010 * cloud + 0.010 * fine + 0.012 * noise(1.5, 8))[:, None], np.maximum(much, 0.80 * even)
     tint *= 1 - 0.17 * ball((0.039, -0.034, 0.008), (0.021, 0.016))[:, None] * (0.85 + 0.15 * smooth(fine, -1, 1))[:, None] * [0.01, 0.13, 0.11]
     where = np.clip(ball((0.0, -0.022, 0.035), (0.018, 0.012)) + ball((0.030, -0.028, 0.015), (0.024, 0.014)), 0, 1)
     spots = np.maximum(0.60 * smooth(noise(0.9, 6), 1.95, 2.45), 0.60 * smooth(noise(1.3, 7), 2.25, 2.75)) * smooth(where, 0.15, 0.65) * (0.55 + 0.45 * smooth(cloud, -1, 1))
     dot = 0.46 * spots
     laid, much = laid * (1 - smooth(dot, 0.02, 0.10)[:, None]) + rgb('#8f5f42') * smooth(dot, 0.02, 0.10)[:, None], np.maximum(much * (1 - smooth(dot, 0.02, 0.10)), dot)
     # fair brows are lost against the skin: a little more of their own shade under them
-    bone = {'eye': eye, 'brow': [np.linspace(0.010, 0.050, 9), [0.015, 0.017, 0.018, 0.019, 0.019, 0.019, 0.019, 0.018, 0.017]]}
-    tint *= 1 - 0.28 * (face * browed(P[:, 0], P[:, 1], P[:, 2], bone, 1.0, 0.001))[:, None] * [0.80, 0.92, 1.0]
+    tint *= 1 - 0.28 * brows[:, None] * [0.80, 0.92, 1.0]
     # no wet on nose, mouth and chin: in the sun it stood there in small light flecks
     dull = np.maximum(dull, np.maximum(0.24 * even, 0.24 * lids))
     size = np.linalg.norm(J['wrist.R'] - J['lowerarm01.R']) / 0.262

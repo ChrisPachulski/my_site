@@ -18,7 +18,7 @@
    0.3
   ]
  ],
- "eyes": "#434d54",
+ "eyes": "#56656f",
  "sun": 0.28,
  "hair": {
   "style": "short",
@@ -28,7 +28,7 @@
   "tilt": 0.001,
   "line": -0.003,
   "bulk": 1.15,
-  "long": 0.86
+  "long": 0.89
  },
  "plain": {
   "cloth": "#5d564f",
@@ -50,8 +50,9 @@
   "nose/nose-scale-horiz-decr": 0.25,
   "head/head-fat-decr": 0.25,
   "chin/chin-width-decr": 0.25,
-  "ears/l-ear-wing-incr": 0.35,
-  "ears/r-ear-wing-incr": 0.25
+  "ears/l-ear-wing-incr": 0.38,
+  "ears/r-ear-wing-incr": 0.28,
+  "nose/nose-scale-vert-decr": 0.1
  },
  "clothes": {
   "tunic": {
@@ -129,5 +130,7 @@
   0.48,
   0.36,
   0.32
- ]
+ ],
+ "iris": 0.275,
+ "lid": 0.25
 }
