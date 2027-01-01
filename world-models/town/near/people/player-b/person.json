@@ -1,33 +1,75 @@
 {
   "years": 27,
   "sex": "male",
-  "muscle": 0.62,
+  "muscle": 0.6,
   "weight": 0.5,
   "fair": 0.35,
   "kin": {
-    "caucasian": 0.7,
-    "african": 0.15,
+    "caucasian": 0.72,
+    "african": 0.13,
     "asian": 0.15
   },
-  "features": {},
+  "features": {
+    "head/head-square": 0.3,
+    "head/head-oval": 0.15,
+    "head/head-scale-vert-decr": 0.1,
+    "chin/chin-width-incr": 0.35,
+    "chin/chin-bones-incr": 0.35,
+    "chin/chin-prominent-incr": 0.15,
+    "chin/chin-cleft-incr": 0.2,
+    "eyebrows/eyebrows-trans-down": 0.35,
+    "eyebrows/eyebrows-trans-forward": 0.35,
+    "nose/nose-scale-vert-incr": 0.15,
+    "nose/nose-width2-incr": 0.15,
+    "nose/nose-hump-incr": 0.15,
+    "nose/nose-point-down": 0.1,
+    "mouth/mouth-lowerlip-volume-incr": 0.4,
+    "mouth/mouth-upperlip-volume-incr": 0.2,
+    "mouth/mouth-cupidsbow-incr": 0.2,
+    "cheek/l-cheek-volume-decr": 0.15,
+    "cheek/r-cheek-volume-decr": 0.12,
+    "cheek/l-cheek-bones-incr": 0.15,
+    "cheek/r-cheek-bones-incr": 0.18,
+    "eyes/l-eye-scale-incr": 0.15,
+    "eyes/r-eye-scale-incr": 0.15,
+    "eyes/l-eye-eyefold-down": 0.1,
+    "eyes/r-eye-eyefold-down": 0.07,
+    "ears/l-ear-scale-incr": 0.05,
+    "ears/r-ear-wing-incr": 0.15,
+    "neck/neck-scale-horiz-incr": 0.3
+  },
   "skin": [
     [
       "young_caucasian_male",
-      0.6
+      0.55
     ],
     [
-      "middleage_african_male",
-      0.4
+      "middleage_caucasian_male",
+      0.15
+    ],
+    [
+      "young_african_male",
+      0.3
     ]
   ],
-  "eyes": "#2c1a10",
-  "sun": 0.5,
+  "eyes": "#33200f",
+  "sun": 0.55,
   "hair": {
     "style": "curly",
-    "colour": "#1f1712",
+    "colour": "#231812",
     "grey": 0,
     "beard": "stubble",
-    "hairs": 3
+    "brows": 1.6,
+    "tilt": -0.002,
+    "arms": 0.6,
+    "hairs": 3,
+    "fat": 0.112,
+    "curl": 0.0225,
+    "lock": 0.0128,
+    "long": 1.2,
+    "bulk": 1.15,
+    "line": -0.002,
+    "seed": 3
   },
   "plain": {
     "cloth": "#8a2f22",
@@ -51,7 +93,15 @@
     "turn": 12
   },
   "hands": {
-    "L": "fist",
+    "L": {
+      "like": "fist",
+      "up": -0.063,
+      "wrist": [
+        -16,
+        16,
+        -10
+      ]
+    },
     "R": {
       "like": "flat",
       "up": 0.002,
@@ -61,5 +111,22 @@
         -10
       ]
     }
+  },
+  "face": {
+    "mouth-corner-puller": 0.04,
+    "eyebrows-{}-inner-up": -0.45,
+    "eyebrows-{}-down": 0.3,
+    "eye-{}-slit": 0.04
+  },
+  "wears": {
+    "hair": true,
+    "shoulder": "#7c2a20",
+    "breast": "#7c2a20",
+    "hip": "#7c2a20",
+    "knee": "#7c2a20",
+    "shin": "skin",
+    "feet": "sandals",
+    "belt": false,
+    "holds": []
   }
 }
