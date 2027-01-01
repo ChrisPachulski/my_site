@@ -12,7 +12,7 @@
 //   near.dispose()                           when its town is put away
 import { PARTS } from './material.js';
 import { DYES } from './near-shapes.js';
-import { FADE, amongFirst, closest, comesAndGoes, costs, fetching, hairShare, risen } from './one.js';
+import { FADE, MOST, amongFirst, closest, comesAndGoes, costs, fetching, hairShare, risen } from './one.js';
 import { gaze } from './reads.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
@@ -449,8 +449,8 @@ function shared(ctx) {
       renderer.initTexture(mine[name]);
     }
     mine.broad = await streaks(ctx, mine.tabby);
-    // maps for their shadow on themselves: for two, and for a third who comes while one of them goes
-    for (let i = 0; i < 3; i += 1) {
+    // maps for their shadow on themselves: for as many as are drawn at once, and for one more who comes while one of them goes
+    for (let i = 0; i <= MOST; i += 1) {
       const depth = new THREE.DepthTexture(SHADE, SHADE, THREE.UnsignedIntType);
       depth.compareFunction = 515;
       depth.minFilter = depth.magFilter = THREE.LinearFilter;
