@@ -1,5 +1,5 @@
 # What his mantle falls on: his tunic with the folds round his waist drawn smooth. In the tunic's own pleats over the belt, at his right front, two layers lie in one another, and whatever falls on that is drawn into
-# it: fifteen mantles in sixteen tied themselves in a ball on one and the same spot. shape.py then presses the real folds in under the mantle.
+# it: sixteen mantles in sixteen tied themselves in a ball on one and the same spot. shape.py then presses the real folds in under the mantle.
 # And a drum round his left fist that is there only while the mantle falls: it lay down over his hand and the purse's thongs else, and nobody saw what he holds.
 #   python under.py TUNIC.npz BODY.npz OUT.npz [ROUNDS] [RADIUS]
 import os
