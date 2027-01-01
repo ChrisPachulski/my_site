@@ -2,5 +2,5 @@
 touch $O/toga.begun
 NUMBA_NUM_THREADS=6 falls $(ls -d $HOME/.local/share/uv/python/cpython-3.11*/bin/python3.11 | head -1) -u people/speaker/toga.py -- $O/fig.json $O/body.npz $O/tunic.npz $O/mantle.npz 10 > $O/toga.log 2>&1
 if grep -q "Traceback\|Error" $O/toga.log || [ ! $O/mantle.npz -nt $O/toga.begun ]; then tail -30 $O/toga.log; echo "FAILED toga"; exit 3; fi
-cp $O/tunic.npz $O/tunic.fell.npz; cp $O/mantle.npz $O/mantle.fell.npz; mkdir -p $O/people/speaker; plainly people/speaker/wrist $O/mantle.npz $O/body.npz $O/tunic.fell.npz $O/mantle.fell.npz $O/mantle.npz; plainly people/speaker/under $O/mantle.npz $O/tunic.npz $O/mantle.npz $O/body.npz; grep "TUNIC\|FIRST" $O/people/speaker/under.log
+cp $O/tunic.npz $O/tunic.fell.npz; cp $O/mantle.npz $O/mantle.fell.npz; mkdir -p $O/people/speaker; plainly people/speaker/wrist $O/mantle.npz $O/body.npz $O/tunic.fell.npz $O/mantle.fell.npz $O/mantle.npz; plainly people/speaker/under $O/mantle.npz $O/tunic.npz $O/mantle.npz $O/body.npz; grep "TUNIC\|FIRST\|THROWN" $O/people/speaker/under.log
 grep "TOGA\|ROUND\|MID" $O/toga.log; MANTLE=1

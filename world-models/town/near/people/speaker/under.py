@@ -1,6 +1,6 @@
 """What lies under the fallen toga. The tunic is pressed in, for its hem stood out through the toga behind, and stays whole:
 at his left, where the toga's edge is lifted over the arm, one sees in to it. The toga's first end is pressed in behind the rest,
-and finds its own place on the sheet, where paint.py looks up how much sky it sees.
+and what is thrown over the shoulder is let out over the strip the toga begins with; the first end finds its own place on the sheet, where paint.py looks up how much sky it sees.
 python3.11 people/speaker/under.py -- TUNIC.npz TOGA.npz BODY.npz, the first two written over."""
 ###############
 # imports
@@ -19,6 +19,10 @@ from scipy.spatial import cKDTree
 UNDER = 0.040
 # and never goes nearer to his skin
 SKIN = 0.004
+# the strip the toga begins with, and what is thrown over it, in its rows
+BEGUN, THROWN = 46, 200
+# how high over the ground that stops, and where it is whole: below his elbow both hang free
+LOW = (0.98, 1.10)
 # the first end lies so far behind the toga, and heeds it from so near, metres
 BEHIND, HEED = 0.008, 0.045
 
@@ -35,6 +39,16 @@ def outward(P: np.ndarray, X: np.ndarray, tree: cKDTree, mid: float, near: float
     return way, np.where(far < near, np.maximum(out, 0), 0).max(-1)
 
 
+def surface(body: str) -> tuple[np.ndarray, np.ndarray]:
+    """His skin's corners, and which way each looks."""
+    b = np.load(body)
+    V, F = b['V'][:13380], b['F'][(b['F'] < 13380).all(1)]
+    n = np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]])
+    N = np.stack([sum(np.bincount(F[:, k], n[:, c], len(V)) for k in range(4)) for c in range(3)], 1)
+    N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    return V, N
+
+
 def pressed(tunic: str, toga: str, body: str) -> None:
     """The tunic in under the toga, but for the toga's own edge, beside which it is seen."""
     t, over = dict(np.load(tunic)), np.load(toga)
@@ -49,11 +63,7 @@ def pressed(tunic: str, toga: str, body: str) -> None:
             sum_ = np.bincount(a, go[b], len(go)) + np.bincount(b, go[a], len(go))
             go = np.maximum(go, 0.9 * sum_ / np.maximum(many, 1))
         t['X'] = t['X'] - way * go[:, None]
-    b = np.load(body)
-    V, F = b['V'][:13380], b['F'][(b['F'] < 13380).all(1)]
-    n = np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]])
-    N = np.stack([sum(np.bincount(F[:, k], n[:, c], len(V)) for k in range(4)) for c in range(3)], 1)
-    N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    V, N = surface(body)
     skin, back = cKDTree(V), np.zeros(len(t['X']), bool)
     for _ in range(4):
         far, i = skin.query(t['X'])
@@ -75,6 +85,27 @@ def eased(go: np.ndarray, rounds: int) -> np.ndarray:
         p = np.pad(out, 1, 'edge')
         out = np.maximum(go, (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:]) / 4)
     return out
+
+
+def over_begun(toga: str) -> None:
+    """What is thrown over the shoulder goes out over the strip the toga begins with, which it had gone through: under the strip there is his arm, outside it nothing."""
+    t = dict(np.load(toga))
+    grid, strip = t['true'][THROWN:], t['X'][t['true'][:BEGUN].ravel()]
+    tree, mid = cKDTree(strip), float(np.median(t['X'][t['true'], 2]))
+    P = t['X'][grid].copy()
+    was = P.copy()
+    fade = np.clip((was[..., 1] - LOW[0]) / (LOW[1] - LOW[0]), 0, 1)
+    for _ in range(5):
+        far, i = tree.query(P, k=6)
+        way = (P - [0, 0, mid]) * [1, 0, 1]
+        way = way / np.linalg.norm(way, axis=-1, keepdims=True)
+        out = ((strip[i] - P[..., None, :]) * way[..., None, :]).sum(-1) + BEHIND
+        go = np.where(far < UNDER, np.maximum(out, 0), 0).max(-1)
+        P = P + way * (eased(go, 12) * fade)[..., None]
+    gone = np.linalg.norm(P - was, axis=-1)
+    print('THROWN let out', int((gone > 0.001).sum()), 'of', gone.size, 'corners, at most', gone.max().round(3))
+    t['X'][grid] = P
+    np.savez_compressed(toga, **t)
 
 
 def tucked(toga: str) -> None:
@@ -109,5 +140,6 @@ def tucked(toga: str) -> None:
 # run
 ###############
 where = sys.argv[sys.argv.index('--') + 1:]
+over_begun(where[1])
 pressed(*where)
 tucked(where[1])
