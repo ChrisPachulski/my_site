@@ -22,6 +22,20 @@ def pieces(b, J, share, X, Q, folder, size):
     f, fell = np.load(folder + '/veil.npz'), np.load(folder + '/tunic.npz')
     at, loose = json.loads(str(fell['cut']))['at'], fell['loose']
     M, body = f['jar'], np.arange(len(V)) < 13380
+    # where the folds of her left sleeve lie on one another they are held 8 mm apart: made light they came through each other in slivers
+    sleeve = np.flatnonzero((X[:, 0] > 0.13 * size) & (X[:, 1] > at + 0.10 * size))
+    skin_n = wear.normals(V, wear.tris(b['F']))
+    for go in range(6):
+        layers, n_ = wear.tree((X, Q)), wear.normals(X, wear.tris(Q))
+        near = lambda i, s: 0.008 - (layers.ray_cast(wear.Vector(X[i] + n_[i] * 0.001 * s), wear.Vector(n_[i] * s), 0.008)[3] or 0.008)      # noqa: E731, B023      how much too near the next one is, before it and behind
+        much = np.array([near(i, -1) - near(i, 1) for i in sleeve])
+        in_ = np.zeros_like(X)
+        in_[sleeve] = n_[sleeve] * much[:, None] * 0.5
+        X += wear.eased(in_, wear.edges(Q), 2)                 # shape.py goes on with these corners
+        d, i = cKDTree(V[body]).query(X[sleeve])               # and not into her arm
+        out = np.maximum(0.005 - ((X[sleeve] - V[i]) * skin_n[i]).sum(1), 0) * (d < 0.020)
+        X[sleeve] += skin_n[i] * out[:, None]
+        print('SLEEVE', go, int((np.abs(much) > 0.002).sum()), 'corners too near')
     v, t, uv, n = jar.jar()
     pot = wear.Piece(v @ M[:3, :3].T + M[:3, 3], t, np.array(wool.JAR[:2]) + uv * wool.JAR[2:], n @ M[:3, :3].T, np.tile(row('chest'), (len(v), 1)), CLAY)
     # the head cloth goes with the head round the face, and with the breast where the jar holds it
