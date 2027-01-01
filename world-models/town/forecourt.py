@@ -487,7 +487,8 @@ def ramp_of(cloth):
     return [[low(c[0][0]), low(c[0][1])], *[list(v) for v in c[1:]]]
 
 
-# black hair gone grey, cropped
+# the reader's: a skin darker than the five, and black hair gone grey, cropped
+DARK = [('#1f1613', '#2a1f26'), ('#402d25', '#48353a'), ('#38211d', '#40292f')]
 PEPPER = [('#1d1a17', '#1a1820'), ('#5f5a52', '#4c4a56')]
 
 PLUMB = {'client-n': 'brown'}                                        # whose cloak was draped on one who bends over a table: on another it is turned to hang as it did (figures.js, lent())
@@ -515,8 +516,8 @@ def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, ski
     if hem:
         p.like['hem'] = list(hem)
     if skin:
-        p.like['skin'] = [list(c) for c in heads.SKINS[skin]]
-        if skin in 'be':                                             # with brown eyes, whatever that head's are
+        p.like['skin'] = [list(c) for c in (heads.SKINS[skin] if isinstance(skin, str) else skin)]
+        if not isinstance(skin, str) or skin in 'be':              # with brown eyes, whatever that head's are
             p.like['iris'] = [list(c) for c in heads.IRIS['brown']]
     if hair:
         p.like['hair'] = [list(c) for c in (heads.HAIRS[hair] if isinstance(hair, str) else hair)]
@@ -687,7 +688,7 @@ OPEN = {                                                             # how he ho
     'upperarm.L': (-19.95, 0.3, 6.4), 'forearm.L': (-97.6, -6.8, -1.1), 'hand.L': (0, 0, 0),
     'upperarm.R': (-34.95, 6.1, -22.7), 'forearm.R': (-85.5, 23.2, -2.0), 'hand.R': (0, 0, 0),
 }
-PAPYRUS = [('#6b5838', '#463c50'), ('#b89c6c', '#80748c')]
+PAPYRUS = [('#54452c', '#463c50'), ('#957c54', '#80748c')]
 
 
 def reading_open(p, body):
@@ -1113,7 +1114,7 @@ COMPANY = {
         'comer-d': (3.3, 84.4, (3.3, 85.4), somebody('comer-d', 1.64, 1.06, tray_on_head, dict(body='caster', head='changer', skin='b', hair='grey', dye={'cream': 'linen', 'brown': 'rust'}, less=('#6a6a70', '#8a5f38'), build=(0.98, 1.0, 0.0, 1.0), mien=(1.02, 0.98, 1.0, 0.03)), frame=(-0.006, 0.0))),
         'teller-d': (-7.5, 54.42, (0.0, 54.42), somebody('teller-d', 1.72, 1.0, telling, dict(body='player-d0', head='client-d', skin='c', hair='brown', dye={'red': 'woad'}, build=(1.10, 1.12, 0.050, 1.08), mien=(1.03, 0.98, 1.0, 0.05)), SITS, feet=FEET['player-d0'])),
         'hearer-d': (-7.5, 55.03, (0.0, 55.03), somebody('hearer-d', 1.68, 1.0, hearing, dict(body='changer', head='player-d0', skin='d', hair='brown', dye={'green': 'linen'}, build=(0.92, 0.92, 0.0, 0.90), mien=(0.95, 1.03, 1.0, -0.03)), SEAT - 0.845 * 1.68 / 1.72, feet=FEET['changer'])),
-        'reader-d': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-d', 1.70, 0.95, reading_open, dict(body='client-d', head='watcher-d', limbs='caster', less=('arms', 'feet'), skin='e', hair=PEPPER, years=0.7, dye={'blue': 'linen', 'cream': 'russet'}, hem=(0.16, 0.50, 0.9, 0.22), build=(0.90, 0.92, 0.0, 0.85), mien=(0.96, 1.02, 1.0, -0.03)), 0.019, body='client-d', frame=(0.004, 0.016), stoop=9)),
+        'reader-d': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-d', 1.70, 0.95, reading_open, dict(body='client-d', head='watcher-d', limbs='caster', less=('arms', 'feet'), skin=DARK, hair=PEPPER, years=0.7, dye={'blue': 'linen', 'cream': 'russet'}, hem=(0.16, 0.50, 0.9, 0.22), build=(0.90, 0.92, 0.0, 0.85), mien=(0.96, 1.02, 1.0, -0.03)), 0.019, body='client-d', frame=(0.004, 0.016), stoop=9)),
         'porter-d': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-d', 1.72, 1.14, shouldering, dict(body='caster', head='player-d0', skin='b', dye={'cream': 'wool'}, less=('#6a6a70', '#8a5f38'), build=(1.06, 1.04, 0.0, 1.14), mien=(1.03, 0.98, 1.02, 0.05)), frame=(-0.014, -0.008))),
         'stroller-d': (7.5, 55.0, (7.5, 56.0), somebody('stroller-d', 1.70, 0.92, strolling, dict(holds='chat-b-d', body='water-d', head='water-d', skin='b', limbs='caster-boy', dye={'cream': 'woad', 'red': 'ochre', 'sage': 'woad'}, less=('#b8683c',), build=(0.95, 0.95, 0.0, 0.92), mien=(0.98, 1.02, 1.0, -0.02)), frame=(0.014, 0.006))),
         'speaker-d': (-16.7, 77.2, (-19.5, 73.6), somebody('speaker-d', 1.78, 1.06, orating, dict(body='watcher-d', head='player-d1', skin='a', build=(1.10, 1.10, 0.050, 1.05), mien=(1.03, 1.0, 1.0, 0.04)), body='watcher-d', orb=False, frame=(-0.004, 0.0))),
