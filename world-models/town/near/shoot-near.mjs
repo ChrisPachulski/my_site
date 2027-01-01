@@ -63,14 +63,15 @@ try {
         }, [d]);
         await page.waitForTimeout(!s.comes ? 3000 : d === 5 ? 1200 : 900); }
       }
-      await page.evaluate((s) => {
+      const met = await page.evaluate((s) => {
         let { x, z, a, ty, ey } = window.__shotView;
+        const all = [];
+        window.__world.inspect().scene.traverse((o) => { if (o.name === 'near-skin' && o.parent.visible) all.push(o); });
+        const far = (o) => Math.hypot(o.matrixWorld.elements[12] - x, o.matrixWorld.elements[14] - z);
+        const mesh = all.sort((p, q) => far(p) - far(q))[0];
+        const met = !!mesh && far(mesh) <= 0.5;
         if (s.them) {
-          const all = [];
-          window.__world.inspect().scene.traverse((o) => { if (o.name === 'near-skin' && o.parent.visible) all.push(o); });
-          const far = (o) => Math.hypot(o.matrixWorld.elements[12] - x, o.matrixWorld.elements[14] - z);
-          const mesh = all.sort((p, q) => far(p) - far(q))[0];
-          if (!mesh || far(mesh) > 0.5) { console.warn('nobody near at ' + s.id); return; }
+          if (!met) { console.warn('nobody near at ' + s.id); return met; }
           const e = mesh.matrixWorld.elements;
           const { position: p, nfWho: who, nfMuch: much, nfSort: sort } = mesh.geometry.attributes;
           const parts = mesh.material.uniforms.vlParts.value;
@@ -91,7 +92,10 @@ try {
         c.position.set(x + Math.sin(a) * s.d, ey, z + Math.cos(a) * s.d);
         c.lookAt(x + (s.dx ?? 0) * Math.cos(a), ty, z - (s.dx ?? 0) * Math.sin(a));
         window.__world.setView({ pos: c.position.clone(), quat: c.quaternion.clone(), fov: s.fov ?? 50 }, 0);
+        return met;
       }, s);
+      // One of folders is asked for as they were just made: a picture of the plain figure in their place was once taken for them.
+      if (!met && job.folders?.[s.id]) throw new Error(s.name + ': the page shows the plain figure of ' + s.id + ', so no picture is taken. Who has no public/world/near/' + s.id + '.near when the server starts is never drawn near: put the file there and start it again.' + (errors.length ? ' The page said: ' + errors.slice(0, 3).join(' | ') : ''));
       await page.waitForTimeout(s.after ?? 700);
       const w = s.w ?? job.w ?? 900, h = s.h ?? job.h ?? 1000;
       said.stamp = await stamp(page, files, s.id, { left: (1440 - w) / 2, bottom: (1000 - h) / 2 });
