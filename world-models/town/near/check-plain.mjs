@@ -22,8 +22,8 @@ import { CAST } from '../../../src/world/village/plan.js';
 const ROOT = new URL('../../../', import.meta.url);
 const ZONES = ['shoulder', 'breast', 'hip', 'knee', 'shin'];
 // From the accepted ones: each is a little over the furthest that any of them is from their plain figure.
-// (31 Dec 2026, smith, porter, fountain child, schoolmaster, woman with the jar: colour 20, hair 9, cover 0.17, bare 0.58, hands 44, held 68, height 56, belt 0.17; the reader, who was not: cover 0.79, colour 25, hands 244, held 232)
-const LIMIT = { colour: 22, hair: 26, cover: 0.35, bare: 0.65, hands: 50, held: 90, height: 70, belt: 0.5 };
+// (31 Dec 2026, smith, porter, schoolmaster, woman with the jar, fair child: colour 20, hair 21, cover 0.18, bare 0.46, hands 44, held 68, height 56, belt 0.17; the reader, who was not: cover 0.79, colour 25, hands 244, held 232)
+const LIMIT = { colour: 22, hair: 26, cover: 0.35, bare: 0.5, hands: 50, held: 90, height: 70, belt: 0.5 };
 const [who, source, sheets] = process.argv.slice(2);
 if (!who) { console.error('check-plain.mjs WHO [FILE.near SHEETS | FIGURE.json]'); process.exit(2); }
 const like = process.env.LIKE || who;
