@@ -237,7 +237,7 @@ A station is a module in `src/world/stations/` that exports:
 - `subject` (optional): what the `doc` camera fits to the room side of the screen (Phase 8).
   It is a box `{ min, max }`, or an array of boxes, given in the same frame as `build`'s group:
   - the station's local frame for a bay;
-  - the world frame for the card and the resume station's career graph.
+  - the world frame for the card and the resume station's sign.
 
   Several boxes fit the union of their corners. They are for props apart from each other, or along
   a curve, where one box would be mostly the empty space between them.
@@ -312,7 +312,7 @@ The canvas stays `pointer-events: none` in document mode: the page's own control
 | skills | `row` (index or null) | the skills proof grid | lights that cubby of the proof cabinet, brings its objects forward and steps the other five back |
 | engine | `step` (index or null) | the MTGBAN pipeline nodes | the beam tips toward the pointed step, from nearly level at step 0 to its rest tilt at the last, and settles (`stations/engine.js`) |
 | projects | `category`, `hover`, `open` (project id or null) | the project tabs and case cards | hangs a case study's pictures on the exhibit wall: the open one, else the one the pointer rests on, else the first of the category; the lights go down on the old pictures and up on the new |
-| resume | `view` ('experience' or 'education'), `commit` (hash or null) | the resume tabs and commit cards | lights that commit's bar on the career graph (HEAD when none) and its plaque on the gallery; the Education view moves the camera to the education bay, whose plaques light by the same `commit` |
+| resume | `view` ('experience' or 'education'), `commit` (hash or null) | the resume tabs and commit cards | lights that commit's row on the sign over the door (HEAD when none) and its plaque on the gallery; the Education view moves the camera to the education bay, whose plaques light by the same `commit` |
 | writing | `hover` (post slug or null), `topic` (topic id or null) | the post tiles, archive rows and topic filter | sets the pointed post on the broadside once the pointer settles (a 380 ms wipe from the top); at rest the newest post, or the newest in the chosen topic |
 | contact | `focus`, `sent`, `name`, `email`, `msg` (only their lengths are read) | the contact form | focus brings the card a little toward the visitor; typing warms the ring and the card's glow as the message grows; sending turns the card once, back and round to its face. What is typed is never drawn. |
 | table | `{ phase, turn, life, hand, board, stack, last, open }` | GhostMatch, through `table-state.js` | shows the match: the same cards, life totals and turn as the DOM game; a match left before its end sends the table back to its staged position |
@@ -360,16 +360,23 @@ card (see [The checks](#the-checks)).
   camera is placed). The document's room and the stills are as they were; by day both are off.
 - The pace is herdr-world's, figure for figure (owner, 2026-12-03, "Fix the found": the open
   question was scaled or literal): rest to `WALK` (9 m/s) in 0.15 s, then a build to `JOG` (18)
-  over 1.6 s while a move key stays held; Shift runs at `RUN` (30). Until then the three were
+  over 1.6 s while a move key stays held; Shift runs at `RUN` (30), reached at 200 m/s2 (0.15 s from
+  rest). A change of move keys underway is eased over 0.05 s (`SWAY`), before the view turns it, so the mouse never lags. Until then the three were
   scaled by eye height (1.6 / 2.3, so 6.26, 12.52 and 20.87) to pass the floor at herdr-world's
   rate on screen; its eye is higher, so here the same figures look faster. A release brakes with
   a 0.02 s time constant, so a run stops in 0.6 m. The lens opens by up to 8 degrees with speed
   over `WALK`, eased over 0.12 s, and closes at rest. A stride starts at the key's press, not the
   next frame, and is walked in sub-steps of about 8 cm, so a run's 50 cm a frame never steps over
   a wall, the card's disc, the parapet or a step's edge.
+- Outdoors a stair is taken at no more than `CLIMB` (3.5) m/s of height at any pace, up or down
+  (`climbing`), so the eye, which trails the feet by 0.09 s, stays over its steps. A slope under 0.3 holds nobody.
+- Pushing at something saves up no pace: whoever covers under 35% of a stride (`STUCK`) falls to
+  `WALK` and builds from there once clear, as they do off the top of the indoor stair, and the lens
+  opens by the way really covered. Sliding along a wall keeps the pace.
 - Space jumps (SPEC.md, "Phase 12"; the owner asked for it here and in herdr-world, and the
-  figures are the ones given to its walker): `JUMP` 7 m/s up against `GRAVITY` 20 m/s2, so 1.2 m
-  and 0.7 s, integrated exactly for any frame length (`fly`). One jump a press, and only while the
+  figures are the ones given to its walker): `JUMP` 7 m/s up against `GRAVITY` 20 m/s2, so 1.2 m,
+  and down by `FALL` 30, 0.64 s in all, integrated exactly for any frame length (`fly`). A Space in the last 0.1 s of the
+  fall (`EARLY`) jumps again on landing, and the eye dips 4 cm as it lands. One jump a press, and only while the
   mouse looks: with the cursor handed back, a panel open or a field focused, Space is the page's
   key. Walking carries on in the air; the jump is the eye over wherever the feet stand, and
   opens no new places. Under the stair the head stops short of the soffit.
@@ -543,7 +550,7 @@ The furniture is modelled in Blender by scripts: `world-models/<prop>.py` over t
 | `pedestal` | contact | the fluted marble drum and the bronze clamp under the card |
 | `edu-plaque`, `resume-plaque` | education, resume | a plaque's mount, one a degree; a commit's mount, one a landing (its corbels are the order's) |
 | `frame` | projects | the picture lamp over each frame (`hood`, `cap`, `arm`) |
-| `stele`, `graph` | resume | the altar before the stair; the frame round the career graph |
+| `stele`, `graph` | resume | the altar before the stair; the frame round the sign over the door |
 
 - Rebuild every prop: `node scripts/build-world-models.mjs`. It checks each GLB and the budgets and exits 1 on a
   `FAILED:` line. Name props to rebuild only those; `--preview DIR` renders views. Blender comes from `BLENDER`, else the
@@ -607,7 +614,6 @@ What `LIMITS` holds, each with the file the room fixes it in:
 | `landings` | at most 7 entries in `EXPERIENCE`, one per gallery landing (`shell.js`); a commit's text has no length limit: its plaque wraps the role, narrows a wide line and scales the whole commit down until it fits the band the mount leaves open (`stations/resume.js`) |
 | `educationPlaques` | 1 to 5 entries in `EDUCATION`, on the education bay's wall |
 | `hang` | at most 9 shots a project, and at least a shot or a cover, for the exhibit wall; at most 10 projects (`projects.js`) |
-| `graph` | Employment and education only. The timeline starts at the earlier of the first degree or first job. Independent ventures have a separate station. Validate every `EXPERIENCE` date readable as "Mon YYYY to Mon YYYY", "YYYY to YYYY" or "... to present"; no more than 2 commits beside HEAD's line at once, each in a column of its own (`resume.js`). The stretches the graph lights as "2 at once" and "3 at once" come from the dates (`content.js` `overlaps()`): counted over the roles before HEAD, a handoff month on HEAD's line not counted, ending where the role HEAD took over from ends |
 | `cardType`, `cardMana` | the card's type line within 352 px; mana symbols the face has pips for: a number, U, R, W or B (`_cardface.js`) |
 | `table` | every card the scripted match can put down is in `cards.js`; per side at most 6 lands, 5 permanents, a hand of 10; a stack of 8 (`table.js`) |
 | `about` | "one" to "four" dachshunds in the About copy; fact keys of 10 characters or fewer; fact rows that fit the grimoire's right page at its smallest type, `FIT_MIN` (exact: the face is mono); headline about 70 and first paragraph about 600 characters (estimates) (`about.js`) |
@@ -750,6 +756,8 @@ replaces the first one's, and there is none under reduced motion. No section's c
 the crossing by its light: the flock is in the sun's shadow map (any tween by day redraws it), and its shadows run over the sun's disc on the floor; the
 dragon dims the pool, the shaft and the stone's fill, and its shadow goes over the seal. A visitor in walk mode can look up.
 
+A register comes up outdoors with its town or not at all, all round the rotunda (`out` in `engine.js`' `setView()`): the old picture is held till then. In the room it comes at once and its town after it. If a town cannot be built, whoever is outdoors is back in the room, before the shut door (`homeAgain()` in `walk.js`).
+
 **Checks**: `node scripts/check-door.mjs --url <server>` (requests, one flight a switch, no frames after it, the hand-over; against a build, only the
 requests), `tests/e2e/door.spec.js`, `tests/unit/door.test.mjs`; `node scripts/shoot-village.mjs <dir> --door` takes the frames to judge by eye.
 
@@ -784,7 +792,7 @@ a still of it ([The door and the oculus](#the-door-and-the-oculus)).
 | `standins.js` | Plain things of the right size for a file that does not load, and for a district that is not in yet. |
 
 **The insides.** The smithy, the tavern, the assay room, the shrine and the counting house are walked into: `interiors/` has them, and `world-models/town/interiors/README.md` is how another is made.
-`interiors/index.js` is the one file of it that comes with the town, a gate that knows where the doors are. Within 14 m of one (the middle of the piazza is
+`interiors/index.js` is the one file of it that comes with the town, a gate that knows where the doors are. Whoever comes straight at one at a jog or a run finds it open: its leaves start 0.6 s before they are there and its room is fetched 1.6 s before, up to 24 m off (`STRAIGHT`). Else, within 14 m of one (the middle of the piazza is
 26.6 m off; at a walk of 9 m/s that is 1.6 s) it imports `inside.js` and fetches the room's one file for the register on screen; the leaves swing at 12 m, once the room is there, and shut
 behind a visitor 15 m off. Someone who stays further away pays for the gate and two door leaves. The light is baked into the file in three parts, one a source, which the site turns up
 and down; there is one material and no lamp. Inside, with no door or window in the view, the town is not drawn, and with one it is cut to what shows through it.
@@ -995,7 +1003,9 @@ paint are never alike, and only the maps add to what a visitor fetches. Rules to
 - a finish belongs to one sort (`SORTS`), and each sort is a program and a draw call a district. With all of them in one program every surface was a quarter to a half dearer, whichever it was:
   a new finish goes in the smallest sort that will have it, and only `floor` and `stone` can mirror;
 - a map's slope goes in `vlRise`, not in `hgt`: a height read by `dFdx` has one slope for every four pixels, and shows as blocks close to;
-- noise is read from one table of random numbers the card draws once (`randoms()`); worked out in the shader it doubled the frame;
+- noise is read from a table of random numbers the card draws once (`randoms()`); worked out in the shader it doubled the frame. A card blends what it reads in 256 steps: within a metre or so a height
+  of them was a stair, and its slopes lay in contour lines on the fountain's rim and in its water. So `vlN2()`, which heights are made of, reads four corners at one spot (`corners`) and blends them itself, for no read more;
+  `vlNoise()` leaves it to the card, and is for colour or for what is finer than a pixel;
 - a loop over the lamps in every pixel is dear: `vlMirror` over 0.02 puts a pixel through the one in `vlGlints()`, and the wet street has only the lamps in view in it (`mirrored()`, `sight.js`), which won
   about 1 ms of a frame. Do not write a second such loop, nor wet a wide floor that needs none; a lamp looked up by a number from another list is as dear as the whole loop, so the list itself is made short;
 - work done in every pixel adds up, text that no pixel runs costs next to nothing: from one landing to the next richer finishes took 1.9 ms by day at the street's mouth, no single one to blame. Time a new one there;
@@ -1073,8 +1083,9 @@ page's own reader, at its own address; Escape closes it and gives the visitor ba
 every slug in it is in the catalogue. Opening a keeper's post counts them as met.
 
 **The companion.** Aim at it, up to 30 m off: "Call". By day it is the first of three dachshunds, and the other two go where it goes, settling near it
-and clear of each other; after hours the wyrmling comes alone. It follows 2 m behind and to one side; when the
-visitor stands for 2 s it leads to the nearest keeper not yet met, stops 2 m short and looks back. F again, at it or at nothing
+and clear of each other. Called from where they lie they get up one after another, half a second apart, and step out of each other's way; to a visitor who stands
+they come at a trot. After hours the wyrmling comes alone. It follows 2 m behind and to one side; when the
+visitor has stood for 2 s, and it by them for one, it leads to the nearest keeper not yet met, stops 2 m short and looks back. F again, at it or at nothing
 outdoors, and it sits and stays. It waits on the porch while the visitor is in the room.
 
 **Who is about.** Besides those who can be asked, some thirty people stand, sit and walk on the piazza and six in the street, each with an animal villager in the same place after hours
@@ -1114,9 +1125,17 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **Shadows.** The shader has room for six in a district (`BODIES`): the six nearest the visitor, each in a slot of their own (`nearest()` in `index.js`). One who comes 1.2 m nearer than another takes the
   slot when that one's shadow has shrunk away, about half a second later, so none jumps. `shade` gives everybody a soft spot underfoot and, by day, a long one away from the sun,
   that dark (`shaded()`), which fades as the shader's comes (`cede()`). Whoever has no `shade` has a shadow only if they are among a district's first ten. Those of a district who stand share one draw call for it, which hangs on whoever of them walks: a district with nobody who walks shows none.
-- **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress, or the register in which it is one: shorter steps). They stop for a visitor who is before them and give way to each other. Nobody
+- **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress, or the register in which it is one: shorter steps, and no faster than such steps go). They give way to each other and stop for a visitor who is before them. Nobody
   can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already. They step up on to what is higher; what rolls goes round it, so the children's hoop
   passes between the street's crossing stones (`ROUND` in `districts/south.js`, `CROSSING` in `plan.js`).
+- **Their feet stay where they are put.** `strider()` puts a foot down at a place in the town and leaves it there till it is lifted; the hips ride on the leg that stands, knee and ankle are worked out from hip and foot, and the round of
+  steps is as long as the leg's reach asks for. So nobody's steps are set: a change of `pace` or of a leg changes how many they take. The shoulders turn against the hips and the neck gives it back, half as much for who holds something up.
+  `rover()` says where they are: the path with its corners rounded (`wayOf()`), and after 1.2 s in front of a visitor who stands still a way round them, on the side with room by `ground.js`; the children only wait. They give way to each other only if they would come within arm's length, and only where there is level room for it.
+  They go slower into a sharp bend, and a foot that would pull the hips down there is let go. Of two on one path the one with `behind` keeps so many metres back, closes up when the first is stopped and lets it come past at the turn; the first waits when it is eight ahead.
+  `tests/unit/village-walkers.test.mjs` holds the feet, the hips, the steps a minute, the paths, the way round a visitor and the two children's distance, without a browser.
+- **Skirts and legs.** The figures come without thighs. Under a robe the shin ends just over the hem (`tuck()`), or it came through; who walks in a short tunic is given thighs (`thigh()`), and the cloth gives way to them in
+  the vertex shader (`GIVE`, by the knees `walk()` writes in the figure's row of the book). A child's tunic is cut into smaller pieces for that (`finer()`). Judge a change from the front, at every part of a step.
+- **Who looks.** Heads turn to a visitor one after another, each from as far, as late and as much as is their own (`heeds()`). The two nearest go on looking, and so does whoever can be asked or stroked; the rest glance and go back to what they do.
 - **The cart's beast** (`world-models/town/districts/south_beasts.py`), a donkey by day and a beetle after hours, stands in the shafts, which hang in its harness: `SHAFT` there is the line the cart has them on (`polish/market.py`), so move both.
   The foot it has up is at `HELD`, and the carter's hands (`south_people.py`, `mending()`) are set by that. Ears and feelers are the bones `ear.L` and `ear.R`, which `people()` twitches; the kite of the child who runs behind is a bone at the fist, `kite`, swung in `walk()`.
 - **A hand on a beast.** Who has `touch` in the cast takes one: within 2.7 m the dot says Stroke, and F calls `touch()` in `figures.js`. It leans into the hand, turns head and ears to the visitor,
@@ -1129,6 +1148,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   Keepers move until sixty. The piazza's frame
   is held by this: whoever adds people measures it (`shoot-village.mjs --cost`).
 - **After hours** their cloth is a little paler and warmer than its dye, and along the edges turned from the eye they take the aurora and the lamps behind them (`dress()` in `figures.js`).
+  From three metres off to seven and a half a dark coat gets grey in it and its pale marks get paler, on a face the most (`fgOff`, `fgFar`), or a badger was headless at eight metres; from close by it is black. `likeness()` has the same sum for who stands far off: change both.
 - **Room round them.** A group leaves a visitor a way round every pair, and nobody stands before a door, a stall or where a caption is read. `check-village.mjs` sets a spot aside as somebody's only if
   they are seen there and it is within their radius and the visitor's: a solid with nobody in it still fails.
 - **The pigeons**, by day: `flock()`, three birds to a mesh, one bird in the file in four coats. They walk, peck, and go up for the next of their `roosts` when a visitor comes within two metres.
@@ -1156,7 +1176,7 @@ a lay's matrices are whole numbers, and bytes of one kind lie together through t
 **Checks**, against a dev server (`npx vite --port 5191 --strictPort`), which has `window.__village` and `window.__walk`:
 - `node scripts/check-village.mjs`: both registers, 99 checks each: what a page load asks for, the walk out by keys and back,
   what stops the visitor, the companion and its friends, the post each figure and thing opens and the spot it gives back, each sign whole in the view, a register switch outdoors, frames at rest, leaving;
-  how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's.
+  how the districts come in, each one's walks and stops, and the whole plan against what is drawn, a spot every 0.25 m (`scripts/village/survey.mjs`). `--town` runs the town's alone, `--district <id>` one district's, `--switch` the switches of the register alone, outdoors and in, with the town's chunk held back (`scripts/village/switch.mjs`).
 - `node scripts/check-sound.mjs`: the town's sound, both registers: nothing of it before a visitor asks, not while the town is made ahead either; then the button, the files, how it grows, moves and dulls, a hidden tab, a switch, leaving. It reads the smith's arm and the dragon's breath: run it when `figures.js` or `dragon.js` changes. How it sounds is for a person.
 - `node scripts/check-interior.mjs`: the insides, both registers: nothing fetched before a visitor is near, in and out by keys, the floor flooded from the door, every thing worked, its post opened, and the phone. `node scripts/measure-interior.mjs --id smithy`: what the walk in holds up, on a first visit. `node scripts/shoot-interior.mjs <dir>` photographs them.
 - `node scripts/shoot-village.mjs <dir>`: the forecourt's stands and the districts' (`--district <id>` for one's, `--forecourt` for every place of the forecourt from arm's reach) in both registers at 2576 x 1079 and 1440 x 900, with draw calls and

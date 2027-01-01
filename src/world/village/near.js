@@ -9,8 +9,10 @@
 //
 //   const near = makeNear(ctx, f, name)      f: the figure (makeFigure()), whose district's light it has
 //   near.update(eye, camera)                 once a frame; eye { x, y, z } or null
+//   near.dispose()                           when its town is put away
 import { PARTS } from './material.js';
-import { amongFirst, closest, comesAndGoes, costs, risen } from './one.js';
+import { FADE, amongFirst, closest, comesAndGoes, costs, fetching, risen } from './one.js';
+import { gaze } from './reads.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
 const FORGET = 28;                                                    // further off than which it is let go again
@@ -20,8 +22,8 @@ const RAD = Math.PI / 180;
 
 // ---- the file ----
 
-async function opened(path) {
-  const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low' });
+async function opened(path, signal) {
+  const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low', signal });
   if (!res.ok) throw new Error('near: ' + path + ' ' + res.status);
   let bytes = await res.arrayBuffer();
   const [a, b] = new Uint8Array(bytes, 0, 2);
@@ -123,8 +125,9 @@ const placed = (q, { step, start }) => Float32Array.from(q, (v, i) => v * step +
 
 // ---- pictures ----
 
-async function picture({ THREE, renderer }, path, colour) {
-  const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low' });
+async function picture({ THREE, renderer }, path, signal, colour) {
+  const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low', signal });
+  if (!res.ok) throw new Error('near: ' + path + ' ' + res.status);
   const map = new THREE.CanvasTexture(await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
   Object.assign(map, { flipY: false, anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()), colorSpace: colour ? THREE.SRGBColorSpace : THREE.NoColorSpace });
   return map;
@@ -298,6 +301,14 @@ varying vec2 vNf;
 #ifdef NF_SKIN
 varying vec3 vNfFace;
 #endif
+#ifdef NF_GAZE
+uniform vec3 nfEyes[2]; uniform vec3 nfGaze[3]; uniform vec3 nfEyeAt;
+// The balls stay as they are, and the lids' shade with them: what goes is where on the sheet's round each corner reads.
+vec2 nfSeen(vec3 p) {
+  bool left = distance(p, nfEyes[0]) < distance(p, nfEyes[1]); vec3 e = normalize(p - (left ? nfEyes[0] : nfEyes[1])); vec3 d = vec3(dot(e, nfGaze[0]), dot(e, nfGaze[1]), dot(e, nfGaze[2])); vec2 s = vec2(left ? d.x : -d.x, -d.y);
+  return nfEyeAt.xy + s / max(length(s), 0.0001) * (nfEyeAt.z * min(1.0, acos(clamp(d.z, -1.0, 1.0)) / 1.8325957));
+}
+#endif
 #ifdef NF_HAIR
 attribute vec3 nfWay; attribute float nfFat; uniform vec3 nfDye[3]; uniform float nfHue; uniform float nfTall; uniform float nfMore; varying vec3 vNfLit; varying float vNfThin; varying float vNfOne;
 #else
@@ -320,6 +331,9 @@ void main() {
   #endif
   vec4 w = m * vec4(at, 1.0); w /= w.w;      // the bones' shares are whole bytes and may come to 254: so far from the town's middle that is a hand's breadth
   vec4 mv = viewMatrix * w; vNf = nfAt;
+  #ifdef NF_GAZE
+  if (nfSort.x > 5.5) vNf = nfSeen(position);
+  #endif
   #if !defined(NF_FIRST)
   vec3 n = mat3(m) * normal; n /= max(length(n), 0.001); float ground = nfGround(w.xyz, n); float town = nfTownOn(w.xyz + n * 0.07);
   #ifndef NF_HAIR
@@ -508,7 +522,7 @@ function topOf({ attributes: { position } }) {
 
 function clad({ THREE }, uniforms, own, sort, first, dots) {
   const m = new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}) }, vertexShader: CORNERS,
+    side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}), ...(own.nfGaze && !first ? { NF_GAZE: '' } : {}) }, vertexShader: CORNERS,
     fragmentShader: first ? (dots ? DOTS : 'void main() {}') : sort === 'hair' ? HAIR : SHARED + (sort === 'cloth' ? '\nvarying vec4 vNfDye;' : '\nvarying vec3 vNfFace;') + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
   });
   m.name = 'village-near-' + sort + (first ? '-first' : '');
@@ -862,15 +876,14 @@ function shared(ctx) {
 export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const { THREE, renderer } = ctx;
   let state = null;
-  let coming = null;
   const shown = { value: 0 };
   const fade = comesAndGoes();
   const turns = new Float32Array(PARTS * 16);
   for (let i = 0; i < PARTS; i += 1) turns[i * 16 + 15] = 1;
 
-  async function fetched() {
+  async function fetched(signal) {
     const file = (part) => 'world/near/' + name + part;
-    const [what, cloth, clothN, skin, skinN] = await Promise.all([opened(file('.near')), picture(ctx, file('-cloth.avif'), true), picture(ctx, file('-cloth-n.avif')), picture(ctx, file('-skin.avif'), true), picture(ctx, file('-skin-n.avif'))]);
+    const [what, cloth, clothN, skin, skinN] = await Promise.all([opened(file('.near'), signal), picture(ctx, file('-cloth.avif'), signal, true), picture(ctx, file('-cloth-n.avif'), signal), picture(ctx, file('-skin.avif'), signal, true), picture(ctx, file('-skin-n.avif'), signal)]);
     const back = heldBack(THREE, what.doc);
     const geometry = shapes(THREE, what);
     const { looks, tabby, twill, broad, fluff, pores: pore, hairs: strands } = shared(ctx);
@@ -885,7 +898,19 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     const rise = { value: 0 };
     const [tall, more] = [{ value: 1000 }, { value: 1 }];               // pixels the picture is high; and how much thicker each hair is where fewer are drawn
     const size = new THREE.Vector2();
-    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: own(skin, skinN, pore), hair: { ...own(null, null, strands), nfTall: tall, nfMore: more, nfDye: { value: (what.doc.hair.dye ?? DYES).map((v) => new THREE.Vector3(...v)) }, nfHue: { value: what.doc.hair.dye ? 0.45 : 0.18 } } };
+    // the eyes of who reads (skin.py, "reads"): mid, their two middles; frame, which way is left, up and ahead of them; at, where the sheet has the eye
+    const book = what.doc.eyes;
+    const [aside, up, ahead] = (book?.frame ?? []).map((v) => new THREE.Vector3(...v));
+    const [s, u, a_] = [0, 1, 2].map(() => new THREE.Vector3());
+    const eyed = book ? { nfEyes: { value: book.mid.map((v) => new THREE.Vector3(...v)) }, nfGaze: { value: [s, u, a_] }, nfEyeAt: { value: new THREE.Vector3(...book.at) } } : {};
+    const reads = book && ((t) => {
+      const [down, off] = gaze(t, f.attends(), book);
+      s.copy(aside).multiplyScalar(Math.cos(off)).addScaledVector(ahead, -Math.sin(off));
+      a_.copy(ahead).multiplyScalar(Math.cos(off)).addScaledVector(aside, Math.sin(off));
+      u.copy(up).multiplyScalar(Math.cos(down)).addScaledVector(a_, Math.sin(down));
+      a_.multiplyScalar(Math.cos(down)).addScaledVector(up, -Math.sin(down));
+    });
+    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: { ...own(skin, skinN, pore), ...eyed }, hair: { ...own(null, null, strands), nfTall: tall, nfMore: more, nfDye: { value: (what.doc.hair.dye ?? DYES).map((v) => new THREE.Vector3(...v)) }, nfHue: { value: what.doc.hair.dye ? 0.45 : 0.18 } } };
     const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { vlParts: { value: turns } }, vertexShader: `attribute vec4 nfWho; attribute vec4 nfMuch; uniform mat4 vlParts[${PARTS}]; void main() { ${TURN} gl_Position = projectionMatrix * modelViewMatrix * vlTurn * vec4(position, 1.0); }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
     for (const [sort, maps] of Object.entries(parts)) {
       const material = clad(ctx, light, maps, sort);
@@ -906,7 +931,6 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       group.add(mesh);
     }
     group.visible = false;
-    f.mesh.add(group);
     // the sun's look at him alone
     const camera = new THREE.OrthographicCamera(-0.95, 0.95, 1.05, -1.05, 0.1, 6);
     const cast = new THREE.Scene();
@@ -963,10 +987,20 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       for (const mesh of group.children) { mesh.geometry.dispose(); for (const one of [mesh.material, ...Object.values(mesh.userData)].flat()) one.dispose?.(); }
       for (const one of [cloth, clothN, skin, depth, skinN]) one.dispose();
     };
-    state = { group, follow, shade, thinned, free, cost: what.doc.cost };
+    return { group, follow, reads, shade, thinned, free, cost: what.doc.cost };
   }
 
   const me = { shown, wake };
+  const walk = { far: null, at: 0, speed: 0 };                         // how fast the visitor comes nearer, metres a second: somebody is as dear as they will be once another has faded
+  const load = fetching(fetched, { done: (they) => { state = they; f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => console.warn('world: nobody nearer', e), wake });
+  const forgotten = () => {
+    load.drop();
+    fade.drop();
+    shown.value = 0;
+    f.worn = false;
+    state?.free();
+    state = null;
+  };
   // How far from the middle of the view they are, and how wide that is, level with the ground: { off, half } in radians. The breadth of a body is taken off: close by they fill the view though its middle is past them.
   const inView = (camera) => {
     if (!camera) return { off: 0, half: Math.PI };
@@ -982,10 +1016,12 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     update(eye, camera) {
       const { x, y, z } = f.mesh.position;
       const far = eye ? Math.hypot(eye.x - x, Math.max(0, Math.abs((eye.y ?? y) - y) - 1.8), eye.z - z) : 99;      // along the ground: height counts from a wall down
-      if (first.asks(me, far < FETCH ? far : Infinity)) coming ??= fetched().catch((e) => console.warn('world: nobody nearer', e));
-      if (state && far > FORGET) { shown.value = 0; f.worn = false; state.free(); state = coming = null; }      // the files are still in the browser's own store
+      if (first.asks(me, far < FETCH ? far : Infinity)) load.ask();
+      if (far > FORGET) forgotten();                                  // the files are still in the browser's own store
       const at = performance.now() / 1000;
-      const here = place.asks(me, state && far < SHOWN ? { ...inView(camera), far, cost: costs(state.cost, far) } : null, at);
+      if (walk.far !== null && at > walk.at) walk.speed += (Math.min(3, Math.max(0, (walk.far - far) / (at - walk.at))) - walk.speed) * (1 - Math.exp((walk.at - at) / 0.1));
+      Object.assign(walk, { far, at });
+      const here = place.asks(me, state && far < SHOWN ? { ...inView(camera), far, cost: costs(state.cost, far - walk.speed * 2 * FADE) } : null, at, shown.value);
       if (!state) return;
       shown.value = fade.show(here, at);
       if (fade.busy) wake();
@@ -994,9 +1030,17 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       for (const mesh of state.group.children) if (mesh.userData.dotted) mesh.material = shown.value < 1 ? mesh.userData.dotted : mesh.userData.whole;
       if (!shown.value) return;
       state.follow();
+      state.reads?.(at);
       state.thinned(far);
       f.mesh.updateWorldMatrix(true, true);
       state.shade();
+    },
+    // The town they stood in is put away: their places go to whoever stands in the next one, or nobody there would ever be drawn close again.
+    dispose() {
+      first.asks(me, Infinity);
+      place.asks(me, null, 0);
+      for (const look of shared(ctx).looks) if (look.of === me) look.of = null;
+      forgotten();
     },
   };
 }

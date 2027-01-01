@@ -6,10 +6,14 @@ export const [TIME, MOST, STEP, LAG] = [1.2, 2, 0.12, 0.5];      // milliseconds
 export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {}) {
   const all = new Map();                                       // who -> where they were when last they asked
   let held = new Set();
+  const drawn = new Map();                                     // who -> what they cost, while anything of them is drawn: for a moment after their place is gone too
   return {
     // who: anything with wake(), called when their place was given or taken while another asked, or time alone will take it. now: null when they cannot be shown, or
-    // { off, half, far, cost }: radians from the middle of the view to the nearest of them, half the view's width, metres, milliseconds. at: seconds. Gives whether they have a place.
-    asks(who, now, at) {
+    // { off, half, far, cost }: radians from the middle of the view to the nearest of them, half the view's width, metres, milliseconds. at: seconds. much: how far they are drawn now, 0 to 1.
+    // Gives whether they have a place. One who comes waits until whoever goes has faded, if all of them together would take longer than there is.
+    asks(who, now, at, much = 0) {
+      if (much > 0) drawn.set(who, now?.cost ?? drawn.get(who) ?? time);
+      else drawn.delete(who);
       if (!now) all.delete(who);
       else {
         const seen = now.off < now.half + (held.has(who) ? 0.50 : 0.25) ? at : all.get(who)?.seen ?? -Infinity;
@@ -27,6 +31,14 @@ export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG } = {
         sum += cost;
       }
       const last = held;
+      sum = 0;
+      for (const [one, cost] of drawn) if (!next.has(one)) sum += cost;      // they are going
+      for (const one of next) if (last.has(one) || drawn.has(one)) sum += all.get(one).cost;
+      for (const one of [...next]) {
+        if (last.has(one) || drawn.has(one)) continue;
+        if (sum && sum + all.get(one).cost > time) next.delete(one);
+        else sum += all.get(one).cost;
+      }
       held = next;
       for (const one of new Set([...last, ...next])) if (one !== who && last.has(one) !== next.has(one)) one.wake();
       if (held.has(who) && all.get(who).out) who.wake();
@@ -59,6 +71,39 @@ export function amongFirst(many) {
   };
 }
 
+// Somebody is fetched, and again if that comes to nothing: once a visit was spent beside a plain figure because one load had failed. load(signal) gives a promise; one that hangs is given up
+// after PATIENCE seconds, twice as long each time, for a slow line is no fault. ask(): they are wanted now; drop(): no longer. done(what) is called once they are there, warn(error) for each
+// try that failed, wake() when it is time to ask again, and spare(what) gets what came after all for a try already given up.
+export const PATIENCE = 30;
+export const PAUSES = [4, 12, 30];      // seconds before the second try, the third and the last
+export function fetching(load, { done, warn, wake, spare = () => {}, patience = PATIENCE, pauses = PAUSES, later = (f, s) => setTimeout(f, s * 1000), never = clearTimeout }) {
+  let [now, had, tries, timer] = [null, false, 0, 0];
+  const over = () => { never(timer); now?.abort(); now = null; };
+  return {
+    ask() {
+      if (now || had || timer || tries > pauses.length) return;
+      const mine = new AbortController();
+      const failed = (e) => {
+        if (now !== mine) return;
+        over();
+        timer = 0;
+        warn(e);
+        if (tries < pauses.length) timer = later(() => { timer = 0; wake(); }, pauses[tries]);
+        tries += 1;
+      };
+      now = mine;
+      timer = later(() => failed(new Error('nothing came in ' + patience * 2 ** tries + ' s')), patience * 2 ** tries);
+      load(mine.signal).then((what) => {
+        if (now !== mine) { spare(what); return; }
+        never(timer);
+        [now, had, timer] = [null, true, 0];
+        done(what);
+      }).catch(failed);
+    },
+    drop() { over(); [had, tries, timer] = [false, 0, 0]; },
+  };
+}
+
 // How far an arm has risen toward the end of what it does, for the cloth that follows it: 0 to 1.1. One that never moves has gone no part of the way: by dividing by nothing here
 // all of somebody's clothes once went undrawn.
 export const risen = (now, most) => (most > 0.02 ? Math.min(1.1, now / most) : 0);
@@ -70,6 +115,7 @@ export function comesAndGoes(long = FADE) {
   let [much, last] = [0, null];
   return {
     get busy() { return last !== null; },
+    drop() { [much, last] = [0, null]; },                               // let go of while they stood there: who is fetched again comes anew
     show(here, at) {
       const to = here ? 1 : 0;
       if (much === to) { last = null; return much; }

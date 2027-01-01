@@ -384,7 +384,7 @@ async function build(ctx, world) {
   const table = randoms(ctx);
   const maps = await drawnMaps;
   const uniforms = {
-    vlTable: { value: table.texture }, vlVeins: rig.FLOOR_MAPS, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
+    vlTable: { value: table.texture }, vlCorners: { value: table.corners }, vlVeins: rig.FLOOR_MAPS, vlMapA: { value: maps[0] }, vlMapB: { value: maps[1] }, vlRoom: { value: new Float32Array(OPEN[mode].room) }, vlSky: { value: tint(OPEN[mode].sky) }, vlEarth: { value: tint(OPEN[mode].earth) },
     vlShut: { value: rig.color(...OPEN[mode].shut) },
     vlTime: { value: 0 }, vlLift: { value: 1 }, vlBrick: { value: rig.color(TOWN['stone-brick'][day ? 0 : 1]) }, vlBronze: { value: rig.color(TOWN['lit-line'][0]) }, vlClean: { value: rig.color(TOWN['stone-marble'][day ? 0 : 1]) }, vlStucco: { value: rig.color(TOWN['stone-drum'][day ? 0 : 1]) }, vlMoss: { value: rig.color(day ? '#7d7a52' : '#2b3a3c') },
     vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
@@ -513,6 +513,7 @@ async function build(ctx, world) {
       s.people.push(f.mesh);
       const alone = roams && await throng(ctx, own, [f], pace);         // drawn by itself, for the light it has of its own, but as the others are: a program for one took the card a quarter of a second
       if (alone) s.people.push(Object.assign(alone, { name: 'village-roamer' }));
+      if (alone) f.drawn = alone;
       if (!roams && f.box.h) for (const { geometry, paint: as, dyed } of f.likeness()) own_.pile('solid', 'cast').add({ geometry }, f.mesh.matrixWorld.clone().identity(), as, { kind: KIND.away, who: f, dyed });
       await pace();
     }
@@ -566,6 +567,7 @@ async function build(ctx, world) {
   // ---- the other districts, after it ----
 
   let gone = false;
+  let fur = null;
   let landing = null;
   const landed = [];
   // Its own slices: what is built while the visitor walks gives every frame its turn.
@@ -649,6 +651,8 @@ async function build(ctx, world) {
   // The rest of the town, the nearest first; then every district's shadows again, now that its neighbours stand.
   const rest = () => (landing ??= (async () => {
     await filled();
+    if (day && !fur) fur = await import('./fur.js').then(({ makeFur }) => makeFur(ctx, roamers.map((f) => ({ f, drawn: f.drawn })))).catch((e) => void console.warn('world: no fur', e));      // a trial
+    world.wake();
     for (let left = [...DISTRICTS]; left.length; left = left.slice(1)) {
       left.sort((p, q) => far(p) - far(q));
       await land(left[0]);
@@ -702,7 +706,7 @@ async function build(ctx, world) {
     if (!v) return;
     if (!met.asked && home.figures.some((f) => NEAR.has(f.id) && Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) < 16)) {
       met.asked = true;
-      import('./near.js').then(({ makeNear }) => { met.list = home.figures.filter((f) => NEAR.has(f.id)).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
+      import('./near.js').then(({ makeNear }) => { if (gone) return; met.list = home.figures.filter((f) => NEAR.has(f.id)).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
     }
     for (const one of met.list ?? []) one.update(v, met.camera);
   }
@@ -715,6 +719,7 @@ async function build(ctx, world) {
     indoors.update(t, dt, v);
     for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);
     if (day) near(v);
+    fur?.update(v);
     for (const f of roamers) {
       const s = stageAt(f.mesh.position.x, f.mesh.position.z);
       for (const k of ROAMS) f.lit[k].value = s.uniforms[k].value;
@@ -831,6 +836,7 @@ async function build(ctx, world) {
     place: placeFrame,
     dispose() {
       gone = true;
+      for (const one of met.list ?? []) one.dispose();
       indoors.dispose();
       for (const s of stages) {
         s.depth?.dispose();
@@ -1072,24 +1078,31 @@ async function detailMaps({ THREE }) {
   });
 }
 
-// Random numbers for the surfaces' noise (finish.js TABLED), drawn once: the second channel is the first, shifted.
+// Random numbers for the surfaces' noise (finish.js TABLED), drawn once. texture: the second channel is the first, shifted, and the card blends both.
+// corners: each spot's own number and those to the right of it, over it and over that, for a shader that blends them itself.
 function randoms({ THREE, renderer }) {
-  const target = new THREE.WebGLRenderTarget(256, 256, { wrapS: 1000, wrapT: 1000, depthBuffer: false });   // three's RepeatWrapping
   const scene = new THREE.Scene();
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: 'float h(vec2 p) { p = mod(p, 256.0); vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); } void main() { vec2 p = floor(gl_FragCoord.xy); gl_FragColor = vec4(h(p), h(p + vec2(37.0, 17.0)), 0.0, 1.0); }',
-    depthTest: false, depthWrite: false, toneMapped: false,
-  }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   m.frustumCulled = false;
   scene.add(m);
   const was = renderer.getRenderTarget();
-  renderer.setRenderTarget(target);
-  renderer.render(scene, new THREE.OrthographicCamera());
+  const drawn = (four, filter) => {
+    const target = new THREE.WebGLRenderTarget(256, 256, { wrapS: 1000, wrapT: 1000, minFilter: filter, magFilter: filter, depthBuffer: false });   // three's RepeatWrapping
+    m.material = new THREE.ShaderMaterial({
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `float h(vec2 p) { p = mod(p, 256.0); vec3 a = fract(p.xyx * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); } void main() { vec2 p = floor(gl_FragCoord.xy); gl_FragColor = vec4(${four}); }`,
+      depthTest: false, depthWrite: false, toneMapped: false,
+    });
+    renderer.setRenderTarget(target);
+    renderer.render(scene, new THREE.OrthographicCamera());
+    m.material.dispose();
+    return target;
+  };
+  const table = drawn('h(p), h(p + vec2(37.0, 17.0)), 0.0, 1.0', THREE.LinearFilter);
+  const corners = drawn('h(p), h(p + vec2(1.0, 0.0)), h(p + vec2(0.0, 1.0)), h(p + 1.0)', 1003);      // three's NearestFilter
   renderer.setRenderTarget(was);
   m.geometry.dispose();
-  m.material.dispose();
-  return target;
+  return { texture: table.texture, corners: corners.texture, dispose() { table.dispose(); corners.dispose(); } };
 }
 
 // What the part of the town a visitor stands in is called. On a district's own way over something (the wall's walk) it is that district's;
