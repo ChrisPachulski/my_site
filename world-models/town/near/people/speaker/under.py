@@ -27,6 +27,8 @@ BEGUN, THROWN = 46, 200
 LOW = (0.98, 1.10)
 # the strip's first edge: what is further before the arm's joint than the first is drawn back to at most so much more, metres
 DRAWN = (0.015, 0.030)
+# so near the line of his forearm it is let be, and so far from it moved in full, metres
+ARM = (0.065, 0.120)
 # the first end lies so far behind the toga, and heeds it from so near, metres
 BEHIND, HEED = 0.008, 0.045
 
@@ -126,6 +128,12 @@ def over_begun(toga: str, body: str | None = None) -> None:
     P = t['X'][grid].copy()
     was = P.copy()
     fade = np.clip((was[..., 1] - LOW[0]) / (LOW[1] - LOW[0]), 0, 1)
+    if body:
+        # wrist.py has laid it over the forearm: near that nothing moves, or the arm would come through again
+        names = [str(n) for n in b['jnames']]
+        a, c = [b['J'][names.index(n)] for n in ('lowerarm01.L', 'wrist.L')]
+        k = np.clip(((was - a) @ (c - a)) / ((c - a) @ (c - a)), 0, 1)[..., None]
+        fade = fade * eased_step(np.linalg.norm(was - a - k * (c - a), axis=-1), *ARM)
     for _ in range(5):
         far, i = tree.query(P, k=6)
         way = (P - [0, 0, mid]) * [1, 0, 1]
