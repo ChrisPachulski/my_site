@@ -152,7 +152,7 @@ function measured(it, J, size) {
   const leather = all - skin; out.feet = leather < 0.08 * all ? 'bare' : skin > 0.22 * all ? 'sandals' : 'shoes'; out.feetShare = skin / all;
   const own = it.tris.filter((t) => !/^hand/.test(t.bone)).flatMap((t) => t.at.map((p) => p.y)); out.height = middle(it.tris.filter((t) => t.of === 'eye' && t.bone === 'head')).y - own.reduce((a, b) => Math.min(a, b), 9);      // of their eyes over the ground: hair and hats are not height
   // the upper half of the head, asked from all round: hair there or not
-  const c = J.head.clone().add(new V(0, 0.11 * size, 0.01 * size)); const head = it.tris.filter((t) => /^head/.test(t.bone)); let [covered, asked] = [0, 0]; const tone = [];
+  const c = J.head.clone().add(new V(0, 0.08 * size, 0.01 * size)); const head = it.tris.filter((t) => /^head/.test(t.bone)); let [covered, asked] = [0, 0]; const tone = [];
   for (let k = 0; k < 120; k += 1) {
     const y = 0.15 + (0.85 * (k + 0.5)) / 120; const a = k * 2.39996; const r = Math.sqrt(1 - y * y); const way = new V(Math.sin(a) * r, y, Math.cos(a) * r); if (way.z > 0.55 && y < 0.6) continue;      // not their brow
     asked += 1;
