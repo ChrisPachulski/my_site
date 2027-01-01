@@ -47,6 +47,7 @@ import { makeFigure, throng } from './figures.js';
 import { makeFlyers } from './flyers.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
+import { OPEN_MODAL } from '../../lib/openModal.js';
 import { makeInteriors } from './interiors/index.js';
 import { makeSound } from './sound.js';
 import { pacing, sliced } from '../pace.js';
@@ -794,6 +795,8 @@ async function build(ctx, world) {
   const doorway = new THREE.Box3(new THREE.Vector3(-DOOR.half, 0, DOOR.to), new THREE.Vector3(DOOR.half, DOOR.h, DOOR.to + 0.1));
   const sight = makeSight(ctx, [...HIDES, ...DISTRICTS.flatMap((d) => d.hides)], mode);
   const hushed = [];
+  const html = document.documentElement;
+  const covered = () => html.hasAttribute('data-walk-panel') || html.getAttribute('data-match') === 'open' || !!document.querySelector(OPEN_MODAL);      // what lies over the town: as walk.js busy()
   function placeFrame({ eye, walking, camera, held, lampOf }) {
     met.camera = camera;
     const round = Math.hypot(eye.x, eye.z) > 15.5 && world.at?.out !== false;      // past the rotunda's wall, on any side of it; the back of a bay is as far out, and indoors
@@ -802,7 +805,7 @@ async function build(ctx, world) {
     else filled();
     for (const o of hushed) o.visible = true;
     hushed.length = 0;
-    if (walking && begun) indoors.pause(camera);
+    if (walking && begun) indoors.pause(camera, covered());
     const { inside, shows, planes: through } = indoors.place({ eye, camera });
     if (walking && out && eye.z <= DOOR.to) camera.near = 0.12;         // engine.js NEAR_OUT, which it gives in front of the door alone
     apron.visible = !walking;
@@ -841,6 +844,10 @@ async function build(ctx, world) {
     const here = DISTRICTS.find((d) => d.id === districtOf(world.at.x, world.at.z));
     if (here) await land(here);
     await indoors.ready(world.at);
+    if (ctx.held?.()) {
+      await indoors.ahead();
+      await indoors.behind(world.at, 600);
+    }
   }
 
   return {

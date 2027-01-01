@@ -1494,7 +1494,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
   // null when the context was lost or the engine disposed while it built.
   // The annex: what stands outside the door, built by make (village/index.js) into a register for walk
   // mode alone, so the page without it carries none of it. make(ctx) resolves
-  //   { group, lights, place({ eye, walking, camera, held, lampOf }), dispose() }      ctx.prime(root): resolves once root can be drawn without a wait; ctx.link(root): once its programs are linked, which holds nothing up
+  //   { group, lights, place({ eye, walking, camera, held, lampOf }), dispose() }      ctx.prime(root): resolves once root can be drawn without a wait; ctx.link(root): once its programs are linked, which holds nothing up; ctx.held(): a still picture covers the canvas, as at a switch of the register
   // ctx.early(root): the card begins on root's programs now, and make goes on. ctx.hush(): awaited before what holds the card
   // group joins the scene; lights ([{ name, color, candela, distance, pos }]) join the pool's points,
   // scored only while walking; place() runs with every placed frame, before it is drawn (held: the
@@ -1525,7 +1525,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
           await own.yield();
           if (gone()) return;
         }
-        if (room === r && freeTo) await primed(renderer, root, r.scene, own.yield, (work) => (room === r ? inFrame(work) : work()));
+        if ((room === r && freeTo) || held) await primed(renderer, root, r.scene, own.yield, (work) => (room === r ? inFrame(work) : work()));
       };
       // On a first visit a dot can hold the card, and all that moves on the page with it, for half a second. Ahead of the walk each waits
       // until the visitor's hands are off the page; one who comes to walk, or reaches for the button, waits for none.
@@ -1555,7 +1555,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
         return still();
       };
       if (gone()) return;
-      const annex = await make({ early, THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), yieldEach: pace?.yield, hush, link, prime });
+      const annex = await make({ early, THREE, rig, renderer, palette: r.palette, mode: r.mode, scene: r.scene, content, sun: sunDir(r.mode === 'day' ? hour : DEFAULT_HOUR), yieldEach: pace?.yield, hush, link, prime, held: () => held });
       await begun;
       if (rooms[r.mode] === r && !gone()) {
         for (const part of [...annex.group.children]) {

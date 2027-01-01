@@ -40,6 +40,7 @@ const OWN = {
   watch: 'brick gilt carved watchwall watchfloor watchvault watchview watchmap watchglass watchslate',
   customs: 'brick carved bakerysack watchwall watchfloor watchvault watchview watchslate customsgem customspeg customsfur',
 };
+const HEAVY = ['domusGarden', 'bakerywall', 'postwall', 'bellhallwall'];     // one picture each, all over a wall, which cannot be shared out: 120 to 200 ms of the card's, where other parts are under 100
 const MOST = 7;                                                        // sources a room may have
 
 const VERTEX = `
@@ -362,7 +363,7 @@ export function lookOf({ THREE, rig }, { mode, plan, maps, set }) {
   const four = (v) => Number(f(v));
   const vec = (a) => new THREE.Vector3(...a.map(four));
   const full = (list) => [...list, ...Array.from({ length: MOST - list.length }, () => new THREE.Vector4())];
-  const ours = () => lots.map((lot) => Object.assign(new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: textOf(lot) }), { name: 'interior' }));
+  const ours = () => lots.map((lot) => Object.assign(new THREE.ShaderMaterial({ uniforms, vertexShader: VERTEX, fragmentShader: textOf(lot) }), { name: 'interior', userData: { heavy: lot.some((k) => HEAVY.includes(k)) } }));
   const theirs = () => Object.assign(new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: commonText(), uniforms: {
     ...uniforms, uSource: { value: full(uniforms.uSource.value) }, uSourceOf: { value: full(uniforms.uSourceOf.value) }, uMany: { value: set.sources.length },      // the same vectors: a room turns some of them
     uLow: { value: vec([plan.room.x[0], 0, plan.room.z[0]]) }, uHigh: { value: vec([plan.room.x[1], set.lid ?? plan.room.top - 1.2, plan.room.z[1]]) }, uOut: { value: new THREE.Vector2(...out) },

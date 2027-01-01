@@ -167,16 +167,22 @@ export async function ahead(ctx, { plan, mode, maps }) {
   first.geometry.dispose();
 }
 
-// A room's own shader before anybody is near it, for index.js pause(): asked of the card first, which goes on beside the page, and drawn with once by now(), for which the page stands still a moment. Kept, and so found there by openRoom(), until gone().
+// A room's own shaders before anybody is near it, for index.js: asked of the card first, which goes on beside the page, and each drawn with once by now(), for which the page stands still a moment. Kept, and so found there by openRoom(), until gone().
+//   left(light)   how many are still to be drawn with; light: of those that hold the page shortly
+//   now(light)    one of them
 export async function codeOf(ctx, { plan, mode, maps }) {
   const { LOOK } = await ROOMS[plan.id]();
   const { own, shared } = lookOf(ctx, { mode, plan, maps, set: { ...LOOK[mode], ground: GROUND + (plan.floor ?? 0) } });
   shared.dispose();
   const all = own.map((m) => corner(ctx.THREE, m));
   for (const one of all) await ctx.link?.(one);
-  // now(): one of them; false once all are made
-  let next = 0;
-  return { async now() { await ctx.prime?.(all[next]); next += 1; return next < all.length; }, gone() { for (const one of all) { one.geometry.dispose(); one.material.dispose(); } } };
+  const todo = [...all];
+  const fit = (light) => todo.filter((o) => !light || !o.material.userData.heavy);
+  return {
+    left: (light) => fit(light).length,
+    async now(light) { const [one] = fit(light); if (one) { todo.splice(todo.indexOf(one), 1); await ctx.prime?.(one); } },
+    gone() { for (const one of all) { one.geometry.dispose(); one.material.dispose(); } },
+  };
 }
 
 export async function openRoom(ctx, { plan, mode, maps, state }) {
