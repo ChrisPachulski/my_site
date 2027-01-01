@@ -88,7 +88,7 @@ for k in ('X', 'act'):
         far, i = tree.query(X)
         n = N[limb][i]
         d = ((X - V[limb][i]) * n).sum(1)
-        need = np.where((far < 0.030) & (d > -0.020), np.maximum(off[limb][i] - d, 0), 0) * free
+        need = np.where((far < 0.050) & (d > -0.045), np.maximum(off[limb][i] - d, 0), 0) * free
         X += eased(n * need[:, None], 2)
     begun, first = through(X), X.copy()
     for go in range(8):                                       # a fold that goes through another is smoothed until it does not

@@ -16,9 +16,10 @@ at = sys.argv.index('--')
 fig = json.load(open(sys.argv[at + 2]))
 # the slab of polish/square.py's bench as it stands in the town (layout.py): its middle, half its length and breadth, its under and upper side
 PLACE, HALF, HIGH = (-7.5, 55.0), (0.91, 0.22), (0.42, 0.526)
-ROUND, GAP = 0.030, 0.020                                    # its edge; what the cloth has between the stone and his flesh, which the stone flattens
-FROM, IN, UP = 150, 50, 26                                   # the frame in which it starts, how long it takes to come in, and then to rise against him
-BACK, UNDER = 0.55, 0.060                                    # from how far behind, and how far under its place
+ROUND, GAP = 0.030, 0.020                                               # its edge; what the cloth has between the stone and his flesh, which the stone flattens
+IN, UP = 50, 26                                                         # how many frames it takes to come in, and then to rise against him
+FROM = 30 + round(0.6 * fig['person']['clothes']['tunic']['lowered'])   # the frame in which it starts: his thighs are up
+BACK, UNDER = 0.55, 0.060                                               # from how far behind, and how far under its place
 
 (x, z), lift = fig['at'], fig['lift']
 left, ahead = -(PLACE[1] - z), PLACE[0] - x                  # he looks along the town's x
