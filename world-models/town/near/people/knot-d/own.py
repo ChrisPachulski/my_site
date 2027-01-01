@@ -147,9 +147,9 @@ def skin(P: np.ndarray, N: np.ndarray, W: np.ndarray, names: list, J: dict, on: 
     lids = np.exp(-(((x - eye[0] - 0.004) / 0.028) ** 2 + ((P[:, 1] - eye[1]) / 0.019) ** 2) ** 2) * face
     # one even fair skin over nose, mouth and chin, where the photographs are red and blotched; then a light flush on the cheeks alone
     even = np.clip(0.85 * ball((0.0, -0.030, 0.035), (0.020, 0.022), 0.05) + 0.80 * ball((0.0, -0.072, 0.02), (0.044, 0.020), 0.05) + 0.45 * ball((0.040, -0.035, 0.0), (0.030, 0.030), 0.05), 0, 1)
-    lips = ball((0.0, -0.0580, 0.02), (0.0200, 0.0060))
+    lips = ball((0.0, -0.0530, 0.02), (0.0130, 0.0060))
     # the lips' ends go over into the cheek, and the temples have no red of the photograph's
-    ends, temple = ball((0.0225, -0.0580, 0.015), (0.0050, 0.0050)), ball((0.056, -0.012, -0.010), (0.016, 0.024), 0.04)
+    ends, temple = ball((0.0155, -0.0520, 0.015), (0.0032, 0.0034)), ball((0.056, -0.012, -0.010), (0.016, 0.024), 0.04)
     even = np.clip(np.maximum(np.maximum(even, 0.75 * ends), 0.85 * temple), 0, 1)
     even = np.maximum(even, 0.90 * smooth(ball((0.038, -0.050, 0.0), (0.045, 0.040), 0.07), 0.10, 0.50))
     tint *= 1 - 0.28 * (lips * (1 - ends))[:, None] * [0.10, 0.34, 0.28]
