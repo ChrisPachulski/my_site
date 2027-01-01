@@ -34,6 +34,17 @@ test('who comes waits for who goes, where all of them together would take too lo
   assert.equal(place.asks(c, at(0.3, 0.3), 1.3), true);                // a third who fits beside waits for nobody
 });
 
+test('who is fading does not come back while another stands there and both would take too long', () => {
+  const place = closest({ time: 1.2 });
+  const [a, b] = [person(), person()];
+  place.asks(a, at(0.9, 0.9), 0, 0.1);                                 // a was there, and loses the place to b once faded
+  place.asks(b, at(0, 0.9), 0);
+  for (let t = 0.1; t < 1; t += 0.1) { place.asks(a, at(0.9, 0.9), t, 0); place.asks(b, at(0, 0.9), t, 1); }
+  assert.equal(place.asks(b, at(0, 0.9), 1, 1), true);
+  assert.equal(place.asks(b, at(0.9, 0.9), 1.1, 1), true);
+  assert.equal(place.asks(a, at(0, 0.9), 1.1, 0.05), false);           // in the middle now and a little of them still drawn, but b is whole
+});
+
 test('whoever is outside the view does not count, however near', () => {
   const place = closest();
   const [a, b] = [person(), person()];
