@@ -135,15 +135,16 @@ const list = () => {
 
 async function open(browser, { name, at, file, folder, ratio = pixels }, mode) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: pixels });
+  page.setDefaultTimeout(600000);                                      // a loaded machine takes minutes to bring four towns up, and it is the frames after that which are timed
   await page.addInitScript(hold);
   await page.addInitScript((m) => localStorage.setItem('display-mode', m), mode === 'day' ? 'office-hours' : 'after-hours');
   if (file) await page.route((u) => u.pathname === '/src/world/village/' + path.basename(file), (r) => r.fulfill({ body: readFileSync(file, 'utf8'), contentType: 'text/javascript' }));
   page.on('pageerror', (e) => console.log(name + ': ' + e.message.slice(0, 400)));
   page.on('console', (m) => { if (/^world:/.test(m.text())) console.log(name + ': ' + m.text().slice(0, 400)); });
   await page.goto(at, { waitUntil: 'domcontentloaded' });
-  await page.waitForSelector('html[data-world="live"]', { timeout: 120000 });
+  await page.waitForSelector('html[data-world="live"]', { timeout: 600000 });
   await page.locator('.walk-enter').click();
-  await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 120000 });
+  await page.waitForFunction(() => window.__village?.probe().built, null, { timeout: 600000 });
   await page.evaluate(() => window.__village.settled());
   await page.evaluate((r) => window.__world.hold?.(r), ratio);
   if (!file) await ofFolder(page, folder);
