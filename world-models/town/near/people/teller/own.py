@@ -130,7 +130,7 @@ def skin(R, N, W, names, J, here):
     return 0.00002 * fine * brow, tint, laid, much.max(1), 0.10 * hand
 
 
-def border(s, col, x, y):
+def border(s, col, x, y, hue='#c4b898', river=0.26):
     """The pale woven edge of his tunic, as the town's figure has it: at the neck, the sleeves and the hem. And the river in the hem."""
     cut, room = json.loads(str(s['cut'])), float(s['room'])
     for c, t in TUNIC_AT:
@@ -138,11 +138,11 @@ def border(s, col, x, y):
         on = (b > -0.004) & (b < cut['long'] + 0.004) & (a < cut['sleeve'] + 0.004)
         d = np.minimum(np.where(b < cut['deep'], cut['sleeve'] - a, 9), cut['long'] - b)
         d = np.minimum(d, np.where(a < cut['slit'] + 0.004, b, 9))
-        wet = 0.26 * smooth(cut['long'] - b + 0.018 * np.sin(x * 23) + 0.011 * np.sin(x * 61 + 1), 0.115, 0.100) * smooth(d, 0.0, 0.05)
+        wet = river * smooth(cut['long'] - b + 0.018 * np.sin(x * 23) + 0.011 * np.sin(x * 61 + 1), 0.115, 0.100) * smooth(d, 0.0, 0.05)
         pale = on * smooth(d, EDGE + 0.0008, EDGE - 0.0008)
         weave = 0.95 + 0.07 * np.sin(y * 2600) * np.sin(x * 2600)
         col = col * (1 - (wet * on)[..., None] * [1.0, 0.95, 0.85])
-        col = col * (1 - 0.9 * pale[..., None]) + rgb('#c4b898') * weave[..., None] * 0.9 * pale[..., None]
+        col = col * (1 - 0.9 * pale[..., None]) + rgb(hue) * weave[..., None] * 0.9 * pale[..., None]
     return col
 
 

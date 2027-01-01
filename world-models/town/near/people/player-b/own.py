@@ -1,4 +1,5 @@
-# What the young man at the tavern table has of his own: so far his skin. His face first (the lead's order), his cloth and his wrist band after it.
+# What the young man at the tavern table has of his own: a belt, a band on his right wrist, the yellow edge of his tunic, and his skin. Leather is the smith's (people/talk-b), the edge the teller's.
+import importlib.util
 import json
 import os
 import sys
@@ -7,10 +8,49 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, '..', 'hearer')]
+sys.path.append(os.path.join(HERE, '..', 'talk-b'))
 import face                                                  # noqa: E402
 import hair as hair_                                         # noqa: E402
 from paint import grain, rgb                                 # noqa: E402
 from wear import smooth                                      # noqa: E402
+
+
+
+def theirs(who):
+    """Another one's own.py."""
+    spec = importlib.util.spec_from_file_location('own_of_' + who.replace('-', '_'), os.path.join(HERE, '..', who, 'own.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def pieces(b, J, share, X, Q, folder, size):
+    import gear
+    import wear
+    from shape import lent
+    V, W, names = b['V'], b['W'].astype(float), [str(n) for n in b['names']]
+    tie = float(json.loads(str(np.load(folder + '/tunic.npz')['cut']))['at'])
+    out = {'belt': gear.belt(theirs('player-a').drawn_in(X[np.abs(X[:, 0]) < 0.235 * size], tie), tie)[0]}
+    out['belt'].W = lent(out['belt'].V, None, V, W, (np.arange(len(V)) < 13380) & (share('pelvis', 'spine', 'chest') > 0.9), 12)
+    out['band'] = gear.band(wear.tree((V[:13380], b['F'][(share('forearm.R', 'hand.R')[b['F']] > 0.3).all(1)])), J, 'R', 0)
+    out['band'].W = np.tile(np.eye(len(names))[names.index('forearm.R')], (len(out['band'].V), 1))
+    for n, p in out.items():
+        print('HIS', n, p.V.min(0).round(3), p.V.max(0).round(3), len(p.T))
+    return out
+
+
+def paint(s, col, high, x, y, k):
+    from gear import BAND, BELT, THONG
+    smith, teller = theirs('talk-b'), theirs('teller')
+    col = teller.border(s, col, x, y, '#c9ae68', 0.0)
+    room = (slice(0, int(1.35 * k)), slice(0, col.shape[1]))
+    c, up, _ = smith.ground(col[room].shape[:2], k * 1.6, 600, 0.15)
+    col[room], high[room] = c, up
+    smith.strip(col, high, k, BELT, (1.52, 0.060), (1.00, 0.040), 610, 0.55)
+    smith.strip(col, high, k, THONG, (0.60, 0.018), (0.60, 0.012), 620, 0.45, press=False)
+    smith.strip(col, high, k, BAND, (0.44, 0.092), (0.200, 0.055), 630, 0.30)
+    return col, high
+
 
 LIDS = ((0.0150, (0.0246, 0.0118), '#a9805f', 0.80), (0.0070, (0.0226, 0.0068), '#967a62', 0.80), (-0.0070, (0.0197, 0.0040), '#9c7860', 0.55))
 

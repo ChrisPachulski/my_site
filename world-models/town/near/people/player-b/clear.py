@@ -1,6 +1,6 @@
 # The tunic held off the edge of the stool it fell on: with the few corners it is sent with, the stool's own corner came through it. For both players, after laid.py.
-#   python3.11 people/player-b/clear.py -- TUNIC.npz OUT.npz [X Y Z ROUND OFF ACT]      run from near/; stool.py has written the stool into it. With six numbers (metres) the cloth round that place
-#       is held so much further off, ACT where he ends his movement: a sleeve that the arm came through. Once only: it adds to what is there
+#   python3.11 people/player-b/clear.py -- TUNIC.npz OUT.npz [FELL.npz X Y Z ROUND]      run from near/; stool.py has written the stool into it. With the tunic as it fell and a
+#       place (metres), the cloth round that place stays as it fell: laid.py had drawn a sleeve that moves out to four times its length, and the arm came through it
 import os
 import sys
 
@@ -10,6 +10,7 @@ import numpy as np                                           # noqa: E402
 AWAY, OVER, RIM = 0.010, 0.007, 0.050                        # metres beside it and above it; how far in from its edge that is done
 
 tunic, out, *place = sys.argv[sys.argv.index('--') + 1:]
+fell, place = (np.load(place[0], allow_pickle=True), np.array(place[1:], float)) if place else (None, None)
 t = dict(np.load(tunic, allow_pickle=True))
 S, Q = t['stone'], t['quads']
 top, low = S[:, 1].max(), S[:, 1].min()
@@ -40,18 +41,10 @@ for k in ('X', 'act'):
             print('CLEAR', k, int(near.sum()), 'corners, at most', round(1000 * float(np.linalg.norm(go, axis=1).max()), 1), 'mm')
         soft = eased(eased(go)) if turn < 5 else go           # the cloth beside them goes along
         X += np.where(near[:, None], go, soft)
-    if place:
-        x, y, z, round_, off, act = map(float, place)
-        off = act if k == 'act' else off
-        N = np.zeros_like(X)
-        for a, b, c in ((0, 1, 2), (0, 2, 3)):
-            f = np.cross(X[Q[:, b]] - X[Q[:, a]], X[Q[:, c]] - X[Q[:, a]])
-            for i in (a, b, c):
-                np.add.at(N, Q[:, i], f)
-        N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
-        w = np.clip(1.5 - 1.5 * np.linalg.norm(t['X' if k == 'act' else k] - [x, y, z], axis=1) / round_, 0, 1) if k == 'X' else w      # the same cloth in both
-        N *= np.sign((N[w > 0.5] * [np.sign(x), 0, 0]).sum())
-        X += eased(eased(N)) * (w * off)[:, None]
-        print('OFF', k, int((w > 0).sum()), 'corners, at most', round(1000 * float(w.max() * off), 1), 'mm')
+    if fell is not None:                                                # from the middle of it half way out wholly, and less and less to its rim
+        w = np.clip(2 - 2 * np.linalg.norm(t['X'] - place[:3], axis=1) / place[3], 0, 1)[:, None] if k == 'X' else w
+        d = w * (fell[k] - X)
+        print('AS IT FELL', k, int((w > 0).sum()), 'corners, moved at most', round(1000 * float(np.linalg.norm(d, axis=1).max()), 1), 'mm')
+        X += d
     t[k] = X
 np.savez_compressed(out, **t)
