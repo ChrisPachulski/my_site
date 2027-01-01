@@ -852,6 +852,7 @@ function lent({ THREE }, source, bones, joined) {
   const mine = stance(bones, pose);
   const quick = !!source.kin;                                          // of the coarse copy, seen from eighteen metres: no folds, no shoulders put right, no normals of a build
   const tunic = body && !quick && tunicOf(body);
+  const under_ = body && like.hem?.[3] && tunicOf(body);               // what a cloak drawn up shows, in the coarse copy too
   const cloth = [];                                                    // the tunic, for tailored()
   const plumb = (s) => { const theirs = stance(s.userData.bones, s.userData.pose ?? {}); return (name) => mine.get(name).clone().invert().multiply(theirs.get(name)); };
   const pelvis = (list) => list.find(([name]) => name === 'pelvis')[2][1];
@@ -985,12 +986,12 @@ function lent({ THREE }, source, bones, joined) {
       const piece = {
         finish: shut || (own_ && finish === flesh_) ? skin.finish : hangs ? 'pleat' : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: N ? new THREE.BufferAttribute(N, 3) : hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
         bone: (k) => own.get(whose(from[k]).name).i,
-        ramp: under ? dye.get(tunic) : shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
+        ramp: under ? dye.get(under_) : shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
       };
       if (hangs) piece.was = held_;
       if (like.bent && role === 'body') { if (!N) piece.normal = leant(piece.normal, () => new THREE.Quaternion()); girded({ THREE }, piece, own, bones, pose); }
       (piece.finish === 'pleat' ? cloth : out).push(piece);
-      if (!under && role === 'body' && like.hem?.[3] && finish === 'weave' && !hangs) laidOn(o, true);      // and the tunic under a cloak
+      if (!under && role === 'body' && under_ && finish === 'weave' && middle !== under_) laidOn(o, true);      // and the tunic under a cloak
     };
     s.traverse((o) => laidOn(o));
     if (top && s.userData.face) face = { ...s.userData.face, hair: like.hair ?? s.userData.face.hair, at: s.userData.face.at.map((n, i) => (i === 9 ? 0 : i === 3 && like.years !== undefined ? like.years : n)), head: [...own.get('head').at, s.userData.face.head[3] * times * like.size], mien: like.mien };
