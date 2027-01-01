@@ -470,7 +470,7 @@ WORN = {
     'dun': [['#4e4030', '#503e3e'], ['#8f7b5c', '#a48464'], ['#64503a', '#66504c']],
     'ochre': [['#5c4829', '#684c30'], ['#a68a5a', '#b48e5c'], ['#765242', '#7c4244']],
     'rust': [['#463025', '#50283a'], ['#87614c', '#b0604c'], ['#a98f6a', '#c8a060']],
-    'russet': [['#3c2218', '#46222c'], ['#82482f', '#a8523c'], ['#6a3a27', '#8c4434']],
+    'russet': [['#3b281d', '#46282c'], ['#7a5039', '#9c5a44'], ['#64422f', '#84503e']],
     'madder': [['#4e3431', '#541f3a'], ['#926a5f', '#b05064'], ['#bda891', '#cca880']],
     'woad': [['#303a41', '#243264'], ['#6b7a81', '#5c78b0'], ['#b1a997', '#b8acb4']],
     'olive': [['#3a3b2b', '#1e4644'], ['#717259', '#4c9880'], ['#a1946a', '#ccaa6c']],
@@ -494,7 +494,7 @@ PEPPER = [('#1d1a17', '#1a1820'), ('#5f5a52', '#4c4a56')]
 PLUMB = {'client-n': 'brown'}                                        # whose cloak was draped on one who bends over a table: on another it is turned to hang as it did (figures.js, lent())
 
 
-def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, skin=None, hair=None, build=None, mien=None, years=None, bent=False, hem=None):
+def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, skin=None, hair=None, build=None, mien=None, years=None, bent=False, hem=None, clean=False):
     """size: the head's, against the body it is on. limbs: whose arms, hands and feet, where the body lent has none of its own. holds: who has the same thing in the same
     hand, and lends that too: it is in the file once. skin, hair: of heads.SKINS and heads.HAIRS, or a ramp of its own, instead of what that head has.
     build: (how broad, how deep, how far the belly stands out in metres, how thick the limbs, and for a child the neck) against the body lent
@@ -503,6 +503,7 @@ def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, ski
     mien: (how broad, how high, how deep, how much broader at the jaw) the head against the one lent; years: how old its face is drawn, 0 to 1.
     bent: who leans far over from the waist: the belt and the blouse's edge stay with the hips, and the blouse bends above them (figures.js, girded()).
     hem: (where the skirt or cloak lent ends, where it ends here, how much higher that is a metre to the left, and for a cloak where the tunic under it ends), metres at 1.72 m (figures.js, hemmed()).
+    clean: no dust of the street on the legs and feet of limbs: it is paler than a dark skin.
     less: 'feet' with limbs: of those limbs the legs, feet and sandals alone."""
     p.like = {**{k: v for k, v in (('body', body), ('head', head), ('limbs', limbs)) if v}, 'size': size, 'dye': [[P_.CLOTH[a][1][0], ramp_of(b)] for a, b in (dye or {}).items()], 'less': [P_.CLOTH[c][1][0] if c in P_.CLOTH else c for c in less], **({'holds': holds} if holds else {}), **({'plumb': P_.CLOTH[PLUMB[body]][1][0]} if body in PLUMB else {})}
     if build:
@@ -513,6 +514,8 @@ def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, ski
         p.like['years'] = years
     if bent:
         p.like['bent'] = True
+    if clean:
+        p.like['clean'] = True
     if hem:
         p.like['hem'] = list(hem)
     if skin:
@@ -1114,7 +1117,7 @@ COMPANY = {
         'comer-d': (3.3, 84.4, (3.3, 85.4), somebody('comer-d', 1.64, 1.06, tray_on_head, dict(body='caster', head='changer', skin='b', hair='grey', dye={'cream': 'linen', 'brown': 'rust'}, less=('#6a6a70', '#8a5f38'), build=(0.98, 1.0, 0.0, 1.0), mien=(1.02, 0.98, 1.0, 0.03)), frame=(-0.006, 0.0))),
         'teller-d': (-7.5, 54.42, (0.0, 54.42), somebody('teller-d', 1.72, 1.0, telling, dict(body='player-d0', head='client-d', skin='c', hair='brown', dye={'red': 'woad'}, build=(1.10, 1.12, 0.050, 1.08), mien=(1.03, 0.98, 1.0, 0.05)), SITS, feet=FEET['player-d0'])),
         'hearer-d': (-7.5, 55.03, (0.0, 55.03), somebody('hearer-d', 1.68, 1.0, hearing, dict(body='changer', head='player-d0', skin='d', hair='brown', dye={'green': 'linen'}, build=(0.92, 0.92, 0.0, 0.90), mien=(0.95, 1.03, 1.0, -0.03)), SEAT - 0.845 * 1.68 / 1.72, feet=FEET['changer'])),
-        'reader-d': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-d', 1.70, 0.95, reading_open, dict(body='client-d', head='watcher-d', limbs='caster', less=('arms', 'feet'), skin=DARK, hair=PEPPER, years=0.7, dye={'blue': 'linen', 'cream': 'russet'}, hem=(0.16, 0.50, 0.9, 0.22), build=(0.90, 0.92, 0.0, 0.85), mien=(0.96, 1.02, 1.0, -0.03)), 0.019, body='client-d', frame=(0.004, 0.016), stoop=9)),
+        'reader-d': (-6.2, 32.08, (-4.8, 40.0), somebody('reader-d', 1.70, 0.95, reading_open, dict(body='client-d', head='watcher-d', limbs='caster', less=('arms', 'feet'), skin=DARK, clean=True, hair=PEPPER, years=0.7, dye={'blue': 'linen', 'cream': 'russet'}, hem=(0.16, 0.50, 0.9, 0.22), build=(0.90, 0.92, 0.0, 0.85), mien=(0.96, 1.02, 1.0, -0.03)), 0.019, body='client-d', frame=(0.004, 0.016), stoop=9)),
         'porter-d': (-14.6, 65.4, (-14.6, 66.4), somebody('porter-d', 1.72, 1.14, shouldering, dict(body='caster', head='player-d0', skin='b', dye={'cream': 'wool'}, less=('#6a6a70', '#8a5f38'), build=(1.06, 1.04, 0.0, 1.14), mien=(1.03, 0.98, 1.02, 0.05)), frame=(-0.014, -0.008))),
         'stroller-d': (7.5, 55.0, (7.5, 56.0), somebody('stroller-d', 1.70, 0.92, strolling, dict(holds='chat-b-d', body='water-d', head='water-d', skin='b', limbs='caster-boy', dye={'cream': 'woad', 'red': 'ochre', 'sage': 'woad'}, less=('#b8683c',), build=(0.95, 0.95, 0.0, 0.92), mien=(0.98, 1.02, 1.0, -0.02)), frame=(0.014, 0.006))),
         'speaker-d': (-16.7, 77.2, (-19.5, 73.6), somebody('speaker-d', 1.78, 1.06, orating, dict(body='watcher-d', head='player-d1', skin='a', build=(1.10, 1.10, 0.050, 1.05), mien=(1.03, 1.0, 1.0, 0.04)), body='watcher-d', orb=False, frame=(-0.004, 0.0))),

@@ -895,7 +895,7 @@ function lent({ THREE }, source, bones, joined) {
     const twins = role === 'body' && tunic ? ['L', 'R'].filter((side) => { const on = euler(pose, side); const same = euler(s.userData.pose, side).angleTo(on); const { x, y, z, w } = euler(s.userData.pose, side === 'L' ? 'R' : 'L'); return same > 0.6 && new THREE.Quaternion(x, -y, -z, w).angleTo(on) < same - 0.2; }) : [];
     const palm = role === 'body' && like.palm;                         // the lender's left hand is closed round something: its right one, in a mirror, instead
     const reach = (side) => { const [a, b] = ['upperarm.', 'forearm.'].map((n) => theirs.find((q) => q.name === n + side).at); return v.toArray().reduce((n, x, k) => n + (x - a[k]) * (b[k] - a[k]), 0) / a.reduce((n, x, k) => n + (b[k] - x) ** 2, 0); };      // how far down the upper arm the spot in v is
-    const laidOn = (o, under = false) => {
+    const laidOn = (o, under = false, legs = false) => {
       if (!o.isMesh) return;
       const { ramp, finish } = o.geometry.userData;
       const middle = ramp[Math.min(1, ramp.length - 1)][0];
@@ -903,6 +903,7 @@ function lent({ THREE }, source, bones, joined) {
       const hangs = role === 'body' && finish === 'weave' && middle === tunic;
       const { position, normal, color } = o.geometry.attributes;
       const own_ = !top && JSON.stringify(ramp) === bare;               // arms, hands and feet: a frog's are a frog's, whoever the body is of
+      const washed = like.clean && role === 'limbs' && own_;           // the street's dust (the shader's, on skin) is paler than a dark man: on him from far off it was pale feet
       const at = [];
       const kept = new Map();
       const asked = new Int8Array(position.count);                     // each corner is asked once: it is in half a dozen faces
@@ -927,12 +928,14 @@ function lent({ THREE }, source, bones, joined) {
       for (let t = 0; t < index.count; t += 3) {
         const three = [0, 1, 2].map((k) => index.getX(t + k));
         if (!(took(three[0]) && took(three[1]) && took(three[2]))) continue;
+        if (washed && /^(shin|foot)/.test(theirs[partOf(o, three[0])].name) !== legs) continue;
         if (under && !three.every((i) => theirs[partOf(o, i)].name === 'spine' && spot(i).y * times < FOOT[0] * size)) continue;
         const add = (list) => { for (const i of list) { if (!kept.has(i)) kept.set(i, kept.size); at.push(kept.get(i)); } };
         const { name } = theirs[partOf(o, three[0])]; const side = hangs && /arm/.test(name) && name.at(-1);
         if (!twins.includes(side)) add(three);
         if ((palm && name === 'hand.R') || (side && twins.includes(side === 'L' ? 'R' : 'L'))) add([three[0], three[2], three[1]].map((i) => i + MIRROR));
       }
+      if (washed && !legs) laidOn(o, under, true);
       if (!at.length) return;
       const from = [...kept.keys()];
       const hung = hang && middle === like.plumb;                      // a cloak draped on one who bends over a table
@@ -984,7 +987,7 @@ function lent({ THREE }, source, bones, joined) {
       const laid = { ...pick(color, 4), getX: (k) => Math.max(least[k][0], color.getX(from[k] % MIRROR)), getY: (k) => Math.max(least[k][1], color.getY(from[k] % MIRROR)), getZ: (k) => Math.max(finish === 'weave' && least[k][0] > 0.7 ? 0.27 : 0, color.getZ(from[k] % MIRROR)) };
       const shut = top && like.shut && (finish === 'eye' || finish === 'glow');      // asleep: the ball of the eye is the lid's
       const piece = {
-        finish: shut || (own_ && finish === flesh_) ? skin.finish : hangs ? 'pleat' : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: N ? new THREE.BufferAttribute(N, 3) : hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
+        finish: washed && legs ? 'nail' : shut || (own_ && finish === flesh_) ? skin.finish : hangs ? 'pleat' : finish, color: laid, position: new THREE.BufferAttribute(P, 3), normal: N ? new THREE.BufferAttribute(N, 3) : hung ? leant(pick(normal, 3), () => hang, (k) => P[k * 3 + 2] - own.get('chest').at[2] < behind) : pick(normal, 3), index: new THREE.BufferAttribute(new Uint32Array(at), 1),
         bone: (k) => own.get(whose(from[k]).name).i,
         ramp: under ? dye.get(under_) : shut ? like.skin ?? skin.ramp : dye.get(middle) ?? (own_ || (!top && finish === 'nail') || (top && like.skin && JSON.stringify(ramp) === JSON.stringify(skin.ramp)) ? like.skin ?? skin.ramp : finish === 'eye' && like.iris ? [...ramp.slice(0, 2), ...like.iris, ...ramp.slice(4)] : top && finish === 'hair' && like.hair ? like.hair : ramp),
       };
