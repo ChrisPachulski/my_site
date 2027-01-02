@@ -19,7 +19,7 @@ const [OUT, ...more] = process.argv.slice(2);
 const said = (n, other) => (more.includes('--' + n) ? more[more.indexOf('--' + n) + 1] : other);
 if (!OUT || !process.env.DEV) { console.error('DEV=<address> check-crowd.mjs OUT'); process.exit(2); }
 const MODE = said('mode', 'day');
-const FAR = said('at', '4,7,10,14.5,16,22,30,45,62').split(',').map(Number);
+const FAR = said('at', '4,7,10,14.5,16,22,30,45,57,62').split(',').map(Number);
 const SIDES = Number(said('sides', 3));
 const [W, H] = [1920, 1080];
 const HOOKS = [
@@ -27,7 +27,7 @@ const HOOKS = [
   ['sight.js', 'k.who.away = k.near >', 'k.who.away = !window.__eye && k.near >'],
   ['figures.js', 'mesh.visible = near < CROWD.gone', 'mesh.visible = !!window.__eye || near < CROWD.gone'],
   ['figures.js', 'steps.mesh.visible = near < CROWD.small', 'steps.mesh.visible = !!window.__eye || near < CROWD.small'],
-  ['figures.js', 'geometry.setDrawRange(...levels[level(near)]);\n    }', 'geometry.setDrawRange(...levels[level(window.__eye ? 0 : near)]);\n    }'],
+  ['figures.js', 'levels[level(near)]', 'levels[level(window.__eye ? 0 : near)]'],      // the first is a walker's; who stands goes by the eye above
   ['figures.js', 'mesh.visible = far < (', 'mesh.visible = !!window.__eye || far < ('],
   ['figures.js', 'levels[FLOCK_STEPS.filter((s) => far > s / FINE).length]', 'levels[window.__eye ? 0 : FLOCK_STEPS.filter((s) => far > s / FINE).length]'],
   ['figures.js', 'shades.mesh.visible = far < FEET', 'shades.mesh.visible = !!window.__eye || far < FEET'],
@@ -104,7 +104,7 @@ try {
   await page.waitForFunction((n) => window.__village.probe().landed.length >= n, DISTRICTS.length);
   await page.addStyleTag({ content: '.nav, .walk-hud, .walk-shade { display: none !important; }' });
   await page.waitForTimeout(3000);
-  console.log('hooks found: ' + met.size + ' of ' + HOOKS.length);
+  console.log('hooks found: ' + met.size + ' of ' + HOOKS.length + (met.size < HOOKS.length ? ', without: ' + HOOKS.filter(([, a]) => !met.has(a)).map(([file, a]) => file + ' ' + a.slice(0, 40)).join(' | ') : ''));
   const near = new Set(await page.evaluate(() => { const ids = []; window.__world.inspect().scene.traverse((o) => { if (/^(near|light)-cloth$/.test(o.name)) { const m = (o.parent.parent ?? o.parent).matrixWorld.elements; const f = window.__village.probe().figures.find((q) => Math.hypot(q.x - m[12], q.z - m[14]) < 0.2); if (f) ids.push(f.id); } }); return ids; }));
   let who = ALL.filter((a) => !near.has(a.id)).map((a) => a.id);
   if (said('only')) who = who.filter((id) => said('only').split(',').includes(id));

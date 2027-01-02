@@ -1702,18 +1702,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   }
 
   let hidden_ = false;
-  let off_ = 0;                                                        // metres from the eye
-  let turn_ = Math.floor(phase * 7) % 3;
-  let owed = 0;
   function update(t, dt, eye, at = null) {
     if (hidden_ && dt && !at && !way) { mine.d = 99; return; }         // nobody sees them breathe
-    if (!actor.verb && !at && !way && dt && off_ > 8) {               // and from over there it is enough on every second frame or third, some of them on each
-      owed += dt;
-      turn_ = (turn_ + 1) % (off_ > 12 ? 3 : 2);
-      if (turn_) return;
-      dt = owed;
-    }
-    owed = 0;
     if (at) beast(t, dt, eye, at);
     else if (way) walk(t, dt, eye);
     else people(t, dt, eye);
@@ -1726,7 +1716,6 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   function show(eye, hidden) {
     mesh.visible = !hidden;
     hidden_ = !mesh.visible;
-    off_ = mesh.position.distanceTo(eye);
   }
   // The joints and the poses of a body that is drawn by somebody else (fur.js): own { joints, poses }, in the order of these bones; lying { bed, lids }: it lies in another, which
   // takes over when the first is all but down.
