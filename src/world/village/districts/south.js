@@ -69,7 +69,7 @@ export const south = {
     ...[118, 140].flatMap((z) => CROSSING.map(([x, half]) => ({ at: [x, z], half: [half, 0.42], y: 0.25 }))),
   ],
   ways: [],
-  via: [[0, 93], [0, 98], [3.4, 128], [7.4, 128], [0, 148], [0, 151], ...[-8.95, 8.95].flatMap((x) => [-2, 2].map((z) => inGarden(x, z))), ...[-2, 2].flatMap((z) => [-2.45, 2.45].map((x) => inGarden(x, z))), inGarden(-2.45, 0), inGarden(2.45, 0), inGarden(7, 0)],
+  via: [[0, 93], [0, 98], [0.9, 112], [0.9, 115.2], [0.9, 118.5], [3.4, 128], [7.4, 128], [0, 148], [0, 151], ...[-8.95, 8.95].flatMap((x) => [-2, 2].map((z) => inGarden(x, z))), ...[-2, 2].flatMap((z) => [-2.45, 2.45].map((x) => inGarden(x, z))), inGarden(-2.45, 0), inGarden(2.45, 0), inGarden(7, 0)],
   nodes: [[-3.2, 110.5], [3.8, 128], [-5.6, 143], [0, 150.6]],
   hides: [...HOUSES.map(({ at, half, top }) => ({ at, half, top })), { at: [-9.6, 143], half: [3, 3], top: [9.4, 9.4] }, ...[-1, 1].map((s) => ({ at: [6.2 * s, 152], half: [3.5, 3.9], top: [12, 12] })),
     { at: inGarden(0, -9.25), half: [9.9, 0.2], top: [2.6, 2.6] }, { at: inGarden(0, 9.25), half: [9.9, 0.2], top: [2.6, 2.6] }, { at: inGarden(9.75, 0), half: [0.2, 9.4], top: [2.6, 2.6] }, ...[-1, 1].map((s) => ({ at: inGarden(-9.75, 6 * s), half: [0.2, 3.2], top: [2.6, 2.6] }))],      // the garden's walls hide its beds from the street
