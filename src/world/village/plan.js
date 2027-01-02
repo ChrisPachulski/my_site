@@ -162,21 +162,21 @@ export const CAST = [
   // On the fountain's step with a jar, and beside her; on the Workshop's steps with a roll; two pairs talking.
   ...[
     ['talk-a', [3.4, 46.6], [4.5, 45.4]], ['talk-b', [4.5, 45.4], [3.4, 46.6]], ['chat-a', [-9.6, 40.6], [-8.2, 41.3]], ['chat-b', [-8.2, 41.3], [-9.6, 40.6]],
-    ['water', [4.34, 55.85], [2, 53.6]], ['dabble', [3.66, 54.15], [0, 54.15]], ['reader', [-6.2, 32.08], [-4.8, 40]],
+    ['water', [4.34, 55.85], [2, 53.6]], ['dabble', [3.66, 54.15], [0, 54.15]], ['reader', [-6.2, 32.38], [-4.8, 40]],
     // Four in a knot on the open paving, a child among them; two by the way into the street; one at the bakery's loaves, one before the shops across from it.
     ['knot-a', [-3.62, 44.55], [-4.65, 44.4]], ['knot-b', [-4.45, 43.38], [-4.65, 44.4]], ['knot-c', [-5.65, 44.25], [-4.65, 44.4]], ['knot-d', [-4.8, 45.42], [-4.6, 44.4]],
     ['mouth-a', [-4.4, 72.6], [-5.6, 71.7]], ['mouth-b', [-5.6, 71.7], [-4.4, 72.6]], ['customer', [22.7, 70.6], [22.8, 69.3], 0.4], ['shopper', [-23.1, 65.6], [-26, 65.9], 0.3],
     // Behind each stall and before it.
-    ['seller-a', [-15.18, 44.27], [-14.15, 47.09], 0.3], ['buyer-a', [-15.88, 46.64], [-14.9, 44.9], 0.5], ['seller-b', [-16.41, 64.9], [-15.38, 62.08], 0.3],
+    ['seller-a', [-13.90, 44.30], [-15.88, 46.64], 0.3], ['buyer-a', [-15.88, 46.64], [-13.90, 44.30], 0.5], ['seller-b', [-16.41, 64.9], [-15.38, 62.08], 0.3],
     ['buyer-b', [-12.75, 65.45], [-14.5, 65.55], 0.5], ['seller-c', [13.08, 66.95], [12.05, 64.13], 0.3], ['buyer-c', [15.08, 64.36], [14.6, 66.1], 0.5],
     // At the library, one speaking from its porch, after hours an owl with a light over its hand, and three who listen.
     ['speaker', [-16.7, 77.2], [-19.5, 73.6], 0], ['listen-a', [-20.2, 72.8], [-16.7, 77.2], 0.5], ['listen-b', [-18.2, 73], [-16.7, 77.2], 0.5], ['listen-c', [-16.4, 73.7], [-16.7, 77.2], 0.5],
   ].map(([id, at, faces, shade = 0.62]) => ({ id, at, faces, pose: 'stand', shade, verb: null, keeper: null, ...(ROOM[id] ? { room: ROOM[id] } : {}), ...who(id + '-d', id + '-n') })),
   // On the bench, one telling and one hearing.
   ...[['teller', [-7.4, 54.42], [0, 54.42]], ['hearer', [-7.4, 55.03], [0, 55.03]]].map(([id, at, faces]) => ({ id, at, faces, pose: 'sit', shade: 0.5, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
-  { id: 'player-a', at: [-23.6, 46.3], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-a-d', 'player-n1') },
+  { id: 'player-a', at: [-23.6, 46.23], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-a-d', 'player-n1') },
   { id: 'watcher', at: [-22.2, 47.4], faces: [-22.9, 46.2], pose: 'stand', shade: 0.4, verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
-  { id: 'player-b', at: [-23.6, 48.5], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-d0', 'player-n0') },
+  { id: 'player-b', at: [-23.6, 48.57], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-d0', 'player-n0') },
   { id: 'smith', at: [23.7, 48.1], faces: [23.7, 49.1], pose: 'strike', shade: 0.3, verb: 'ask', keeper: 'recask', ...who('caster', 'badger-smith') },
   { id: 'apprentice', at: [25.2, 51.5], faces: [25.2, 50.5], pose: 'hold', shade: 0, verb: 'ask', keeper: 'recask', ...who('caster-boy', 'bellows-mouse') },
   { id: 'banker', at: [24.95, 53.3], faces: [23.9, 53.3], pose: 'sit', shade: 0, verb: 'ask', keeper: 'mortgage-ops', ...who('changer', 'raccoon-banker') },

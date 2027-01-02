@@ -1434,7 +1434,7 @@ def long_table(w, d, stools, seed):
     m.add('stone-timber', frame)
     m.add('stone-timber-dark', [geo(prism([(-0.014, -0.055), (0.014, -0.055), (0.010, 0.055), (-0.010, 0.055)], -0.024, 0.024, 'z')).xf(shift(sx * (w / 2 - 0.112), 0.295, 0)) for sx in (-1, 1)])      # the wedges that hold it together
     legs = {}
-    for k, (x, z, yaw) in enumerate([(-w / 2 - 0.35, 0.0, 90), (w / 2 + 0.35, 0.0, 270), (0.0, d / 2 + 0.09, 180), (0.0, -d / 2 - 0.4, 0)][:stools]):
+    for k, (x, z, yaw) in enumerate([(-w / 2 - 0.42, 0.0, 90), (w / 2 + 0.42, 0.0, 270), (0.0, d / 2 + 0.09, 180), (0.0, -d / 2 - 0.4, 0)][:stools]):
         stool(legs, k % 3, place(x, 0, z, (12, 40, 24)[k % 3]))
         m.anchor('seat%d' % k, x, 0.46, d / 2 + 0.4 if k == 2 else z, yaw)      # the third is pushed in under the table: whoever watches stands where it was
     lay(m, 'shell', legs)
@@ -1462,8 +1462,8 @@ def long_table(w, d, stools, seed):
     for k, (x, z) in enumerate(((-0.350, -0.12), (-0.340, -0.075), (-0.350, -0.098))):
         by.setdefault(('stone-glaze-blue', 'counter'), []).append(place(x, T + (0.011 if k == 2 else 0), z, 40 * k, 0.0165))
     lay(m, 'day', by)
-    m.add('stone-glaze-honey', geo(piece('beaker')).at(0.5, T, 0.2), 'day')
-    m.add('stone-membrane', move(lathe([(0, 0.080), (0.050, 0.080), (0.050, 0.083), (0, 0.0835)], 16), 0.5, T, 0.2), 'day')
+    m.add('stone-glaze-honey', geo(piece('beaker')).at(0.57, T, 0.2), 'day')      # in the hand of who sits there: both go with the stool
+    m.add('stone-membrane', move(lathe([(0, 0.080), (0.050, 0.080), (0.050, 0.083), (0, 0.0835)], 16), 0.57, T, 0.2), 'day')
     jug = lathe([(0, 0), (0.048, 0), (0.052, 0.006), (0.050, 0.014), (0.078, 0.060), (0.082, 0.095), (0.066, 0.140), (0.034, 0.175), (0.044, 0.212), (0.040, 0.213), (0.028, 0.170), (0, 0.150)], 18)
     m.add('stone-glaze-green', geo(join(jug, bow([(0.036, 0.196, 0), (0.078, 0.196, 0), (0.104, 0.150, 0), (0.078, 0.095, 0)], [0.008, 0.0085, 0.008, 0.007], 3, 6))).xf(place(0.10, T, -0.335, 130)), 'day')
     here = {}
@@ -1488,7 +1488,7 @@ def long_table(w, d, stools, seed):
         by.setdefault(('stone-gold' if k % 3 else 'stone-fish', 'coin'), []).append(place(0.17 + 0.030 * math.sin(2.1 * k) * (k > 3), T + 0.001 + 0.0086 * min(k, 3) * (k < 4), -0.19 + 0.045 * math.cos(2.1 * k) * (k > 3), 50 * k, 0.72))
     m.add('lit-violet', geo(block(-0.031, 0.031, 0, 0.003, -0.046, 0.046, bevel=0)).xf(place(0.20, T + 0.014, -0.045, -14)), 'night')           # the card in play
     m.add('stone-petal-violet', geo(piece('lozenge')).xf(place(0.20, T + 0.0172, -0.045, -14) @ size(0.019, 1, 0.029)), 'night')
-    tankard(m, place(-0.5, T, 0.25, 0), 'night')
+    tankard(m, place(-0.57, T, 0.25, 0), 'night')
     tankard(m, place(0.52, T, -0.20, 200), 'night', 0.09)
     bread_board(m, place(-0.06, T, -0.335, -10), 'night', by)
     stains(m, 'night', 'stone-glaze-honey', ((0.44, T + 0.0035, -0.27, 0.060, 0.035, 24), (-0.40, T + 0.0035, 0.32, 0.030, 0.022, 25)))

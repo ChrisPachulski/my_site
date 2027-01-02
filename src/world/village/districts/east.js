@@ -105,7 +105,7 @@ export const east = {
   nodes: [],
   hides: [{ ...HOUSE, top: [3.1, 3.1] }],                             // to its low eave
   cast: [
-    one('player', [40.5, 12.7], 80, 'stand', 'east-actor', 'east-cat'),
+    one('player', [40.6, 12.7], 80, 'stand', 'east-actor', 'east-cat'),
     one('first-row', seat(25), inward(seat(25)), 'sit', 'east-first', 'east-badger'),
     one('second-row', seat(70), inward(seat(70)), 'sit', 'east-second', 'east-pup'),
     one('water-drawer', [52.36, 61.42], 4, 'stand', 'east-drawer', 'east-mouse'),

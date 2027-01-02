@@ -1,6 +1,6 @@
 // Does anybody stand in something? node world-models/town/near/check-inside.mjs [ROOT]      ROOT: another checkout of the site, its built files and its plan
 //   LOOK=folder: a picture of each who stands in something, from both sides of their front; on the right the town's other things are left out, and what they stand in is red
-//   MOVE=-0.2,0.6   as if they stood so many metres along x and z from where the plan has them (with ONLY)
+//   MOVE=-0.2,0.6,30   as if they stood so many metres along x and z from where the plan has them, turned so many degrees further round (with ONLY)
 //   ONLY=seller-a,talk-a   these alone, by the plan's id        MODE=day    that register alone        ALL=1    what is allowed is listed too
 // The town's built files against its cast, without a browser: each of the plan's people, by day and after hours, as the site puts them together (check-figure.mjs), with the work they do over and over, and who
 // walks along the whole of their path, against every triangle of the town that stands still and against one another. Two things have to be so before it is said: the thing's faces cross
@@ -187,7 +187,7 @@ export async function everybody({ root = ROOT, modes = ['day', 'night'], only = 
       if (!it) { out.push({ id: actor.id, mode, missing: true }); continue; }
       const parts = limbs(it); const looks = looksOf(actor, it, parts, wayOf); const room = new THREE.Box3();
       for (const l of looks) for (const [k, p] of parts.entries()) room.union(p.box.clone().applyMatrix4(l.turns[k]));
-      const by = new M4(); if (move && only?.includes(actor.id)) { by.makeTranslation(move[0], 0, move[1]); for (const l of looks) l.turns = l.turns.map((m) => by.clone().multiply(m)); room.translate(new V(move[0], 0, move[1])); }
+      const by = new M4(); if (move && only?.includes(actor.id)) { const [x, z] = actor.at; by.makeTranslation(x + move[0], 0, z + move[1]).multiply(new M4().makeRotationY(((move[2] ?? 0) * Math.PI) / 180)).multiply(new M4().makeTranslation(-x, 0, -z)); for (const l of looks) l.turns = l.turns.map((m) => by.clone().multiply(m)); room.applyMatrix4(by); }
       people.push({ actor, it, parts, looks, room, by });
     }
     const asked = people.filter((p) => !only || only.includes(p.actor.id));
@@ -222,7 +222,7 @@ function clearAt(p, still, people, shifts) {
 }
 
 // Everything of somebody, and what is in their hands, where it is at the first look.
-function stood({ it, looks, parts, by }) {
+export function stood({ it, looks, parts, by }) {
   const turn = new Map(parts.map((l, k) => [l.i, looks[0].turns[k]])); const { mesh, turns } = it.made; const p = new V(); const out = [];
   for (const i of it.corners) { const b = it.part(i); if (!turn.has(b)) turn.set(b, new M4().fromArray(turns, b * 16).premultiply(mesh.matrixWorld).premultiply(by)); out.push(...p.fromBufferAttribute(it.own, i).applyMatrix4(turn.get(b)).toArray()); }
   return out;

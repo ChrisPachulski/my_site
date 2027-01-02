@@ -226,6 +226,8 @@ or two, because each is built as a pose, a skeleton and what is in the hands, an
 - **After every build of the figures**, before it is committed: `node world-models/town/near/check-torn.mjs`. It draws every plain figure from 24 places and refuses clothes that are torn worse than in the town
   that was last accepted (`near/torn.json`). Whoever borrows a body tears with it: new feet for one sitting player opened the teller's skirt. Look at the town too; when it is taken, `--accept` writes the new numbers.
   It does not see the coarse copies drawn far off.
+- **After it, and after anybody or anything is moved**: `node world-models/town/near/check-inside.mjs`, two minutes, no browser. It says who stands in a stall, a table, a step or one another, by day and after hours, how deep and
+  with what. What they sit on, hold or lean on is allowed by name in `near/inside.json`, each with a depth it may not pass. `LOOK=folder` writes pictures; `ONLY=seller-a MOVE=0.3,0,20` asks of another place before it is built.
 - **Grey hair of somebody near** (`near/people/NAME/person.json`, `"hair"`). `"grey"` does not make grey: it draws that share of the hairs darker. It stays so because everybody signed was
   made with it. Grey at the temples is `"temples"`; `check-person.py` warns when both are there.
 - **Colour.** Most of `WORN` is wool and linen as they came, or dyed once and washed since. A strong colour (`people.CLOTH`) goes on one in ten.

@@ -845,7 +845,7 @@ MADE = {
 }
 
 
-CARTER = (-0.76, 115.14)                                            # by the beast's near shoulder, looking to the cart
+CARTER = (-0.56, 115.14)                                            # by the beast's near shoulder, looking to the cart
 
 
 def mending(p, layer, stool, feet):
