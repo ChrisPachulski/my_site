@@ -541,10 +541,10 @@ def sums(p):
     seated(p, ((9, 6), (-9, -6)), (14, 0, 0))
     p.pose.update({'chest': (9, 0, 0), 'head': (8, 14, 0)})
     p.act['head'] = (9, 4, 0)
-    aim = [((0, -1, 0), (0.22, -0.46, 0.86), 0.8)]
-    rests(p, 'R', (-0.095, 0.862, 0.570), (-PINCH[0], PINCH[1], PINCH[2]), aim)
+    aim = [((0, -1, 0), (0.22, -0.58, 0.78), 0.8), ((1, 0, 0), (0.75, -0.6, 0.0), 0.5)]      # from over the table's edge, the wrist up: the sleeve and the heel of the hand are clear of the top
+    rests(p, 'R', (-0.095, 0.880, 0.570), (-PINCH[0], PINCH[1], PINCH[2]), aim, elbow=(-0.27, 0.945, 0.32))
     aim = [((0, -1, 0), (0.05, -0.62, 0.78), 0.8), ((-1, 0, 0), (-0.75, -0.6, 0.0), 0.4)]
-    both_ends(p, 'L', (((0.385, 0.848, 0.625), COIN[p.rig.name], aim), {}), (((0.282, 0.846, 0.665), COIN[p.rig.name], aim), {}))
+    both_ends(p, 'L', (((0.385, 0.914, 0.625), COIN[p.rig.name], aim), {}), (((0.282, 0.890, 0.665), COIN[p.rig.name], aim), {}))
 
 
 def piles(p):
