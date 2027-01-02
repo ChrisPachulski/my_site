@@ -38,8 +38,8 @@ export function flared(points) {
     for (let k = 0; k < 18; k += 1) { const [s, c] = [Math.sin((k * Math.PI) / 18), Math.cos((k * Math.PI) / 18)]; const at = ring.map((p) => p.x * s + p.z * c); const w = Math.max(...at) - Math.min(...at); most = Math.max(most, w); least = Math.min(least, w); }
     return ring.length < 5 ? null : { most, least };
   };
-  const [foot, head] = [across(0, 0.2), across(0.75, 1)];
-  return foot && head && foot.most >= 0.15 && foot.most >= 1.3 * head.most && foot.least >= 0.5 * foot.most && tall >= 0.7 * foot.most && tall <= 3.5 * foot.most ? { w: foot.most, h: tall, at: box.getCenter(new V()) } : null;
+  const [foot, head] = [across(0, 0.2), across(0.75, 1)]; const long = Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z);      // two heaps some metres apart are one mesh, and no skirt
+  return foot && long <= 2 * foot.most && head && foot.most >= 0.15 && foot.most >= 1.3 * head.most && foot.least >= 0.5 * foot.most && tall >= 0.7 * foot.most && tall <= 3.5 * foot.most ? { w: foot.most, h: tall, at: box.getCenter(new V()) } : null;
 }
 
 // A mesh as its connected pieces, and whole if they are few: a lid and its knob.
