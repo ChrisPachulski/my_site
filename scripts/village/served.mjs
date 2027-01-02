@@ -34,7 +34,7 @@ export async function ofFolder(page, dir) {
     if (!f.startsWith('public/')) {
       const text = /^export default (".*")/.exec(new TextDecoder().decode(bytes))?.[1];
       if (!text) return null;
-      bytes = new TextEncoder().encode(JSON.parse(text));
+      bytes = new TextEncoder().encode(JSON.parse(text.replaceAll('\t', '\\t')));      // the server leaves a tab in the string as it is, which JSON does not allow
     }
     return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (b) => b.toString(16).padStart(2, '0')).join('');
   })), files);
