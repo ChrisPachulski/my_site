@@ -45,6 +45,10 @@ test('a light file that is missing, broken, of another whole file or too far off
   rmSync(dir, { recursive: true });
 });
 
+test('what mends, measures or lets in makes nobody: none of it is asked for among the makers', () => {
+  for (const f of ['mend.mjs', 'light.mjs', 'set-look.mjs', 'flip-look.py', 'seal.mjs', 'install.sh']) assert.ok(!(f in tools().now), f);
+});
+
 test('what makes the light files is the one that is frozen', () => assert.equal(lightMaker(), LIGHT));
 
 test('a light file made by another light.mjs, or by none that is told, is refused, and one by the frozen one is not for that', () => {

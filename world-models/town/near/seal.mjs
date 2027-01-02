@@ -30,8 +30,8 @@ const HERE = new URL('./', import.meta.url);
 export const sum = (bytes) => createHash('sha1').update(bytes).digest('hex');
 const ofFile = (path) => sum(readFileSync(path));
 
-// what makes somebody; not the door, nor what only takes pictures or times of them, nor light.mjs, which works the light file out of a finished one. (TOOLS of near-tools-1 to -3 has some of the door's in it: they are not asked for)
-const isMaker = (f) => !/^(shoot|check-|set-cost|stamp|seal|install|light|sizes|set-look|flip-look)/.test(f);
+// what makes somebody; not the door, nor what only takes pictures or times of them, nor light.mjs and mend.mjs, which work the light file out of a finished one. (TOOLS of near-tools-1 to -3 has some of the door's in it: they are not asked for)
+const isMaker = (f) => !/^(shoot|check-|set-cost|stamp|seal|install|light|sizes|set-look|flip-look|mend)/.test(f);
 const makers = () => readdirSync(HERE).filter((f) => /\.(py|sh|mjs)$/.test(f) && isMaker(f)).sort();
 const differ = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((f) => isMaker(f) && a[f] !== b[f]);
 export function tools() {
