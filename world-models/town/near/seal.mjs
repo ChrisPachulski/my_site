@@ -30,8 +30,8 @@ const HERE = new URL('./', import.meta.url);
 export const sum = (bytes) => createHash('sha1').update(bytes).digest('hex');
 const ofFile = (path) => sum(readFileSync(path));
 
-// what makes somebody; not the door, nor what only takes pictures or times of them, nor light.mjs, which works the light file out of a finished one. (TOOLS of near-tools-1 to -3 has some of the door's in it: they are not asked for)
-const isMaker = (f) => !/^(shoot|check-|set-cost|stamp|seal|install|light|sizes|set-look|flip-look)/.test(f);
+// what makes somebody; not the door, nor what only takes pictures or times of them, nor light.mjs and mend.mjs, which work the light file out of a finished one. (TOOLS of near-tools-1 to -3 has some of the door's in it: they are not asked for)
+const isMaker = (f) => !/^(shoot|check-|set-cost|stamp|seal|install|light|sizes|set-look|flip-look|mend)/.test(f);
 const makers = () => readdirSync(HERE).filter((f) => /\.(py|sh|mjs)$/.test(f) && isMaker(f)).sort();
 const differ = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((f) => isMaker(f) && a[f] !== b[f]);
 export function tools() {
@@ -113,7 +113,7 @@ export const drawnOf = (bytes) => sum(bytes.subarray(4 + bytes.readUInt32LE(0)))
 export const LIGHT = '77ce0692ebcfb8b85851a2b80a64ade90c04d3c8';
 export const lightMaker = () => (["FACES","SHEET","LEAN","PLACE","KEEP","WHOLE","FLAGS","LETS","REACH","NOBAKE","Q","NEED"].some((k) => process.env[k]) ? 'trial' : sum(['light.mjs', 'vendor/meshopt_simplifier.js'].map((f) => ofFile(new URL(f, HERE))).join(' ')));
 // whose light file light.mjs alone does not make right: it has to carry the name of what people/WHO/mend.mjs mends on it (mend.mjs)
-export const MENDS = { reader: 'fold on the left arm and left sleeve', speaker: 'fold on the belly', 'seller-b': 'beard' };
+export const MENDS = { reader: 'fold on the left arm and left sleeve', speaker: 'fold on the belly', 'seller-b': 'beard', 'talk-a': 'colour of the head', 'talk-b': 'shape of the staff' };
 export function wrongLight(who, folder) {
   const [light, whole] = ['.light', '.near'].map((end) => new URL(who + end, folder));
   if (!existsSync(whole)) return ['a light file of nobody who is there'];
