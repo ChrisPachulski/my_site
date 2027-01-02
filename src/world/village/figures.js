@@ -10,10 +10,10 @@
 // What a figure is painted with is its own: each primitive has a ramp of [day, night] colours, each vertex a
 // place on it, and a finish (WEAR) the shader gives its grain by: fur that lies down the body, cloth with a
 // thread, skin, a wet eye. dress() adds that to the village's material; the rest of its light is the town's.
+import { roughly } from './folk.js';
 import { gather, painter, rows } from './batch.js';
 import { PARTS, villageMaterial } from './material.js';
 import { height, makeGround } from './ground.js';
-import { levelsOf } from './bundle.js';
 import { glances } from './reads.js';
 
 const TURN = 1.15;                                                    // how far a head turns to a visitor, radians
@@ -21,18 +21,13 @@ const NOTICE = [4.5, 6.5];                                             // and fr
 const READS = new Set(['reader']);                                     // who has a book before them, and looks up from it only now and then (reads.js)
 const LOOKERS = new WeakMap();                                        // a village's: who might look at the visitor, how near each is, and when the last of them began to
 const RAD = Math.PI / 180;
-const FEET = 16;                                                       // how far off the soft shade under a pigeon is still told
-// Everybody's body has fewer corners the smaller it is on the screen, by one rule: corners nearer to each other than a step, in metres, are one from where that step is FINE of
-// its distance, 3 pixels of a page 900 high. The dogs, who come close, keep finer ones (levelsOf()).
-const FINE = 0.004;
-const LEAN = [0.012, 0.02, 0.035, 0.06, 0.1];
-const DOG = { steps: [0.012, 0.03, 0.07], from: [11, 26, 60] };
-const CROWD = { still: 15, small: 20, gone: 55 };                       // those nobody asks. still: from where their likeness stands for them;
-                                                                       // gone: one who walks is then 24 pixels tall, and is not drawn
 const WALKERS = new WeakMap();                                        // a village's: where each who walks is
 const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
 const PADS = new WeakMap();                                           // a village's: the shade under its dogs, one draw for the three
 const STAND = 48;                                                     // and how many they may be
+const TOUCH = 0.55;                                                   // how dark that is
+// The spots of a district, one mesh in the town's own axes; null where nobody stands. uniforms: the district's.
+export const touches = (uniforms) => SPOTS.get(uniforms)?.spots?.mesh ?? null;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -401,7 +396,7 @@ objectNormal = mat3(vlTurn) * objectNormal;`), 'transformed = (vlTurn * vec4(tra
 float fgOff = smoothstep(3.0, 7.5, length(cameraPosition - vVlPos));
 float fgFar = fgOff * step(abs(vFgPart - fgHeadPart), 0.5);          // on a face of twelve pixels a stripe is two and an eye is one: both the paler for it
 if (fgKind == 56.0) diffuseColor.rgb = diffuseColor.rgb * vec3(1.14, 1.05, 0.96) + vec3(0.024, 0.018, 0.015);
-else if (fgKind == 52.0 || fgKind == 54.0) {                          // a dark coat was a hole over a bright shirt, and a badger or a raccoon had no head at eight metres: its dark has grey in it, and the pale marks in it are paler (likeness() has the same)
+else if (fgKind == 52.0 || fgKind == 54.0) {                          // a dark coat was a hole over a bright shirt, and a badger or a raccoon had no head at eight metres: its dark has grey in it, and the pale marks in it are paler
   float coat = dot(diffuseColor.rgb, vec3(0.33));
   vec3 near_ = mix(diffuseColor.rgb, diffuseColor.rgb * 1.15 + vec3(0.007, 0.006, 0.008), smoothstep(0.34, 0.06, coat));      // from close by it is black, and the stripes are sharp in it
   diffuseColor.rgb = mix(near_, diffuseColor.rgb * (1.0 + 1.1 * smoothstep(0.10, 0.0, coat) + (1.0 + 0.8 * fgFar) * smoothstep(0.07, 0.22, coat)) + vec3(0.018, 0.016, 0.021) * (1.0 + 0.8 * fgFar) * smoothstep(0.20, 0.0, coat), fgOff);
@@ -494,97 +489,6 @@ float roughnessFactor = clamp(vVl.x / 255.0 - fgGloss, 0.08, 1.0);`);
     shader.fragmentShader = f;
   };
   return material;
-}
-
-// levelsOf() for those there are many of, who are seen from further off: a corner is joined to every other of its cell, part and finish that is much of its colour and
-// looks the same way, front or back, where levelsOf() keeps nine ways and finer dyes apart; a face that is there already is left out. That leaves a third of a
-// figure at twelve metres and a sixth at twenty-four. What is thinner than a cell and longer (a staff, a strap) stays as it was.
-function thinned({ THREE }, geometry, steps, bones = [], neck = null, quick = false) {
-  const head = bones.indexOf('head');
-  const { position: P, normal: N, color: C, vlAux: A, vlPart: B } = geometry.attributes;
-  const whole = geometry.index.array;
-  const kinds = new Map();
-  const own = Uint16Array.from({ length: P.count }, (_, i) => {
-    const [r, g, b] = [C.getX(i), C.getY(i), C.getZ(i)];
-    const all = r + g + b + 1e-4;
-    const key = ((((Math.round(B.getX(i)) * 256 + Math.round(A.getZ(i))) * 2 + (N.getZ(i) > 0 ? 1 : 0)) * 8 + Math.round((r / all) * 5)) * 8 + Math.round((g / all) * 5)) * 8 + Math.round(Math.sqrt(all / 3) * 2);
-    if (!kinds.has(key)) kinds.set(key, kinds.size);
-    return kinds.get(key);
-  });
-  // Where two of those kinds meet, each has its own corner on the same spot: these come first, spot by spot, so that both sides of a seam are joined to one and it does not gape.
-  const spots = new Map(); const at_ = new Uint32Array(P.count); const split = new Uint8Array(P.count);
-  for (let i = 0; i < P.count && !quick; i += 1) {
-    const key = ((Math.round(P.getX(i) * 5000) + 16384) * 32768 + Math.round(P.getY(i) * 5000) + 16384) * 32768 + Math.round(P.getZ(i) * 5000) + 16384;
-    const on = spots.get(key);
-    if (on === undefined) spots.set(key, i); else if (own[on] !== own[i]) split[on] = 1;
-    at_[i] = on ?? i;
-  }
-  const by_ = new Map(); const rest = [];
-  for (let i = 0; i < P.count; i += 1) if (quick || !split[at_[i]]) rest.push(i); else if (by_.has(at_[i])) by_.get(at_[i]).push(i); else by_.set(at_[i], [i]);
-  const seams = [...by_.values()].flat(); const order = Uint32Array.from([...seams, ...rest]);
-  const light = (i) => C.getX(i) + C.getY(i) + C.getZ(i);
-  const to = new Uint32Array(P.count);
-  const trim = new Uint8Array(P.count); if (neck) for (let i = 0; i < P.count; i += 1) if (A.getZ(i) === WEAR.pleat[0] && P.getY(i) > neck[1] - 0.20 && P.getY(i) < neck[1] + 0.08 && Math.hypot(P.getX(i), P.getZ(i) - neck[2]) < 0.16) trim[i] = 1;
-  // Round the eyes (1) the cells grow five times slower: in a body's own the skin of a face closed over them, from six metres on. The rest of a head (2) has them half as wide:
-  // in whole ones a mouth went askew at five metres, a muzzle's whiskers ran together into white blots and the clerk's spectacles were gone.
-  const face = new Uint8Array(P.count);
-  if (head >= 0) {
-    const eyes = [[0, 0, 0, 0], [0, 0, 0, 0]];                         // left and right: the sum of its corners, and how many
-    const its = (i) => B.getX(i) === head;
-    for (let i = 0; i < P.count; i += 1) if (its(i) && A.getZ(i) === WEAR.eye[0]) { const e = eyes[P.getX(i) > 0 ? 1 : 0]; e[0] += P.getX(i); e[1] += P.getY(i); e[2] += P.getZ(i); e[3] += 1; }
-    for (let i = 0; i < P.count; i += 1) if (its(i)) face[i] = eyes.some(([x, y, z, n]) => n && Math.hypot(P.getX(i) - x / n, P.getY(i) - y / n, P.getZ(i) - z / n) < 0.030) ? 1 : 2;
-  }
-  // Writing somebody holds, plain and all but black, stays whole: its lines are thinner than any cell.
-  const ink = Uint8Array.from({ length: P.count }, (_, i) => (A.getZ(i) === WEAR.plain[0] && /^hand/.test(bones[B.getX(i)]) && Math.max(C.getX(i), C.getY(i), C.getZ(i)) < 0.03 ? 1 : 0));
-  const cell = (v, step) => Math.floor(v / step) + 512;
-  // A face whose corners moved past each other shows its back, dark, and nothing where backs are not drawn: it is turned round again.
-  const [was, is] = [new Float32Array(3), new Float32Array(3)];
-  const facing = (to, p, q, r) => {
-    const [ux, uy, uz] = [P.getX(q) - P.getX(p), P.getY(q) - P.getY(p), P.getZ(q) - P.getZ(p)];
-    const [vx, vy, vz] = [P.getX(r) - P.getX(p), P.getY(r) - P.getY(p), P.getZ(r) - P.getZ(p)];
-    to[0] = uy * vz - uz * vy; to[1] = uz * vx - ux * vz; to[2] = ux * vy - uy * vx;
-  };
-  const turned = (p, q, r, a, b, c) => { facing(was, p, q, r); facing(is, a, b, c); return was[0] * is[0] + was[1] * is[1] + was[2] * is[2] < 0; };
-  const lists = [whole];
-  for (const step of steps) {
-    const first = new Map(); const group = new Uint32Array(P.count); const stands = [];
-    for (let n = 0; n < order.length; n += 1) {
-      const i = order[n];
-      if (ink[i]) { group[i] = stands.length; stands.push(-1 - i); continue; }
-      const by = face[i] ? step * (face[i] === 1 ? 0.2 : 0.5) : A.getY(i) > 60 || trim[i] ? Math.min(step, 0.02) : step;      // a light keeps its shape, and so does the edge of a neckline
-      const key = ((cell(P.getX(i), by) * 1024 + cell(P.getY(i), by)) * 1024 + cell(P.getZ(i), by)) * 4096 + own[i];
-      let g = first.get(key);
-      if (g === undefined) { first.set(key, g = stands.length); stands.push(n < seams.length ? -1 - i : i); }
-      else if (stands[g] >= 0 && light(i) > light(stands[g])) stands[g] = i;      // the lightest, where no seam is: a sleeve's lining lies in one cell with its outside, and painted it dark
-      group[i] = g;
-    }
-    for (let i = 0; i < P.count; i += 1) { const s = stands[group[i]]; to[i] = s < 0 ? -1 - s : s; }
-    const got = [];
-    const there = new Set();
-    for (let t = 0; t < whole.length; t += 3) {
-      const [p, q, r] = [whole[t], whole[t + 1], whole[t + 2]];
-      let [a, b, c] = [to[p], to[q], to[r]];
-      if (a === b || b === c || c === a) {
-        const [ux, uy, uz] = [P.getX(q) - P.getX(p), P.getY(q) - P.getY(p), P.getZ(q) - P.getZ(p)];
-        const [vx, vy, vz] = [P.getX(r) - P.getX(p), P.getY(r) - P.getY(p), P.getZ(r) - P.getZ(p)];
-        if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) > 2 * step * step) got.push(p, q, r);
-        continue;
-      }
-      if (turned(p, q, r, a, b, c)) [b, c] = [c, b];
-      while (a > b || a > c) [a, b, c] = [b, c, a];
-      const key = (a * 65536 + b) * 65536 + c;
-      if (there.has(key)) continue;
-      there.add(key);
-      got.push(a, b, c);
-    }
-    lists.push(got);
-  }
-  const index = new whole.constructor(lists.reduce((n, l) => n + l.length, 0));
-  let at = 0;
-  const all = lists.map((l) => { index.set(l, at); at += l.length; return [at - l.length, l.length]; });
-  geometry.setIndex(new THREE.BufferAttribute(index, 1));
-  geometry.setDrawRange(...all[0]);
-  return all;
 }
 
 // A figure's vertices are stored as steps from one to the next (export_site.py, STEPS): turned back, once, in place.
@@ -879,7 +783,7 @@ function lent({ THREE }, source, bones, joined) {
     return new Map(list.map(([name], i) => [name, all[i]]));
   };
   const mine = stance(bones, pose);
-  const quick = !!source.kin;                                          // of the coarse copy, seen from eighteen metres: no folds, no shoulders put right, no normals of a build
+  const quick = !!source.kin;                                          // of the coarse copy, seen by nobody: no folds, no shoulders put right, no normals of a build
   const tunic = body && !quick && tunicOf(body);
   const under_ = body && like.hem?.[3] && tunicOf(body);               // what a cloak drawn up shows, in the coarse copy too
   const cloth = [];                                                    // the tunic, for tailored()
@@ -1065,7 +969,7 @@ function dyed(geometry, ramps) {
   }
 }
 
-// Everybody of a district in one draw. They stand in one geometry, each at all its levels, and what sets one apart from the next (how its parts are turned, where it stands,
+// Everybody of a district in one draw. They stand in one geometry, and what sets one apart from the next (how its parts are turned, where it stands,
 // its face) is a row of a small picture the shader reads, written anew for whoever is in the frame. Their own meshes stay in the scene undrawn, their material not visible: whether one is seen,
 // and at which level, is asked of those as it always was, and what hangs on them (a shade, a glow) is drawn with them. userData.drawn: the ids in the last frame. breathe: awaited between one figure and the next, for whoever builds in slices.
 const LAMP = 0.46;                                                    // how strong the light somebody carries is on themselves
@@ -1138,6 +1042,21 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     }
     return false;
   };
+  // and what the shade they throw is drawn from (folk.js): the same corners, a third of the triangles, whoever looks from wherever
+  const rough = new THREE.BufferGeometry();
+  for (const name of ['position', 'vlPart', 'fgWho']) rough.setAttribute(name, geometry.attributes[name]);
+  const few = [];
+  const shades = [];
+  base = 0;
+  for (const { geometry: one } of all) {
+    const from = few.length;
+    for (const k of roughly(one)) few.push(k + base);
+    shades.push([from, few.length - from]);
+    base += one.attributes.position.count;
+    await breathe();
+  }
+  rough.setIndex(new THREE.BufferAttribute(Uint32Array.from(few), 1));
+  mesh.userData.folk = [{ light: false, shapes: () => [rough], who: all.map((f, i) => (f.actor.roosts ? null : { f, turns: f.turns, runs: () => [shades[i]] })) }];      // a flock has a spot under each bird (flock())
   mesh.onBeforeRender = (renderer, scene, camera) => {
     eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const seen = [];
@@ -1162,9 +1081,9 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   return mesh;
 }
 
-// A figure's node with corners brought together, a quarter of them left: what somebody is made of in a fifth of the time, for whoever is seen from across the square
-// until their own body is there (makeFigure(), rough). Those who lend are asked for theirs in the same way (kin).
-const ROUGH = { step: 0.035, still: 0.06 };
+// A figure's node with corners brought together, a quarter of them left: what somebody is made of in half the time who is never drawn from here, for they have a body of their own
+// (near.js) and only their bones are wanted (makeFigure(), rough). Those who lend are asked for theirs in the same way (kin).
+const ROUGH = 0.035;
 const COARSE = new WeakMap();
 function coarse(ctx, source) {
   if (COARSE.has(source)) return COARSE.get(source);
@@ -1178,7 +1097,7 @@ function coarse(ctx, source) {
     if (!o.isMesh) return;
     const { index, userData, attributes } = o.geometry;
     const { position, normal, color } = attributes;
-    const step = WEAR[userData.finish]?.[2] > 60 ? 0.02 : ROUGH.step;     // a light keeps its shape
+    const step = WEAR[userData.finish]?.[2] > 60 ? 0.02 : ROUGH;     // a light keeps its shape
     const first = new Map();
     const to = Array.from({ length: position.count }, (_, i) => {
       v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
@@ -1212,7 +1131,7 @@ function coarse(ctx, source) {
   return all;
 }
 
-// source: the figure's node in its file (index.js), or a stand-in's. rough: made of the coarse copy; fill() then makes their own body, and take() puts it on them.
+// source: the figure's node in its file (index.js), or a stand-in's. rough: made of the coarse copy, for who is not drawn from here.
 export async function makeFigure(ctx, actor, uniforms, source, breathe = async () => {}, rough = false) {
   const { THREE, mode, rig } = ctx;
   const who = actor[mode];
@@ -1317,9 +1236,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   }
 
   const paint = painter(ctx);
-  const { steps: lean, from } = who.kind === 'dog' ? DOG : { steps: LEAN, from: LEAN.map((s) => s / FINE) };
-  const level = (off) => from.filter((d) => off > d).length;
-  // Their body, all levels of it in one geometry, [first corner, how many] each; and the face it came with.
+  // Their body, and the face it came with. There is one, from arm's length to the far end of the town: whoever had another from afar was seen to change into it (near/check-crowd.mjs).
   async function embody(source, rough) {
     const rough_ = rough;
     const mass = gather(ctx);
@@ -1381,16 +1298,11 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     await breathe();
     dyed(geometry, ramps);
     await breathe();
-    let levels;
-    if (rough) {
-      const [whole, still] = thinned(ctx, geometry, [ROUGH.still], [], null, true);
-      levels = [whole, ...lean.map((s) => (s < ROUGH.still ? whole : still))];
-    } else levels = who.kind === 'dog' ? levelsOf(ctx, geometry, lean) : thinned(ctx, geometry, lean, bones.map(([name]) => name), bones.find(([name]) => name === 'neck')?.[2]);
-    return { geometry, levels, rough, joined, face: loan?.face ?? source.userData.face };
+    return { geometry, joined, face: loan?.face ?? source.userData.face };
   }
   const plain = !source.userData.like && !source.children.some((o) => o.geometry?.userData.ramp);      // a stand-in is coarse as it is
   const first_ = await embody(rough && !plain ? coarse(ctx, source) : source, rough && !plain);
-  let { geometry, levels, joined } = first_;
+  const { geometry, joined } = first_;
   const turns = new Float32Array(PARTS * 16);
   const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, first_.face, bones.findIndex(([name]) => name === 'head')));
   mesh.name = 'actor-' + actor.id;
@@ -1664,18 +1576,10 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   // visitor who is before them, and go round one who stays there (round()), but for the children, who run close behind each other; nobody is stopped by them (ground.js has them where at is, which is in something solid already).
   const way = actor.path && wayOf(actor.path);
   let floor = null;                                                    // the ground under them, which they step up on to and do not jump
-  // Whom material.js has no room to give a shadow to (index.js, nearest()): a soft spot under the feet, and in the open by day a long one from the sun.
-  // Those of a district who stay where they are share one mesh of spots, and one draw call; it hangs on the first of them who walks.
-  const all = SPOTS.get(uniforms) ?? SPOTS.set(uniforms, { used: 0, spots: null, hung: false }).get(uniforms);
-  const steps = way && underfoot(ctx, 2, 0.978);
-  if (way) {
-    mesh.add(steps.mesh);
-    if (all.spots && !all.hung) {
-      all.hung = true;
-      all.spots.mesh.updateMatrixWorld = () => {};                     // laid in the town's own axes, wherever this one goes
-      mesh.add(all.spots.mesh);
-    }
-  }
+  // The small dark touch under everybody's feet; the shade they throw is folk.js's. Those of a district who stay where they are share one mesh of spots, and one draw call (touches()).
+  const all = SPOTS.get(uniforms) ?? SPOTS.set(uniforms, { used: 0, spots: null }).get(uniforms);
+  const steps = way && underfoot(ctx, 1, 0.978);
+  if (way) mesh.add(steps.mesh);
   // By day a dog has a shade of its own shape under it, drawn a little to where the sun throws it, and a darker spot under each foot that is down, or it hangs in
   // the air. Lying it has two: one close about it where it touches the stone, and a softer one beside it from the sun. material.js's upright pillar is not for it
   // (body, below): its shadow is a round spot at one side, and what lay on the ground beside that seemed to float.
@@ -1749,34 +1653,21 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       put(1 + i, at(0), at(2), 0.027, 0.038, 0.80 * clamp(1 - (at(1) + py - ground) / 0.05, 0, 1));
     });
   }
-  let first = 0;
-  if (!way && actor.shade !== undefined) {
-    all.spots ??= underfoot(ctx, 2 * STAND, 0.978);
-    first = 2 * all.used;
+  const touches_ = !way && /^(roman|folk)$/.test(who.kind) && !actor.roosts;
+  let mine_ = 0;
+  if (touches_) {
+    all.spots ??= underfoot(ctx, STAND, 0.978);
+    mine_ = all.used;
     all.used += 1;
-    if (all.used > STAND) throw new Error('village: more than ' + STAND + ' who stand in one district have a shade');
+    if (all.used > STAND) throw new Error('village: more than ' + STAND + ' who stand in one district');
   }
-  // One spot: from their feet that way (radians, in the town), so far off, half its width, its length, how dark.
-  function lay(i, to, off, wide, long, dark) {
-    if (way) steps.put(i, Math.sin(to - yaw) * off, 0, Math.cos(to - yaw) * off, to - yaw, wide, long, dark);
-    else all.spots.put(first + i, x + Math.sin(to) * off, mesh.position.y, z + Math.cos(to) * off, to, wide, long, dark);
-  }
-  let ceded = 0;                                                       // how much of their shadow is material.js's: that much less of this one
-  function shaded(dark) {
+  function shaded() {
     const tall = headY / 1.55;
-    lay(0, yaw, 0.02, 0.26 * tall, 0.30 * tall, 0.55 * (1 - ceded));
-    if (mode !== 'day' || !dark) return;
-    const sun = uniforms.vlSunDir.value;
-    const long = (1.62 * tall * Math.hypot(sun.x, sun.z)) / sun.y;
-    lay(1, Math.atan2(-sun.x, -sun.z), long / 2, 0.21 * tall, long * 0.44, dark * (1 - ceded));
+    const [wide, long] = [0.26 * tall, 0.30 * tall];
+    if (way) steps.put(0, 0, 0, 0.02, 0, wide, long, TOUCH);
+    else all.spots.put(mine_, x + Math.sin(yaw) * 0.02, mesh.position.y, z + Math.cos(yaw) * 0.02, yaw, wide, long, TOUCH);
   }
-  if (actor.shade !== undefined) shaded(actor.shade);
-  const cedes = !!way || actor.shade !== undefined;
-  function cede(k) {
-    if (!cedes || Math.abs(k - ceded) < 0.004) return;
-    ceded = k;
-    if (!way) shaded(actor.shade);
-  }
+  if (touches_) shaded();
   const shine = actor.verb && !source.userData.glows ? null : shining(ctx, geometry, mesh, source.userData.glows);            // a lantern, a light over a hand, a hoop of it
   const others = way && (WALKERS.get(ctx) ?? WALKERS.set(ctx, []).get(ctx));      // everybody who walks
   const gait = way && strider(THREE, bones, rest, sole(), { ran, robed, lift });
@@ -1785,7 +1676,6 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const go = way && rover(actor, way, top_, groundOf(mode), mesh.position, yaw);
   others?.push({ actor, at: mesh.position, go });
   function walk(t, dt, eye) {
-    const near = eye ? Math.hypot(eye.x - mesh.position.x, eye.z - mesh.position.z) : 99;
     go.step(dt, eye, others);
     yaw = go.yaw;
     const under = height(go.x, go.z);
@@ -1806,27 +1696,12 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     }
     turn('hoop', null, go.gone / 0.385);
     turn('kite', null, 0.07 * Math.sin(t * 2.7), 0.20 * Math.sin(t * 1.3), 0.05 * Math.sin(t * 1.9));
-    shaded(0.62);
-    if (eye) {
-      mesh.visible = near < CROWD.gone;
-      steps.mesh.visible = near < CROWD.small;
-      geometry.setDrawRange(...levels[level(near)]);
-    }
+    shaded();
   }
 
   let hidden_ = false;
-  let off_ = 0;                                                        // metres from the eye
-  let turn_ = Math.floor(phase * 7) % 3;
-  let owed = 0;
   function update(t, dt, eye, at = null) {
     if (hidden_ && dt && !at && !way) { mine.d = 99; return; }         // nobody sees them breathe
-    if (!actor.verb && !at && !way && dt && off_ > 8) {               // and from over there it is enough on every second frame or third, some of them on each
-      owed += dt;
-      turn_ = (turn_ + 1) % (off_ > 12 ? 3 : 2);
-      if (turn_) return;
-      dt = owed;
-    }
-    owed = 0;
     if (at) beast(t, dt, eye, at);
     else if (way) walk(t, dt, eye);
     else people(t, dt, eye);
@@ -1837,47 +1712,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   // What an eye sees of it: nothing behind a house, and from further off fewer corners.
   const around = () => around_.setFromCenterAndSize(mid.copy(mesh.position).setY(mesh.position.y + top / 2), span);
   function show(eye, hidden) {
-    mesh.visible = !hidden && !this.away;
+    mesh.visible = !hidden;
     hidden_ = !mesh.visible;
-    const near = off_ = mesh.position.distanceTo(eye);
-    geometry.setDrawRange(...levels[level(near)]);
-  }
-  // It as it stands now, in the town's axes, for a bundle to draw from far off (bundle.js KIND.away): [{ geometry, paint, dyed }], one for each strength
-  // its parts shine at.
-  function likeness() {
-    if (this.near) throw new Error('village: ' + this.id + ' has a body of their own (near.js) and no likeness');
-    mesh.updateMatrixWorld(true);
-    const { position, normal, color, vlAux, vlPart } = geometry.attributes;
-    const [from, count] = levels[Math.min(level(this.far ?? 60) + 1, levels.length - 1)];      // a step coarser than they are from where it takes their place (sight.js): it serves from there on
-    const by = new Map();
-    for (let i = from; i < from + count; i += 3) {
-      const light = vlAux.getY(geometry.index.getX(i));
-      if (!by.has(light)) by.set(light, []);
-      by.get(light).push(geometry.index.getX(i), geometry.index.getX(i + 1), geometry.index.getX(i + 2));
-    }
-    return [...by].map(([light, list]) => {
-      const used = [...new Set(list)];
-      const at = new Map(used.map((i, k) => [i, k]));
-      const [P, N, dyed] = [0, 1, 2].map(() => new Float32Array(used.length * 3));
-      used.forEach((i, k) => {
-        skin.fromArray(turns, vlPart.getX(i) * 16).premultiply(mesh.matrixWorld);
-        v.fromBufferAttribute(position, i).applyMatrix4(skin).toArray(P, k * 3);
-        v.fromBufferAttribute(normal, i).transformDirection(skin).toArray(N, k * 3);
-        const pale = mode !== 'day' && vlAux.getZ(i) === 56 || vlAux.getZ(i) >= 63;             // as dress() has their cloth after hours, and near enough its rim
-        const dark = mode !== 'day' && (vlAux.getZ(i) === 52 || vlAux.getZ(i) === 54);
-        if (dark) {
-          const c = [color.getX(i), color.getY(i), color.getZ(i)];
-          const coat = (c[0] + c[1] + c[2]) * 0.33;
-          const by = 1 + 1.1 * smooth(clamp(1 - coat / 0.10, 0, 1)) + 1.8 * smooth(clamp((coat - 0.07) / 0.15, 0, 1));
-          dyed.set(c.map((x, n) => x * by + [0.032, 0.029, 0.038][n] * smooth(clamp(1 - coat / 0.20, 0, 1))), k * 3);
-        } else dyed.set(pale ? [color.getX(i) * 1.32 + 0.03, color.getY(i) * 1.21 + 0.024, color.getZ(i) * 1.1 + 0.02] : [color.getX(i), color.getY(i), color.getZ(i)], k * 3);
-      });
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
-      g.setIndex(list.map((i) => at.get(i)));
-      return { geometry: g, dyed, paint: { color: { r: 1, g: 1, b: 1 }, rough: 205, light, finish: 0 } };
-    });
   }
   // The joints and the poses of a body that is drawn by somebody else (fur.js): own { joints, poses }, in the order of these bones; lying { bed, lids }: it lies in another, which
   // takes over when the first is all but down.
@@ -1896,19 +1732,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     box.h = top = kin.top;
     span.y = top;
   }
-  // Their own body, for one who was made rough: { geometry, levels }; and it put on, in the pose they are in. Null for who has it already.
-  const fill = first_.rough ? () => embody(source, false) : null;
-  function take(own) {
-    own.geometry.boundingSphere = geometry.boundingSphere;
-    own.geometry.setDrawRange(...own.levels[level(off_)]);
-    geometry.dispose();
-    ({ geometry, levels, joined } = own);
-    mesh.geometry = this.geometry = geometry;
-    if (calf) calf = thick();
-    settle();                                                          // it has joints the coarse one had not
-    this.fill = null;
-  }
-  return { id: actor.id, actor, mesh, turns, nap, geometry, fill, take, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, attends: () => look.on, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, turns, nap, geometry, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, around, show, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, attends: () => look.on, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (touches_ && !mine_) all.spots.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // A path of [x, z] each and back to the first, its corners rounded: every spot of it is the middle of what lies ROUND metres either side.
@@ -2167,7 +1991,7 @@ export function strider(THREE, bones, rest, foot, { ran = false, robed = false, 
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
 // when a visitor comes within SCARE metres of one, it and those by it go up and settle at another of the actor's roosts, [x, z] each.
-// They are nobody to aim at (box), and sight.js never makes a likeness of them.
+// They are nobody to aim at (box).
 // COATS: the seven places of PLUME (world-models/town/forecourt.py): near black, slate, blue-grey, a closed wing's grey, the neck's green and violet, white.
 const COATS = [
   null,                                                               // the file's own: a blue-grey bird with two bars
@@ -2175,7 +1999,6 @@ const COATS = [
   ['#2a2b31', '#6d727c', '#a9aeb6', '#d3d4d4', '#5d8573', '#7d6486', '#f0eee8'],      // a pale one
   ['#2b1a14', '#6b4334', '#9c7360', '#c9b09e', '#6d5a48', '#74485a', '#efe6da'],      // a red one
 ];
-const FLOCK_STEPS = [0.006, 0.012, 0.022];
 const SCARE = 2;
 const FLOCK_AT = 1.9;                                                 // how far from a roost's middle they walk
 const alarm = { at: null, t: -1e3, to: 0 };                           // the last to go up, for the rest of them, whichever mesh they are in
@@ -2217,7 +2040,6 @@ function flock(ctx, actor, uniforms, source) {
   const mesh = new THREE.Mesh(geometry, dress(villageMaterial(ctx, mode, uniforms, { parts: turns }), ctx, null, -1));
   mesh.name = 'actor-' + actor.id;
   mesh.position.set(actor.at[0], height(...actor.at), actor.at[1]);
-  const levels = thinned(ctx, geometry, FLOCK_STEPS);
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3);
   const at = Object.fromEntries(bones.map(([name, , head], i) => [name, { i, head }]));
   const shades = underfoot(ctx, each);
@@ -2331,17 +2153,11 @@ function flock(ctx, actor, uniforms, source) {
     const c = geometry.boundingSphere.center.set(0, 0, 0);
     for (const b of birds) c.add(spot.set(b.x - mesh.position.x, b.y + 0.1, b.z - mesh.position.z).multiplyScalar(1 / each));
     geometry.boundingSphere.radius = 0.4 + Math.max(...birds.map((b) => Math.hypot(b.x - mesh.position.x - c.x, b.y + 0.1 - c.y, b.z - mesh.position.z - c.z)));
-    if (eye) {
-      const far = Math.min(...birds.map((b) => Math.hypot(b.x - eye.x, b.z - eye.z)));
-      geometry.setDrawRange(...levels[FLOCK_STEPS.filter((s) => far > s / FINE).length]);
-      shades.mesh.visible = far < FEET;
-      mesh.visible = far < (birds.some((b) => b.y > 0.9) ? 32 : CROWD.small);      // and so is a pigeon with its wings out, or a third of that on the ground
-    }
   }
-  return { id: actor.id, actor, mesh, turns, geometry, fg: mesh.material.userData.fg, box: { h: 0, r: -0.12 }, away: false, update, dispose: () => shades.dispose() };
+  return { id: actor.id, actor, mesh, turns, geometry, fg: mesh.material.userData.fg, box: { h: 0, r: -0.12 }, update, dispose: () => shades.dispose() };
 }
 
-// The shade under small feet: a soft dark spot each, laid on the ground. material.js has room for a few (BODIES).
+// The shade under small feet: a soft dark spot each, laid on the ground.
 // over: how much nearer the eye it is taken, which lifts it off the ground and moves nothing in the view: 0.978 is 35 mm from a visitor's height, over the highest slab.
 function underfoot({ THREE }, many, over = 0.9985) {
   const geometry = new THREE.BufferGeometry();

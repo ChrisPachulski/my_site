@@ -155,8 +155,6 @@ export const CAST = [
   // After hours the wyrmling comes alone.
   { id: 'companion-2', friend: 0, at: [-1.273, 34.414], faces: [-0.333, 34.756], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-2' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
   { id: 'companion-3', friend: 1, at: [-0.827, 34.587], faces: [-1.401, 35.406], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-3' }, night: { kind: 'nobody', figure: 'wyrmling-wait' } },
-  // The six nearest the visitor have a shadow of the shader's (index.js, nearest()). shade: what the others have in its place (figures.js, shaded()): nought is a
-  // soft spot under the feet, more is how dark a long one from the sun is besides.
   // Who is about besides the keepers: nobody to ask. Their bodies are lent by the others (world-models/town/forecourt.py, COMPANY, which has the same places;
   // where they stand is the storyboard's, cast_place.py, but for the pair by the fountain, who leave the way round it free).
   // On the fountain's step with a jar, and beside her; on the Workshop's steps with a roll; two pairs talking.
@@ -165,22 +163,22 @@ export const CAST = [
     ['water', [4.34, 55.85], [2, 53.6]], ['dabble', [3.66, 54.15], [0, 54.15]], ['reader', [-6.2, 33.0], [-4.8, 40]],
     // Four in a knot on the open paving, a child among them; two by the way into the street; one at the bakery's loaves, one before the shops across from it.
     ['knot-a', [-3.62, 44.55], [-4.65, 44.4]], ['knot-b', [-4.45, 43.38], [-4.65, 44.4]], ['knot-c', [-5.65, 44.25], [-4.65, 44.4]], ['knot-d', [-4.8, 45.42], [-4.6, 44.4]],
-    ['mouth-a', [-4.4, 72.6], [-5.6, 71.7]], ['mouth-b', [-5.6, 71.7], [-4.4, 72.6]], ['customer', [22.7, 70.6], [22.8, 69.3], 0.4], ['shopper', [-23.1, 65.6], [-26, 65.9], 0.3],
+    ['mouth-a', [-4.4, 72.6], [-5.6, 71.7]], ['mouth-b', [-5.6, 71.7], [-4.4, 72.6]], ['customer', [22.7, 70.6], [22.8, 69.3]], ['shopper', [-23.1, 65.6], [-26, 65.9]],
     // Behind each stall and before it.
-    ['seller-a', [-13.90, 44.30], [-15.88, 46.64], 0.3], ['buyer-a', [-15.88, 46.64], [-13.90, 44.30], 0.5], ['seller-b', [-16.41, 64.9], [-15.38, 62.08], 0.3],
-    ['buyer-b', [-12.75, 65.45], [-14.5, 65.55], 0.5], ['seller-c', [13.08, 66.95], [12.05, 64.13], 0.3], ['buyer-c', [15.08, 64.36], [14.6, 66.1], 0.5],
+    ['seller-a', [-13.90, 44.30], [-15.88, 46.64]], ['buyer-a', [-15.88, 46.64], [-13.90, 44.30]], ['seller-b', [-16.41, 64.9], [-15.38, 62.08]],
+    ['buyer-b', [-12.75, 65.45], [-14.5, 65.55]], ['seller-c', [13.08, 66.95], [12.05, 64.13]], ['buyer-c', [15.08, 64.36], [14.6, 66.1]],
     // At the library, one speaking from its porch, after hours an owl with a light over its hand, and three who listen.
-    ['speaker', [-16.7, 77.2], [-19.5, 73.6], 0], ['listen-a', [-20.2, 72.8], [-16.7, 77.2], 0.5], ['listen-b', [-18.2, 73], [-16.7, 77.2], 0.5], ['listen-c', [-16.4, 73.7], [-16.7, 77.2], 0.5],
-  ].map(([id, at, faces, shade = 0.62]) => ({ id, at, faces, pose: 'stand', shade, verb: null, keeper: null, ...(ROOM[id] ? { room: ROOM[id] } : {}), ...who(id + '-d', id + '-n') })),
+    ['speaker', [-16.7, 77.2], [-19.5, 73.6]], ['listen-a', [-20.2, 72.8], [-16.7, 77.2]], ['listen-b', [-18.2, 73], [-16.7, 77.2]], ['listen-c', [-16.4, 73.7], [-16.7, 77.2]],
+  ].map(([id, at, faces]) => ({ id, at, faces, pose: 'stand', verb: null, keeper: null, ...(ROOM[id] ? { room: ROOM[id] } : {}), ...who(id + '-d', id + '-n') })),
   // On the bench, one telling and one hearing.
-  ...[['teller', [-7.4, 54.42], [0, 54.42]], ['hearer', [-7.4, 55.03], [0, 55.03]]].map(([id, at, faces]) => ({ id, at, faces, pose: 'sit', shade: 0.5, verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
-  { id: 'player-a', at: [-23.6, 46.23], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-a-d', 'player-n1') },
-  { id: 'watcher', at: [-22.2, 47.4], faces: [-22.9, 46.2], pose: 'stand', shade: 0.4, verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
-  { id: 'player-b', at: [-23.6, 48.57], faces: [-23.6, 47.4], pose: 'sit', shade: 0, verb: 'ask', keeper: 'grandline', ...who('player-d0', 'player-n0') },
-  { id: 'smith', at: [23.7, 48.1], faces: [23.7, 49.1], pose: 'strike', shade: 0.3, verb: 'ask', keeper: 'recask', ...who('caster', 'badger-smith') },
-  { id: 'apprentice', at: [25.2, 51.5], faces: [25.2, 50.5], pose: 'hold', shade: 0, verb: 'ask', keeper: 'recask', ...who('caster-boy', 'bellows-mouse') },
-  { id: 'banker', at: [24.95, 53.3], faces: [23.9, 53.3], pose: 'sit', shade: 0, verb: 'ask', keeper: 'mortgage-ops', ...who('changer', 'raccoon-banker') },
-  { id: 'client', at: [22.9, 53.7], faces: [23.9, 53.7], pose: 'point', shade: 0.3, verb: 'ask', keeper: 'mortgage-ops', ...who('client-d', 'client-n') },
+  ...[['teller', [-7.4, 54.42], [0, 54.42]], ['hearer', [-7.4, 55.03], [0, 55.03]]].map(([id, at, faces]) => ({ id, at, faces, pose: 'sit', verb: null, keeper: null, ...who(id + '-d', id + '-n') })),
+  { id: 'player-a', at: [-23.6, 46.23], faces: [-23.6, 47.4], pose: 'sit', verb: 'ask', keeper: 'grandline', ...who('player-a-d', 'player-n1') },
+  { id: 'watcher', at: [-22.2, 47.4], faces: [-22.9, 46.2], pose: 'stand', verb: 'ask', keeper: 'grandline', ...who('watcher-d', 'watcher-n') },
+  { id: 'player-b', at: [-23.6, 48.57], faces: [-23.6, 47.4], pose: 'sit', verb: 'ask', keeper: 'grandline', ...who('player-d0', 'player-n0') },
+  { id: 'smith', at: [23.7, 48.1], faces: [23.7, 49.1], pose: 'strike', verb: 'ask', keeper: 'recask', ...who('caster', 'badger-smith') },
+  { id: 'apprentice', at: [25.2, 51.5], faces: [25.2, 50.5], pose: 'hold', verb: 'ask', keeper: 'recask', ...who('caster-boy', 'bellows-mouse') },
+  { id: 'banker', at: [24.95, 53.3], faces: [23.9, 53.3], pose: 'sit', verb: 'ask', keeper: 'mortgage-ops', ...who('changer', 'raccoon-banker') },
+  { id: 'client', at: [22.9, 53.7], faces: [23.9, 53.7], pose: 'point', verb: 'ask', keeper: 'mortgage-ops', ...who('client-d', 'client-n') },
   // Three walk, round and round (figures.js, walk()): path, how fast, how far along it at first, which arm swings. One crosses with a sack on the shoulder, one goes
   // down one side of the way line and up the other, one comes out of the street with a basket on the head and goes back into it, between the stones of its crossing. at is a stall, a bench and the cart, for the pigeons' reason.
   { id: 'porter', at: [-14.6, 65.4], faces: [-14.6, 66.4], pose: 'walk', verb: null, keeper: null, pace: 0.95, from: 21, free: ['L'], path: [[-18, 37.6], [-3, 37.4], [6.5, 42.4], [13.2, 50], [12.2, 62], [10.6, 69.5], [1, 68], [0.5, 77], [-5, 75], [-10.4, 70.5], [-19, 70], [-19.5, 56], [-19, 47]], ...who('porter-d', 'porter-n') },

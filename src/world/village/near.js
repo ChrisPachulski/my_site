@@ -251,7 +251,7 @@ varying vec2 vNf;
 varying vec3 vNfFace;
 #endif
 #ifdef NF_GAZE
-uniform vec3 nfEyes[2]; uniform vec3 nfGaze[3]; uniform vec3 nfEyeAt;
+uniform vec3 nfEyes[2]; uniform vec3 nfGaze[3]; uniform vec3 nfEyeAt; uniform float nfReads;
 // The balls stay as they are, and the lids' shade with them: what goes is where on the sheet's round each corner reads.
 vec2 nfSeen(vec3 p) {
   bool left = distance(p, nfEyes[0]) < distance(p, nfEyes[1]); vec3 e = normalize(p - (left ? nfEyes[0] : nfEyes[1])); vec3 d = vec3(dot(e, nfGaze[0]), dot(e, nfGaze[1]), dot(e, nfGaze[2])); vec2 s = vec2(left ? d.x : -d.x, -d.y);
@@ -304,7 +304,11 @@ void main() {
   vec4 w = m * vec4(at, 1.0); w /= w.w;      // the bones' shares are whole bytes and may come to 254: so far from the town's middle that is a hand's breadth
   vec4 mv = viewMatrix * w; vNf = nfAt;
   #ifdef NF_GAZE
+  #ifdef NF_MANY
+  if (nfSort.x > 5.5 && abs(nfOne - nfReads) < 0.5) vNf = nfSeen(position);      // of all in the batch only the one who reads
+  #else
   if (nfSort.x > 5.5) vNf = nfSeen(position);
+  #endif
   #endif
   #if !defined(NF_FIRST)
   #ifdef NF_HAIR
@@ -773,8 +777,8 @@ async function bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, 
     return one.target;
   };
   const casts = light_ ? group.children.slice(0, 2) : group.children.slice(3, 5);      // cloth and skin
-  const shade = (anew = true) => {
-    anew ||= !kept || stirred() > STIR;
+  const shade = (anew = true, slack = STIR) => {
+    anew ||= !kept || stirred() > slack;
     if (anew) settle();
     heart.fromArray(skull.at).applyMatrix4(m.fromArray(turns, head * 16)).applyMatrix4(f.mesh.matrixWorld);
     ball.value.set(heart.x, heart.y, heart.z, skull.r - 0.004);      // less the breadth of a hair: from nine metres it is drawn three millimetres wide
@@ -897,7 +901,7 @@ function manyOf(ctx, uniforms, common, [first, , face]) {
   const tall = { value: 1000 };
   const light = { ...uniforms, ...sun.light, nfBook: { value: book }, nfFiner: { value: Math.log2(2048 / first.width) } };
   const own = (colour, lean, fine) => ({ nfStreaks: { value: common.broad }, nfNap: { value: common.fluff }, nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: common.twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: { value: deep } });
-  const eyes = { nfEyes: { value: [0, 1].map(() => new THREE.Vector3()) }, nfGaze: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, nfEyeAt: { value: new THREE.Vector3() } };      // of the one among them who reads
+  const eyes = { nfEyes: { value: [0, 1].map(() => new THREE.Vector3()) }, nfGaze: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, nfEyeAt: { value: new THREE.Vector3() }, nfReads: { value: -9 } };      // of the one among them who reads
   const parts = { cloth: own(sheets[0], sheets[1], common.tabby), skin: { ...own(sheets[2], sheets[3], common.pores), ...eyes }, hair: { ...own(null, null, common.hairs), nfTall: tall } };
   const group = new THREE.Group();
   group.name = 'village-near-many';
@@ -926,7 +930,10 @@ function manyOf(ctx, uniforms, common, [first, , face]) {
   cast.matrixWorldAutoUpdate = false;
   const alone = ['cloth', 'skin'].map((sort) => { const mesh = new THREE.Mesh(undefined, depth); mesh.frustumCulled = false; cast.add(mesh); return [sort, mesh]; });
   const size = new THREE.Vector2();
+  let folk = null;                                                    // what their shade on the town is drawn from (folk.js): another object whenever somebody comes or goes
   const mine = many = {
+    folk: { who: new Array(people).fill(null) },
+    family: () => (folk && folk.who.every((one, k) => one === mine.folk.who[k]) && folk.geometry === heaps.cloth.alone ? folk : folk = { light: true, geometry: heaps.cloth.alone, shapes: () => [heaps.cloth.alone, heaps.skin.alone], who: [...mine.folk.who] }),
     uniforms, group, rows, data, sheets, tall, sun, eyes, reader: null,
     fits: (pictures) => pictures.every(({ bitmap }, i) => bitmap.width === sheets[i].image.width && bitmap.height === sheets[i].image.height),
     add(row, geometry) {
@@ -954,6 +961,7 @@ function manyOf(ctx, uniforms, common, [first, , face]) {
     },
     gone(row) {
       rows[row] = null;
+      mine.folk.who[row] = null;
       if (rows.some(Boolean)) return;
       if (many === mine) many = null;
       group.removeFromParent();
@@ -1004,8 +1012,8 @@ async function joined(ctx, f, uniforms, what, pictures, { signal, undo, me }) {
   group.add(Object.assign(new THREE.Object3D(), { name: 'light-cloth' }));      // that they have one, for whoever looks for it (check-village.mjs, check-only.mjs)
   us.rows[row] = { f, group };
   const { eyed, reads } = readsAs(THREE, doc.eyes, f);
-  if (doc.eyes) { us.reader = me; for (const k of Object.keys(us.eyes)) us.eyes[k].value = eyed[k].value; }
-  let free = () => { free = () => {}; if (us.reader === me) us.reader = null; f.mesh.remove(group); rest(); us.gone(row); };
+  if (doc.eyes) { us.reader = me; for (const k of Object.keys(eyed)) us.eyes[k].value = eyed[k].value; us.eyes.nfReads.value = row; }
+  let free = () => { free = () => {}; if (us.reader === me) [us.reader, us.eyes.nfReads.value] = [null, -9]; f.mesh.remove(group); rest(); us.gone(row); };
   let kept = false;                                                   // their own shade is in its place
   const rest = () => { if (!kept) return; turnsOf.splice(turnsOf.indexOf(me), 1); kept = false; };
   undo.push(() => free());
@@ -1020,8 +1028,8 @@ async function joined(ctx, f, uniforms, what, pictures, { signal, undo, me }) {
   const [m, w, shadeM, heart] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Vector3()];
   const put = (where, ...values) => us.data.set(values, (row * BOOK + where) * 4);
   (doc.hair.dye ?? DYES).forEach((v, i) => put(OF_DYE + i, ...v));
-  const shade = (anew = true) => {
-    anew ||= !kept || stirred() > STIR;
+  const shade = (anew = true, slack = STIR) => {
+    anew ||= !kept || stirred() > slack;
     if (anew) settle();
     const stands = f.mesh.matrixWorld;
     for (let i = 0; i < PARTS; i += 1) w.multiplyMatrices(stands, m.fromArray(turns, i * 16)).toArray(us.data, (row * BOOK + i * 4) * 4);
@@ -1034,7 +1042,8 @@ async function joined(ctx, f, uniforms, what, pictures, { signal, undo, me }) {
     us.casts(row, at);
     if (!kept) { kept = true; turnsOf.push(me); }
   };
-  return { group, follow, reads, shade, rest, seen: us.seen, thinned() {}, free: () => free(), cost: asDrawn(doc) };
+  us.folk.who[row] = { f, turns, follow, runs: () => [at.cloth, at.skin] };
+  return { group, follow, reads, shade, rest, seen: us.seen, folk: us.family, thinned() {}, free: () => free(), cost: asDrawn(doc) };
 }
 
 export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
@@ -1130,6 +1139,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   return {
     id: name,
     get here() { return !!light; },
+    folk: () => (many ? [many.family()] : []),
     get ready() { return !!whole; },
     there,
     // eye { x, y, z }: the visitor, or the page's camera while nobody walks (walking); camera: what is seen with
@@ -1180,7 +1190,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       now.reads?.(t);
       now.thinned(far);
       f.mesh.updateWorldMatrix(true, true);
-      now.shade(theirTurn(me));
+      now.shade(theirTurn(me), Math.min(STIR, dot / 2));              // and no edge of it lags by more than half a dot where that is less
     },
     // The town they stood in is put away: their places go to whoever stands in the next one, or nobody there would ever be drawn close again.
     dispose() {
