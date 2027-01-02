@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+import sculpt
 import tkit
 from polish import fronts, market, square, walls
 from polish.west import backs_kit as kit
@@ -411,6 +412,16 @@ def marrow(kind):
     return square.skins([square.soft(body.xf(shift(0, 0.078, 0))), square.soft(geo(tube([(-0.18, 0.08, 0), (-0.235, 0.10, 0.012)], 0.012, 5)))])
 
 
+BEAN = ((0.0, 0.0), (0.20, 0.06), (0.33, 0.28), (0.27, 0.58), (0.10, 0.86), (0.0, 1.0))      # broad at its foot and drawn out to a point
+
+
+def bean_leaf():
+    """A bean's leaf, three on one stalk: each dished and bent at its tip, and shaded as one over its rib, where two flat halves met in an edge."""
+    top = square.soft(walls.leaves(BEAN, 3, 20, 0.16, 0.35, 1.2, under=False))
+    T = top.L.reshape(-1, 3)[:, ::-1]                                    # and its underside, as round
+    return square.skins([top, sculpt.Skin(top.V, T, -top.N.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3), np.zeros(T.size), None, None)])
+
+
 def label(m, M, crop, layer='shell'):
     """A stick with a slip of wood on it, and what is sown there painted on."""
     lay(m, WORN, once('w-timber', market.planed, 0.09, 0.09), [M @ size(0.026, 0.44, 0.012), M @ shift(0, 0.33, 0.011) @ size(0.15, 0.12, 0.010)], layer)
@@ -474,7 +485,7 @@ def kitchen_bed(w=4.4, d=1.9, crop=0):
             lay(m, ROPE, once('w-coil', lambda: turn(market.torus(0.122, 0.0170, 12, 3), 'z', 86)), [shift(head[0], head[1] - 0.012 + 0.024 * q, head[2]) @ rot('y', 90 * q) @ rot('z', 90) @ size(2.0, 0.40, 0.40) for q in (0, 1)])
         poles(m, WORN, stakes[::2], 0.0155)
         poles(m, GREY, stakes[1::2], 0.0155)
-        kit.lots(m, 'stone-leaf-box', once('w-shoot-oval', walls.leaves, kit.OVAL, 3, 20, 0.25, 0.35, 1.2), shoots, 'shell', 20, 64)
+        kit.lots(m, 'stone-leaf-box', whole(once('w-shoot-bean', bean_leaf)), shoots, 'shell', 20, 64)
         kit.lots(m, 'stone-fruit-green', once('w-stick', kit.stick_), [P @ rot('x', 180) @ size(0.0085, 0.15, 0.0105) for P in pods])
         lay(m, 'stone-petal-red', once('w-bean-flower', square.floret), [P @ shift(0.02, 0.05, 0) @ rot('x', 50) @ size(0.022) for P in pods[::2]], 'day')
         can(m, b, place(1.62, 0.21, 0.66, 200))
