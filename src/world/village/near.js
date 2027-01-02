@@ -21,6 +21,7 @@ import { FULL, LEAST, LEAST_CLOTH, PICTURES, bytes, fitting, mayGrow, nearest, n
 
 const STRONG = globalThis.navigator?.deviceMemory >= 8 && !!globalThis.matchMedia?.('(pointer: fine)').matches;      // what a browser says of a desktop with memory to spare; one that does not say is taken for less
 const ALL = STRONG ? 400e6 : 250e6;                                   // bytes on the card for all whole bodies together
+const BEFORE = 6;                                                     // seconds: while the town is still being put together only who is wanted sooner than that is made ready. The town works up to forty milliseconds in a frame, and a body's own pieces in the same frames made half as many again over sixty (2 January 2027)
 const FORESEEN = 6;                                                   // seconds ahead a larger picture is asked for: that long it took at the worst from its file to the card, on a busy machine
 // The shade somebody throws on themselves is drawn anew once any bone has gone so far, metres, and else by turns, one of all a frame. A spot takes itself for shaded by what stands twelve millimetres or more before it (nfOwn(): five along its
 // own way out, seven toward the sun): drawn by turns alone, seventeen frames late, a light hand went black in patches as it moved out of the place its map had it in.
@@ -1219,7 +1220,8 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     there,
     fewer: async (M, slice) => { await there; await light?.fewer?.(M, slice); },      // once they stand in the town: lists of fewer triangles for afar
     // eye { x, y, z }: the visitor, or the page's camera while nobody walks (walking); camera: what is seen with
-    update(eye, camera, walking = true) {
+    // busy: the town is still being put together
+    update(eye, camera, walking = true, busy = false) {
       ofLight.ask();                                                  // again, where it failed
       const { x, y, z } = f.mesh.position;
       const far = eye ? Math.hypot(eye.x - x, Math.max(0, Math.abs((eye.y ?? y) - y) - 1.8), eye.z - z) : 99;      // along the ground: height counts from a wall down
@@ -1248,8 +1250,9 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const mayHave = room > 0;
       goal = fitting(likes, LEASTS, room - shape);
       pressed = money.over() || room < sum(likes);
-      const first = opens.asks(me, mayHave && !whole ? by : Infinity, coming.has(me));
-      if (mayHave && !whole && (coming.has(me) || (first && coming.size <= AT_ONCE))) { coming.add(me); ofWhole.ask(); }
+      const begins = mayHave && !whole && (coming.has(me) || !busy || by < BEFORE);
+      const first = opens.asks(me, begins ? by : Infinity, coming.has(me));
+      if (begins && (coming.has(me) || (first && coming.size <= AT_ONCE))) { coming.add(me); ofWhole.ask(); }
       if (!mayHave && (whole || coming.has(me))) forgotten();
       // which of the two
       const may = whole && light && sight && (shown.value === 1 || !seen || light.off <= QUARTER * dot);      // who could be seen to change needs no place: they stay light

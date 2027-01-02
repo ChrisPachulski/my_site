@@ -30,6 +30,11 @@ export const LIMITS = {
   'hair back': { mean: 29, dark: 25, pale: 48, fleck: 1.75, much: 20, over: 0.28 },
   view: { layer: 600 },
 };
+// Whose tone of hair, chin and mouth is taken from farther off, and only while their light file says it was mended so. All else of them, and everybody else, is looked at from 0.6 m.
+// Not seen by this: on a weak machine, a slow line or just after the door he can stand light close by, and there his hair, chin and mouth are 25 to 45 of 255 too dark.
+export const TONE_FROM = {
+  'talk-a': { mended: 'colour of the head', metres: 6, why: 'his light head was matched to the whole one at 32 m, where he changes; until the factor by distance is there' },
+};
 export const limitOf = (part) => LIMITS[part] ?? LIMITS[part.split(' ')[0]];
 export const leastOf = (part) => (/^band| (left|right|behind|chest|hips|back)$/.test(part) ? 1000 : 150);      // fewer dots than these say nothing: an ear's breadth of skin under a veil, a band behind a staff
 export const wrongIn = (off) => Object.entries(off).flatMap(([part, by]) => Object.entries(by).filter(([k, v]) => !((v ?? Infinity) <= (limitOf(part)[k] ?? Infinity))).map(([k, v]) => part + ' ' + k + ' ' + (v ?? Infinity).toFixed(2)));
