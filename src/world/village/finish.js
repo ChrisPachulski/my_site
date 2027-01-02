@@ -1355,7 +1355,7 @@ export const SURFACE = `
       vlGloss = mix(-0.06, -0.20, rubbed) + 0.2 * grime; hgt = -0.0016 * seam;
       vlPaint *= (1.0 - 0.6 * seam * wide) * (0.90 + 0.2 * broad);
     } else {
-      k *= mix(vec3(0.62, 0.86, 0.80), vec3(1.14, 1.04, 0.92), smoothstep(0.34, 0.62, patina));
+      k *= mix(vVlOwn.z > 0.0 && vVlOwn.z < 0.045 ? vec3(0.84, 0.76, 0.66) : vec3(0.62, 0.86, 0.80), vec3(1.14, 1.04, 0.92), smoothstep(0.34, 0.62, patina));
       k *= 0.84 + 0.32 * vlNoise(q * vec3(12.0, 2.5, 12.0));
       if (vVlOwn.z > 0.0 && vVlOwn.z < 0.045) {                          ${'' /* a coin: a beaded rim, a head on it, and no two struck true */}
         vec2 at = vVlOwn.xy / vVlOwn.z; float r = length(at); vec2 h_ = at - 0.10 * (vec2(vVlSeed.x, fract(vVlSeed.x * 7.3)) - 0.5);
@@ -1367,6 +1367,7 @@ export const SURFACE = `
       hgt = 0.002 * vlN2(u * 24.0) * fine;
       ${'' /* What is round it shows in the metal, in the metal's own colour: clear where it is rubbed, green and dull in the hollows. */}
       float bend_ = vlBend(wn, qx, qy) * fine; float hollow_ = clamp(smoothstep(-6.0, -45.0, bend_) + 0.32 * smoothstep(0.62, 0.30, patina) * (0.45 + 0.9 * vlN2(u * 41.0)), 0.0, 1.0); float rubbed = clamp(smoothstep(20.0, 120.0, bend_) + 0.85 * smoothstep(0.32, 0.66, patina), 0.0, 1.0);
+      if (vVlOwn.z > 0.0 && vVlOwn.z < 0.045) { hollow_ *= 0.25; rubbed = max(rubbed, 0.55); }      ${'' /* money is handled: no verdigris on it */}
       vlMetal = diffuseColor.rgb * mix(1.1, 2.5, rubbed) * (1.0 - 0.7 * hollow_) + 0.004; vlMirror = 1.0; vlCast = true; vlShine = 0.75 * rubbed * (1.0 - 0.6 * hollow_);
       vlRipple = (vec3(vlNoise(q * 31.0), vlNoise(q * 31.0 + 7.0), vlNoise(q * 31.0 + 19.0)) - 0.5) * mix(0.05, 0.22, hollow_) * mid;
       k = mix(k * 0.72, k * vec3(0.52, 0.86, 0.74), hollow_); vlGloss = mix(vlGloss - 0.10 * rubbed, 0.24, hollow_);
