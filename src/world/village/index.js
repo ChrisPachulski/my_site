@@ -500,6 +500,9 @@ async function build(ctx, world) {
 
   // ---- the cast ----
 
+  // Who has a body of their own (near.js) is drawn from it alone by day, at every distance: nothing of the town's own figure of them goes into the throng or into the bundle for afar.
+  const NEAR = new Set(day ? __NEAR_PEOPLE__ : []);                   // public/world/near is the list (vite.config.js)
+  const met = { list: [], camera: null };
   const figures = [];
   async function people(s, cast, scene, own_) {
     for (const actor of cast) {
@@ -507,6 +510,7 @@ async function build(ctx, world) {
       const own = roams ? { ...s.uniforms, ...Object.fromEntries(ROAMS.map((k) => [k, { value: s.uniforms[k].value }])) } : s.uniforms;
       const f = await makeFigure(ctx, actor, own, scene?.getObjectByName('fig-' + actor[mode].figure) ?? standin(THREE, 'town-' + mode, mode).getObjectByName('fig-' + actor[mode].figure), s === home ? pace : slice, s === home && !roams);
       f.mesh.renderOrder = -11;
+      f.near = s === home && NEAR.has(f.id);
       f.update(0, 0, null, roams ? world.pet.at : null);
       f.lit = roams ? own : null;
       figures.push(f);
@@ -515,7 +519,7 @@ async function build(ctx, world) {
       const alone = roams && await throng(ctx, own, [f], pace);         // drawn by itself, for the light it has of its own, but as the others are: a program for one took the card a quarter of a second
       if (alone) s.people.push(Object.assign(alone, { name: 'village-roamer' }));
       if (alone) f.drawn = alone;
-      if (!roams && f.box.h) for (const { geometry, paint: as, dyed } of f.likeness()) own_.pile('solid', 'cast').add({ geometry }, f.mesh.matrixWorld.clone().identity(), as, { kind: KIND.away, who: f, dyed });
+      if (!roams && !f.near && f.box.h) for (const { geometry, paint: as, dyed } of f.likeness()) own_.pile('solid', 'cast').add({ geometry }, f.mesh.matrixWorld.clone().identity(), as, { kind: KIND.away, who: f, dyed });
       await pace();
     }
     const together = await throng(ctx, s.uniforms, s.figures, s === home ? pace : slice);
@@ -523,6 +527,7 @@ async function build(ctx, world) {
   }
   await people(home, CAST, scenes['town-' + mode], heaps);                // of coarse bodies, all but the companion: nobody is nearer than the square until the door is open
   early(Object.assign(new THREE.Group(), { children: [...home.people] }));      // lent, not moved
+  const bodies = NEAR.size ? import('./near.js').then(({ makeNear }) => { met.list = home.figures.filter((f) => f.near).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); return Promise.all(met.list.map((one) => one.there)); }).catch((e) => console.warn('world: nobody has a body of their own', e)) : null;
   const roamers = figures.filter((f) => f.lit);
 
   const indoors = makeInteriors(ctx, { mode, state: world.rooms, ground: world.ground, maps: drawnMaps, leaves: doors });
@@ -581,7 +586,7 @@ async function build(ctx, world) {
     const own = new Map();
     for (const f of home.figures) {
       if (gone) return;
-      if (f.fill) own.set(f, await f.fill(calm));
+      if (f.fill && !f.near) own.set(f, await f.fill(calm));
     }
     if (gone || !own.size) return;
     const mesh = await throng(ctx, home.uniforms, home.figures.map((f) => (own.has(f) ? Object.create(f, { geometry: { value: own.get(f).geometry } }) : f)), calm);
@@ -711,17 +716,6 @@ async function build(ctx, world) {
     return slots;
   }
 
-  // Who is met in a body of their own, close by (near.js; a trial): its code is asked for with the first of them a visitor comes to.
-  const NEAR = new Set(__NEAR_PEOPLE__);      // public/world/near is the list (vite.config.js)
-  const met = { list: null, asked: false, camera: null };
-  function near(v) {
-    if (!met.asked && home.figures.some((f) => NEAR.has(f.id))) {
-      met.asked = true;
-      import('./near.js').then(({ makeNear }) => { if (gone) return; met.list = home.figures.filter((f) => NEAR.has(f.id)).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
-    }
-    for (const one of met.list ?? []) one.update(v, met.camera);
-  }
-
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
     uniforms.vlLift.value = less.matches ? 0 : mode === 'day' ? 1 : 0.5;      // after hours the air is nearly still
@@ -729,7 +723,7 @@ async function build(ctx, world) {
     flyers.update(dt, v);
     indoors.update(t, dt, v);
     for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);
-    if (day) near(v);
+    for (const one of met.list) one.update(v ?? met.camera?.position ?? null, met.camera, !!v);
     fur?.update(v);
     for (const f of roamers) {
       const s = stageAt(f.mesh.position.x, f.mesh.position.z);
@@ -837,6 +831,8 @@ async function build(ctx, world) {
     for (const s of stages) s.lit.forEach((l, i) => { s.uniforms.vlLampOf.value[i * 4 + 3] = l.w; });
   }
 
+  await bodies;                                                       // the door stays shut until they all stand there
+
   // A register built while the visitor is out there comes up with the ground they stand on.
   world.ground.dress(mode);
   if (world.at?.out) {
@@ -854,7 +850,7 @@ async function build(ctx, world) {
     place: placeFrame,
     dispose() {
       gone = true;
-      for (const one of met.list ?? []) one.dispose();
+      for (const one of met.list) one.dispose();
       indoors.dispose();
       for (const s of stages) {
         s.depth?.dispose();

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PIECES, lightFile, lightOne } from '../../src/world/village/near-light.js';
 
-const one = { near: 'sum', error: 0.006, look: 0.007, far: 0.02, farLook: 0.03, hairs: 0.22, pieces: Object.fromEntries(PIECES.map((k, i) => [k, Uint8Array.from({ length: 5 + i }, (_, n) => n * 7 + i)])) };
+const one = { near: 'sum', error: 0.006, look: 0.007, hairs: 0.22, pieces: Object.fromEntries(PIECES.map((k, i) => [k, Uint8Array.from({ length: 5 + i }, (_, n) => n * 7 + i)])) };
 const buffer = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 
 test('the light file gives back what was put in', async () => {

@@ -1071,7 +1071,8 @@ function dyed(geometry, ramps) {
 const LAMP = 0.46;                                                    // how strong the light somebody carries is on themselves
 export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   const { THREE, mode } = ctx;
-  const all = figures.filter((f) => f.turns);
+  const all = figures.filter((f) => f.turns && !f.near);               // near: they stand there in a body of their own (near.js) and are not drawn from here, neither now nor ever
+  for (const { near, mesh: theirs } of figures) if (near && theirs.material.visible) { theirs.material.dispose(); theirs.material = new THREE.MeshBasicMaterial({ visible: false }); }
   if (!all.length) return null;
   await breathe();
   const verts = all.reduce((n, f) => n + f.geometry.attributes.position.count, 0);
@@ -1141,7 +1142,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const seen = [];
     all.forEach((f, i) => {
-      if (!f.mesh.visible || f.worn) return;                           // worn: they stand there in a body of their own (near.js)
+      if (!f.mesh.visible) return;
       const { center, radius } = f.geometry.boundingSphere;
       if (!outside(eye.elements, mid.copy(center).applyMatrix4(f.mesh.matrixWorld), radius)) seen.push([mid.distanceToSquared(camera.position), i]);
     });
@@ -1844,6 +1845,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   // It as it stands now, in the town's axes, for a bundle to draw from far off (bundle.js KIND.away): [{ geometry, paint, dyed }], one for each strength
   // its parts shine at.
   function likeness() {
+    if (this.near) throw new Error('village: ' + this.id + ' has a body of their own (near.js) and no likeness');
     mesh.updateMatrixWorld(true);
     const { position, normal, color, vlAux, vlPart } = geometry.attributes;
     const [from, count] = levels[Math.min(level(this.far ?? 60) + 1, levels.length - 1)];      // a step coarser than they are from where it takes their place (sight.js): it serves from there on

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { HALF, MOST, SPOT, TIME, arrival, asDrawn, company, costs, dearest, dotAt, fetching, inSight, nextBody, offBy, risen, stock, together, total } from '../../src/world/village/one.js';
+import { MOST, QUARTER, SPOT, TIME, arrival, asDrawn, company, costs, dearest, dotAt, fetching, inSight, nextBody, offBy, risen, stock, together, total } from '../../src/world/village/one.js';
 
 // the site's own paces, out of walk.js
 const [WALK, JOG] = ['WALK', 'JOG'].map((name) => Number(readFileSync(new URL('../../src/world/walk.js', import.meta.url), 'utf8').match(new RegExp('^const ' + name + ' = ([0-9.]+);', 'm'))[1]));
@@ -16,54 +16,44 @@ test('a dot is as many metres as it is on that screen, through that lens', () =>
   assert.ok(dotAt(14, LENS, 2160) < dotAt(14, LENS, 1080) / 1.99 && dotAt(14, LENS * 1.1, 1080) > dotAt(14, LENS, 1080));
 });
 
-// Metres each of their bodies is off the whole one; a far one that was not made of theirs says nothing of itself.
-const ERRORS = [[0.02, 0.007, 0], [0.03, 0.004, 0], [Infinity, 0.007, 0]];
-const ALL = [true, true, true];
-
-test('in view no body takes the place of another where more than half a dot lies between them, at any pace and on any screen', () => {
-  let [steps, missed] = [[0, 0, 0], 0];
-  for (const tall of [720, 1080, 2160]) for (const errors of ERRORS) for (const pace of [1.4, WALK, JOG]) for (const fps of [30, 60]) for (const late of [0, 6]) {
-    let now = 0;
+test('in view the one body never takes the place of the other where more than a quarter of a dot lies between them, at any pace and on any screen', () => {
+  let [came, missed] = [0, 0];
+  for (const tall of [720, 1080, 2160]) for (const off of [0.004, 0.007, 0.012]) for (const pace of [1.4, WALK, JOG]) for (const fps of [30, 60]) for (const late of [0, 6]) {
+    let whole = false;
     for (let i = 0; i < 20 * fps; i += 1) {
       const t = i / fps;
-      const far = Math.max(1, 90 - pace * t) + (t > 12 ? pace * (t - 12) : 0);
+      const far = Math.max(1, 120 - pace * t) + (t > 12 ? pace * (t - 12) : 0);
       const dot = dotAt(far, LENS, tall);
-      const to = nextBody({ now, here: true, seen: true, has: [true, t >= late / 2, t >= late], errors, dot });
-      if (to !== now) { assert.ok(Math.max(errors[to], errors[now]) <= HALF * dot, [tall, errors, pace, far].join()); steps[to] += 1; }
-      if (!late && errors[0] < 1 && dotAt(90, LENS, tall) > 2.3 * errors[0] && errors[to] > HALF * dot) missed += 1;
-      now = to;
+      const to = nextBody({ whole, here: t >= late, seen: true, off, dot });
+      if (to !== whole) { assert.ok(off <= QUARTER * dot, [tall, off, pace, far].join()); came += to; }
+      if (!late && dotAt(120, LENS, tall) * QUARTER > 1.3 * off && off > QUARTER * dot && !to) missed += 1;
+      whole = to;
     }
   }
-  assert.ok(steps.every((n) => n > 10) && missed === 0, steps + ' steps, ' + missed + ' frames of a body whose faults can be seen');
+  assert.ok(came > 20 && missed === 0, came + ' came, ' + missed + ' frames light where it can be seen');
 });
 
-test('a body that came late is not taken until nobody looks, and a far one that is not theirs gives way only then', () => {
-  const near = { errors: ERRORS[0], dot: 0.002 };
-  assert.equal(nextBody({ now: 0, here: true, seen: true, has: ALL, ...near }), 0);
-  assert.equal(nextBody({ now: 1, here: true, seen: true, has: ALL, ...near }), 1);
-  assert.equal(nextBody({ now: 1, here: true, seen: false, has: ALL, ...near }), 2);
-  assert.equal(nextBody({ now: 0, here: false, seen: false, has: ALL, ...near }), 1, 'without a place the light one is the best there is');
-  assert.equal(nextBody({ now: 2, here: false, seen: true, has: ALL, ...near }), 2);
-  assert.equal(nextBody({ now: 0, here: true, seen: true, has: ALL, errors: ERRORS[2], dot: 1 }), 0);
-  assert.equal(nextBody({ now: 0, here: true, seen: false, has: ALL, errors: ERRORS[2], dot: 1 }), 1);
-  assert.equal(nextBody({ now: 0, here: true, seen: false, has: [true, false, false], errors: [Infinity, Infinity, 0], dot: 1 }), 0);
+test('who came late, or has no place, stays as they are until nobody looks', () => {
+  const near = { off: 0.007, dot: 0.002 };
+  assert.equal(nextBody({ whole: false, here: true, seen: true, ...near }), false);
+  assert.equal(nextBody({ whole: true, here: false, seen: true, ...near }), true);
+  assert.equal(nextBody({ whole: false, here: true, seen: false, ...near }), true);
+  assert.equal(nextBody({ whole: true, here: false, seen: false, ...near }), false);
 });
 
-test('the outline and the look both count, the worse of them, and what is not known is not good enough', () => {
+test('the outline and the look both count, the worse of them, and what is not known is not good enough at any distance', () => {
   assert.equal(offBy(0.007, 0.004), 0.007);
   assert.equal(offBy(0.004, 0.012), 0.012);
-  for (const [a, b] of [[0.007, undefined], [undefined, 0.004], [undefined, undefined], [null, 0.004], [NaN, 0.004]]) assert.equal(offBy(a ?? undefined, b), Infinity);
-  const far = (look) => Array.from({ length: 400 }, (_, i) => 40 - i * 0.1).find((d) => nextBody({ now: 1, here: true, seen: true, has: ALL, errors: [Infinity, offBy(0.007, look), 0], dot: dotAt(d, LENS, 1080) }) === 2);
-  assert.ok(far(0.004) < 15 && far(0.014) > 28, 'a look that is told apart farther off brings the whole one in farther off');
-  assert.equal(far(undefined), undefined);
+  for (const [a, b] of [[0.007, undefined], [undefined, 0.004], [undefined, undefined], [NaN, 0.004]]) {
+    assert.equal(offBy(a, b), Infinity);
+    for (let d = 0.5; d < 400; d += 0.5) assert.equal(nextBody({ whole: false, here: true, seen: true, off: offBy(a, b), dot: dotAt(d, LENS, 1080) }), false);
+  }
 });
 
-test('nobody swings at an edge', () => {
-  for (const [error, from] of [[0.007, 1], [0.02, 0]]) {
-    let [now, changes] = [from, 0];
-    for (let i = 0; i < 600; i += 1) { const to = nextBody({ now, here: true, seen: true, has: ALL, errors: ERRORS[0], dot: (error / HALF) * (1.12 + 0.08 * Math.sin(i)) }); if (to !== now) changes += 1; now = to; }
-    assert.ok(changes <= 1, String(changes));
-  }
+test('nobody swings at the edge', () => {
+  let [whole, changes] = [false, 0];
+  for (let i = 0; i < 600; i += 1) { const to = nextBody({ whole, here: true, seen: true, off: 0.007, dot: (0.007 / QUARTER) * (1.12 + 0.08 * Math.sin(i)) }); if (to !== whole) changes += 1; whole = to; }
+  assert.ok(changes <= 1, String(changes));
 });
 
 test('whoever the visitor is soonest at comes first, by the pace they come at', () => {

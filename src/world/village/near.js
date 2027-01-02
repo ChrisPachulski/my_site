@@ -13,10 +13,10 @@
 import { PARTS } from './material.js';
 import { lightOne } from './near-light.js';
 import { DYES } from './near-shapes.js';
-import { FAR, HALF, MOST, SLIGHT, WHOLE, arrival, asDrawn, company, costs, dotAt, fetching, hairShare, inSight, nextBody, offBy, risen, stock, together } from './one.js';
+import { MOST, QUARTER, arrival, asDrawn, company, costs, dotAt, fetching, hairShare, inSight, nextBody, offBy, risen, stock, together } from './one.js';
 import { gaze } from './reads.js';
 
-const FETCH = 60;                                                     // metres off at which the whole one is asked for: a visitor walks nine metres a second, and eighteen after a little (walk.js)
+const FETCH = 90;                                                     // metres off at which the whole one is asked for: a visitor walks nine metres a second, and eighteen after a little (walk.js)
 const SHADED = 40;                                                    // and nobody who is out of view farther off than this keeps a map of their own shade: whoever is drawn has one, or they would change in full view
 const AT_ONCE = 2;                                                    // so many are fetched at the same time
 const SHADE = 512;                                                    // a side of the map of its own shadow on itself
@@ -476,16 +476,13 @@ function heldBack(THREE, { bones, pose }) {
   return all.map((m) => m.clone().invert());
 }
 
-// For whoever films it or looks after it, on a dev server: how each of them stands; force: { <name>: 'far', 'light' or 'whole' }, to be that whatever can be seen.
+// For whoever films it or looks after it, on a dev server: how each of them stands; force: { <name>: 'light' or 'whole' }, to be that whatever can be seen.
 const told = new Map();
 if (import.meta.env.DEV) window.__near = Object.assign(() => [...told.values()], { force: {} });
 
 const place = company();
 const ready = stock();
 const coming = new Set();
-// Everybody's light body is fetched once the town stands, so many at a time, whoever the visitor is soonest at first, and then kept: it is wanted from so far off that at eighteen metres a second there is no waiting until they are near.
-const next = stock(4);
-const SAID = ['far', 'light', 'whole'];
 // Each light body keeps a map of its own shade; they are drawn anew by turns, one a frame, for an arm moves slowly and the sun hardly.
 const turnsOf = [];
 let [turn, turnAt] = [0, -1];
@@ -690,7 +687,8 @@ async function bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, 
 export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const { THREE, renderer } = ctx;
   let [whole, light] = [null, null];                                  // their two bodies, once each is there
-  let [body, late] = [FAR, false];                                    // which is drawn; and whether their light file has failed once: then nobody waits behind it
+  let tried = null;
+  const there = new Promise((done) => { tried = done; });             // their light body is, or could not be had at the first try
   const shown = { value: 0 };                                         // 1 while it is the whole one
   const me = { id: name, shown, wake };
   const soon = arrival();
@@ -703,7 +701,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const dressed = async (signal, undo, what, sheets, light_) => {
     const pictures = await Promise.all(sheets.map((sheet, i) => picture(ctx, sheet, i % 2 === 0, undo)));      // colours first of each two
     signal.throwIfAborted();
-    return Object.assign(await bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, me }), { error: what.error, look: what.look, far: what.far, farLook: what.farLook });
+    return Object.assign(await bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, me }), { off: offBy(what.error, what.look) });
   };
   const ofWhole = fetching(trying(async (signal, arrived, undo) => {
     shared(ctx).catch(() => {});                                      // beside the files, and with a clock of its own; told when it is waited for
@@ -717,11 +715,11 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     arrived();
     const { pieces: { body, ...sheets }, ...said } = lightOne(await file.arrayBuffer());
     return dressed(signal, undo, { ...await opened(ctx, body), ...said }, ['cloth', 'cloth-n', 'skin', 'skin-n'].map((k) => sheets[k]), true);
-  }), { done: (they) => { light = they; f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => { late = true; console.warn('world: nobody lighter', e); }, wake });
+  }), { done: (they) => { light = they; f.mesh.add(they.group); tried(); wake(); }, spare: (they) => they.free(), warn: (e) => { tried(); console.warn('world: ' + name + ' is not there', e); }, wake });
+  ofLight.ask();
   const forgotten = () => {
     coming.delete(me);
     ofWhole.drop();
-    if (body === WHOLE) body = light ? SLIGHT : FAR;
     shown.value = 0;
     whole?.free();
     whole = null;
@@ -729,35 +727,33 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
 
   return {
     get ready() { return !!whole; },
-    // eye { x, y, z } or null; camera: what the visitor sees with
-    update(eye, camera) {
+    there,
+    // eye { x, y, z }: the visitor, or the page's camera while nobody walks (walking); camera: what is seen with
+    update(eye, camera, walking = true) {
+      ofLight.ask();                                                  // again, where it failed
       const { x, y, z } = f.mesh.position;
       const far = eye ? Math.hypot(eye.x - x, Math.max(0, Math.abs((eye.y ?? y) - y) - 1.8), eye.z - z) : 99;      // along the ground: height counts from a wall down
       const e = camera?.matrixWorld.elements;
       const sight = eye && camera && { far, turn: Math.atan2(x - eye.x, z - eye.z), look: Math.atan2(-e[8], -e[10]), half: Math.atan(1 / camera.projectionMatrix.elements[0]) };
-      const seen = !!sight && f.mesh.visible && inSight(sight);
+      const ahead = !sight || inSight(sight);
+      const seen = ahead && f.mesh.visible;                           // and no house before them
       const dot = camera ? dotAt(far, 2 * Math.atan(1 / camera.projectionMatrix.elements[5]), renderer.getDrawingBufferSize(size).y) : 1;
       const at = soon(far, performance.now() / 1000);
-      const errors = [offBy(light?.far, light?.farLook), offBy(light?.error, light?.look), 0];
-      const fixed = seen && body === WHOLE && Math.min(...errors.slice(0, 2)) > HALF * dot;
+      const fixed = seen && shown.value === 1 && light.off > QUARTER * dot;
       // their files
-      if (next.asks(me, light || late ? Infinity : at) || late) ofLight.ask();
-      const mayHave = ready.asks(me, far < FETCH && light ? at : Infinity, !!whole || coming.has(me), fixed);
+      const mayHave = ready.asks(me, walking && far < FETCH && light ? at : Infinity, !!whole || coming.has(me), fixed);
       if (mayHave && !whole && (coming.has(me) || coming.size < AT_ONCE)) { coming.add(me); ofWhole.ask(); }
       if (!mayHave && (whole || coming.has(me))) forgotten();
       // which of the two
-      const may = whole && sight && far < FETCH && (body === WHOLE || !seen || errors[body] <= HALF * dot);      // who could be seen to change needs no place: they stay as they are
+      const may = whole && light && sight && (shown.value === 1 || !seen || light.off <= QUARTER * dot);      // who could be seen to change needs no place: they stay light
       const here = place.asks(me, may ? { ...sight, soon: at, cost: costs(whole.cost, far), fixed } : null);
       const force = import.meta.env.DEV ? window.__near.force[name] : null;
-      const has = [true, !!light, !!whole];
-      body = force && has[SAID.indexOf(force)] ? SAID.indexOf(force) : nextBody({ now: body, errors, has, here, seen, dot });
-      shown.value = body === WHOLE ? 1 : 0;
-      f.worn = body !== FAR;                                          // the town draws them no more (figures.js, throng())
-      if (import.meta.env.DEV) told.set(name, { id: name, far, ready: !!whole, light: !!light, body: SAID[body], held: here, seen, dot, errors, soon: at });
-      const now = [null, light, whole][body];
-      for (const one of [whole, light]) if (one) one.group.visible = seen && one === now;
+      if (light) shown.value = whole && (force ? force === 'whole' : nextBody({ whole: shown.value === 1, here, seen, off: light.off, dot })) ? 1 : 0;
+      if (import.meta.env.DEV) told.set(name, { id: name, far, ready: !!whole, light: !!light, body: shown.value ? 'whole' : light ? 'light' : 'nobody', held: here, seen, dot, off: light?.off, soon: at });
+      const now = shown.value ? whole : light;
+      for (const one of [whole, light]) if (one) one.group.visible = ahead && one === now;
       if (light && (now !== light || (!seen && far > SHADED))) light.rest();
-      if (!now?.group.visible) return;
+      if (!now?.group.visible || !camera) return;
       now.follow();
       now.reads?.(performance.now() / 1000);
       now.thinned(far);
@@ -767,14 +763,12 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     // The town they stood in is put away: their places go to whoever stands in the next one, or nobody there would ever be drawn close again.
     dispose() {
       ready.asks(me, Infinity);
-      next.asks(me, Infinity);
       place.asks(me, null);
       for (const look of kit?.looks ?? []) if (look.of === me) look.of = null;
       forgotten();
       ofLight.drop();
       light?.free();
       light = null;
-      f.worn = false;
       told.delete(name);
     },
   };
