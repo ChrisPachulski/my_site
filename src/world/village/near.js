@@ -12,7 +12,7 @@
 //   near.dispose()                           when its town is put away
 import { PARTS } from './material.js';
 import { DYES } from './near-shapes.js';
-import { FADE, amongFirst, closest, comesAndGoes, costs, fetching, hairShare, risen } from './one.js';
+import { FADE, MOST, amongFirst, asDrawn, closest, comesAndGoes, costs, fetching, hairShare, risen, together } from './one.js';
 import { gaze } from './reads.js';
 
 const FETCH = 16;                                                     // metres off at which it is asked for,
@@ -44,13 +44,27 @@ function beside(message, give = []) {
   const id = asked;
   return new Promise((done, failed) => { waiting.set(id, { done, failed }); worker.postMessage({ ...message, id }, give); });
 }
+// A worker whose own file never comes answers nobody: all who wait for it are told.
+function halted() {
+  const all = [...waiting.values()];
+  waiting.clear();
+  worker?.terminate();
+  worker = null;
+  for (const one of all) one.failed(new Error('near: the worker did not answer'));
+}
 // And what only the page can do is done a piece a frame. A page that is hidden has no frames: it waits no longer than a moment.
-const breath = () => new Promise((done) => { const t = setTimeout(done, 200); requestAnimationFrame(() => { clearTimeout(t); setTimeout(done); }); });      // after that frame is drawn, not in it
+const frame = () => new Promise((done) => { const t = setTimeout(done, 200); requestAnimationFrame(() => { clearTimeout(t); setTimeout(done); }); });      // after that frame is drawn, not in it
+// signal: what this is a piece of is given up, and ends here.
+const breath = async (signal) => { await frame(); signal?.throwIfAborted(); };
 
-async function opened({ THREE }, path, signal) {
+async function brought(path, signal) {
   const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low', signal });
   if (!res.ok) throw new Error('near: ' + path + ' ' + res.status);
-  const file = await res.arrayBuffer();
+  return res.blob();
+}
+
+async function opened({ THREE }, blob) {
+  const file = await blob.arrayBuffer();
   const { doc, shapes } = await beside({ file }, [file]);
   const geometry = {};
   for (const [name, { attributes, index, groups, userData }] of Object.entries(shapes)) {
@@ -65,36 +79,37 @@ async function opened({ THREE }, path, signal) {
 
 // ---- pictures ----
 
-async function picture({ THREE, renderer }, path, signal, colour) {
-  const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low', signal });
-  if (!res.ok) throw new Error('near: ' + path + ' ' + res.status);
-  const bitmap = await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+async function picture({ THREE, renderer }, blob, colour, undo) {
+  const bitmap = await createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const map = new THREE.FramebufferTexture(bitmap.width, bitmap.height);      // the one sort three makes room for and puts nothing in: laid() does
   Object.assign(map, { generateMipmaps: true, minFilter: 1008, magFilter: 1006, anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()), colorSpace: colour ? THREE.SRGBColorSpace : THREE.NoColorSpace });
+  undo.push(() => { bitmap.close(); map.dispose(); });
   return { map, bitmap };
 }
 // A picture goes to the card in strips, one a frame: whole it holds the page for twenty milliseconds.
 const STRIP = 256;
-async function laid({ renderer }, { map, bitmap }) {
+async function laid({ renderer }, { map, bitmap }, signal) {
   const { width, height } = bitmap;
   const gl = renderer.getContext();
   const onMap = (work) => { renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(map).__webglTexture); work(); renderer.state.unbindTexture(); };
-  await breath();
+  await breath(signal);
   renderer.initTexture(map);
   for (let y = 0; y < height; y += STRIP) {
     const strip = await createImageBitmap(bitmap, 0, y, width, Math.min(STRIP, height - y), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-    await breath();
-    onMap(() => gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, strip));
-    strip.close();
+    try {
+      await breath(signal);
+      onMap(() => gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, strip));
+    } finally { strip.close(); }
   }
-  await breath();
+  await breath(signal);
   onMap(() => gl.generateMipmap(gl.TEXTURE_2D));
   bitmap.close();
 }
 // What is broad in a weave, half a metre of it, drawn once from the weave's own tile so that a spot needs one look and not eight: red, threads spun thicker
 // and thinner; green, several together of one fleece; blue, where the fuller has trodden it close; alpha, bars of looser and of closer rows.
-async function streaks({ THREE, renderer }, fine) {
+async function streaks({ THREE, renderer }, fine, signal, undo) {
   const target = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: 1008, wrapS: 1000, wrapT: 1000, anisotropy: 4 });      // the numbers tile() uses
+  undo.push(() => target.dispose());
   const material = new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms: { nfFine: { value: fine } }, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }',
     fragmentShader: `uniform sampler2D nfFine; varying vec2 at; float z(vec2 k, float o) { return texture2D(nfFine, at * k + o).z; }
@@ -107,13 +122,16 @@ void main() { gl_FragColor = vec4(0.5 * (z(vec2(1.0, 14.0), 0.21) + z(vec2(14.0,
   renderer.setRenderTarget(target);
   const linked = renderer.compileAsync(quad, eye);
   renderer.setRenderTarget(was);
-  await linked;
-  await breath();
-  renderer.setRenderTarget(target);
-  renderer.render(quad, eye);
-  renderer.setRenderTarget(was);
-  quad.geometry.dispose();
-  material.dispose();
+  try {
+    await linked;
+    await breath(signal);
+    renderer.setRenderTarget(target);
+    renderer.render(quad, eye);
+    renderer.setRenderTarget(was);
+  } finally {
+    quad.geometry.dispose();
+    material.dispose();
+  }
   return target.texture;
 }
 // ---- the shaders ----
@@ -133,6 +151,15 @@ vec3 nfAir(vec3 n, float open_, float sunny, float ground) {
   back += nfCool * ((0.62 * max(n.y, 0.0) + 0.11 * (1.0 - abs(n.y))) * mix(0.16, 1.0, seen));
   return sum + back * (1.0 - 0.85 * sunny);
 }`;
+// What shade a wool has (CLOTH_LIT) is asked at every spot: asked at the corners, the brown for pale wool ran from a cream edge into the red or blue beside it. NF_CORNERS: whoever would take longer than there is
+// with it has it asked at the corners, as everybody had it until 1 Jan 2027 (shadeAt: 'corners' in their file).
+const DYED = `
+// CLOTH_LIT's numbers for wool in shade were found for undyed wool, the brown of its stripes, and a madder red mantle. How far another dye is from those, and what its own shade is:
+vec4 nfDyed(float kind, vec3 c) {
+  bool twill = kind > 1.5; vec3 hue = c / max(dot(c, twill ? vec3(0.45, 0.45, 0.10) : vec3(0.30, 0.55, 0.15)), 0.001);
+  vec3 off = hue - (twill ? vec3(1.61, 0.53, 0.34) : vec3(1.16, 1.0, 0.68)); float brown = twill ? 0.0 : clamp(dot(off, vec3(1.038, -0.449, -0.351)), 0.0, 1.0);
+  return vec4(twill ? mix(vec3(1.0), hue, 0.4) : hue * vec3(0.94, 1.0, 1.20), smoothstep(0.10, 0.17, length(off - brown * vec3(0.74, -0.32, -0.25)) - 0.15 * brown));
+}`;
 const CORNERS = `
 attribute vec4 nfWho; attribute vec2 nfSort;
 #ifndef NF_HAIR
@@ -140,13 +167,10 @@ attribute vec4 nfMuch;
 #endif
 attribute vec2 nfAt; uniform mat4 vlParts[${PARTS}];
 #ifdef NF_CLOTH
-attribute vec3 nfGive; uniform float nfFar; uniform sampler2D nfColour; varying vec4 vNfDye;
-// CLOTH_LIT's numbers for wool in shade were found for undyed wool, the brown of its stripes, and a madder red mantle. How far another dye is from those, and what its own shade is:
-vec4 nfDyed(float kind, vec3 c) {
-  bool twill = kind > 1.5; vec3 hue = c / max(dot(c, twill ? vec3(0.45, 0.45, 0.10) : vec3(0.30, 0.55, 0.15)), 0.001);
-  vec3 off = hue - (twill ? vec3(1.61, 0.53, 0.34) : vec3(1.16, 1.0, 0.68)); float brown = twill ? 0.0 : clamp(dot(off, vec3(1.038, -0.449, -0.351)), 0.0, 1.0);
-  return vec4(twill ? mix(vec3(1.0), hue, 0.4) : hue * vec3(0.94, 1.0, 1.20), smoothstep(0.10, 0.17, length(off - brown * vec3(0.74, -0.32, -0.25)) - 0.15 * brown));
-}
+attribute vec3 nfGive; uniform float nfFar;
+#ifdef NF_CORNERS
+uniform sampler2D nfColour; varying vec4 vNfDye;${DYED}
+#endif
 #endif
 varying vec2 vNf;
 #ifdef NF_SKIN
@@ -207,7 +231,7 @@ void main() {
   #ifdef NF_SKIN
   vNfFace = normal;
   #endif
-  #ifdef NF_CLOTH
+  #ifdef NF_CORNERS
   vNfDye = nfDyed(nfSort.x, textureLod(nfColour, nfAt, 3.0).rgb);
   #endif
   #endif
@@ -298,6 +322,11 @@ const CLOTH = `
     c.rgb *= mix(vec3(1.0), sqrt(textureLod(nfColour, q, 3.0).rgb / max(mine, 0.01)), 1.0 - smoothstep(0.02, 0.12, down));
   }
   if (wool) {
+    #ifdef NF_CORNERS
+    nfShady = vNfDye;
+    #else
+    nfShady = nfDyed(kind, textureLod(nfColour, vNf, 2.0).rgb);
+    #endif
     float dyed = kind < 1.5 ? 1.0 - smoothstep(0.020, 0.075, dot(c.rgb, vec3(0.30, 0.55, 0.15))) : 0.0;      // his tunic's stripes: beaten so close that only the one thread is seen
     float slack = kind < 1.5 ? broad.a : 0.0;      // bars of looser and of closer rows
     float fulled = kind < 1.5 ? 0.0 : 0.45 + 0.45 * broad.b;      // trodden in the fuller's vat until the weave shows only here and there
@@ -401,12 +430,12 @@ const LIT = `
 `;
 const CLOTH_LIT = `
   // undyed wool in shade is grey: its folds light one another with their own colour, not the sky's; and dyed wool in shade is browner, not redder
-  if (nfDeep < 1.5) ind = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * mix(mix(vec3(1.10, 1.0, 0.80), vec3(1.05, 1.0, 0.86), nfOpen) * mix(vec3(1.30, 0.94, 0.72), vec3(1.0), smoothstep(0.08, 0.26, diffuseColor.g)), vNfDye.rgb, vNfDye.a), ind, 0.18) * (1.0 + 0.25 * (1.0 - nfOpen));
-  else if (nfDeep < 2.5) ind = mix(vec3(dot(ind, vec3(0.45, 0.45, 0.10))) * mix(vec3(1.25, 0.92, 0.80), vNfDye.rgb, vNfDye.a), ind, 0.62) * 1.12;
+  if (nfDeep < 1.5) ind = mix(vec3(dot(ind, vec3(0.30, 0.55, 0.15))) * mix(mix(vec3(1.10, 1.0, 0.80), vec3(1.05, 1.0, 0.86), nfOpen) * mix(vec3(1.30, 0.94, 0.72), vec3(1.0), smoothstep(0.08, 0.26, diffuseColor.g)), nfShady.rgb, nfShady.a), ind, 0.18) * (1.0 + 0.25 * (1.0 - nfOpen));
+  else if (nfDeep < 2.5) ind = mix(vec3(dot(ind, vec3(0.45, 0.45, 0.10))) * mix(vec3(1.25, 0.92, 0.80), nfShady.rgb, nfShady.a), ind, 0.62) * 1.12;
   // wool has a down that catches what light there is along its edges
   if (nfDeep < 2.5) {
     float rim = edge * edge * edge; vec3 down = vlSky * (0.45 * nfOpen);
-    if (nfDeep > 1.5) { down *= mix(vec3(1.1, 0.85, 0.62), vec3(0.95), vNfDye.a); rim *= 1.7; }
+    if (nfDeep > 1.5) { down *= mix(vec3(1.1, 0.85, 0.62), vec3(0.95), nfShady.a); rim *= 1.7; }
     sum += (light * (nfSun * (0.10 + 0.30 * clamp(ndl + 0.4, 0.0, 1.0))) + down) * (diffuseColor.rgb * (0.7 * rim) + 0.05 * rim);
   }`;
 const SKIN_LIT = `
@@ -427,8 +456,8 @@ function topOf({ attributes: { position } }) {
 
 function clad({ THREE }, uniforms, own, sort, first, dots, one) {
   const m = new THREE.ShaderMaterial({
-    side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}), ...(one ? { NF_ONE: '' } : {}), ...(own.nfGaze && !first ? { NF_GAZE: '' } : {}) }, vertexShader: CORNERS,
-    fragmentShader: first ? (dots ? DOTS : 'void main() {}') : sort === 'hair' ? HAIR : SHARED + (sort === 'cloth' ? '\nvarying vec4 vNfDye;' : '\nvarying vec3 vNfFace;') + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0); nfAcross = dFdx(vNf); nfDown = dFdy(vNf);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
+    side: THREE.DoubleSide, uniforms: { ...uniforms, ...own }, defines: { ['NF_' + sort.toUpperCase()]: '', NF_BACK: '0.30', NF_GLINTS: sort === 'cloth' ? '(nfDeep > 2.5)' : 'true', ...(first ? { NF_FIRST: '' } : {}), ...(one ? { NF_ONE: '' } : {}), ...(own.nfGaze && !first ? { NF_GAZE: '' } : {}), ...(own.nfAtCorners ? { NF_CORNERS: '' } : {}) }, vertexShader: CORNERS,
+    fragmentShader: first ? (dots ? DOTS : 'void main() {}') : sort === 'hair' ? HAIR : SHARED + (sort === 'cloth' ? '\nvec4 nfShady = vec4(0.0);\n#ifdef NF_CORNERS\nvarying vec4 vNfDye;\n#endif' + DYED : '\nvarying vec3 vNfFace;') + '\nvoid main() {\n  vec4 diffuseColor = vec4(1.0); nfAcross = dFdx(vNf); nfDown = dFdy(vNf);\n' + (sort === 'cloth' ? CLOTH : SKIN) + LIT + (sort === 'cloth' ? CLOTH_LIT : SKIN_LIT) + ENDS,
   });
   m.name = 'village-near-' + sort + (first ? '-first' : '');
   if (first) m.colorWrite = false;      // how far off he is and no more
@@ -457,31 +486,34 @@ const first = amongFirst(3);
 
 // What all of them use and none has for their own: the weaves, the wool's nap, the pores, the hairs, and, as only one is drawn at a time, the map of their own shadow.
 let kit = null;
-function shared(ctx) {
-  if (kit?.renderer === ctx.renderer) return kit.ready;
+const ofAll = together(async (signal, ctx) => {
   const { THREE, renderer } = ctx;
-  const mine = kit = { renderer, looks: [] };
-  mine.ready = (async () => {
+  const mine = { looks: [] };
+  const undo = [];
+  try {
+    signal.addEventListener('abort', halted);
     const { tiles } = await beside({});
+    signal.removeEventListener('abort', halted);
     const map = ({ data, w, h }, more) => Object.assign(new THREE.DataTexture(data, w, h), { magFilter: 1006, minFilter: 1008, generateMipmaps: true, anisotropy: 4, needsUpdate: true, ...more });      // three's LinearFilter, LinearMipmapLinearFilter
     for (const [name, one] of Object.entries(tiles)) {
       mine[name] = map(one, name === 'hairs' ? {} : { wrapS: 1000, wrapT: 1000 });      // and RepeatWrapping
-      await breath();
+      undo.push(() => mine[name].dispose());
+      await breath(signal);
       renderer.initTexture(mine[name]);
     }
-    mine.broad = await streaks(ctx, mine.tabby);
-    // maps for their shadow on themselves: for two, and for a third who comes while one of them goes
-    for (let i = 0; i < 3; i += 1) {
+    mine.broad = await streaks(ctx, mine.tabby, signal, undo);
+    // maps for their shadow on themselves: for as many as are drawn at once, and for one more who comes while one of them goes
+    for (let i = 0; i <= MOST; i += 1) {
       const depth = new THREE.DepthTexture(SHADE, SHADE, THREE.UnsignedIntType);
       depth.compareFunction = 515;
       depth.minFilter = depth.magFilter = THREE.LinearFilter;
       mine.looks.push({ map: depth, target: new THREE.WebGLRenderTarget(SHADE, SHADE, { format: THREE.RedFormat, depthTexture: depth }), of: null });
     }
+    kit = mine;
     return mine;
-  })();
-  mine.ready.catch(() => { if (kit === mine) kit = null; });      // who asks again begins again
-  return mine.ready;
-}
+  } catch (e) { for (const f of undo) f(); throw e; }
+});
+const shared = (ctx) => ofAll(ctx.renderer, ctx);
 
 // Their corners by place alone (near-shapes.js, bare()), for the look for depth and the sun's.
 function spotsOf(THREE, g) {
@@ -498,15 +530,24 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const turns = new Float32Array(PARTS * 16);
   for (let i = 0; i < PARTS; i += 1) turns[i * 16 + 15] = 1;
 
-  async function fetched(signal) {
-    const file = (part) => 'world/near/' + name + part;
-    const [what, ...pictures] = await Promise.all([opened(ctx, file('.near'), signal), picture(ctx, file('-cloth.avif'), signal, true), picture(ctx, file('-cloth-n.avif'), signal), picture(ctx, file('-skin.avif'), signal, true), picture(ctx, file('-skin-n.avif'), signal)]);
+  // One try: undo has how to let go of what it made so far, for when it ends before they are there.
+  async function fetched(signal, arrived) {
+    const undo = [];
+    try { return await made(signal, arrived, undo); } catch (e) { for (const f_ of undo) f_(); throw e; }
+  }
+  async function made(signal, arrived, undo) {
+    const common = shared(ctx);                                       // beside the files, and with a clock of its own
+    common.catch(() => {});                                           // told below
+    const [body, ...sheets] = await Promise.all(['.near', '-cloth.avif', '-cloth-n.avif', '-skin.avif', '-skin-n.avif'].map((part) => brought('world/near/' + name + part, signal)));
+    arrived();
+    const [what, ...pictures] = await Promise.all([opened(ctx, body), ...sheets.map((sheet, i) => picture(ctx, sheet, i % 2 === 0, undo))]);      // colours first of each two
+    signal.throwIfAborted();
     const back = heldBack(THREE, what.doc);
     const { geometry } = what;
     const { skull } = geometry.skin.userData;
-    const { looks, tabby, twill, broad, fluff, pores: pore, hairs: strands } = await shared(ctx);
+    const { looks, tabby, twill, broad, fluff, pores: pore, hairs: strands } = await common;
     const [cloth, clothN, skin, skinN] = pictures.map(({ map }) => map);
-    for (const one of pictures) await laid(ctx, one);
+    for (const one of pictures) await laid(ctx, one, signal);
     const shadeM = { value: new THREE.Matrix4() };
     const look = { value: looks[0].map };
     const own = (colour, lean, fine) => ({ nfStreaks: { value: broad }, nfNap: { value: fluff }, nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: look, nfShadeM: shadeM });
@@ -532,7 +573,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       u.copy(up).multiplyScalar(Math.cos(down)).addScaledVector(a_, Math.sin(down));
       a_.multiplyScalar(Math.cos(down)).addScaledVector(up, -Math.sin(down));
     });
-    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise }, skin: { ...own(skin, skinN, pore), ...eyed }, hair: { ...own(null, null, strands), nfTall: tall, nfMore: more, nfSkull: ball, nfDye: { value: (what.doc.hair.dye ?? DYES).map((v) => new THREE.Vector3(...v)) }, nfHue: { value: what.doc.hair.dye ? 0.45 : 0.18 } } };
+    const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise, ...(what.doc.shadeAt === 'corners' && { nfAtCorners: { value: 1 } }) }, skin: { ...own(skin, skinN, pore), ...eyed }, hair: { ...own(null, null, strands), nfTall: tall, nfMore: more, nfSkull: ball, nfDye: { value: (what.doc.hair.dye ?? DYES).map((v) => new THREE.Vector3(...v)) }, nfHue: { value: what.doc.hair.dye ? 0.45 : 0.18 } } };
     const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { vlParts: { value: turns } }, vertexShader: `attribute vec4 nfWho; attribute vec4 nfMuch; uniform mat4 vlParts[${PARTS}]; void main() { ${TURN} gl_Position = projectionMatrix * modelViewMatrix * vlTurn * vec4(position, 1.0); }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
     for (const [sort, maps] of Object.entries(parts)) {
       const material = clad(ctx, light, maps, sort, false, false, sort === 'hair');      // the single hairs; the flat locks have a shader of their own
@@ -615,19 +656,21 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       for (const mesh of group.children) { mesh.geometry.dispose(); for (const one of [mesh.material, ...Object.values(mesh.userData)].flat()) one.dispose?.(); }
       for (const one of [cloth, clothN, skin, depth, skinN]) one.dispose();
     };
+    undo.push(free);
     // Their shaders, and then their shapes one by one, before anybody sees them.
     const all = [...group.children];
     const extra = all.filter((q) => q.userData.dotted).map((q) => new THREE.Mesh(q.geometry, q.userData.dotted));
     const ask = async (list, scene) => { const some = new THREE.Group(); some.children = list; await renderer.compileAsync(some, camera, scene); };      // lent, as above
     await ask([...all, ...extra], ctx.scene);
+    signal.throwIfAborted();
     const now = renderer.getRenderTarget();
     renderer.setRenderTarget(looks[2].target);                         // a shader is made for where it is drawn
     const last = ask([new THREE.Mesh(geometry.cloth, depth)], cast);
     renderer.setRenderTarget(now);
     await last;
-    for (const q of [...all, ...extra]) for (const one of [q.material].flat()) { await breath(); renderer.properties.get(one).currentProgram?.getUniforms(); }
+    for (const q of [...all, ...extra]) for (const one of [q.material].flat()) { await breath(signal); renderer.properties.get(one).currentProgram?.getUniforms(); }
     for (const q of all) {
-      await breath();
+      await breath(signal);
       const was = renderer.getRenderTarget();
       cast.children = [q];
       q.frustumCulled = false;
@@ -637,10 +680,10 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       renderer.setRenderTarget(was);
       cast.children = [];
     }
-    return { group, follow, reads, shade, thinned, free, cost: what.doc.cost };
+    return { group, follow, reads, shade, thinned, free, cost: asDrawn(what.doc) };
   }
 
-  const me = { shown, wake, cut() { fade.drop(); shown.value = 0; f.worn = false; if (state) state.group.visible = false; wake(); } };
+  const me = { id: name, shown, wake, cut() { fade.drop(); shown.value = 0; f.worn = false; if (state) state.group.visible = false; wake(); } };
   const walk = { far: null, at: 0, speed: 0 };                         // how fast the visitor comes nearer, metres a second: somebody is as dear as they will be once another has faded
   const load = fetching(fetched, { done: (they) => { state = they; f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => console.warn('world: nobody nearer', e), wake });
   const forgotten = () => {
@@ -671,7 +714,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const at = performance.now() / 1000;
       if (walk.far !== null && at > walk.at) walk.speed += (Math.min(3, Math.max(0, (walk.far - far) / (at - walk.at))) - walk.speed) * (1 - Math.exp((walk.at - at) / 0.1));
       Object.assign(walk, { far, at });
-      const here = place.asks(me, state && far < SHOWN ? { ...inView(camera), far, cost: costs(state.cost, far - walk.speed * 2 * FADE), real: costs(state.cost, far) } : null, at, shown.value);
+      const here = place.asks(me, state && far < SHOWN ? { ...inView(camera), far, near: far - walk.speed * 2 * FADE, cost: costs(state.cost, far - walk.speed * 2 * FADE), real: costs(state.cost, far) } : null, at, shown.value);
       if (!state) return;
       shown.value = fade.show(here, at);
       if (fade.busy) wake();

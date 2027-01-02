@@ -4,11 +4,13 @@
 //   node seal.mjs tools                          exit 1 if a maker is not as TOOLS has it: changed since, or a new one. Nothing else may make anybody (TRIAL=1 in make-person.sh does, and says so in the file)
 //   node seal.mjs freeze NAME                    writes TOOLS; then commit it and set the tag NAME on that commit
 //   node seal.mjs made FILE.near SHEETS GATE.json        after pack.py, by make-person.sh: TRIAL=1 is written in too, and BEFORE=1 that they were made before there was a tag, by scripts of their own
-//   node seal.mjs fit WHO FILE.near SHEETS       may it be installed: no trial, both gates passed, the sheets its own, the tools those of the tag, and looked at
+//   node seal.mjs fit WHO FILE.near SHEETS       may it be installed: no trial, both gates passed, the sheets its own, made with the tools of one of the tags that are taken (TAKEN), and looked at
 //   node seal.mjs look FILE.near SHEETS          the sum that "seen" has to be
 //   node seal.mjs same A.near B.near             whether two files have the same shape, pose and colours, whatever their seals: for KEEP=1 in install.sh
 //   node seal.mjs carry WHO FILE.near SHEETS     who was looked at when "seen" was the sum of the whole file: if it is that of this one, "seen" and the seal of who is installed are put into the new form
 //   node seal.mjs put WHO FILE.near FOLDER [THERE]       the finished file, with the sums of the four squeezed pictures in FOLDER, 800 kB and 1.2 ms at most. THERE: the folder of who is installed now
+//   node seal.mjs shade WHO corners|spot        where the shade of their wool is asked (near.js): at the corners, the old form, for who would take longer than there is with the new one. Their file, person.json, and the pair they are of
+//   node seal.mjs pair TIMING.json               what two cost together (shoot-cost.mjs A+B, SAY=TIMING.json), put into src/world/village/pairs.js: only of the two files that are there, timed on the deathstar
 // person.json, "seen": the sum of what was looked at in shoot-seen.mjs's pictures: the shape, the four sheets as they were painted, and of the file's head what has to do with their looks (pose, bones, dyes,
 // eyes), not its seal nor what it costs. No number tells whether eyes, lips and a face are alive: only the lead writes it, and whoever comes out otherwise when made again is looked at again. "timed": the sum of the file their "cost" was measured of (set-cost.mjs). If that is another one, the cost is good for now where the
 // one that is there has as many triangles, within 2 in a hundred, and "costFrom" in the file says whose it is: they are to be timed again before all of it goes on line.
@@ -17,7 +19,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { MEASURED, TIME, hairShare } from '../../../src/world/village/one.js';
+import { MEASURED, SPOT, TIME, asDrawn, hairShare } from '../../../src/world/village/one.js';
+import { PAIRS } from '../../../src/world/village/pairs.js';
 
 export const SHEETS = ['cloth', 'cloth-n', 'skin', 'skin-n'];
 export const CARD = /Radeon/;      // the deathstar's: another card's milliseconds are others
@@ -51,8 +54,26 @@ export function closed({ doc, data }) {
 
 // what was looked at: painted are the sums of the four sheets before they were squeezed
 export function look({ doc, data }, painted) {
-  const { made, cost, costFrom, costHair, ...head } = doc;
+  const { made, cost, costFrom, costHair, costSpot, shadeAt, ...head } = doc;
   return sum([JSON.stringify(head), sum(data), ...SHEETS.map((n) => painted[n])].join(' '));
+}
+
+// Whose seals are taken, by name: the order in which the tags were merged does not decide who is let in. A new tag is written in here.
+export const TAKEN = ['near-tools-3', 'near-tools-4', 'near-tools-5', 'near-tools-6'];
+// the makers of a list in one sum, for the seal: a name alone says nothing of what stood in the files
+export const listed = (files) => sum(JSON.stringify(Object.entries(files).filter(([f]) => isMaker(f)).sort(([a], [b]) => (a < b ? -1 : 1))));
+// Why somebody made so is not taken, or null. made: their seal; tree: tools(); listOf: the files of the TOOLS that a tag has, or null if there is no such tag.
+// The makers here have to be those of the tag that TOOLS here is called by, whichever that is, and the seal has to be of a tag that is taken: a changed maker under an old name is refused, in the tree and in the seal.
+export function untaken(made, { name, now, other }, listOf) {
+  if (other.length) return 'the makers here are not those of ' + (name ?? 'any freeze') + ': ' + other.join(', ');
+  for (const [tag, whose] of [[name, 'the makers here are called'], [made.tools, 'they are made with']]) {
+    if (!TAKEN.includes(tag)) return whose + ' ' + (tag ?? 'nothing') + ', and only ' + TAKEN.join(', ') + ' are taken';
+    if (!listOf(tag)) return 'there is no tag ' + tag + ' here to compare with';
+  }
+  const not = differ(now, listOf(name));
+  if (not.length) return 'TOOLS here is called ' + name + ', but these are not the makers of that tag: ' + not.join(', ');
+  if (made.by && made.by !== listed(listOf(made.tools))) return 'sealed as ' + made.tools + ', but with other makers than that tag has';
+  return null;
 }
 
 // how much there is of them to draw: triangles, and locks of hair
@@ -62,12 +83,8 @@ const like = (a, b) => drawn(a).every((n, i) => Math.abs(n - drawn(b)[i]) <= 0.0
 export const drawnWith = (hair) => hair?.length === 3 && MEASURED.every((d, i) => Math.abs(hair[i] - hairShare(d)) < 0.01);
 export const isSeen = (said, file) => typeof said === 'string' && said.length === 40 && said === file;
 
-// What one alone may cost: the page's own limit, or what the owner has allowed this one person by name ("allowed": milliseconds, in their person.json). Who may stand drawn together goes by TIME all the same.
-export const mayCost = ({ allowed } = {}) => (typeof allowed === 'number' && allowed > DEAREST ? allowed : DEAREST);
-const personOf = (who) => { const f = new URL(`people/${who}/person.json`, HERE); return existsSync(f) ? JSON.parse(readFileSync(f)) : {}; };
-
 // Why somebody in folder may not be there, as a list of words: none, if all is well
-export function wrong(who, folder, person = personOf(who)) {
+export function wrong(who, folder) {
   const { doc, data } = opened(readFileSync(new URL(who + '.near', folder)));
   const { made } = doc;
   const files = SHEETS.map((n) => new URL(`${who}-${n}.avif`, folder));
@@ -82,11 +99,31 @@ export function wrong(who, folder, person = personOf(who)) {
     ...files.map((f, i) => (!existsSync(f) ? 'no ' + SHEETS[i] : made && made.sheets?.[SHEETS[i]] !== ofFile(f) && SHEETS[i] + ' is another picture than the one it was sealed with')),
     !(doc.cost?.length === 3) && 'nobody has measured what it costs',
     doc.cost?.length === 3 && !drawnWith(doc.costHair) && 'timed with other hair than the page draws from there',
-    ...(doc.cost ?? []).map((ms, i) => ms > mayCost(person) && ms + ' ms at ' + MEASURED[i] + ' m'),
+    ...(asDrawn(doc) ?? []).map((ms, i) => ms > DEAREST + 1e-9 && +ms.toFixed(3) + ' ms at ' + MEASURED[i] + ' m'),
     size > MOST && Math.round(size / 1000) + ' kB',
   ].filter(Boolean);
 }
 
+// for how many of two the new shade is to be added to what they took together: not for who keeps the old one
+const adding = (who, folder) => who.filter((name) => opened(readFileSync(new URL(name + '.near', folder))).doc.shadeAt !== 'corners').length;
+// Why two may not be let in by what was measured of them together, in the words of wrong()
+export function wrongPair({ who, near, at, cost, spot, adds = 2, card } = {}, folder) {
+  const more = spot ? 0 : adds * SPOT;
+  if (!(who?.length === 2 && who[0] !== who[1])) return ['not two people'];
+  const file = (name) => new URL(name + '.near', folder);
+  const numbers = Array.isArray(at) && Array.isArray(cost) && at.length === cost.length && [...at, ...cost].every((n) => Number.isFinite(n) && n > 0);
+  return [
+    ...who.map((name, i) => (!existsSync(file(name)) ? name + ' is not there' : near?.[i] !== ofFile(file(name)) && 'another ' + name + ' was timed than is there')),
+    !spot && who.every((name) => existsSync(file(name))) && adds !== adding(who, folder) && 'the new shade is added for ' + adds + ' of them and not for ' + adding(who, folder),
+    !CARD.test(card) && 'not timed on the deathstar: ' + card,
+    !numbers && 'no milliseconds for every distance',
+    numbers && !(at[0] <= 0.6 && at.at(-1) >= 2.2 && at.length > 2 && at.every((d, i) => !i || d > at[i - 1])) && 'not timed from 0.6 to 2.2 m',
+    numbers && cost.some((ms, i) => i && ms > cost[i - 1]) && 'dearer from farther off',
+    numbers && Math.max(...cost) + more > DEAREST + 1e-9 && +(Math.max(...cost) + more).toFixed(3) + ' ms together',
+  ].filter(Boolean);
+}
+
+const listing = (pairs) => readFileSync(new URL('../../../src/world/village/pairs.js', HERE), 'utf8').replace(/export const PAIRS = [^]*$/, () => 'export const PAIRS = [\n' + pairs.map((p) => '  ' + JSON.stringify(p) + ',\n').join('') + '];\n');
 function run([what, ...rest]) {
   const fail = (...words) => { console.error(...words); process.exit(1); };
   const { name, now, other } = tools();
@@ -102,7 +139,7 @@ function run([what, ...rest]) {
     const trial = Boolean(process.env.TRIAL);
     if (!trial && other.length) fail('tools changed while they were made:', other.join(', '));
     const before = Boolean(process.env.BEFORE);
-    doc.made = { tools: trial || before ? null : name, ...(trial && { trial }), ...(before && { before }), passed: JSON.parse(readFileSync(gate)).passed, data: sum(data), sheets: Object.fromEntries(SHEETS.map((n) => [n, ofFile(`${sheets}/${n}.png`)])) };
+    doc.made = { tools: trial || before ? null : name, ...(!trial && !before && { by: listed(now) }), ...(trial && { trial }), ...(before && { before }), passed: JSON.parse(readFileSync(gate)).passed, data: sum(data), sheets: Object.fromEntries(SHEETS.map((n) => [n, ofFile(`${sheets}/${n}.png`)])) };
     writeFileSync(file, closed({ doc, data }));
     console.log('SEALED', file, trial ? 'on trial' : name);
   } else if (what === 'fit') {
@@ -115,9 +152,9 @@ function run([what, ...rest]) {
       if (!process.env.KEEP) fail(who + ': made before there was a tag: only who is there already may stay so (KEEP=1)');
     } else {
       const path = execFileSync('git', ['ls-files', '--full-name', 'TOOLS'], { cwd: fileURLToPath(HERE), encoding: 'utf8' }).trim();
-      const tagged = JSON.parse(execFileSync('git', ['show', made.tools + ':' + path], { cwd: fileURLToPath(HERE), encoding: 'utf8' }));
-      const not = [...other, ...differ(now, tagged.files)];
-      if (not.length) fail(who + ': what makes people here is not what it was at the tag', made.tools + ':', not.join(', '));
+      const listOf = (tag) => { try { return JSON.parse(execFileSync('git', ['show', 'refs/tags/' + tag + ':' + path], { cwd: fileURLToPath(HERE), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).files; } catch { return null; } };
+      const why = untaken(made, { name, now, other }, listOf);
+      if (why) fail(who + ':', why);
     }
     for (const n of SHEETS) if (made.sheets[n] !== ofFile(`${sheets}/${n}.png`)) fail(who + ': ' + n + '.png is not the one it was made with');
     const { seen } = JSON.parse(readFileSync(new URL(`people/${who}/person.json`, HERE)));
@@ -150,13 +187,16 @@ function run([what, ...rest]) {
   } else if (what === 'put') {
     const [who, file, folder, there] = rest;
     const { doc, data } = opened(readFileSync(file));
-    const { cost, costHair, timed } = JSON.parse(readFileSync(new URL(`people/${who}/person.json`, HERE)));
+    const { cost, costHair, costSpot, shadeAt, timed } = JSON.parse(readFileSync(new URL(`people/${who}/person.json`, HERE)));
     doc.cost = cost;
     doc.costHair = costHair;
+    if (costSpot) doc.costSpot = costSpot;
+    if (shadeAt) doc.shadeAt = shadeAt;
     doc.made.painted = doc.made.sheets;
     doc.made.seen = look({ doc, data }, doc.made.painted);
     const old = `${there}/${who}.near`;
-    const same = there && existsSync(old) && !opened(readFileSync(old)).doc.costFrom && look(opened(readFileSync(old)), doc.made.painted) === doc.made.seen;      // the very one that is there
+    const before = there && existsSync(old) ? opened(readFileSync(old)) : null;
+    const same = !!before?.doc.made?.painted && !before.doc.costFrom && look(before, before.doc.made.painted) === doc.made.seen;      // the very one that is there, by the sheets it was painted with itself
     if (timed !== ofFile(file) && !same) {
       if (!there || !existsSync(old)) fail(who + ': what they cost was not measured of this file: shoot-cost.mjs, then set-cost.mjs');
       const was = opened(readFileSync(old)).doc;
@@ -169,6 +209,32 @@ function run([what, ...rest]) {
     const faults = wrong(who, new URL('file://' + folder + '/'));
     if (faults.length) fail(who + ':', faults.join('; '));
     console.log(who + ': whole, sealed with', doc.made.tools);
-  } else fail('seal.mjs tools | freeze | made | fit | look | same | carry | put');
+  } else if (what === 'shade') {
+    const [who, where] = rest;
+    if (!['corners', 'spot'].includes(where)) fail('seal.mjs shade WHO corners|spot');
+    const there = new URL('../../../public/world/near/' + who + '.near', HERE);
+    const was = ofFile(there);
+    const it = opened(readFileSync(there));
+    const person = new URL(`people/${who}/person.json`, HERE);
+    const text = readFileSync(person, 'utf8').replace(/,?\s*"shadeAt": "\w+"/, '');
+    delete it.doc.shadeAt;
+    if (where === 'corners') it.doc.shadeAt = where;
+    writeFileSync(there, closed(it));
+    writeFileSync(person, where === 'spot' ? text : text.replace(/\s*\}\s*$/, () => ',\n  "shadeAt": "corners"\n}\n'));
+    // the pair they are of was timed of the same shape: it goes on with the file as it is now
+    const all = PAIRS.map((p) => { const i = p.who.indexOf(who); if (i < 0) return p; if (p.spot || p.near[i] !== was) fail(who + ': the pair was timed of another file, or with the new shade: time it again'); const { card, adds: _, ...rest_ } = p; return { ...rest_, near: p.near.map((s, j) => (j === i ? ofFile(there) : s)), adds: adding(p.who, new URL('./', there)), card }; });
+    writeFileSync(new URL('../../../src/world/village/pairs.js', HERE), listing(all));
+    console.log(who + ': the shade is asked at the', where === 'spot' ? 'spot' : 'corners');
+  } else if (what === 'pair') {
+    const it = JSON.parse(readFileSync(rest[0]));
+    const faults = wrongPair(it, new URL('../../../public/world/near/', HERE));
+    if (faults.length) fail((it.who ?? []).join(' and ') + ':', faults.join('; '));
+    const list = PAIRS.filter(({ who }) => !(it.who.includes(who[0]) && it.who.includes(who[1])));
+    const taken = list.find(({ who }) => who.some((name) => it.who.includes(name)));
+    if (taken) fail('one of them is timed with another already:', taken.who.join(' and '));
+    const { who, near, at, cost, spot, adds, card } = it;
+    writeFileSync(new URL('../../../src/world/village/pairs.js', HERE), listing([...list, { who, near, at, cost, ...(spot && { spot }), ...(adds !== undefined && { adds }), card }]));
+    console.log(who.join(' and ') + ':', cost.join(' / '), 'ms at', at.join(' / '), 'm');
+  } else fail('seal.mjs tools | freeze | made | fit | look | same | carry | put | shade | pair');
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) run(process.argv.slice(2));

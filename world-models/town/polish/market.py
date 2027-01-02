@@ -12,7 +12,7 @@ import math
 
 import bmesh
 import numpy as np
-from mathutils import Vector
+from mathutils import Vector, noise
 
 import flora
 import props
@@ -226,10 +226,47 @@ def _():
     return flora.rough(b, 0.012, 9.0, 4)
 
 
+def fieldstone():
+    """A stone out of a field, longer than broad and lying on its flat: an egg with a blunt end, and nothing turned about it."""
+    g = geo(tkit.ball(1.0, (0, 0, 0), 3))
+    x, y, z = g.V.T
+    blunt = 1 - 0.16 * x
+    V = np.stack([0.158 * x, 0.070 + 0.070 * np.clip(y, -0.80, 1) * blunt, 0.108 * z * blunt + 0.014 * x * x], 1)
+    dents = np.array([noise.noise(Vector(p * 13.0) + Vector((4.1, 0.7, 2.3))) + 0.45 * noise.noise(Vector(p * 31.0)) for p in V])
+    g.V = V * (1 + 0.11 * dents[:, None] * np.array([1, 0.8, 1])) - np.array([0, 0.014, 0])
+    return g
+
+
 @thing('weight', 'stone-tufa')
 def _():
-    """A rough stone, broadest where it stands."""
-    return flora.rough(lathe([(0, 0), (0.114, 0), (0.119, 0.030), (0.109, 0.085), (0.076, 0.126), (0, 0.133)], 16), 0.010, 11.0, 2)
+    return fieldstone()
+
+
+@thing('tied', 'stone-rope')
+def _():
+    """The rope about that stone: twice round its girth, once along it, and the knot where they cross. Laid on the stone as it is, not on the egg it was made of."""
+    g = fieldstone()
+    mid = np.array([0.0, 0.058, 0.0])
+    A, B, C = (g.V[g.L.reshape(-1, 3)[:, k]] - mid for k in range(3))
+    away = np.cross(B - A, C - A)
+
+    def skin(d):
+        """How far off the stone's skin is from its middle, that way."""
+        t = (A * away).sum(1) / np.where(np.abs(away @ d) < 1e-12, 1e-12, away @ d)
+        p = d * t[:, None]
+        sides = [(np.cross(q - o, p - o) * away).sum(1) >= -1e-12 for o, q in ((A, B), (B, C), (C, A))]
+        return float(t[sides[0] & sides[1] & sides[2] & (t > 0)].max())
+
+    def round_it(way, lean):
+        pts = []
+        for a in np.linspace(0, TAU, 17):
+            d = np.array([0, math.cos(a), 0]) + np.array(way) * math.sin(a)
+            d /= np.linalg.norm(d)
+            pts.append(mid + d * (skin(d) + 0.004) + np.array([lean * math.sin(a), 0, 0]))
+        return tube([tuple(p) for p in pts], 0.0075, 5, caps=False)
+    top = mid[1] + skin(np.array([0.0, 1.0, 0.0]))
+    knot = [tube([(s * 0.020, top + 0.006, -0.010), (s * 0.006, top + 0.020, 0.014), (-s * 0.018, top + 0.015, 0.006), (-s * 0.010, top + 0.005, -0.016)], 0.0075, 6) for s in (-1, 1)]
+    return join(round_it((0.10, 0, 0.995), 0.012), round_it((-0.12, 0, 0.993), -0.014), round_it((0.995, 0, 0.10), 0.0), *knot)
 
 
 @thing('ring', 'stone-iron')
@@ -319,7 +356,7 @@ def _():
 
 @thing('ballast', 'stone-bronze')
 def _():
-    return lathe([(0, 0), (0.019, 0), (0.017, 0.024), (0.006, 0.028), (0.008, 0.035), (0, 0.038)], 10)
+    return lathe([(0, 0), (0.0195, 0), (0.0210, 0.003), (0.0210, 0.013), (0.0195, 0.016), (0, 0.016)], 12)
 
 
 @thing('sack', 'stone-rope')
@@ -931,8 +968,9 @@ def heap(b, what, x, y, z, r, count, size=1.0, mats=(None,), layer='day', high=0
 
 
 def guy(m, b, top, at, slack=0.04, layer='shell'):
-    """A rope from a pole's head to a stone on the paving, a turn of it round the ring."""
-    a, c = Vector(top), Vector((at[0], 0.155, at[1]))
+    """A rope from a pole's head to a stone on the paving, its end tied round the stone."""
+    wide, yaw = b.some(0.95, 1.2), b.some(0, 360)
+    a, c = Vector(top), Vector((at[0], 0.136 * wide, at[1]))
     d = c - a
     s = d.cross(Vector((0, 1, 0))).normalized()
     down = s.cross(d.normalized())
@@ -940,9 +978,9 @@ def guy(m, b, top, at, slack=0.04, layer='shell'):
     M = np.eye(4)
     M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = s * 0.014, d, down * 0.014, a
     b.at.setdefault((layer, 'stone-rope', 'cord'), []).append(M if np.linalg.det(M[:3, :3]) > 0 else M @ np.diag([-1.0, 1.0, 1.0, 1.0]))
-    b.put('weight', at[0], -0.012, at[1], None, b.some(0.95, 1.2), None, layer)
-    b.put('ring', at[0], 0.134, at[1], b.some(0, 180), 1.0, None, layer)
-    b.put('lashing', at[0], 0.19, at[1], 0, (0.36, 0.7, 0.36), None, layer)
+    b.some(0, 1)                                                     # a third number, as there was for a ring: what the stall is laid with after this stays where it was
+    for what in ('weight', 'tied'):
+        b.put(what, at[0], -0.004, at[1], yaw, wide, None, layer)
 
 
 @thing('moss', 'stone-leaf-box')

@@ -1,6 +1,6 @@
 # A cloth that fell through itself is taken out of itself again: where two of its layers cross, the line they cross along is drawn shorter until it is gone (after Volino and Magnenat-Thalmann,
 # Resolving surface collisions through intersection contour minimization, 2006), and then they are held a little apart. Inside Blender, whose tree finds the crossings.
-#   apart(P, T, on, gap, rounds) -> P      P: corners; T: triangles; on: each corner's place on the flat cloth, metres, so that neighbours are not taken for layers
+#   apart(P, T, on, gap, rounds, body) -> P      P: corners; T: triangles; on: each corner's place on the flat cloth, metres, so that neighbours are not taken for layers; body: (corners, triangles) of the skin, which it is then not pulled into
 import numpy as np
 from mathutils.bvhtree import BVHTree
 from scipy.spatial import cKDTree
@@ -45,8 +45,33 @@ def spread(P, n, at, D):
     return out / np.maximum(many, 1)[:, None], many > 0
 
 
-def apart(P, T, on, gap=0.0016, rounds=160, step=0.0018, say=''):
+def kept_out(body, P):
+    """A function that puts back what has come nearer to the body than it was, or into it: a sleeve was pulled through the arm. What began inside the skin is left as it is."""
+    V, F = np.asarray(body[0], float), np.asarray(body[1], int)
+    tree = BVHTree.FromPolygons(V.tolist(), F.tolist(), epsilon=0.0)
+
+    def over(P):
+        hit = [tree.find_nearest(p.tolist(), 0.08) for p in P]
+        ok = np.array([q[0] is not None for q in hit])
+        at, n = np.zeros_like(P), np.zeros_like(P)
+        at[ok], n[ok] = [q[0] for q in hit if q[0] is not None], [q[1] for q in hit if q[0] is not None]
+        return ok, at, n, dot(P - at, n)
+    ok, _, _, high = over(P)
+    least = np.where(ok & (high > 0), np.minimum(high, 0.002), np.where(ok, -9, 0.002))
+
+    def put(P):
+        ok, at, n, high = over(P)
+        low = ok & (high < least) & (least > 0)
+        P = P.copy()
+        P[low] += n[low] * (least - high)[low][:, None]
+        return P, int(low.sum())
+    return put
+
+
+def apart(P, T, on, gap=0.0016, rounds=160, step=0.0018, say='', body=None):
     P, T = np.asarray(P, float).copy(), np.asarray(T, int)
+    out = kept_out(body, P) if body is not None else None
+    pushed = 0
     E3 = np.sort(np.stack([T, np.roll(T, -1, 1)], -1), -1)
     E, where = np.unique(E3.reshape(-1, 2), axis=0, return_inverse=True)
     where = where.reshape(-1, 3)
@@ -90,6 +115,12 @@ def apart(P, T, on, gap=0.0016, rounds=160, step=0.0018, say=''):
             np.add.at(pull, E[:, 0], d)
             np.add.at(pull, E[:, 1], -d)
             P += pull / np.maximum(np.bincount(E.ravel(), minlength=len(P)), 1)[:, None] * 1.2
+        if out and turn % 5 == 4:
+            P, now_ = out(P)
+            pushed = max(pushed, now_)
+    if out:
+        P, now_ = out(P)
+        print('BODY', say, 'put back out of the skin: at most', max(pushed, now_), 'corners at once')
     kept = P
     for _ in range(12):                                       # and a little room between what lies on each other, as long as nothing crosses for it
         go = np.zeros_like(P)

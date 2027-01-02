@@ -23,11 +23,13 @@
 // --turn 40 stands that many degrees further round each (its other side, its back). With --district id that district's own people, and --only takes
 // their ids too (--only shepherd,mason).
 //
+// --spots file.json: places of your own instead, { name: { at: [x, z], look: [x, z], y: how high over the ground there, mode: 'day' or 'night' or neither } }.
+//
 // --stands only prints them all, for another script.
 //
 // CHROMIUM_PATH names the browser; without it Playwright's own is used.
 import { chromium } from '@playwright/test';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { BOUNDS, CAST } from '../src/world/village/plan.js';
@@ -125,7 +127,7 @@ function portrait(a, d) {
   const only_ = ['day', 'night'].filter((m) => a[m].kind !== 'nobody');
   return { ...from([within(a.at[0] + Math.sin(turn) * d, WIDE_X), within(a.at[1] + Math.cos(turn) * d, WIDE_Z)], a.at, OVER[a.id] ?? LOOK[a.pose] ?? (d < 4 ? 1.0 : 0.9)), ...(only_.length === 1 ? { mode: only_[0] } : {}) };
 }
-const SHOTS = people ? Object.fromEntries(CROWD.filter((a) => a.friend === undefined).flatMap((a) => FAR.map((d) => [a.id + '-' + d + 'm', portrait(a, d)]))) : {
+const SHOTS = flag('spots') ? JSON.parse(readFileSync(flag('spots'), 'utf8')) : people ? Object.fromEntries(CROWD.filter((a) => a.friend === undefined).flatMap((a) => FAR.map((d) => [a.id + '-' + d + 'm', portrait(a, d)]))) : {
   'from-card': { ...from([0, 3.4], [0, 20], 1.6), level: 'floor' },
   'door-jamb': { ...from([1.2, 9.5], [2.6, 12.6], 1.6), level: 'floor' },   // shoot-room.mjs's, for --cost
   threshold: from([0, 29.4], [0, 60], 2.6),

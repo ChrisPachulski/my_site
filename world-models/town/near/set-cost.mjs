@@ -29,15 +29,17 @@ for (const { f, ...it } of all) {
 }
 const cost = MEASURED.map((_, i) => +Math.max(...all.map((it) => it.cost[i])).toFixed(3));
 const costHair = all[0].hair;
+const costSpot = Boolean(all[0].spot);      // timed with the shade of dyed wool asked at every spot (one.js, SPOT)
+if (all.some((it) => Boolean(it.spot) !== costSpot)) fail('some were timed with the shade asked at every spot and some at the corners: of one form only');
 const said = (q) => JSON.stringify(q).replaceAll(',', ', ');
-const text = readFileSync(person, 'utf8').replace(/,?\s*"cost(Hair)?": \[[^\]]*\]/g, '').replace(/,?\s*"timed": "[^"]*"/, '').replace(/\s*\}\s*$/, () => ',\n  "cost": ' + said(cost) + ',\n  "costHair": ' + said(costHair) + (built ? ',\n  "timed": "' + timed + '"' : '') + '\n}\n');
+const text = readFileSync(person, 'utf8').replace(/,?\s*"cost(Hair)?": \[[^\]]*\]/g, '').replace(/,?\s*"costSpot": \w+/, '').replace(/,?\s*"timed": "[^"]*"/, '').replace(/\s*\}\s*$/, () => ',\n  "cost": ' + said(cost) + ',\n  "costHair": ' + said(costHair) + (costSpot ? ',\n  "costSpot": true' : '') + (built ? ',\n  "timed": "' + timed + '"' : '') + '\n}\n');
 JSON.parse(text);
 writeFileSync(person, text);
 if (built) { console.log(who, cost.join(' / '), 'ms, of', timed.slice(0, 8)); process.exit(0); }
 const raw = gunzipSync(readFileSync(near));
 const long = raw.readUInt32LE(0);
-const { costFrom, ...was } = JSON.parse(raw.subarray(4, 4 + long));      // measured of this very file now
-const doc = JSON.stringify({ ...was, cost, costHair });
+const { costFrom, costSpot: old, ...was } = JSON.parse(raw.subarray(4, 4 + long));      // measured of this very file now
+const doc = JSON.stringify({ ...was, cost, costHair, ...(costSpot && { costSpot }) });
 const head = Buffer.from(doc + ' '.repeat((4 - (Buffer.byteLength(doc) % 4)) % 4));
 const size = Buffer.alloc(4);
 size.writeUInt32LE(head.length);
