@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { AFAR, MOST, QUARTER, SPOT, TIME, asDrawn, company, costs, dearest, dotAt, entrance, fetching, heading, inSight, nextBody, offBy, risen, soonest, stock, together, total } from '../../src/world/village/one.js';
+import { AFAR, MOST, QUARTER, SPOT, TIME, asDrawn, company, costs, dearest, dotAt, entrance, fetching, heading, inSight, nextBody, offBy, risen, soonest, stock, together, total, needed, wanted } from '../../src/world/village/one.js';
 
 // the site's own paces, out of walk.js
 const [WALK, JOG] = ['WALK', 'JOG'].map((name) => Number(readFileSync(new URL('../../src/world/walk.js', import.meta.url), 'utf8').match(new RegExp('^const ' + name + ' = ([0-9.]+);', 'm'))[1]));
@@ -66,7 +66,7 @@ test('who was missing when the town was seen comes in only while nobody looks, a
 
 test('nobody swings at the edge', () => {
   let [whole, changes] = [false, 0];
-  for (let i = 0; i < 600; i += 1) { const to = nextBody({ whole, here: true, seen: true, off: 0.007, dot: (0.007 / QUARTER) * (1.12 + 0.08 * Math.sin(i)) }); if (to !== whole) changes += 1; whole = to; }
+  for (let i = 0; i < 600; i += 1) { const to = nextBody({ whole, here: true, seen: true, off: 0.007, dot: (0.007 / QUARTER) * (1.5 + 0.15 * Math.sin(i)) }); if (to !== whole) changes += 1; whole = to; }
   assert.ok(changes <= 1, String(changes));
 });
 
@@ -356,4 +356,16 @@ test('the three the visitor is soonest at have a place whatever the others take,
   near.forEach((q, i) => place.asks(q, at(0.2 + i / 10, 0.9, 1)));
   assert.deepEqual(near.map((q, i) => place.asks(q, at(0.2 + i / 10, 0.9, 1))), [true, true, true]);
   assert.ok(many.every((q, i) => !place.asks(q, at(3 + i, 0.3, 25))), 'who is farther off waits');
+});
+
+test('whoever the visitor will first be near enough to tell goes first, and who is that near already before them', () => {
+  const north = { x: 0, z: -9 };
+  const from = needed(0.006, (70 * Math.PI) / 180, 1080);
+  assert.ok(from > 20 && from < 30, String(from));
+  assert.ok(wanted(0, -10, north, from) < wanted(0, -20, north, from));
+  assert.ok(wanted(0, -20, north, from) < wanted(0, -40, north, from));
+  assert.ok(Math.abs(wanted(0, -60, north, 24) - 0.1 - 4) < 1e-9);
+  assert.ok(wanted(0, -60, north, 24) < wanted(0, 60, north, 24), 'ahead before behind');
+  assert.ok(wanted(0, -60, north, 30) < wanted(0, -60, north, 13), 'who is told from farther off first');
+  assert.ok(Number.isFinite(wanted(40, 40, { x: 0, z: 0 }, 20)));
 });

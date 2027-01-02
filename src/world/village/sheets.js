@@ -34,17 +34,30 @@ export function nearest(x, z, going, seconds) {
 }
 
 // Who may have how much of the card. limit: bytes for all whole bodies together. asks(who, { soon, least, most, fixed }) gives the bytes they may take now, 0 for none: soon, seconds until they are wanted; least, what they cannot be whole without;
-// most, what they would like; fixed, that they are whole and would be seen to change. Who is wanted sooner has what they would like before anybody later has anything, except that whoever is fixed keeps their least whatever comes.
+// most, what they would like; fixed, that they are whole and would be seen to change; holds, what they have now. First the least of everybody, the soonest first and whoever is fixed before them, until BODIES of it are used; the rest is always there for the large pictures of who stands before the visitor, for not everybody will fit for ever. Whoever finds
+// no room stays light, and that is who is wanted last. Once whoever was passed by took large pictures and threw out the ones the visitor was walking up to, who take seconds to be there again (2 January 2027). What is left goes to larger pictures, the soonest first.
+const BODIES = 2 / 3;
 export function purse(limit) {
   const all = new Map();
   return {
     asks(who, now) {
       if (!now) { all.delete(who); return 0; }
       all.set(who, now);
-      let left = limit;
-      for (const [other, q] of all) if (other !== who) left -= q.soon < now.soon ? q.most : q.fixed ? q.least : 0;
-      return now.fixed ? Math.max(now.least, Math.min(now.most, left)) : left >= now.least ? Math.min(now.most, left) : 0;
+      const most = typeof limit === 'function' ? limit() : limit;
+      const order = [...all].sort(([, p], [, q]) => p.soon - q.soon);
+      let used = order.reduce((n, [, q]) => n + (q.fixed ? q.least : 0), 0);
+      let full = false;                                               // and nobody later goes before somebody sooner because they are smaller
+      const kept = order.filter(([, q]) => { if (q.fixed) return true; full ||= used + q.least > BODIES * most; if (full) return false; used += q.least; return true; });
+      let left = most - used;
+      for (const [one, q] of kept) {
+        const more = Math.max(0, Math.min(q.most - q.least, left));
+        if (one === who) return q.least + more;
+        left -= more;
+      }
+      return 0;
     },
+    // Whether they hold more than that together as it is: who was walked away from keeps a picture larger than they now need, until somebody has to give way.
+    over: () => [...all.values()].reduce((n, q) => n + (q.holds ?? 0), 0) > (typeof limit === 'function' ? limit() : limit),
   };
 }
 // The sides that fit into so many bytes: the largest gives way first. sides: what they would like; least: what each needs at the least.

@@ -666,6 +666,7 @@ async function build(ctx, world) {
       for (const mesh of s.people) if (!gone) await mesh.userData.fewer?.(M, slice);
     } catch (e) { console.warn('world: nobody with fewer triangles', e); }
   }
+  let complete = false;                                               // all of it stands, and nothing more is worked out for it
   const rest = () => (landing ??= (async () => {
     if (day && !fur) fur = await import('./fur.js').then(({ makeFur }) => makeFur(ctx, roamers.map((f) => ({ f, drawn: f.drawn })))).catch((e) => void console.warn('world: no fur', e));      // a trial
     world.wake();
@@ -684,7 +685,7 @@ async function build(ctx, world) {
     for (const s of stages) if (s !== home) await lighter(s);
     performance.mark('walk:districts');                                // for scripts/measure-walk.mjs
     await world.ground.ways(slice);                                    // the way round is worked out now, not at the first call for it
-  })().catch((e) => console.warn('world: a district did not come', e)));
+  })().catch((e) => console.warn('world: a district did not come', e)).finally(() => { complete = true; world.wake(); }));
 
   const village = { figures, things, lights, still, indoors, seen: true, settled: rest, landed: () => [...landed], waiting: () => Object.fromEntries(DISTRICTS.map((d) => [d.id, (until[d.id] ?? []).filter((m) => !m.userData.gone).length])), shown: () => { let n = 0; let of = 0; for (const s of stages) for (const m of s.stood.children) { of += 1; if (m.visible) n += 1; } return [n, of]; }, update: (t, dt, v) => update(t, dt, v) };
   const less = window.matchMedia('(prefers-reduced-motion: reduce)');      // then all cloth hangs still
@@ -701,7 +702,7 @@ async function build(ctx, world) {
     flyers.update(dt, v);
     indoors.update(t, dt, v);
     for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);
-    for (const one of met.list) one.update(v ?? met.camera?.position ?? null, met.camera, !!v);
+    for (const one of met.list) one.update(v ?? met.camera?.position ?? null, met.camera, !!v, !complete);
     fur?.update(v);
     for (const f of roamers) {
       const s = stageAt(f.mesh.position.x, f.mesh.position.z);
