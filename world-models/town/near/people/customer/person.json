@@ -37,7 +37,7 @@
   "sun": 0.3,
   "uneven": 0.0012,
   "lid": 0.04,
-  "hair": {"style": "covered", "colour": "#15100e", "grey": 0.03, "arms": 0.02, "edge": 1, "away": 2.2, "bulk": 0.8, "brows": 1.0, "part": 0.003, "wave": 0.9},
+  "hair": {"style": "covered", "colour": "#15100e", "grey": 0.03, "arms": 0.02, "edge": 1, "away": 2.2, "bulk": 0.8, "brows": 1.0, "part": null, "wave": 0.9},
   "plain": {"cloth": "#9b8e76", "hem": 0.86, "sleeve": 0.9, "veil": "#a07c70", "wide": 0.74, "long": 0.62, "back": 0.055},
   "face": {"mouth-corner-puller": 0.24, "eyebrows-{}-inner-up": -0.3, "eyebrows-left-extern-up": 0.2, "eye-{}-slit": 0.06, "mouth-compression": 0.08},
   "clothes": {

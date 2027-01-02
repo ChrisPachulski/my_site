@@ -13,6 +13,7 @@ like = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(like)
 import hair as hairs                                         # noqa: E402
 import skin as skin_                                         # noqa: E402
+import plaits                                                # noqa: E402
 import straw                                                 # noqa: E402
 from paint import grain, rgb                                 # noqa: E402
 from wear import TAU, smooth, unit                           # noqa: E402
@@ -73,7 +74,7 @@ def paint(s, col, high, x, y, k):
 
 def skin(R, N, W, names, J, here):
     """Dark and warm, and lit by the sky alone, for she stands with her back to the sun under a cloth: brow, cheekbones, nose and lower lip shine. Her years are pressed in and not painted on: lines beside her eyes and mouth, across brow and neck.
-    A few small moles high on the cheeks; her knuckles are darker and her parting is no redder than her brow."""
+    A few small moles high on the cheeks; her knuckles are darker."""
     n, share = len(R), lambda *q: W[:, [names.index(i) for i in q]].sum(1)      # noqa: E731
     rest = np.load(sys.argv[sys.argv.index('--') + 3])['rest']      # paint.py's BODY.npz
     m = skin_.landmarks(rest)
@@ -104,9 +105,10 @@ def skin(R, N, W, names, J, here):
     for i, h in enumerate((0.040, 0.068)):
         d = y - (chin[1] - h + 0.30 * (z - eye[2]) + 0.0016 * np.sin(R[:, 0] * 60 + i * 2))
         crease = np.maximum(crease, 0.6 * (0.5 * np.exp(-(d / 0.0013) ** 2) + 0.5 * np.exp(-(d / 0.0040) ** 2)) * share('neck') * smooth(z, ear[2] - 0.03, ear[2] + 0.01))
-    at, much = hairs.parting(z, m, 0.003)                     # as person.json has it
-    part = much * smooth(np.abs(R[:, 0] - at), 0.0050, 0.0025) * (y > ear[1] + 0.06) * smooth(hairs.scalp(R[:, 0], y, z, m), 0.3, 0.9)
-    tint *= 1 - part[:, None] * [0.26, 0.22, 0.20]
+    _, off = plaits.rows(R[:, 0], y, z, m)                    # dark under each plait, her own skin in a narrow line between two
+    hairy = smooth(hairs.scalp(R[:, 0], y, z, m), 0.3, 0.9) * smooth(head, 0.4, 0.8)
+    between = smooth(np.abs(off), 0.0050, 0.0058) * hairy
+    roots = hairy * (1 - 0.75 * between)
     q = np.random.default_rng(740)
     spots = np.zeros(n)
     for _ in range(11):
@@ -118,7 +120,7 @@ def skin(R, N, W, names, J, here):
         knuckles = np.maximum(knuckles, 0.6 * np.exp(-(np.linalg.norm(R - J[f], axis=1) / 0.010) ** 2))
     tint *= (1 - spots[:, None] * [0.55, 0.60, 0.60]) * (1 - 0.16 * knuckles[:, None])
     print('MOLES', int((spots > 0.3).sum()), 'LINES', int((crease > 0.3).sum()), 'of', n, 'spots of the sheet')
-    return 0.0004 * spots - 0.00050 * crease, tint, np.tile(rgb('#85483f'), (n, 1)), 0.34 * lip, -gloss * (0.85 + 0.15 * smooth(fine, -1, 1))
+    return 0.0004 * spots - 0.00050 * crease, tint, rgb('#85483f') * (1 - hairy[:, None]) + (rgb('#15100d') * (1 - between[:, None]) + rgb('#4a3226') * between[:, None]) * hairy[:, None], np.maximum(0.34 * lip, 0.92 * hairy), 0.12 * roots - gloss * (1 - hairy) * (0.85 + 0.15 * smooth(fine, -1, 1))
 
 
 def dull(who):
@@ -128,14 +130,16 @@ def dull(who):
 
 
 def curled(R, F, M, m, who):
-    """The hair hairs.guides() lays, and what has sprung out of it before her ears and along her temples: fine curls 4 to 7 mm across."""
+    """Brows and lashes as hairs.guides() lays them, her plaits (plaits.py), and what has sprung out of it before her ears and along her temples: fine curls 4 to 7 mm across."""
     done = LAID(R, F, M, m, who)
+    lies = np.isin(done['sort'].astype(int) & 7, (2, 6))      # what was combed to a parting gives way to her plaits
+    done = {i: g[~lies] for i, g in done.items()}
     q = np.random.default_rng(750)
     P, D = hairs.scattered(R, F, m, q)
     x, y, z = P.T
     d = hairs.scalp(x, y, z, m)
     where = np.exp(-((d - 0.35) / 0.25) ** 2) * (d > 0.02) * (np.abs(x) > 0.030) * (z > m['ear'][2] + 0.012) * (y > m['ear'][1] + 0.004)
-    c = hairs.even(P, where, 110, q)
+    c = hairs.even(P, where, 45, q)
     p, n, k = P[c], D[c], len(c)
     u = unit(np.stack([0 * p[:, 0], np.full(k, -0.6), np.full(k, 0.8)], 1) + 0.5 * q.standard_normal((k, 3)))
     u = unit(u - n * (u * n).sum(1, keepdims=True))
@@ -143,7 +147,10 @@ def curled(R, F, M, m, who):
     r = q.uniform(0.0020, 0.0035, (k, 1))
     spot = lambda t: p + n * (0.0006 + 0.45 * r * t / 3) + r * (1 - 0.10 * t) * (u * np.sin(t) + v * (1 - np.cos(t)))      # noqa: E731
     o, turn = np.ones((k, 1)), M[:3, :3] / np.linalg.norm(M[:3, 0])
-    parts = []
+    made = plaits.plaited(P, D, m, q)
+    one = np.ones((len(made['root']), 1))
+    parts = [{**{i: np.c_[made[i], one] @ M[:3].T for i in ('root', 'mid', 'tip')}, 'side': made['across'] @ turn.T, 'up': made['up'] @ turn.T, 'wide': made['wide'], 'sort': made['sort']}]
+    print('PLAITS', len(one), 'crossings')
     for a, b in ((0.0, 1.5), (1.5, 3.0), (3.0, 4.4)):
         s, e = spot(a), spot(b)
         w = {'root': s, 'mid': 2 * spot((a + b) / 2) - (s + e) / 2, 'tip': e}
