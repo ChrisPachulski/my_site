@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { TIME, amongFirst, closest, comesAndGoes, costs, fetching, risen, together, total } from '../../src/world/village/one.js';
+import { SPOT, TIME, amongFirst, asDrawn, closest, comesAndGoes, costs, fetching, risen, together, total } from '../../src/world/village/one.js';
 
 const person = () => ({ woken: 0, wake() { this.woken += 1; } });
 // somebody so many radians from the middle of a view one radian wide to each side
@@ -59,7 +59,7 @@ test('who is fading does not come back while another stands there and both would
 const SQUARE = [['talk-a', 0, 0, [1.16, 0.88, 0.5]], ['talk-b', 1.6, 0.3, [0.99, 0.73, 0.44]], ['knot-a', 4, 2, [0.77, 0.6, 0.35]], ['knot-b', 5.2, 2.4, [1.03, 0.63, 0.41]], ['dabble', 1.5, 3.5, [0.8, 0.53, 0.42]], ['water', 3, 4.5, [1.09, 0.83, 0.44]]];
 // the same by the cost of two who sit together, and a third beside them
 const BENCH = [['teller', 0, 0, [1.1, 0.85, 0.5]], ['hearer', 0.61, 0, [1.0, 0.8, 0.45]], ['talk-b', 2.2, 0.4, [0.99, 0.73, 0.44]], ['dabble', 1.4, 2.6, [0.5, 0.4, 0.3]]];
-const TOGETHER = [{ who: ['teller', 'hearer'], at: [0.6, 0.9, 1.5, 2.2], cost: [1.19, 1.05, 0.9, 0.7] }];
+const TOGETHER = [{ who: ['teller', 'hearer'], at: [0.6, 0.9, 1.5, 2.2], cost: [1.19, 1.05, 0.9, 0.7], spot: true }];
 for (const [name, people, pairs] of [['all who are drawn stay under the time', SQUARE, []], ['so do two who were timed together, whoever is beside them, and neither is drawn without the other', BENCH, TOGETHER]]) test('however few the frames and however far the jump, ' + name, () => {
   let [frames, two, three, fading, together] = [0, 0, 0, 0, 0];
   const visit = (spots, dt) => {
@@ -137,7 +137,7 @@ test('who was given a place a moment ago, in this very frame, counts for who ask
 });
 
 test('two who were timed together cost that, by the nearer of them, and a third adds his own', () => {
-  const pairs = [{ who: ['a', 'b'], at: [0.6, 0.9, 2.2], cost: [1.1, 0.9, 0.6] }];
+  const pairs = [{ who: ['a', 'b'], at: [0.6, 0.9, 2.2], cost: [1.1, 0.9, 0.6], spot: true }];
   const [a, b, c] = [['a', 0.8, 0.95], ['b', 0.7, 1.4], ['c', 0.4, 3]].map(([id, ms, far]) => ({ id, ms, far }));
   const near = (x, y) => assert.ok(Math.abs(x - y) < 1e-9, x + ' and not ' + y);
   near(total([a, b], pairs), 0.9);
@@ -150,8 +150,26 @@ test('two who were timed together cost that, by the nearer of them, and a third 
   near(total([{ ...a, ms: 0.2 }, { ...b, ms: 0.3 }], pairs), 0.5);    // or more than both
 });
 
+test('whoever was timed with the old shade costs a little more, two together twice that, and whoever was timed with the new one nothing', () => {
+  const same = (x, y) => assert.ok(Math.abs(x - y) < 1e-9, x + ' and not ' + y);
+  assert.ok(SPOT > 0 && SPOT < 0.05);
+  const was = [1, 0.8, 0.4];
+  asDrawn({ cost: was }).forEach((ms, i) => same(ms, was[i] + SPOT));
+  assert.deepEqual(asDrawn({ cost: was, costSpot: true }), was);
+  assert.deepEqual(asDrawn({ cost: was, shadeAt: 'corners' }), was);      // who keeps the old one
+  assert.deepEqual(was, [1, 0.8, 0.4]);
+  assert.equal(asDrawn({}), undefined);                                // nobody has measured them: as dear as may be, and no more
+  assert.equal(costs(asDrawn({}), 2), TIME);
+  const line = { who: ['a', 'b'], at: [0.6, 0.9, 2.2], cost: [1.1, 0.9, 0.6] };
+  const two = (spot) => ['a', 'b'].map((id) => ({ id, far: 1, ms: asDrawn({ cost: [0.8, 0.8, 0.8], costSpot: spot })[0] }));
+  same(total(two(false), [line]), 0.9 + 2 * SPOT);                     // by their line,
+  same(total(two(true), [{ ...line, spot: true }]), 0.9);
+  same(total(two(false), [{ ...line, adds: 1 }]), 0.9 + SPOT);
+  same(total(two(false), []), 1.6 + 2 * SPOT);                         // and by their sum
+});
+
 test('two who were timed together come and go together, and without a timing one of them does', () => {
-  const pairs = [{ who: ['a', 'b'], at: [0.6, 0.9, 2.2], cost: [1.19, 1, 0.6] }];
+  const pairs = [{ who: ['a', 'b'], at: [0.6, 0.9, 2.2], cost: [1.19, 1, 0.6], spot: true }];
   const seen = (place, off, c) => { const all = [{ id: 'a', wake() {} }, { id: 'b', wake() {} }, { id: 'c', wake() {} }]; return settled(place, [[all[0], at(off, 1, 0.6)], [all[1], at(off + 0.8, 0.9, 0.9)], [all[2], at(c, 0.3)]], 0); };
   assert.deepEqual(seen(closest({ pairs }), 0.1, 0.9), [true, true, false]);
   assert.deepEqual(seen(closest({ pairs }), 0.6, 0.9), [true, true, false]);      // the second a little out of the view

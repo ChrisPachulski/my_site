@@ -84,6 +84,11 @@ export function costs(table, far) {
   return table[2];
 }
 
+// The shade of dyed wool is asked at every spot since 1 Jan 2027 (near.js, nfDyed()), and at the corners before: whoever was timed with the old form costs this much more now, in milliseconds, the dearest of those
+// who were timed with both (the dealer, the old man and the young player). Whoever was timed with the new one is marked (costSpot; spot in pairs.js) and gets nothing added, nor does who keeps the old form (shadeAt: 'corners'). adds in pairs.js: how many of the two have it added, both if it is not said.
+export const SPOT = 0.047;
+export const asDrawn = ({ cost, costSpot, shadeAt }) => (cost && !costSpot && shadeAt !== 'corners' ? cost.map((ms) => ms + SPOT) : cost);
+
 // How many of their single hairs are drawn at so many metres: past a metre and a half fewer, and each a little thicker. What somebody costs is timed with these (shoot-cost.mjs), and a cost that does not
 // say so is refused (seal.mjs).
 export const hairShare = (far) => Math.min(1, Math.max(0.22, (1.5 / Math.max(far, 0.1)) ** 1.5));
@@ -92,9 +97,9 @@ export const hairShare = (far) => Math.min(1, Math.max(0.22, (1.5 / Math.max(far
 // and never more than their sum or less than either alone; whoever is beside them adds their own.
 export function total(list, pairs = PAIRS) {
   let sum = list.reduce((n, q) => n + q.ms, 0);
-  for (const { who, at, cost } of pairs) {
+  for (const { who, at, cost, spot, adds = 2 } of pairs) {
     const [a, b] = who.map((id) => list.find((q) => q.id === id));
-    if (a && b) sum -= Math.max(0, a.ms + b.ms - Math.max(a.ms, b.ms, cost[Math.max(0, at.findLastIndex((d) => d <= Math.min(a.far, b.far)))]));
+    if (a && b) sum -= Math.max(0, a.ms + b.ms - Math.max(a.ms, b.ms, cost[Math.max(0, at.findLastIndex((d) => d <= Math.min(a.far, b.far)))] + (spot ? 0 : adds * SPOT)));
   }
   return sum;
 }

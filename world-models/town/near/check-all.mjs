@@ -3,7 +3,7 @@
 // before anybody came and after all were let go again (FORGET in near.js). Whoever a visitor goes up to must come, and nobody may be asked for from farther off than FETCH.
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { costs, TIME, total } from '../../../src/world/village/one.js';
+import { asDrawn, costs, TIME, total } from '../../../src/world/village/one.js';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const FETCH = 16;
 const AWAY = 32;
@@ -61,7 +61,7 @@ try {
     };
     look();
   }, all);
-  const table = Object.fromEntries(all.map((f) => [f.id, JSON.parse(readFileSync(new URL(`people/${f.id}/person.json`, import.meta.url))).cost]));
+  const table = Object.fromEntries(all.map((f) => [f.id, asDrawn(JSON.parse(readFileSync(new URL(`people/${f.id}/person.json`, import.meta.url))))]));
   const mid = [0, 50];
   // a place out of everybody's reach: as far down the line from the fountain through the door as it takes
   const off = Math.min(...all.map((f) => f.z)) - AWAY;
