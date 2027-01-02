@@ -59,9 +59,16 @@ try {
       const differ = (p, q, i) => Math.abs(p[i * 4] - q[i * 4]) + Math.abs(p[i * 4 + 1] - q[i * 4 + 1]) + Math.abs(p[i * 4 + 2] - q[i * 4 + 2]) > 0.02;
       const mine = bodies().filter((g) => Math.hypot(g.matrixWorld.elements[12] - x, g.matrixWorld.elements[14] - z) < 0.3);
       const were = mine.map((g) => g.visible);
+      const figures = [...new Set(mine.map((g) => g.parent))];
+      const stood = figures.map((f) => f.visible);
+      // whether their own body is drawn as the page has it; and then it is put there whether or not it is, to learn where they stand: a page that had hidden it once passed as one in which nobody could be seen
+      const drawn = mine.filter((g) => { for (let o = g; o; o = o.parent) if (!o.visible) return false; return true; }).length;
+      const light = mine.find((g) => g.getObjectByName('light-cloth'));
+      if (!drawn && light) { light.visible = true; light.parent.visible = true; light.updateWorldMatrix(true, true); }
       const [before, behind] = [Math.max(0.1, far - 0.8), far + 0.8];
       const [own, past] = [shoot(before), shoot(behind)];
       for (const g of mine) g.visible = false;
+      figures.forEach((f, i) => { f.visible = stood[i]; });
       const [left, leftPast] = [shoot(before), shoot(behind)];
       mine.forEach((g, i) => { g.visible = were[i]; });
       let [rows, all] = [[], []];
@@ -70,7 +77,7 @@ try {
       rows.sort((p, q) => p - q);
       const mid = rows[Math.floor(rows.length / 2)];      // the picture is read from below: over the middle is the upper half
       const upper = all.filter((i) => Math.floor(i / W) >= mid);
-      return { n: upper.length, open: upper.filter((i) => differ(own, past, i)).length / upper.length, other: upper.filter((i) => differ(left, leftPast, i)).length / upper.length, drawn: were.filter(Boolean).length };
+      return { n: upper.length, open: upper.filter((i) => differ(own, past, i)).length / upper.length, other: upper.filter((i) => differ(left, leftPast, i)).length / upper.length, drawn };
     };
   });
   const people = (await page.evaluate(() => { const near = new Set(window.__near().map((q) => q.id)); return window.__village.probe().figures.filter((f) => near.has(f.id)).map((f) => ({ id: f.id, x: f.x, z: f.z })); })).filter((f) => !asked.length || asked.includes(f.id));
