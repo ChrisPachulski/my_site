@@ -354,7 +354,10 @@ async function light(who, folder, out, more, locks) {
   const lines = cords(what, to, lying); if (lines) { const { drawn, ...rest } = lines; head.lines = rest; said.push('cords ' + rest.each.length + ' of ' + doc.lines.each.length + ', ' + drawn); }
   const dir = mkdtempSync(join(tmpdir(), 'light-')); process.once('exit', () => rmSync(dir, { recursive: true, force: true })); execFileSync('avifdec', ['--no-strict', folder + '/' + who + '-skin.avif', dir + '/skin.png'], { stdio: 'ignore' });
   const sides = execFileSync('magick', [dir + '/skin.png', '-format', '%w %h', 'info:']).toString().split(' ').map(Number); const high = Math.round((sides[1] * BAKE) / sides[0]); const head_ = scalp(first.skin, whole.hair, high);
-  const clings = (ends) => ends.every((p) => { const q = head_.under(p); return q && q.far < CLING; });
+  // A lock is left out too where a veil lies over it: from its root outward there is cloth within six centimetres, and its end is under it as well or has just come through it, for the fewer corners of the cloth lie a little deeper.
+  const mid = [0, 1, 2].map((e) => head_.spots.reduce((s, q) => s + q[1][e], 0) / head_.spots.length); const way = (p) => unit(sub(p, mid));
+  const over = (p) => { const d = way(p); for (let t = 0.002; t < 0.06; t += 0.005) if (lying(p.map((v, e) => v + d[e] * t))) return true; return false; }; const through = (p) => { const d = way(p); for (let t = 0; t < 0.02; t += 0.005) if (lying(p.map((v, e) => v - d[e] * t))) return true; return false; };
+  const clings = (ends) => ends.every((p) => { const q = head_.under(p); return q && q.far < CLING; }) || (over(ends[0]) && (over(ends[2]) || through(ends[2])));
   const { hair, drawn: drawn_, all, by, shorn: short } = thinned(what, to, Math.round(FACES * SHARE.hair * locks), OLD, clings); head.hair = hair; said.push('hair ' + drawn_ + ' of ' + all + ', one guide for ' + by.toFixed(1) + ', ' + short + ' of ' + doc.hair.locks + ' painted');
   const write_ = (h) => { const text = Buffer.from(JSON.stringify(h)); const pad = Buffer.alloc((4 - (text.length % 4)) % 4, 32); const long = Buffer.alloc(4); long.writeUInt32LE(text.length + pad.length); return Buffer.concat([long, text, pad, to.all()]); };
   const mine = write_(head); const back = shapes(THREE, await read(mine.buffer.slice(mine.byteOffset, mine.byteOffset + mine.length)));
