@@ -1,4 +1,4 @@
-# What the woman at the baker's loaves has of her own. Her clothes lie and go as the young woman's with the basket do, who stands the same way (people/chat-b/own.py), but they are of linen that was never dyed, with an olive girdle;
+# What the woman at the baker's loaves has of her own. Her clothes lie and go as the young woman's with the basket do, who stands the same way (people/chat-b/own.py), but her tunic is of linen that was never dyed, her head cloth of madder gone to rose, her girdle olive;
 # her own are the straw basket and what is in it (straw.py), and her skin.
 import importlib.util
 import os
@@ -11,16 +11,17 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), 'chat-b')]
 spec = importlib.util.spec_from_file_location('own_of_her_like', os.path.join(os.path.dirname(HERE), 'chat-b', 'own.py'))
 like = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(like)
+import hair as hairs                                         # noqa: E402
 import skin as skin_                                         # noqa: E402
 import straw                                                 # noqa: E402
 from paint import grain, rgb                                 # noqa: E402
-from wear import TAU, smooth                                 # noqa: E402
+from wear import TAU, smooth, unit                           # noqa: E402
 
 carried = like.carried
 carried.basket = straw.basket
 pieces = like.pieces
 # her dyes in the place of the other's: head cloth, where the sun has bleached it, its stitches, its worn edge, girdle, its tufts, rods
-DYES = {'#74413a': '#a89d87', '#936056': '#c2b8a2', '#b09a80': '#857a63', '#a07468': '#c9c0ac', '#a3946f': '#5e6241', '#ab9c77': '#6f724c', '#9a7146': '#a98548'}
+DYES = {'#74413a': '#98746a', '#936056': '#b18f85', '#b09a80': '#cbb9a2', '#a07468': '#b99a8f', '#a3946f': '#5e6241', '#ab9c77': '#6f724c', '#9a7146': '#a98548'}
 like.rgb = lambda h: rgb(DYES.get(h, h))
 
 
@@ -63,29 +64,95 @@ def paint(s, col, high, x, y, k):
     root = smooth(t, 0.90, 0.98)[..., None]
     col[r] = c * (1 - 0.6 * root) + rgb('#5f4b34') * 0.6 * root
     high[r], blue[r] = 0.0003 * vein + 0.0004 * peeled[..., 0], 1.0
+    for cx, cy, far in (carried.baked.TOP, carried.baked.FOOT):      # the baker's own, baked to gold as those on his board
+        r, a, b = like.patch(x, y, k, (cx - far, cy - far, 2 * far, 2 * far), 0)
+        on = (np.hypot(a - far, b - far) < far)[..., None]
+        col[r] = np.where(on, col[r] * [2.6, 2.2, 1.5] / (1 + 2.6 * col[r]), col[r])
     return col, high, blue
 
 
 def skin(R, N, W, names, J, here):
-    """Dark, and older than it looks at first: a shade under the eyes and beside the mouth, a few small dark moles high on the cheeks, the knuckles darker and the palms much paler than the backs of her hands."""
+    """Dark and warm, and lit by the sky alone, for she stands with her back to the sun under a cloth: brow, cheekbones, nose and lower lip shine. Her years are pressed in and not painted on: lines beside her eyes and mouth, across brow and neck.
+    A few small moles high on the cheeks; her knuckles are darker and her parting is no redder than her brow."""
     n, share = len(R), lambda *q: W[:, [names.index(i) for i in q]].sum(1)      # noqa: E731
     rest = np.load(sys.argv[sys.argv.index('--') + 3])['rest']      # paint.py's BODY.npz
     m = skin_.landmarks(rest)
     m = skin_.landmarks(rest / (float(m['eye'][0] / 0.030 + (m['crown'][1] - m['eye'][1]) / 0.114) / 2))
-    eye, x = m['eye'], np.abs(R[:, 0])
+    eye, nose, mouth, chin, ear = (m[q] for q in ('eye', 'nose', 'mouth', 'chin', 'ear'))
+    y, z, x = R[:, 1], R[:, 2], np.abs(R[:, 0])
     head = share('head')
-    ball = lambda at, *r: np.exp(-(((x - at[0]) / r[0]) ** 2 + ((R[:, 1] - at[1]) / r[1]) ** 2 + ((R[:, 2] - at[2]) / r[2]) ** 2)) * head      # noqa: E731
-    shade = 0.5 * ball((0.028, eye[1] - 0.014, eye[2]), 0.017, 0.007, 0.03) + 0.35 * ball((0.030, m['nose'][1] - 0.030, eye[2]), 0.012, 0.016, 0.04)
-    warm = ball((0.042, eye[1] - 0.030, eye[2] - 0.01), 0.018, 0.015, 0.04)
+    ball = lambda at, *r: np.exp(-(((x - at[0]) / r[0]) ** 2 + ((y - at[1]) / r[1]) ** 2 + ((z - at[2]) / r[2]) ** 2)) * head      # noqa: E731
+    noise = lambda *q, seed: grain(here.shape, *q, seed=seed)[here]      # noqa: E731
+    cloud, fine = noise(30, seed=741), noise(2.2, seed=742)
+    out = np.max([0.9 * ball((0.016, eye[1] + 0.042, eye[2] + 0.02), 0.030, 0.018, 0.05), ball((0.046, eye[1] - 0.020, eye[2] - 0.002), 0.017, 0.012, 0.03), ball((0.0, nose[1] + 0.016, nose[2] - 0.006), 0.007, 0.024, 0.03), 0.8 * ball((0.0, chin[1] + 0.018, mouth[2]), 0.016, 0.012, 0.03)], axis=0)
+    lies_in = np.maximum(0.7 * ball((0.022, eye[1] + 0.008, eye[2]), 0.016, 0.006, 0.03), 0.5 * ball((0.048, mouth[1] + 0.006, mouth[2] - 0.03), 0.014, 0.020, 0.04))
+    tint = np.tile([0.88, 1.00, 1.02], (n, 1)) * (1 + 0.03 * cloud + 0.02 * fine)[:, None]
+    tint *= (1 + 0.06 * head + 0.32 * out - 0.08 * lies_in)[:, None] * (1 + out[:, None] * [0.03, 0.02, -0.03])
+    lip = np.exp(-((x / 0.018) ** 2 + ((y - mouth[1] + 0.0065) / 0.0040) ** 2) ** 2) * smooth(z, eye[2] + 0.010, eye[2] + 0.020) * head
+    gloss = 0.05 * head + 0.19 * out + 0.20 * lip
+    # her years
+    crease = np.zeros(n)
+    wob = 0.0020 * np.sin(R[:, 0] * 95 + 1.1) + 0.0012 * np.sin(R[:, 0] * 190 + 0.4)
+    for i, (h, deep) in enumerate(((0.0330, 0.45), (0.0425, 0.70), (0.0515, 0.45))):
+        d = y - (eye[1] + h - 1.5 * x ** 2 + wob * (1 if i % 2 else -0.7))
+        crease = np.maximum(crease, deep * (0.6 * np.exp(-(d / 0.0011) ** 2) + 0.4 * np.exp(-(d / 0.0030) ** 2)) * smooth(x, 0.044 - 0.004 * i, 0.018) * smooth(z, eye[2] - 0.03, eye[2] - 0.005))
+    a, b = x - eye[0] - 0.017, y - eye[1] + 0.002
+    far, turn = np.hypot(a, b), np.arctan2(b, np.maximum(a, 1e-5))
+    crow = np.maximum(0, np.cos(turn * 8.0 + 0.5 + 26 * far + 0.5 * np.sin(far * 420))) ** 7 * smooth(far, 0.004, 0.009) * smooth(far, 0.022, 0.009) * (a > 0) * smooth(z, ear[2] + 0.02, ear[2] + 0.05)
+    under = np.exp(-((y - eye[1] + 0.0125 - 7.0 * (x - eye[0] + 0.002) ** 2) / 0.0014) ** 2) * smooth(np.abs(x - eye[0]), 0.016, 0.007) * smooth(z, eye[2] - 0.02, eye[2])
+    crease = np.max([crease, 0.9 * crow, 0.6 * under, 1.1 * skin_.smiled(R[:, 0], y, z, m, cloud)], axis=0) * smooth(head, 0.4, 0.8)
+    for i, h in enumerate((0.040, 0.068)):
+        d = y - (chin[1] - h + 0.30 * (z - eye[2]) + 0.0016 * np.sin(R[:, 0] * 60 + i * 2))
+        crease = np.maximum(crease, 0.6 * (0.5 * np.exp(-(d / 0.0013) ** 2) + 0.5 * np.exp(-(d / 0.0040) ** 2)) * share('neck') * smooth(z, ear[2] - 0.03, ear[2] + 0.01))
+    at, much = hairs.parting(z, m, 0.003)                     # as person.json has it
+    part = much * smooth(np.abs(R[:, 0] - at), 0.0050, 0.0025) * (y > ear[1] + 0.06) * smooth(hairs.scalp(R[:, 0], y, z, m), 0.3, 0.9)
+    tint *= 1 - part[:, None] * [0.26, 0.22, 0.20]
     q = np.random.default_rng(740)
     spots = np.zeros(n)
     for _ in range(11):
         side, at = q.choice([-1, 1]), np.array([q.uniform(0.030, 0.058), eye[1] + q.uniform(-0.034, 0.006)])
-        d = np.hypot(R[:, 0] - side * at[0], R[:, 1] - at[1]) + 9 * (head < 0.5) + 9 * (R[:, 2] < eye[2] - 0.06)
+        d = np.hypot(R[:, 0] - side * at[0], y - at[1]) + 9 * (head < 0.5) + 9 * (z < eye[2] - 0.06)
         spots = np.maximum(spots, q.uniform(0.35, 0.8) * np.exp(-(d / q.uniform(0.0005, 0.0010)) ** 2))
     knuckles = np.zeros(n)
     for f in [f for f in J if f.startswith(('finger2', 'finger3', 'finger4', 'finger5')) and f[7:9] in ('-1', '-2')]:
         knuckles = np.maximum(knuckles, 0.6 * np.exp(-(np.linalg.norm(R - J[f], axis=1) / 0.010) ** 2))
-    tint = (1 - 0.20 * shade[:, None]) * (1 - spots[:, None] * [0.55, 0.60, 0.60]) * (1 - 0.16 * knuckles[:, None]) * (1 + warm[:, None] * [0.06, 0.0, -0.02])
-    print('MOLES', int((spots > 0.3).sum()), 'corners')
-    return 0.0004 * spots, tint, np.zeros((n, 3)), np.zeros(n), np.zeros(n)
+    tint *= (1 - spots[:, None] * [0.55, 0.60, 0.60]) * (1 - 0.16 * knuckles[:, None])
+    print('MOLES', int((spots > 0.3).sum()), 'LINES', int((crease > 0.3).sum()), 'of', n, 'spots of the sheet')
+    return 0.0004 * spots - 0.00050 * crease, tint, np.tile(rgb('#85483f'), (n, 1)), 0.34 * lip, -gloss * (0.85 + 0.15 * smooth(fine, -1, 1))
+
+
+def dull(who):
+    """Black that gives little of the light back: its lightest hairs are hardly lighter than the rest."""
+    c = np.array(DYED(who)[1])
+    return [np.round(v, 4).tolist() for v in (c * 0.35, c, c * 1.35 + 0.006)]
+
+
+def curled(R, F, M, m, who):
+    """The hair hairs.guides() lays, and what has sprung out of it before her ears and along her temples: fine curls 4 to 7 mm across."""
+    done = LAID(R, F, M, m, who)
+    q = np.random.default_rng(750)
+    P, D = hairs.scattered(R, F, m, q)
+    x, y, z = P.T
+    d = hairs.scalp(x, y, z, m)
+    where = np.exp(-((d - 0.35) / 0.25) ** 2) * (d > 0.02) * (np.abs(x) > 0.030) * (z > m['ear'][2] + 0.012) * (y > m['ear'][1] + 0.004)
+    c = hairs.even(P, where, 110, q)
+    p, n, k = P[c], D[c], len(c)
+    u = unit(np.stack([0 * p[:, 0], np.full(k, -0.6), np.full(k, 0.8)], 1) + 0.5 * q.standard_normal((k, 3)))
+    u = unit(u - n * (u * n).sum(1, keepdims=True))
+    v = np.cross(n, u) * q.choice([-1, 1], (k, 1))
+    r = q.uniform(0.0020, 0.0035, (k, 1))
+    spot = lambda t: p + n * (0.0006 + 0.45 * r * t / 3) + r * (1 - 0.10 * t) * (u * np.sin(t) + v * (1 - np.cos(t)))      # noqa: E731
+    o, turn = np.ones((k, 1)), M[:3, :3] / np.linalg.norm(M[:3, 0])
+    parts = []
+    for a, b in ((0.0, 1.5), (1.5, 3.0), (3.0, 4.4)):
+        s, e = spot(a), spot(b)
+        w = {'root': s, 'mid': 2 * spot((a + b) / 2) - (s + e) / 2, 'tip': e}
+        w = {i: np.c_[g, o] @ M[:3].T for i, g in w.items()}
+        parts.append({**w, 'side': unit(np.cross(n, e - s)) @ turn.T, 'up': n @ turn.T, 'wide': np.full(k, 0.0030), 'sort': np.full(k, 6)})
+    print('CURLS', k)
+    return {i: np.concatenate([g] + [w[i] for w in parts]).astype(g.dtype) for i, g in done.items()}
+
+
+LAID, DYED = getattr(hairs.guides, 'laid', hairs.guides), getattr(hairs.dyes, 'laid', hairs.dyes)      # skin.py asks for both when it has read this file
+curled.laid, dull.laid = LAID, DYED
+hairs.guides, hairs.dyes = curled, dull

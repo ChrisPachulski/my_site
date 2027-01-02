@@ -33,18 +33,19 @@
   },
   "skin": [["middleage_african_female", 0.78], ["young_african_female", 0.12], ["middleage_caucasian_female", 0.10]],
   "eyes": "#3a2114",
-  "ring": 0.5,
-  "sun": 0.5,
+  "ring": 0.4,
+  "sun": 0.3,
   "uneven": 0.0012,
-  "hair": {"style": "covered", "colour": "#15100e", "grey": 0.10, "arms": 0.02, "edge": 1, "away": 0.6, "bulk": 0.8, "brows": 1.0, "part": 0.003, "wave": 0.2},
-  "plain": {"cloth": "#c3baa8", "hem": 0.86, "sleeve": 0.9, "veil": "#c3baa8", "wide": 0.80, "long": 0.62, "back": 0.014},
-  "face": {"mouth-corner-puller": 0.24, "eyebrows-{}-inner-up": -0.3, "eyebrows-left-extern-up": 0.2, "eye-{}-slit": 0.14, "mouth-compression": 0.08},
+  "lid": 0.04,
+  "hair": {"style": "covered", "colour": "#15100e", "grey": 0.03, "arms": 0.02, "edge": 1, "away": 2.2, "bulk": 0.8, "brows": 1.0, "part": 0.003, "wave": 0.9},
+  "plain": {"cloth": "#9b8e76", "hem": 0.86, "sleeve": 0.9, "veil": "#a07c70", "wide": 0.74, "long": 0.62, "back": 0.055},
+  "face": {"mouth-corner-puller": 0.24, "eyebrows-{}-inner-up": -0.3, "eyebrows-left-extern-up": 0.2, "eye-{}-slit": 0.06, "mouth-compression": 0.08},
   "clothes": {
     "tunic": {"half": 0.48, "sleeve": 0.505, "long": 1.42, "slit": 0.120, "belt": 0.555},
-    "wool": "#b9ae97",
+    "wool": "#93866c",
     "stripes": false,
     "belt": false
   },
   "hands": {"L":{"like":"loose"},"R":{"like":"loose","finger1":[[0.637,0.568,0.521],[0.7,0.714,-0.007],[0.858,0.51,-0.062]],"finger2":[41.4,31.1,20.9,7.3],"finger3":[50,56,30],"finger4":[58,62,34],"finger5":[62,62,34]}},
-  "wears": {"hair": false, "shoulder": "#b0a68f", "breast": "#b0a68f", "hip": "#b0a68f", "knee": "#b0a68f", "shin": "#b0a68f", "feet": "sandals", "belt": false, "holds": []}
+  "wears": {"hair": false, "shoulder": "#8c8068", "breast": "#8c8068", "hip": "#8c8068", "knee": "#8c8068", "shin": "#8c8068", "feet": "sandals", "belt": false, "holds": []}
 }
