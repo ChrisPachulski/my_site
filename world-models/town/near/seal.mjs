@@ -31,7 +31,7 @@ export const sum = (bytes) => createHash('sha1').update(bytes).digest('hex');
 const ofFile = (path) => sum(readFileSync(path));
 
 // what makes somebody; not the door, nor what only takes pictures or times of them, nor light.mjs, which works the light file out of a finished one. (TOOLS of near-tools-1 to -3 has some of the door's in it: they are not asked for)
-const isMaker = (f) => !/^(shoot|check-|set-cost|stamp|seal|install|light|sizes)/.test(f);
+const isMaker = (f) => !/^(shoot|check-|set-cost|stamp|seal|install|light|sizes|set-look|flip-look)/.test(f);
 const makers = () => readdirSync(HERE).filter((f) => /\.(py|sh|mjs)$/.test(f) && isMaker(f)).sort();
 const differ = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((f) => isMaker(f) && a[f] !== b[f]);
 export function tools() {
@@ -107,12 +107,18 @@ export function wrong(who, folder) {
 
 // Why the light file of somebody in folder (light.mjs) may not be there, in the words of wrong(): it has to be made of the very whole file that is there
 export const OFF = 0.010;      // metres, body and cloth: more is a bad reduction
+// what of a light file is drawn: its five pieces. "look", from how large a dot nobody can tell it from the whole one, was measured of those and of no others (lookOf, set-look.mjs)
+export const drawnOf = (bytes) => sum(bytes.subarray(4 + bytes.readUInt32LE(0)));
+// What makes the light files is frozen too, by its own sum, which every one of them carries: a change to it is written in here, and then all of them are made again and looked at again. Made with a setting of its own it is a trial.
+export const LIGHT = '77ce0692ebcfb8b85851a2b80a64ade90c04d3c8';
+export const lightMaker = () => (["FACES","SHEET","LEAN","PLACE","KEEP","WHOLE","FLAGS","LETS","REACH","NOBAKE","Q","NEED"].some((k) => process.env[k]) ? 'trial' : sum(['light.mjs', 'vendor/meshopt_simplifier.js'].map((f) => ofFile(new URL(f, HERE))).join(' ')));
 export function wrongLight(who, folder) {
   const [light, whole] = ['.light', '.near'].map((end) => new URL(who + end, folder));
   if (!existsSync(whole)) return ['a light file of nobody who is there'];
   if (!existsSync(light)) return ['no light file: node world-models/town/near/light.mjs there ' + who];
-  let it; try { const b = readFileSync(light); it = lightOne(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); } catch (e) { return ['the light file cannot be read: ' + e.message]; }
-  return [it.near !== ofFile(whole) && 'the light file was made of another whole one', !(it.error > 0 && it.error <= OFF) && 'the light body is ' + it.error + ' m off the whole one'].filter(Boolean);
+  let it; const b = readFileSync(light); try { it = lightOne(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); } catch (e) { return ['the light file cannot be read: ' + e.message]; }
+  return [it.by !== LIGHT && 'the light file was not made by the frozen light.mjs', it.near !== ofFile(whole) && 'the light file was made of another whole one', !(it.error > 0 && it.error <= OFF) && 'the light body is ' + it.error + ' m off the whole one',
+    !(it.look > 0) ? 'nobody has compared the light body with the whole one (look)' : it.lookOf !== drawnOf(b) && 'another light body was compared with the whole one (look) than this'].filter(Boolean);
 }
 
 // for how many of two the new shade is to be added to what they took together: not for who keeps the old one

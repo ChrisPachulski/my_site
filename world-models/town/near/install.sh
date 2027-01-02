@@ -20,5 +20,7 @@ else
 fi
 node $T/seal.mjs put $WHO $FROM/near/$WHO.near $W "$PWD/$N" || exit 3
 # the light body, by which they are seen from far off, out of the very files that go in (light.mjs; needs magick and avifdec too): both go in, or neither
-FOLDER=$W node $T/light.mjs $W/light $WHO || exit 3
-mkdir -p $N; cp $W/$WHO.near $W/$WHO-*.avif $W/light/$WHO.light $N/; ls -l $N/$WHO*
+FOLDER=$W node $T/light.mjs $W/light $WHO && cp $W/light/$WHO.light $W/ || exit 3
+# and from how far off each of their pictures may be a smaller one (sizes.mjs). Where nobody can tell the light body from the whole one is measured in the town afterwards (set-look.mjs): until then the seals refuse them
+FOLDER=$W node $T/sizes.mjs --write $WHO || exit 3
+mkdir -p $N; cp $W/$WHO.near $W/$WHO-*.avif $W/$WHO.light $N/; ls -l $N/$WHO*

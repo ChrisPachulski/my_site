@@ -6,9 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { lightOne } from '../../src/world/village/near-light.js';
 import { PAIRS } from '../../src/world/village/pairs.js';
 import { AFAR, TIME } from '../../src/world/village/one.js';
-import { DEAREST, TAKEN, opened, closed, drawnWith, isSeen, listed, look, sum, tools, untaken, wrong, wrongLight, wrongPair } from '../../world-models/town/near/seal.mjs';
+import { DEAREST, LIGHT, TAKEN, opened, closed, drawnWith, isSeen, lightMaker, listed, look, sum, tools, untaken, wrong, wrongLight, wrongPair } from '../../world-models/town/near/seal.mjs';
 
 const folder = new URL('../../public/world/near/', import.meta.url);
 for (const who of readdirSync(folder).filter((f) => f.endsWith('.near')).map((f) => f.slice(0, -5))) {
@@ -37,7 +38,24 @@ test('a light file that is missing, broken, of another whole file or too far off
   const far = Buffer.from(light);
   far.write('0.0', at); far.write('9', at + 3);
   assert.match(put(whole, far)[0], /off the whole one/);
+  const other = Buffer.from(light);
+  other[other.length - 1] ^= 1;
+  assert.match(put(whole, other)[0], /another light body was compared/);
   assert.deepEqual(wrongLight('nobody', there), ['a light file of nobody who is there']);
+  rmSync(dir, { recursive: true });
+});
+
+test('what makes the light files is the one that is frozen', () => assert.equal(lightMaker(), LIGHT));
+
+test('a light file made by another light.mjs, or by none that is told, is refused, and one by the frozen one is not for that', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'light-'));
+  const bytes = readFileSync(new URL('talk-a.light', folder));
+  const { pieces, ...rest } = lightOne(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+  const as = (by) => { const text = Buffer.from(JSON.stringify({ ...rest, by, pieces: Object.fromEntries(Object.entries(pieces).map(([k, p]) => [k, p.size])) })); const long = Buffer.alloc(4); long.writeUInt32LE(text.length); return Buffer.concat([long, text, bytes.subarray(4 + bytes.readUInt32LE(0))]); };
+  writeFileSync(join(dir, 'talk-a.near'), readFileSync(new URL('talk-a.near', folder)));
+  const refused = (by) => { writeFileSync(join(dir, 'talk-a.light'), as(by)); return wrongLight('talk-a', pathToFileURL(dir + '/')).some((why) => /not made by the frozen light.mjs/.test(why)); };
+  assert.equal(refused(LIGHT), false);
+  for (const by of ['0'.repeat(40), 'trial', undefined]) assert.equal(refused(by), true, String(by));
   rmSync(dir, { recursive: true });
 });
 
