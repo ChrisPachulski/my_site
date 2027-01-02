@@ -62,6 +62,17 @@ test('the largest picture gives way first, and none below its least', () => {
   assert.deepEqual(fitting([2048, 2048], [512, 256], 0), [512, 256]);
 });
 
+test('the purse says when more is held than there is room for, by who needs it no longer', () => {
+  const money = purse(100);
+  const [a, b] = [{}, {}];
+  money.asks(a, { soon: 1, least: 10, most: 10, holds: 80 });
+  assert.equal(money.over(), false);
+  money.asks(b, { soon: 2, least: 10, most: 40, holds: 30 });
+  assert.equal(money.over(), true);
+  money.asks(a, { soon: 1, least: 10, most: 10, holds: 20 });
+  assert.equal(money.over(), false);
+});
+
 // Forty people, as many as are to come, and ten megabytes each: none of this rests on all of them having room. Two are made ready at a time, three seconds each, as check-ready.mjs finds it in the page.
 test('with forty people and room for some, whoever has no room is far off, at a walk, a jog and a run', () => {
   const [LENS, TALL] = [(70 * Math.PI) / 180, 1080];

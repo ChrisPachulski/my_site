@@ -1152,7 +1152,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const cut = forced ? (forced[i] < at.has ? forced[i] : 0) : goal[i] < at.has && mayGrow({ ...at, has: goal[i] }) ? (goal[i] * 4 <= at.has ? goal[i] * 2 : pressed ? goal[i] : 0) : 0;
       if (cut) { whole.put(i, lesser(ctx, whole.maps[i], cut)); return; }
       const aim = forced ? forced[i] : goal[i];
-      if (aim <= at.has || growing.has(me) || !turn || growing.size > AT_ONCE) continue;      // one more than that for who comes in between
+      if (aim <= at.has || (!forced && money.over()) || growing.has(me) || !turn || growing.size > AT_ONCE) continue;      // one more than that for who comes in between
       growing.add(me);
       growth ??= new AbortController();
       const { signal } = growth;
@@ -1244,10 +1244,10 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       // Everybody's whole one is made ready as soon as the visitor walks, the soonest first, as far as the memory goes, and not from some distance on: two are made at a time, two to three seconds each, and six who stand together are nine seconds, which is 80 m at a walk and 270 at a run.
       const likes = LEASTS.map((least, i) => nextSheet({ has: 0, sheet: sheets_[i], dot: near, later, least }).ask);
       const sum = (sides) => shape + sides.reduce((s, q) => s + bytes(q), 0);
-      const room = money.asks(me, walking && far < FETCH && light ? { soon: by * (whole || coming.has(me) ? 0.7 : 1), least: sum(LEASTS), most: sum(likes), fixed } : null);
+      const room = money.asks(me, walking && far < FETCH && light ? { soon: by * (whole || coming.has(me) ? 0.7 : 1), least: sum(LEASTS), most: sum(likes), fixed, holds: whole ? sum(whole.maps.map((q) => q.image.width)) : 0 } : null);
       const mayHave = room > 0;
       goal = fitting(likes, LEASTS, room - shape);
-      pressed = room < sum(likes);
+      pressed = money.over() || room < sum(likes);
       const first = opens.asks(me, mayHave && !whole ? by : Infinity, coming.has(me));
       if (mayHave && !whole && (coming.has(me) || (first && coming.size <= AT_ONCE))) { coming.add(me); ofWhole.ask(); }
       if (!mayHave && (whole || coming.has(me))) forgotten();

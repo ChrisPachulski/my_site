@@ -34,7 +34,7 @@ export function nearest(x, z, going, seconds) {
 }
 
 // Who may have how much of the card. limit: bytes for all whole bodies together. asks(who, { soon, least, most, fixed }) gives the bytes they may take now, 0 for none: soon, seconds until they are wanted; least, what they cannot be whole without;
-// most, what they would like; fixed, that they are whole and would be seen to change. First the least of everybody, the soonest first and whoever is fixed before them, until BODIES of it are used; the rest is always there for the large pictures of who stands before the visitor, for not everybody will fit for ever. Whoever finds
+// most, what they would like; fixed, that they are whole and would be seen to change; holds, what they have now. First the least of everybody, the soonest first and whoever is fixed before them, until BODIES of it are used; the rest is always there for the large pictures of who stands before the visitor, for not everybody will fit for ever. Whoever finds
 // no room stays light, and that is who is wanted last. Once whoever was passed by took large pictures and threw out the ones the visitor was walking up to, who take seconds to be there again (2 January 2027). What is left goes to larger pictures, the soonest first.
 const BODIES = 2 / 3;
 export function purse(limit) {
@@ -56,6 +56,8 @@ export function purse(limit) {
       }
       return 0;
     },
+    // Whether they hold more than that together as it is: who was walked away from keeps a picture larger than they now need, until somebody has to give way.
+    over: () => [...all.values()].reduce((n, q) => n + (q.holds ?? 0), 0) > (typeof limit === 'function' ? limit() : limit),
   };
 }
 // The sides that fit into so many bytes: the largest gives way first. sides: what they would like; least: what each needs at the least.

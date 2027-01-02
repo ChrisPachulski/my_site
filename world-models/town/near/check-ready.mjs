@@ -1,12 +1,13 @@
 // Is whoever a visitor walks up to whole before anybody could tell? DEV=<dev server> node world-models/town/near/check-ready.mjs [WHO ...]
 //   COLD=1   instead: a fresh page for each, and from the door straight to them, before anything of theirs is ready; else one page, one after another as a visitor goes about, with whoever is ready still ready (GONE=1: let go of before each)      ROOM=400   megabytes on the card for all whole ones, in the place of near.js's own
 //   PACES=9,18,30   metres a second (walk.js: a walk, a jog, a run)      LINE=10   megabits a second, from before the door opens; nothing: as fast as it goes      SCENES=1   also the two films in which somebody stayed light      SAY=<file.json>
+//   LONG=100   say what ran in every frame of more milliseconds than that      ROOM=0.000001   nobody made ready: what the same walks cost without
 // In real time, so nothing else may draw on that machine (DS_QUIET=1 ds.sh). Each of them is walked up to on their longest free line, from out of reach of their files' unpacking. Said for each: how far off they were asked for, ready and drawn whole, and the distance by which they had to be:
 // nearer than that the change would be seen, so who is late stays light as long as somebody looks at them (one.js, nextBody). Exit 1: somebody was late; 2: nobody was walked up to.
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
-const { DEV, LINE, SCENES, SAY, COLD, GONE, ROOM } = process.env;
+const { DEV, LINE, SCENES, SAY, COLD, GONE, ROOM, LONG } = process.env;
 const PACES = (process.env.PACES ?? '9,18,30').split(',').map(Number).filter(Boolean);      // PACES=0: the scenes alone
 const asked = process.argv.slice(2);
 const SEES = { width: 1920, height: 1080 };
@@ -37,6 +38,9 @@ try {
       const t0 = performance.now();
       const rows = [];
       let last = t0;
+      const slow = window.__slow ??= (() => { const list = []; try { new PerformanceObserver((got) => { for (const e of got.getEntries()) list.push(e); }).observe({ type: 'long-animation-frame' }); } catch { /* an older browser: then nothing is said of why */ } return list; })();
+      slow.length = 0;
+      window.__why = () => slow.map((e) => ({ at: Math.round(e.startTime - t0), ms: Math.round(e.duration), scripts: e.scripts.filter((s) => s.duration > 4).sort((p, q) => q.duration - p.duration).slice(0, 4).map((s) => Math.round(s.duration) + ' ' + (s.sourceFunctionName || s.invoker || '?').slice(0, 40) + ' ' + s.sourceURL.split('/').pop().split('?')[0] + ':' + s.sourceCharPosition) }));
       for (;;) {
         const t = (performance.now() - t0) / 1000;
         const at = path(t);
@@ -76,6 +80,13 @@ try {
   const rest = async () => { await page.evaluate(() => window.__village.settled()); };
   const all_ = page.waitForFunction(() => window.__near().every((q) => q.packed === 'here'), null, { polling: 200 }).then(() => (Date.now() - opened) / 1000);
   all_.then((s) => console.log('packed files of all ' + s.toFixed(1) + ' s after the door' + (LINE ? ', on ' + LINE + ' Mbit' : '')), () => {});
+  // the first half minute, in which everybody is made ready: to and fro on the way in, with the town in view
+  if (PACES.length) {
+    const rows = await page.evaluate((who) => window.__walked(who, (t) => (t > 30 ? null : [Math.sin(t / 3) * 2, 17 + 4 * Math.sin(t / 4), Math.PI + Math.sin(t / 2)])), people[0]);
+    const got = frames(rows);
+    console.log('the first 30 s after the door: longest frame ' + got.longest.toFixed(0) + ' ms, ' + rows.slice(2).filter((r) => r.ms > 60).length + ' of ' + rows.length + ' over 60; ready at the end ' + (await page.evaluate(() => window.__near().filter((q) => q.ready).length)) + ', ' + (got.most / 1e6).toFixed(0) + ' MB');
+    for (const q of (await page.evaluate(() => window.__why())).filter((e) => e.ms > (Number(LONG) || 100))) console.log('     ' + (q.at / 1000).toFixed(2) + ' s: a frame of ' + q.ms + ' ms: ' + (q.scripts.join('; ') || 'no script, so the card'));
+  }
   await rest();
   await all_;
   for (const v of PACES) for (const id of people) {
@@ -90,6 +101,7 @@ try {
       return out;
     }, [id, v, !!GONE]);
     const got = told(rows);
+    for (const q of (await page.evaluate(() => window.__why())).filter((e) => e.ms > (Number(LONG) || 100))) console.log('     ' + v + ' m/s ' + id + ', ' + (q.at / 1000).toFixed(2) + ' s: a frame of ' + q.ms + ' ms: ' + (q.scripts.join('; ') || 'no script, so the card'));
     got.took = await page.evaluate((who) => window.__near.took?.[who] ?? null, id);
     if (rows[0].kept) got.kept = true;
     say(v + ' m/s' + (got.kept ? ' (was whole still)' : ''), id, got);
@@ -113,6 +125,6 @@ for (const [k, list] of Object.entries(spent)) if (list.length) { list.sort((p, 
 if (wrong) { console.log('FAILED check-ready: the page said ' + wrong + ' times that something went wrong'); process.exit(1); }
 // Where other programs draw at the same time a frame takes several of its own, and it is the machine that is late (2 January 2027: six seconds on the card in the place of one)
 const usual = (spent.calm.length > 100 ? spent.calm : spent.busy)[(spent.calm.length > 100 ? spent.calm : spent.busy).length >> 1] ?? Infinity;
-if (all.length && usual > 25) { console.log('NOT RUN check-ready: the usual frame took ' + usual.toFixed(0) + ' ms, so this machine is busy with something else; alone (DS_QUIET=1) it says something. ' + late + ' of ' + all.length + ' were late'); process.exit(2); }
+if (all.length && usual > 40) { console.log('NOT RUN check-ready: the usual frame took ' + usual.toFixed(0) + ' ms, so this machine is busy with something else; alone (DS_QUIET=1) it says something. ' + late + ' of ' + all.length + ' were late'); process.exit(2); }
 console.log((!all.length ? 'NOT RUN' : late ? 'FAILED' : 'PASSED') + ' check-ready' + (LINE ? ', ' + LINE + ' Mbit' : '') + ': ' + all.length + ' walks, ' + late + ' in which they were not whole at the end');
 process.exit(!all.length ? 2 : late ? 1 : 0);
