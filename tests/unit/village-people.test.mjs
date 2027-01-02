@@ -13,6 +13,7 @@ import { makeFigure, throng } from '../../src/world/village/figures.js';
 import { makeGround } from '../../src/world/village/ground.js';
 import { lightOne } from '../../src/world/village/near-light.js';
 import { CAST } from '../../src/world/village/plan.js';
+import { MeshoptSimplifier } from '../../src/world/village/vendor/meshopt_simplifier.js';
 
 const FOLDER = process.env.MODELS ? new URL('file://' + process.env.MODELS + '/') : new URL('../../public/world/village/', import.meta.url);
 // nothing is drawn: the light may be any, as long as every name the materials ask for is there
@@ -77,7 +78,9 @@ test('whoever has a body of their own is never drawn as the town\'s plain figure
 });
 
 // Four lookers saw a man change his face and his arm in one picture, fifteen metres off (2 Jan 2027): a still likeness stood for him from there on, and he had five bodies, each coarser than the one before.
-test('everybody else is the same body from arm\'s length to the far end of the town: never fewer corners, never a likeness, never gone', async () => {
+test('everybody else is the same body from arm\'s length to the far end of the town: with fewer triangles of it only where that is under a quarter of a dot, never a likeness, never gone', async () => {
+  await MeshoptSimplifier.ready;
+  let [whole, fewer] = [0, 0];
   for (const mode of ['day', 'night']) for (const [file, cast] of [['town', CAST], ...DISTRICTS.map((d) => [d.id, d.cast])]) {
     const scene = await town(file + '-' + mode);
     const ctx = { THREE, mode, rig };
@@ -86,10 +89,16 @@ test('everybody else is the same body from arm\'s length to the far end of the t
     for (const actor of cast.filter((a) => a[mode] && a.verb !== 'call' && scene.getObjectByName('fig-' + a[mode].figure))) all.push(await makeFigure(ctx, actor, uniforms, scene.getObjectByName('fig-' + actor[mode].figure)));
     const people = all.filter((f) => f.turns);
     const mesh = await throng(ctx, uniforms, people);
+    await mesh.userData.fewer(MeshoptSimplifier, async () => {});
     const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 500);
-    for (const f of people) {
+    for (const [at, f] of people.entries()) {
+      const { runs, offs } = mesh.userData.runs()[at];
+      assert.ok(offs.length >= 2 || f.actor.flock, f.id + ' has found no room for fewer');      // a pigeon's feathers are sheets with two sides on one spot, which the reducer leaves alone: it is drawn whole
+      whole += runs[0][1];
+      fewer += runs.at(-1)[1];
       assert.equal(f.likeness ?? f.far, undefined, f.id);
-      const seen = new Set();
+      let last = Infinity;
+      f.update(0, 0, null, null);                                     // who walks is somewhere on their way
       for (const far of [1, 2.9, 3.1, 4.9, 5.1, 8.6, 8.9, 14.9, 15.1, 19, 21, 24.9, 25.1, 33, 54, 56, 61, 90, 150]) {
         const eye = new THREE.Vector3().copy(f.mesh.position).add({ x: 0, y: 1.6, z: far });
         f.update(0, 0, eye, null);
@@ -98,15 +107,19 @@ test('everybody else is the same body from arm\'s length to the far end of the t
         camera.position.copy(eye);
         camera.lookAt(f.geometry.boundingSphere.center.clone().applyMatrix4(f.mesh.matrixWorld));      // pigeons go up before one who comes so near
         camera.updateMatrixWorld(true);
-        mesh.onBeforeRender(null, null, camera);
+        mesh.onBeforeRender({ domElement: { height: 1800 } }, null, camera);
         const n = mesh.userData.drawn.indexOf(f.id);
-        seen.add(n < 0 ? 'nobody' : mesh._multiDrawStarts[n] + ' ' + mesh._multiDrawCounts[n]);
+        assert.ok(n >= 0, f.id + ' is gone at ' + far + ' m');
+        const step = runs.findIndex(([start, count]) => start * 4 === mesh._multiDrawStarts[n] && count === mesh._multiDrawCounts[n]);
+        const dot = (far * 2 * Math.tan(Math.PI / 6)) / 1800;
+        assert.ok(step === 0 || (step > 0 && offs[step - 1] <= 0.27 * dot), f.id + ' at ' + far + ' m: step ' + step);      // the eye is a little over them, so a little farther
+        assert.ok(runs[step][1] <= last, f.id);
+        last = runs[step][1];
       }
-      assert.equal(seen.size, 1, mode + ', ' + f.id + ': ' + [...seen].join(' | '));
-      assert.ok(!seen.has('nobody'), f.id);
     }
     assert.ok(people.length > 5);
   }
+  assert.ok(fewer < 0.25 * whole, 'the last step leaves ' + (fewer / whole).toFixed(2));
 });
 
 test('whoever has a whole body has a light one made of that very body: else the plain figure would be drawn', () => {

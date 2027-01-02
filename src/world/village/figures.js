@@ -13,6 +13,7 @@
 import { gather, painter, rows } from './batch.js';
 import { PARTS, villageMaterial } from './material.js';
 import { height, makeGround } from './ground.js';
+import { stepAt, stepsOf } from './fewer.js';
 import { glances } from './reads.js';
 
 const TURN = 1.15;                                                    // how far a head turns to a visitor, radians
@@ -968,6 +969,8 @@ function dyed(geometry, ramps) {
 // Everybody of a district in one draw. They stand in one geometry, and what sets one apart from the next (how its parts are turned, where it stands,
 // its face) is a row of a small picture the shader reads, written anew for whoever is in the frame. Their own meshes stay in the scene undrawn, their material not visible: whether one is seen,
 // and at which level, is asked of those as it always was, and what hangs on them (a shade, a glow) is drawn with them. userData.drawn: the ids in the last frame. breathe: awaited between one figure and the next, for whoever builds in slices.
+const ROOM = 1.25;                                                     // room in the index for everybody with fewer triangles (fewer.js), as a share of them whole: 0.6, 0.35 and 0.2
+const dotAt = (far, lens, tall = 2160) => (Math.max(0.05, far - 0.35) * 2) / (lens * tall);      // metres to a dot, as one.js has it, by the camera's own lens
 const LAMP = 0.46;                                                    // how strong the light somebody carries is on themselves
 export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   const { THREE, mode } = ctx;
@@ -990,8 +993,9 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     await breathe();
   }
   const who = new Uint8Array(verts * 4);
-  const index = new Uint32Array(all.reduce((n, f) => n + f.geometry.index.count, 0));
+  const index = new Uint32Array(Math.ceil(all.reduce((n, f) => n + f.geometry.index.count, 0) * (1 + ROOM)));
   const first = [];
+  const from = [];
   let base = 0;
   let at = 0;
   for (const [i, f] of all.entries()) {
@@ -999,6 +1003,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     for (let k = 0; k < attributes.position.count; k += 1) who[(base + k) * 4] = i;
     for (let k = 0; k < own.count; k += 1) index[at + k] = own.array[k] + base;
     first.push(at);
+    from.push(base);
     base += attributes.position.count;
     at += own.count;
     await breathe();
@@ -1028,6 +1033,27 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   mesh.renderOrder = -11;
   mesh.frustumCulled = false;
   Object.assign(mesh, { isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, _multiDrawStarts: new Int32Array(all.length), _multiDrawCounts: new Int32Array(all.length), _multiDrawCount: 0 });
+  // Who is drawn with which of the index: the whole of them first, and after it with fewer, once fewer() has made those. offs: how far each of these is off the whole.
+  const runs = all.map((f, i) => Object.assign([[first[i], f.geometry.index.count]], { offs: [] }));
+  let to = at;
+  mesh.userData.runs = () => all.map((f, i) => ({ id: f.id, runs: runs[i], offs: runs[i].offs }));
+  // M: meshoptimizer's reducer. One after another, each sent to the card by itself; who finds no more room stays whole.
+  mesh.userData.fewer = async (M, slice) => {
+    for (const [i, f] of all.entries()) {
+      const steps = stepsOf(M, { ...f.geometry.attributes, index: f.geometry.index });
+      await slice();
+      for (const { list, off } of steps) {
+        if (to + list.length > index.length) break;
+        for (let k = 0; k < list.length; k += 1) index[to + k] = list[k] + from[i];
+        geometry.index.addUpdateRange(to, list.length);
+        geometry.index.needsUpdate = true;
+        runs[i].push([to, list.length]);
+        runs[i].offs.push(off);
+        to += list.length;
+      }
+      await slice();
+    }
+  };
   const eye = new THREE.Matrix4();
   const mid = new THREE.Vector3();
   const outside = (e, { x, y, z }, r) => {
@@ -1046,14 +1072,15 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
       const { center, radius } = f.geometry.boundingSphere;
       if (!outside(eye.elements, mid.copy(center).applyMatrix4(f.mesh.matrixWorld), radius)) seen.push([mid.distanceToSquared(camera.position), i]);
     });
-    seen.sort((p, q) => p[0] - q[0]).forEach(([, i], n) => {
-      const { geometry: g, turns, mesh: { matrixWorld } } = all[i];
+    seen.sort((p, q) => p[0] - q[0]).forEach(([far, i], n) => {
+      const { turns, mesh: { matrixWorld } } = all[i];
       page.set(turns, i * wide * 4);
       page.set(matrixWorld.elements, (i * wide + stands) * 4);
       page.set(all[i].fg.fgLegs.value, (i * wide + PARTS * 4) * 4);
       if (all[i].lamp) page.set([...mid.copy(all[i].lamp.position).applyMatrix4(matrixWorld).toArray(), LAMP], (i * wide + stands + 10) * 4);
-      mesh._multiDrawStarts[n] = (first[i] + g.drawRange.start) * 4;
-      mesh._multiDrawCounts[n] = Math.min(g.drawRange.count, g.index.count);
+      const run = runs[i][stepAt(runs[i].offs, dotAt(Math.sqrt(far), camera.projectionMatrix.elements[5], renderer?.domElement.height))];
+      mesh._multiDrawStarts[n] = run[0] * 4;
+      mesh._multiDrawCounts[n] = run[1];
     });
     mesh._multiDrawCount = seen.length;
     mesh.userData.drawn = seen.map(([, i]) => all[i].id);

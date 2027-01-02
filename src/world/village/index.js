@@ -651,9 +651,19 @@ async function build(ctx, world) {
   const far = ({ bounds: { x, z } }) => (world.at ? Math.hypot(Math.max(0, x[0] - world.at.x, world.at.x - x[1]), Math.max(0, z[0] - world.at.z, world.at.z - z[1])) : z[0]);
   // The rest of the town, the nearest first; then every district's shadows again, now that its neighbours stand.
   let begun = false;                                                  // the shader all houses share is made, and their own may be
+  // Everybody with fewer triangles besides, for afar (fewer.js): its maker is fetched once the town stands, and works between frames. Without it they stay whole.
+  let reducer = null;
+  async function lighter(s) {
+    try {
+      reducer ??= import('./vendor/meshopt_simplifier.js').then(({ MeshoptSimplifier: M }) => M.ready.then(() => M));
+      const M = await reducer;
+      for (const mesh of s.people) if (!gone) await mesh.userData.fewer?.(M, slice);
+    } catch (e) { console.warn('world: nobody with fewer triangles', e); }
+  }
   const rest = () => (landing ??= (async () => {
     if (day && !fur) fur = await import('./fur.js').then(({ makeFur }) => makeFur(ctx, roamers.map((f) => ({ f, drawn: f.drawn })))).catch((e) => void console.warn('world: no fur', e));      // a trial
     world.wake();
+    const first = lighter(home);
     await indoors.ahead();
     begun = true;
     for (let left = [...DISTRICTS]; left.length; left = left.slice(1)) {
@@ -664,6 +674,8 @@ async function build(ctx, world) {
       if (gone) return;
       await shade(ctx, s, stages, slice);
     }
+    await first;
+    for (const s of stages) if (s !== home) await lighter(s);
     performance.mark('walk:districts');                                // for scripts/measure-walk.mjs
     await world.ground.ways(slice);                                    // the way round is worked out now, not at the first call for it
   })().catch((e) => console.warn('world: a district did not come', e)));

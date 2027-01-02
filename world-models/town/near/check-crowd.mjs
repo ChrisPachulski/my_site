@@ -25,6 +25,7 @@ const [W, H] = [1920, 1080];
 const HOOKS = [
   ['index.js', 'f.show(eye, out', 'f.show(window.__eye ?? eye, out', true],
   ['sight.js', 'k.who.away = k.near >', 'k.who.away = !window.__eye && k.near >'],
+  ['figures.js', 'stepAt(runs[i].offs,', 'stepAt(window.__eye ? [] : runs[i].offs,'],      // since January 2027: fewer triangles of the same body (fewer.js)
   ['figures.js', 'mesh.visible = near < CROWD.gone', 'mesh.visible = !!window.__eye || near < CROWD.gone'],
   ['figures.js', 'steps.mesh.visible = near < CROWD.small', 'steps.mesh.visible = !!window.__eye || near < CROWD.small'],
   ['figures.js', 'levels[level(near)]', 'levels[level(window.__eye ? 0 : near)]'],      // the first is a walker's; who stands goes by the eye above
@@ -132,6 +133,7 @@ try {
           const f = window.__of(who_);
           window.__eye = null;
           window.__put([...at, f.x, f.z, f.y + Math.max(0.3, f.h || 1) * 0.6]);
+          await window.__tick(100, 14);                                  // a house's door opens to who comes, and was taken for a change
           await window.__tick(0, 3);
           return window.__box(who_);
         }, [id, [x, z]]);
