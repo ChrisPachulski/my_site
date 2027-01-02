@@ -56,7 +56,7 @@
   {"of":"day","hand":"L","how":"on","thing":"glaze-honey","why":"a hand round his cup"}
  ],
  "apprentice": [
-  {"hand":"R","how":"round","thing":"wood-worn","long":[1.2,1.7],"why":"a fist round the bellows' pole"}
+  {"hand":"R","how":"round","thing":"wood-handled","long":[0.25,0.45],"why":"a fist round the bellows' pole"}
  ],
  "porter": [
   {"hand":"R","how":"on","thing":"sack","own":"chest","long":[0.4,0.9],"why":"a hand up over the sack on the shoulder"}

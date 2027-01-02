@@ -511,6 +511,38 @@ def anvil():
     return join(body, step, loft(horn)), bright, hole
 
 
+# The pole over the bellows, from its tip: how far along it is, and how thick there. A hand of 140 mm goes round 36 mm and not round 52, so it is worn so far
+# where the boy has it (219 mm from the tip, at both ends of the pull) and where the mouse has it after hours (101 mm).
+POLE = ((2.93, 1.244, -0.4), (1.5, 1.5, -0.4))
+WORN = (0.045, 0.295)
+HOLD, WHOLE, TAPER = 0.018, 0.026, 0.080
+
+
+def pole(sides=14):
+    """The pole, and the worn part of it, darker: the two share their edge, which is no straight line but goes in and out over the taper."""
+    a, b = (np.array(p) for p in POLE)
+    long = float(np.linalg.norm(b - a))
+    d = (b - a) / long
+    n = np.cross(d, [0.0, 0.0, 1.0])
+    e = np.cross(d, n)
+    first, last = WORN
+    steps = [(0.0, 0.019), (0.006, 0.025), (0.018, WHOLE), (0.032, 0.022), (first, HOLD), ((first + last) / 2, HOLD * 0.985)]
+    steps += [(last + TAPER * t, HOLD + (WHOLE - HOLD) * t * t * (3 - 2 * t)) for t in (0, 0.2, 0.4, 0.6, 0.8, 1.0)] + [(long, WHOLE)]
+    V = np.array([a + d * s + r * (n * math.cos(TAU * k / sides) + e * math.sin(TAU * k / sides)) for s, r in steps for k in range(sides)])
+    faces = {'stone-wood-worn': [], 'stone-wood-handled': []}
+    for i, ((s, _), (t, _)) in enumerate(zip(steps, steps[1:])):
+        for k in range(sides):
+            reach = last + TAPER * (0.45 + 0.55 * rough(4.0 * math.cos(TAU * k / sides), 4.0 * math.sin(TAU * k / sides)))      # how far up the dark goes on this side of it
+            faces['stone-wood-handled' if (s + t) / 2 < reach else 'stone-wood-worn'].append([i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k])
+    faces['stone-wood-handled'].append(list(range(sides))[::-1])
+    faces['stone-wood-worn'].append([len(V) - sides + k for k in range(sides)])
+    out = {}
+    for mat, some in faces.items():
+        used, at = np.unique(np.concatenate(some), return_inverse=True)
+        out[mat] = tkit.Geo(V[used], at.astype(np.int64), np.array([len(f) for f in some], dtype=np.int64))
+    return out
+
+
 def bellows(m):
     """Two boards and a skin of leather in folds between them, its nose in the hearth's side and its handle under the pole."""
     n = 10
@@ -536,7 +568,8 @@ def bellows(m):
         p = at(2.72, 0, h)
         bar(by, 'stone-timber', p, (p[0] + 0.24, p[1] + 0.035, p[2]), 0.024)
     chain(by, (2.55, 1.306, -0.4), at(2.55, 0, 1.0), sag=0.0)
-    bar(by, 'stone-wood-worn', (1.5, 1.5, -0.4), (2.93, 1.244, -0.4), 0.026)
+    for mat, part in pole().items():
+        m.add(mat, part)
     by.setdefault(('stone-iron', 'eye'), []).extend([shift(1.64, 1.478, -0.4) @ rot('z', 80) @ size(0.034), shift(2.55, 1.311, -0.4) @ rot('z', 80) @ size(0.031)])
     lay(m, 'shell', by)
     # what it lies on, and what the pole hangs from

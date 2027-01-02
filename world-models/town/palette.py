@@ -178,6 +178,7 @@ TOWN = {
     'stone-paint-cream': ('#ddd0b0', '#8a8496', 'wood', 0, 0),
     'stone-paint-black': ('#2a2522', '#1b1922', 'wood', 0, 0),
     'stone-wood-worn': ('#8f6d48', '#584640', 'wood', 0, 0),
+    'stone-wood-handled': ('#5f4129', '#40302f', 'flat', 0, 0),      # where a hand has been for years: dark, and smooth
     'stone-wood-red': ('#74391f', '#4c2c2c', 'wood', 0, 0),
     'stone-wood-grey': ('#827867', '#4e4c5a', 'wood', 0, 0),
     'stone-soot': ('#1c1815', '#110e13', 'flat', 0, 0),
