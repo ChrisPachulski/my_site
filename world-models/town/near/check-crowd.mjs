@@ -1,7 +1,7 @@
 // Can a visitor see that somebody of the town without a body of their own (near.js) is drawn otherwise from afar than from close by? From inside a worktree, its dev server up:
 //   DEV=<address> node world-models/town/near/check-crowd.mjs OUT [--mode day|night] [--only crier,mason] [--part 2/3] [--at 4,7,10,14.5,16,22,30,45,62] [--sides 3]
 // The clock stands. From each distance and side the same moment is drawn three times by the same camera: as the page has it; with the town told that the eye is a step before them (so they are drawn as they are from there); and
-// that again with them set half a dot aside. The first and second are compared with FLIP, over their box and by the worst patch of 8 x 8 dots, and the third says how much is too much: who differs by more than half a dot does is SEEN.
+// that again with everybody set half a dot aside. The first and second are compared with FLIP, over their box and by the worst patch of 8 x 8 dots, and the third says how much is too much: who differs by more than half a dot does is SEEN.
 // (A sixth of a dot is what fewer.js allows by its numbers; half of one is what a picture can tell.) A side where they are hidden says nothing. Nothing is asked of the page but where somebody stands, so it finds what the page does not know of.
 // What the town has for who is far is not known here by name but for the HOOKS: the first must be there, the others only as long as the code has them.
 // One who walks is moved by the page in every frame and cannot be set aside: theirs is the middle one of the limits all others had from so far off.
@@ -58,22 +58,28 @@ function hold() {
     }
     return [Math.max(0, Math.min(...xs)), Math.max(0, Math.min(...ys)), Math.min(innerWidth, Math.max(...xs)), Math.min(innerHeight, Math.max(...ys))].map(Math.round);
   };
-  // themselves set aside to the right of the picture, so many dots; 0 puts them back. False for who walks.
-  let put = null;
+  // everybody set aside to the right of the picture, each so many dots; 0 puts them back. All of them, for all of a picture are drawn whole in the second one: with only the one asked for set aside, who stood
+  // behind another was told from themselves by what that other did (30 of 1,906 looks, 2 Jan 2027). False if the one asked for is not among them.
+  let put = [];
   window.__aside = (id, dots) => {
-    if (put) { put[0].position.copy(put[1]); put[0].updateMatrixWorld(true); put = null; }
+    for (const [o, p] of put) { o.position.copy(p); o.updateMatrixWorld(true); }
+    put = [];
     if (!dots) return true;
     const { scene, camera, renderer } = window.__world.inspect();
     const f = window.__of(id);
-    let mesh = null;
-    scene.traverse((o) => { if (o.userData.turns && Math.hypot(o.position.x - f.x, o.position.z - f.z) < 0.001) mesh ??= o; });
-    if (!mesh) return false;
     const e = camera.matrixWorld.elements;
-    const s = (dots * 2 * Math.hypot(e[12] - f.x, e[14] - f.z)) / (camera.projectionMatrix.elements[5] * renderer.domElement.height);
-    put = [mesh, mesh.position.clone()];
-    mesh.position.set(f.x + e[0] * s, mesh.position.y + e[1] * s, f.z + e[2] * s);
-    mesh.updateMatrixWorld(true);
-    return true;
+    let found = false;
+    scene.traverse((o) => {
+      if (!o.userData.turns) return;
+      found ||= Math.hypot(o.position.x - f.x, o.position.z - f.z) < 0.001;
+      put.push([o, o.position.clone()]);
+    });
+    for (const [o, { x, y, z }] of put) {
+      const s = (dots * 2 * Math.hypot(e[12] - x, e[14] - z)) / (camera.projectionMatrix.elements[5] * renderer.domElement.height);
+      o.position.set(x + e[0] * s, y + e[1] * s, z + e[2] * s);
+      o.updateMatrixWorld(true);
+    }
+    return found;
   };
 }
 
@@ -117,6 +123,7 @@ try {
       const stands = await page.evaluate(([who_, d, many]) => {
         const f = window.__of(who_);
         const out = [];
+        const hidden = [];
         for (let k = 0; k < 24 && out.length < many; k += 1) {
           const a = ((k * 7) % 24) * (Math.PI / 12);
           const [x, z] = [f.x + Math.sin(a) * d, f.z + Math.cos(a) * d];
@@ -124,9 +131,9 @@ try {
           if (!v.outside(x, z) || v.clear(x, z) < 0.31) continue;
           let free = true;
           for (let s = 1; s < d - 0.8 && free; s += 0.5) free = v.clear(f.x + Math.sin(a) * s, f.z + Math.cos(a) * s) > -0.6;      // no house between; what stands lower or is thin is no matter
-          if (free) out.push([x, z]);
+          (free ? out : hidden).push([x, z]);
         }
-        return out;
+        return out.length ? out : hidden.slice(0, many);                 // one in a vat has its rim in the way from everywhere, by the ground's book; the picture tells
       }, [id, far, SIDES]);
       for (const [n, [x, z]] of stands.entries()) {
         const box = await page.evaluate(async ([who_, at]) => {
