@@ -837,7 +837,7 @@ for _k in range(3):
 
 @cache
 def walker(kind):
-    """A dove that a visitor stands over, as it goes about the ground, facing +z, its feet at the origin: its head up (0), or pecking (2). {what it is painted: shape}.
+    """A dove that a visitor stands over, as it goes about the ground, facing +z, its feet at the origin: its head up (0), asleep on its feet's place with its head drawn in and its eyes shut (1), or pecking (2). {what it is painted: shape}.
     The piazza's pigeon (forecourt.py) in still stuffs: a trunk, two closed wings with two bars and dark ends, a neck that shines, a bill, eyes that are seen from above."""
     from polish.south import whole
     e, q, b = sculpt.ell, sculpt.path, sculpt.blend
@@ -851,6 +851,9 @@ def walker(kind):
     if low:
         neck = b(0.020, q([(0, 0.110, 0.066), (0, 0.092, 0.112), (0, 0.058, 0.136)], [0.043, 0.029, 0.021]), e((0, 0.044, 0.142), (0.0215, 0.0255, 0.0215)))
         H = shift(0, 0.044, 0.142) @ rot('x', 68)
+    elif kind == 1:
+        neck = b(0.030, q([(0, 0.128, 0.050), (0, 0.158, 0.056)], [0.047, 0.040]), e((0, 0.170, 0.066), (0.0230, 0.0215, 0.0250)))
+        H = shift(0, 0.170, 0.066) @ rot('x', 34)                        # its bill on its breast
     else:
         neck = b(0.020, q([(0, 0.132, 0.056), (0, 0.166, 0.076), (0, 0.196, 0.084)], [0.043, 0.030, 0.0215]), e((0, 0.212, 0.092), (0.0215, 0.0215, 0.0255)))
         H = shift(0, 0.212, 0.092)
@@ -872,7 +875,7 @@ def walker(kind):
     return shapes
 
 
-for _k in (0,):
+for _k in (1,):
     for _part in ('coat', 'dark', 'wing', 'neck', 'feet', 'bill', 'eyes'):
         SHAPES['walker-%s%d' % (_part, _k)] = functools.partial(lambda k, n: walker(k)[n], _k, _part)
 # white with slate at the wing's ends; white with grey wings; blue-grey, as most are; tan
@@ -881,7 +884,8 @@ COATS = ({'coat': 'stone-fur-white', 'wing': 'stone-fur-white', 'dark': 'stone-f
 
 
 def walking(p, kind, M, coat=0, layer='shell'):
-    for part, mat in {**COATS[coat], 'feet': 'stone-fruit-rose', 'bill': 'stone-slate', 'eyes': 'stone-eye'}.items():
+    awake = {} if kind == 1 else {'feet': 'stone-fruit-rose', 'eyes': 'stone-eye'}      # asleep it sits down on its feet
+    for part, mat in {**COATS[coat], 'bill': 'stone-slate', **awake}.items():
         p.set('walker-%s%d' % (part, kind), mat, M, layer)
 
 
@@ -1122,7 +1126,7 @@ def birds(m, p):
     homes = [(place(-6.22, -0.02, 145.42, 20), 1, 0), (place(-6.10, -0.02, 144.90, 70), 0, 1), (place(-6.17, 0.392, 145.24, 130) @ rot('z', 4) @ size(0.94), 1, 0)]
     for n, (H, kind, coat) in enumerate(homes):
         cage(p, H)
-        walking(p, 0, H @ place(0.02, 0.030, -0.01, 80 * n + 20, 0.94), coat, 'night')      # by day they are alive: south.js, CAGED
+        walking(p, 1, H @ place(0.02, 0.030 - 0.040, -0.01, 80 * n + 20, 0.94), coat, 'night')      # asleep; by day they are alive: south.js, CAGED
         p.set('straw', 'stone-straw', [H @ place(0.06 * math.sin(2 * k), 0.034, 0.06 * math.cos(2 * k), 100 * k) for k in range(3)])
     sack = market.outward(made('grain-sack')).xf(place(-6.10, -0.02, 146.02, 10))
     m.add('stone-rope', sack)
