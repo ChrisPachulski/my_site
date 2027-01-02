@@ -1,0 +1,105 @@
+{
+ "talk-b": [
+  {"hand":"L","how":"round","thing":"staff","own":"hand.R","long":[0.9,1.6],"why":"both hands on the staff, which the right one carries"},
+  {"hand":"R","how":"round","thing":"staff","own":"hand.R","long":[0.9,1.6],"why":"both hands on the staff"}
+ ],
+ "mouth-b": [
+  {"hand":"L","how":"round","thing":"staff","own":"hand.R","long":[0.9,1.6],"why":"both hands on the staff, which the right one carries"},
+  {"hand":"R","how":"round","thing":"staff","own":"hand.R","long":[0.9,1.6],"why":"both hands on the staff"}
+ ],
+ "listen-b": [
+  {"hand":"L","how":"round","thing":"staff","own":"hand.R","long":[0.9,1.6],"why":"both hands on the staff, which the right one carries"},
+  {"hand":"R","how":"round","thing":"staff","own":"hand.R","long":[0.9,1.6],"why":"both hands on the staff"}
+ ],
+ "water": [
+  {"hand":"L","how":"on","thing":"jar","own":"chest","long":[0.25,0.5],"why":"a hand up to the jar on the shoulder"}
+ ],
+ "dabble": [
+  {"hand":"L","how":"on","thing":"marble","why":"a palm flat on the basin's rim"}
+ ],
+ "reader": [
+  {"of":"day","hand":"R","how":"round","thing":"roll","own":"hand.L","long":[0.2,0.5],"why":"a roll open between two fists","most":21,"allowed":"the one drawn near is made or signed on this pose"},
+  {"of":"day","hand":"L","how":"round","thing":"roll","own":"hand.L","long":[0.2,0.5],"why":"a roll open between two fists"}
+ ],
+ "knot-c": [
+  {"hand":"L","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast"},
+  {"of":"day","hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast","most":22,"allowed":"the one drawn near is made or signed on this pose"},
+  {"of":"night","hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast","most":14,"allowed":"day and night share the pose, and the near one is made on it; looked at in a picture, it reads as held"}
+ ],
+ "listen-c": [
+  {"hand":"L","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast"},
+  {"of":"day","hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast","most":12,"allowed":"the one drawn near is made or signed on this pose"},
+  {"of":"night","hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast","most":14,"allowed":"day and night share the pose, and the near one is made on it; looked at in a picture, it reads as held"}
+ ],
+ "listen-a": [
+  {"of":"night","hand":"L","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast"},
+  {"of":"night","hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast","most":8,"allowed":"the pose is the one the woman with the loaf has by day, and the near one is made on that; looked at in a picture, it reads as held"}
+ ],
+ "hearer": [
+  {"of":"day","hand":"R","how":"on","thing":"stick","own":"pelvis","long":[0.6,1],"why":"both hands on the head of a stick"},
+  {"of":"night","hand":"R","how":"on","thing":"stick","own":"pelvis","long":[0.6,1],"why":"both hands on the head of a stick","most":12,"allowed":"day and night share the pose, and the near one is made on it; looked at in a picture, it reads as held"}
+ ],
+ "seller-c": [
+  {"of":"day","hand":"L","how":"on","thing":"bowl","own":"hand.R","long":[0.15,0.3],"why":"a bowl held out in both hands","most":10,"allowed":"the one drawn near is made or signed on this pose"},
+  {"of":"night","hand":"L","how":"on","thing":"bowl","own":"hand.R","long":[0.15,0.3],"why":"a bowl held out in both hands"},
+  {"hand":"R","how":"on","thing":"bowl","own":"hand.R","long":[0.15,0.3],"why":"a bowl held out in both hands"}
+ ],
+ "water-drawer": [
+  {"hand":"L","how":"on","thing":"jar","own":"hand.L","why":"a hand on each of the handles of the jar","long":[0.05,0.9]},
+  {"hand":"R","how":"on","thing":"jar","own":"hand.L","why":"a hand on each of the handles of the jar","long":[0.05,0.9]}
+ ],
+ "laundress": [
+  {"hand":"L","how":"on","thing":"cloth-blue","why":"a hand at each upper corner of the towel on the line"},
+  {"hand":"R","how":"on","thing":"cloth-blue","why":"a hand at each upper corner of the towel on the line"}
+ ],
+ "player-a": [
+  {"of":"day","hand":"L","how":"on","thing":"glaze-honey","why":"a hand round his cup"}
+ ],
+ "apprentice": [
+  {"hand":"R","how":"round","thing":"wood-handled","long":[0.25,0.45],"why":"a fist round the bellows' pole"}
+ ],
+ "porter": [
+  {"hand":"R","how":"on","thing":"sack","own":"chest","long":[0.4,0.9],"why":"a hand up over the sack on the shoulder"}
+ ],
+ "comer": [
+  {"hand":"R","how":"on","thing":"tray","own":"head","long":[0.35,0.55],"why":"a hand up to the rim of the tray on the head"}
+ ],
+ "carrier": [
+  {"hand":"R","how":"on","thing":"jar","own":"head","long":[0.3,0.5],"why":"a hand up to the jar on the head"}
+ ],
+ "gate-guard": [
+  {"hand":"R","how":"round","thing":"spear","own":"hand.R","long":[1.2,2.6],"why":"a fist round the spear"},
+  {"hand":"L","how":"on","thing":"shield","own":"pelvis","long":[0.6,1.2],"why":"a hand on the shield's rim"}
+ ],
+ "sheller": [
+  {"hand":"L","how":"on","thing":"bowl","own":"pelvis","long":[0.2,0.35],"why":"a hand round the bowl in the lap"}
+ ],
+ "mother": [
+  {"of":"day","hand":"L","how":"on","thing":"child","own":"chest","long":[0.4,0.7],"why":"the child along the arm"},
+  {"hand":"L","how":"on","thing":"child","own":"chest","long":[0.28,0.6],"why":"the child along the arm","of":"night"}
+ ],
+ "chaser": [
+  {"hand":"R","how":"round","thing":"line","own":"kite","why":"a fist round the kite's line"}
+ ],
+ "pipe-joiner": [
+  {"of":"day","hand":"L","how":"on","thing":"","why":"a hand on the pipe"},
+  {"of":"night","hand":"L","how":"on","thing":"","why":"a hand on the pipe","most":8,"allowed":"day and night share the pose; looked at in a picture, the paw lies over the pipe"}
+ ],
+ "crier": [
+  {"hand":"L","how":"round","thing":"roll","own":"hand.L","long":[0.15,0.6],"why":"a fist round the roll"}
+ ],
+ "postmaster": [
+  {"hand":"R","how":"on","thing":"letters","own":"hand.R","why":"letters in a fist"}
+ ],
+ "shepherd": [
+  {"hand":"R","how":"round","thing":"crook","own":"hand.R","long":[1,2.2],"why":"a fist round the crook"}
+ ],
+ "smith": [
+  {"hand":"R","how":"round","thing":"hammer","own":"hand.R","long":[0.2,0.45],"why":"a fist round the haft"},
+  {"hand":"L","how":"on","thing":"tongs","own":"hand.L","long":[0.3,0.7],"why":"a fist round the tongs"}
+ ],
+ "mason": [
+  {"hand":"R","how":"round","thing":"hammer","own":"hand.R","long":[0.15,0.5],"why":"a fist round the haft"},
+  {"hand":"L","how":"round","thing":"chisel","own":"hand.L","why":"a fist round the chisel"}
+ ]
+}

@@ -34,8 +34,9 @@ test('each piece of writing given to the south has one place there', () => {
 test('each figure is in its register\'s models, where the plan has it', () => {
   for (const mode of ['day', 'night']) {
     const made = new Map(nodes(mode).filter((n) => n.name.startsWith('fig-')).map((n) => [n.name.slice(4), n.extras]));
-    assert.equal(made.size, south.cast.length, mode);
-    for (const a of south.cast) {
+    const here = south.cast.filter((a) => a[mode].kind !== 'nobody');      // the post's doves are of the day alone, and three meshes of one bird
+    assert.equal(made.size, new Set(here.map((a) => a[mode].figure)).size, mode);
+    for (const a of here) {
       const at = made.get(a[mode].figure)?.at;
       assert.ok(at, mode + ': ' + a.id + ' has no ' + a[mode].figure);
       assert.ok(Math.hypot(at[0] - a.at[0], at[1] - a.at[1]) < 0.06, a.id + ' is at ' + at);

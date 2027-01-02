@@ -199,10 +199,15 @@ def ball_():
     return square.soft(geo(lathe([(0, -1.0), (0.82, -0.52), (0.88, 0.42), (0, 1.0)], 6)))
 
 
+def heap(a, q):
+    """How high a raft of froth 1 m across stands at a turn a, q out from its middle (0.5 its edge): in rounded heaps."""
+    return float(np.interp(q, (0, 0.12, 0.25, 0.36, 0.45, 0.5), (0.050, 0.047, 0.038, 0.024, 0.012, -0.004))) * (1 + min(1.0, q / 0.25) * (0.30 * math.sin(3 * a + 5 * q) + 0.22 * math.sin(7 * a - 19 * q)))
+
+
 def froth():
     """A raft of soap froth 1 m across, low and heaped off its middle, its edge run out thin in lobes: what the bubbles on it stand in."""
-    lobed = lambda k, a, q, y: (q * (1 + (0.13 * math.sin(2 * a + 0.6) + 0.10 * math.sin(5 * a + 2) + 0.05 * math.sin(11 * a)) * min(1.0, q / 0.4)), y * (1 + 0.35 * math.sin(3 * a + 5 * q)))      # noqa: E731
-    return square.soft(square.whirl([(0.5, -0.004), (0.42, 0.012), (0.26, 0.034), (0, 0.050)], 18, lobed))
+    lobed = lambda k, a, q, y: (q * (1 + (0.13 * math.sin(2 * a + 0.6) + 0.10 * math.sin(5 * a + 2) + 0.05 * math.sin(11 * a)) * min(1.0, q / 0.4)), heap(a, q))      # noqa: E731
+    return square.soft(square.whirl([(q, 0.1) for q in (0.5, 0.45, 0.36, 0.25, 0.12)] + [(0, 0.050)], 20, lobed))
 
 
 def bubble():
@@ -218,15 +223,16 @@ def suds(m, M, wide):
     r, out = tkit.rng(('suds', round(wide, 3))), []
     turned = 360 * r.random()
     lay(m, 'stone-petal-white', whole(once('w-froth', froth)), M @ rot('y', turned) @ size(0.84 * wide, 0.55 + wide, 0.84 * wide))
-    n = round(200 * wide)
+    n = round(600 * wide)                                               # many and small: a few large ones were pebbles
     for k in range(n):
         q = math.sqrt((k + 0.5) / n)
         a, d = 2.39996 * k, 0.5 * wide * q * near(r, 0.90, 1.10)
-        s = (0.011 + 0.017 * r.random() ** 2) * (1.15 - 0.30 * q)
-        out.append(M @ shift(d * math.sin(a), max(0.0, 0.052 * (0.55 + wide) * (1 - q * q) + 0.10 * s), d * math.cos(a)) @ size(s))
+        s = (0.0058 + 0.0100 * r.random() ** 2.5) * (1.15 - 0.30 * q)
+        on = heap(a - math.radians(turned), min(0.5, d / (0.84 * wide))) * (0.55 + wide)
+        out.append(M @ shift(d * math.sin(a), max(0.0, on + 0.004), d * math.cos(a)) @ size(s))
     for k in range(round(42 * wide)):
         a, d = TAU * r.random(), 0.5 * wide * near(r, 0.95, 1.30)
-        s = near(r, 0.004, 0.011)
+        s = near(r, 0.002, 0.006)
         out.append(M @ shift(d * math.sin(a), 0, d * math.cos(a)) @ size(s, 0.6 * s, s))
     lay(m, 'stone-petal-white', whole(once('w-bubble', bubble)), out)
 

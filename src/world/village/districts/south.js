@@ -4,6 +4,8 @@ import { CROSSING } from '../plan.js';
 
 // Where the children run with their hoop: up the street and down it, both ways between the stones of its crossing (CROSSING).
 const ROUND = [[0.7, 102.6], [0.72, 116], [0.72, 120], [0.95, 134], [1.5, 134.2], [1.5, 121.4], [0.84, 119.6], [0.84, 116.4], [1.4, 114.6], [1.4, 102.4]];
+// The birds in the cages by the post: x, the cage's floor (the town's ground is at -0.45), z and which way, radians.
+const CAGED = [[-6.21, -0.436, 145.41, 0.7], [-6.11, -0.436, 144.91, 2.97], [-6.16, -0.029, 145.24, 5.9]];
 const HOUSES = [
   { id: 'domus', at: [-12.3, 110.5], half: [8, 8.5], top: [10.6, 7.5] },
   { id: 'insula-west', at: [-11.3, 128.5], half: [7, 7.5], top: [10.6, 7.5] },
@@ -76,20 +78,22 @@ export const south = {
   // Who is met here: south_people.py makes them, at the same places (tests/unit/village-south.test.mjs).
   cast: [
     { id: 'crier', at: [3.05, 103.3], faces: [0, 100.2], pose: 'stand', verb: 'ask', keeper: null, ...who('crier') },
-    { id: 'mother', at: [-3.45, 111.75], faces: [0, 109.6], pose: 'stand', shade: 0.3, verb: 'ask', keeper: null, ...who('mother') },
-    { id: 'gardener', at: [21.75, 129.7], faces: [21.05, 130.05], pose: 'point', shade: 0.4, verb: 'ask', keeper: null, ...who('gardener') },
+    { id: 'mother', at: [-3.45, 111.75], faces: [0, 109.6], pose: 'stand', verb: 'ask', keeper: null, ...who('mother') },
+    { id: 'gardener', at: [21.75, 129.7], faces: [21.05, 130.05], pose: 'point', verb: 'ask', keeper: null, ...who('gardener') },
     { id: 'sleeper', at: [24.7, 128], faces: [20, 128], pose: 'sit', verb: 'ask', keeper: null, ...who('sleeper') },
-    { id: 'postmaster', at: [-5.35, 141], faces: [0, 138.6], pose: 'stand', shade: 0.5, verb: 'ask', keeper: null, ...who('post') },
+    { id: 'postmaster', at: [-5.35, 141], faces: [0, 138.6], pose: 'stand', verb: 'ask', keeper: null, ...who('post') },
     { id: 'toll-taker', at: [4.1, 144.75], faces: [0, 144.75], pose: 'sit', verb: 'ask', keeper: null, ...who('toll') },
-    { id: 'gate-guard', at: [-3.35, 146.6], faces: [0, 142], pose: 'stand', shade: 0.3, verb: 'ask', keeper: null, ...who('guard') },
+    { id: 'gate-guard', at: [-3.35, 146.6], faces: [0, 142], pose: 'stand', verb: 'ask', keeper: null, ...who('guard') },
     // Nobody to ask (south_people.py, COMPANY): at the tray, by the wall, the carter, his beast, and three that go up and down, whose at is the cart (figures.js, walk()).
-    { id: 'buyer', at: [-3.72, 105.42], faces: [-3.62, 104.1], pose: 'point', shade: 0.3, verb: null, keeper: null, ...who('buyer') },
-    { id: 'sheller', at: [-3.74, 107.02], faces: [0, 106.2], pose: 'sit', shade: 0, verb: null, keeper: null, ...who('sheller') },
-    { id: 'carter', at: [-0.56, 115.14], faces: [-0.56, 118], pose: 'sit', shade: 0.4, verb: null, keeper: null, ...who('carter') },
-    { id: 'draught', at: [-1.2, 115.74], faces: [-1.2, 110], pose: 'stand', shade: 0.6, verb: null, keeper: null, touch: [[-0.1, 0.42], [0.42, 0.30], [0.80, 0.26]], turn: [-0.3, 1.15], day: { kind: 'roman', figure: 'donkey' }, night: { kind: 'folk', figure: 'beetle' } },
+    { id: 'buyer', at: [-3.72, 105.42], faces: [-3.62, 104.1], pose: 'point', verb: null, keeper: null, ...who('buyer') },
+    { id: 'sheller', at: [-3.74, 107.02], faces: [0, 106.2], pose: 'sit', verb: null, keeper: null, ...who('sheller') },
+    { id: 'carter', at: [-0.56, 115.14], faces: [-0.56, 118], pose: 'sit', verb: null, keeper: null, ...who('carter') },
+    { id: 'draught', at: [-1.2, 115.74], faces: [-1.2, 110], pose: 'stand', verb: null, keeper: null, touch: [[-0.1, 0.42], [0.42, 0.30], [0.80, 0.26]], turn: [-0.3, 1.15], day: { kind: 'roman', figure: 'donkey' }, night: { kind: 'folk', figure: 'beetle' } },
     { id: 'carrier', at: [-1.2, 117.25], faces: [-1.2, 118], pose: 'walk', robe: true, verb: null, keeper: null, pace: 0.85, from: 4, free: ['L'], path: [[2.95, 105.6], [2.95, 138.4], [2.6, 138.4], [2.6, 105.6]], ...who('carrier') },
     { id: 'hooper', at: [-1.2, 116.4], faces: [-1.2, 118], pose: 'walk', verb: null, keeper: null, pace: 2.1, robe: 'night', from: 6, free: ['L'], path: ROUND, ...who('hooper') },
     { id: 'chaser', at: [-1.2, 118.2], faces: [-1.2, 119], pose: 'walk', verb: null, keeper: null, pace: 2.1, robe: 'night', from: 3.2, behind: 2.8, path: ROUND, ...who('chaser') },
+    // The post's doves by Office hours, the piazza's pigeon in white, fawn and slate: six about the grain, and three in their cages (gate.py birds(), whose places these are). at is in the dovecote's own footprint.
+    ...[['doves-1', { flock: [0, 3], coats: [4, 5, 1] }], ['doves-2', { flock: [3, 3], coats: [0, 4, 4] }], ['doves-caged', { flock: [0, 3], coats: [1, 4, 5], perch: CAGED }]].map(([id, more]) => ({ id, at: [-6.6, 144.6], faces: [-5.6, 144.6], pose: 'flock', verb: null, keeper: null, about: 0.95, roosts: [[-4.5, 144.4], [-14, 138], [-16.25, 146], [-22.5, 133.5]], ...more, day: { kind: 'birds', figure: 'pigeon' }, night: { kind: 'nobody', figure: 'beetle' } })),
   ],
   things: [
     { id: 'card-tray', at: [-3.62, 104.1], half: [0.45, 0.85], y: [0.6, 1.25] },

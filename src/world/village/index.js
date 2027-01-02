@@ -39,11 +39,12 @@ import { makeCompanion } from './companion.js';
 import { unbury } from './buried.js';
 import { divide, lays, painter, smoothed, unstepped } from './batch.js';
 import { KIND, makeBundle } from './bundle.js';
-import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampCells, lampGrid, villageMaterial } from './material.js';
+import { makeFolk } from './folk.js';
+import { LAMP_ROOM, PARTS, WELL_LIGHT, gridOver, lampCells, lampGrid, villageMaterial } from './material.js';
 import { clouds, ranges } from './distance.js';
 import { sortOf } from './finish.js';
 import { skyClock } from '../aurora.js';
-import { makeFigure, throng } from './figures.js';
+import { makeFigure, throng, touches } from './figures.js';
 import { makeFlyers } from './flyers.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
@@ -52,6 +53,7 @@ import { makeInteriors } from './interiors/index.js';
 import { makeSound } from './sound.js';
 import { pacing, sliced } from '../pace.js';
 import { INTERIORS, within as inRoom } from './interiors/plan.js';
+import { lightBytes } from './near-light.js';
 
 const SLICE_MS = 7;                                                   // how long a district's building holds the thread at a time, where frames are quick
 const REST_MS = 34;                                                   // frames while the visitor stands: at most 30 a second, the room's breath included
@@ -96,7 +98,11 @@ const rawOf = (name) => 'world/village/' + name + '.glb';
 const pathOf = (name) => __VILLAGE_MODELS__[name] ?? (import.meta.env.DEV ? rawOf(name) : null);
 
 // The forecourt's models, asked for before there is a room to build it by: a page opened at #walk is going to want them (World.jsx).
-export const fetchAhead = (rig, mode) => { for (const name of files(mode)) if (pathOf(name)) rig.loadGlb(pathOf(name), rawOf(name)); };
+export const fetchAhead = (rig, mode) => {
+  for (const name of files(mode)) if (pathOf(name)) rig.loadGlb(pathOf(name), rawOf(name));
+  if (mode === 'day') for (const name of __NEAR_PEOPLE__) lightBytes(name);      // and whoever has a body of their own (near.js)
+};
+const LATE_MS = 3000;                                                 // the town itself stands: so much longer the door waits for somebody's file, and then opens without them (one.js, entrance())
 
 export async function createVillage(engine, opts) {
   const ground = makeGround();
@@ -315,6 +321,9 @@ async function build(ctx, world) {
   const { THREE, rig, palette, mode, scene, sun, yieldEach, renderer } = ctx;
   const day = mode === 'day';
   const scenes = {};
+  const nearer = day && __NEAR_PEOPLE__.length ? import('./near.js') : null;      // asked for with the first files, and theirs too
+  nearer?.catch(() => {});                                            // heard of where it is waited for
+  if (nearer) for (const name of __NEAR_PEOPLE__) lightBytes(name);
   const drawnMaps = (world.maps ??= detailMaps(ctx));                    // the same for both registers
   const pace = async () => { if (yieldEach) await yieldEach(); };
   const beasts = day ? null : import('./dragon.js').catch(() => null);  // the dragons' code: a visitor by day never fetches it, and one it does not reach has a roof without a dragon
@@ -391,12 +400,14 @@ async function build(ctx, world) {
     vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
   };
   const toSun = day ? sun.clone().normalize() : new THREE.Vector3(...MOON).normalize();
+  const folk = makeFolk(ctx, toSun, PARTS);
+  if (import.meta.env.DEV) window.__folk = Object.assign(folk.told, { again: (n) => folk.update(families(), (p) => p.row < n) });
+  Object.assign(uniforms, folk.uniforms);
   // A district as it stands in this register: its meshes, and the uniforms that are its own, its shadow map, its lamps and who is in it.
   function district(d, own) {
     const mine = {
       ...uniforms, vlSunDir: { value: toSun }, vlSun: { value: rig.color(...OPEN[mode].sun) }, vlTexel: { value: 1 / SHADOW }, vlShadow: { value: null }, vlShadowM: { value: new THREE.Matrix4() },
       vlGlintAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlGlintOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlCell: { value: lampCells({ THREE }) }, vlGrid: { value: new THREE.Vector4() },
-      vlBody: { value: new Float32Array(BODIES * 4) }, vlBodyR: { value: new Float32Array(BODIES) },
     };
     const stood = new THREE.Group();
     stood.name = 'village-' + d.id;
@@ -500,13 +511,18 @@ async function build(ctx, world) {
 
   // ---- the cast ----
 
+  // Who has a body of their own (near.js) is drawn from it alone by day, at every distance: nothing of the town's own figure of them goes into the throng or into the bundle for afar.
+  const NEAR = new Set(day ? __NEAR_PEOPLE__ : []);                   // public/world/near is the list (vite.config.js)
+  const met = { list: [], camera: null };
   const figures = [];
-  async function people(s, cast, scene, own_) {
+  async function people(s, cast, scene) {
     for (const actor of cast) {
       const roams = actor.verb === 'call';                              // the companion and its friends go anywhere: lit as the district they are in is
       const own = roams ? { ...s.uniforms, ...Object.fromEntries(ROAMS.map((k) => [k, { value: s.uniforms[k].value }])) } : s.uniforms;
-      const f = await makeFigure(ctx, actor, own, scene?.getObjectByName('fig-' + actor[mode].figure) ?? standin(THREE, 'town-' + mode, mode).getObjectByName('fig-' + actor[mode].figure), s === home ? pace : slice, s === home && !roams);
+      const near = s === home && NEAR.has(actor.id);
+      const f = await makeFigure(ctx, actor, own, scene?.getObjectByName('fig-' + actor[mode].figure) ?? standin(THREE, 'town-' + mode, mode).getObjectByName('fig-' + actor[mode].figure), s === home ? pace : slice, near);
       f.mesh.renderOrder = -11;
+      f.near = near;
       f.update(0, 0, null, roams ? world.pet.at : null);
       f.lit = roams ? own : null;
       figures.push(f);
@@ -515,14 +531,16 @@ async function build(ctx, world) {
       const alone = roams && await throng(ctx, own, [f], pace);         // drawn by itself, for the light it has of its own, but as the others are: a program for one took the card a quarter of a second
       if (alone) s.people.push(Object.assign(alone, { name: 'village-roamer' }));
       if (alone) f.drawn = alone;
-      if (!roams && f.box.h) for (const { geometry, paint: as, dyed } of f.likeness()) own_.pile('solid', 'cast').add({ geometry }, f.mesh.matrixWorld.clone().identity(), as, { kind: KIND.away, who: f, dyed });
       await pace();
     }
     const together = await throng(ctx, s.uniforms, s.figures, s === home ? pace : slice);
     if (together) s.people.push(together);
+    const feet = touches(s.uniforms);
+    if (feet) s.people.push(feet);
   }
-  await people(home, CAST, scenes['town-' + mode], heaps);                // of coarse bodies, all but the companion: nobody is nearer than the square until the door is open
+  await people(home, CAST, scenes['town-' + mode]);                       // everybody in their own body at once: a coarse one until the town stood was seen to change
   early(Object.assign(new THREE.Group(), { children: [...home.people] }));      // lent, not moved
+  const bodies = nearer ? nearer.then(({ makeNear }) => { met.list = home.figures.filter((f) => f.near).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); return Promise.all(met.list.map((one) => one.there)); }).catch((e) => console.warn('world: nobody has a body of their own', e)) : null;
   const roamers = figures.filter((f) => f.lit);
 
   const indoors = makeInteriors(ctx, { mode, state: world.rooms, ground: world.ground, maps: drawnMaps, leaves: doors });
@@ -573,27 +591,6 @@ async function build(ctx, world) {
   const landed = [];
   // Its own slices: what is built while the visitor walks gives every frame its turn.
   const slice = pacing(() => new Promise((go) => setTimeout(go, 0)), undefined, SLICE_MS);
-  // The people on the square get their own bodies once the town stands (makeFigure(), rough), all in one step, each in the pose they are in.
-  let filling = null;
-  const filled = () => (filling ??= fill().catch((e) => console.warn('world: the people kept their coarse bodies', e)));
-  async function fill() {
-    const calm = () => (world.at ? slice() : pace());                  // at the page's idle times while nobody walks
-    const own = new Map();
-    for (const f of home.figures) {
-      if (gone) return;
-      if (f.fill) own.set(f, await f.fill(calm));
-    }
-    if (gone || !own.size) return;
-    const mesh = await throng(ctx, home.uniforms, home.figures.map((f) => (own.has(f) ? Object.create(f, { geometry: { value: own.get(f).geometry } }) : f)), calm);
-    if (gone) return;
-    const was = group.getObjectByName('village-throng');
-    for (const [f, body] of own) f.take(body);
-    group.add(mesh);
-    group.remove(was);
-    was.geometry.dispose();
-    was.material.dispose();
-    world.wake();
-  }
   async function land(d) {
     if (gone || landed.includes(d.id)) return;
     const parts = await Promise.all([d.id + '-shell', d.id + '-' + mode].map(async (name) => {
@@ -627,7 +624,7 @@ async function build(ctx, world) {
     const shine = s.own.map((l) => ({ ...l }));
     together(s.own);
     for (const [x, z] of d.nodes) light('node', 'node-' + d.id, world3.set(x, height(x, z) + 0.5, z), undefined, s.own);
-    await people(s, d.cast, parts[1], own);
+    await people(s, d.cast, parts[1]);
     await stand(s, own, slice);
     await slice();
     const all = [...stages, s];
@@ -659,10 +656,21 @@ async function build(ctx, world) {
   const far = ({ bounds: { x, z } }) => (world.at ? Math.hypot(Math.max(0, x[0] - world.at.x, world.at.x - x[1]), Math.max(0, z[0] - world.at.z, world.at.z - z[1])) : z[0]);
   // The rest of the town, the nearest first; then every district's shadows again, now that its neighbours stand.
   let begun = false;                                                  // the shader all houses share is made, and their own may be
+  // Everybody with fewer triangles besides, for afar (fewer.js): its maker is fetched once the town stands, and works between frames. Without it they stay whole.
+  let reducer = null;
+  async function lighter(s) {
+    try {
+      reducer ??= import('./vendor/meshopt_simplifier.js').then(({ MeshoptSimplifier: M }) => M.ready.then(() => M));
+      const M = await reducer;
+      if (s === home) for (const one of met.list) if (!gone) await one.fewer(M, slice);      // who has a body of their own: the light ones
+      for (const mesh of s.people) if (!gone) await mesh.userData.fewer?.(M, slice);
+    } catch (e) { console.warn('world: nobody with fewer triangles', e); }
+  }
+  let complete = false;                                               // all of it stands, and nothing more is worked out for it
   const rest = () => (landing ??= (async () => {
-    await filled();
     if (day && !fur) fur = await import('./fur.js').then(({ makeFur }) => makeFur(ctx, roamers.map((f) => ({ f, drawn: f.drawn })))).catch((e) => void console.warn('world: no fur', e));      // a trial
     world.wake();
+    const first = lighter(home);
     await indoors.ahead();
     begun = true;
     for (let left = [...DISTRICTS]; left.length; left = left.slice(1)) {
@@ -673,55 +681,19 @@ async function build(ctx, world) {
       if (gone) return;
       await shade(ctx, s, stages, slice);
     }
+    await first;
+    for (const s of stages) if (s !== home) await lighter(s);
     performance.mark('walk:districts');                                // for scripts/measure-walk.mjs
     await world.ground.ways(slice);                                    // the way round is worked out now, not at the first call for it
-  })().catch((e) => console.warn('world: a district did not come', e)));
+  })().catch((e) => console.warn('world: a district did not come', e)).finally(() => { complete = true; world.wake(); }));
 
   const village = { figures, things, lights, still, indoors, seen: true, settled: rest, landed: () => [...landed], waiting: () => Object.fromEntries(DISTRICTS.map((d) => [d.id, (until[d.id] ?? []).filter((m) => !m.userData.gone).length])), shown: () => { let n = 0; let of = 0; for (const s of stages) for (const m of s.stood.children) { of += 1; if (m.visible) n += 1; } return [n, of]; }, update: (t, dt, v) => update(t, dt, v) };
   const less = window.matchMedia('(prefers-reduced-motion: reduce)');      // then all cloth hangs still
   const stageAt = (x, z) => stages.find((s) => s.id === districtOf(x, z)) ?? home;
   let masked = false;
 
-  // Whom the shader gives a shadow in a district: of those in it, the BODIES nearest the visitor, each in a slot of their own. Who comes nearer than another by CLOSER takes
-  // their slot once that one's shadow has shrunk away, and theirs grows; the soft one figures.js lays under everybody comes and goes against it (cede()).
-  // Who has no soft one has a slot only if they are among the first.
-  const FIRST = 10;
-  const CLOSER = 1.2;
-  const TURN = 0.45;                                                   // seconds a shadow takes to come or go
-  const nobody_ = (f) => f.body?.h > 0;
-  function nearest(s, dt, v) {
-    const slots = (s.slots ??= Array(BODIES).fill(null));
-    s.casts ??= [...roamers, ...s.figures.filter((f, i) => f.cedes || i < FIRST - roamers.length)].filter(nobody_);
-    const held = new Set(slots.filter(Boolean).map((k) => k.who));
-    const off = (f) => (v ? Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) - (held.has(f) ? CLOSER : 0) : 0);
-    const want = new Set(s.casts.map((f) => [off(f), f]).sort((p, q) => p[0] - q[0]).slice(0, BODIES).map(([, f]) => f));
-    slots.forEach((k, i) => {
-      if (!k) return;
-      k.much = Math.min(1, Math.max(0, k.much + (want.has(k.who) ? 1 : -1) * (Math.min(dt, 0.05) / TURN)));
-      if (k.much === 0 && !want.has(k.who)) {
-        k.who.cede?.(0);
-        slots[i] = null;
-      }
-    });
-    for (const who of want) {
-      const free = slots.indexOf(null);
-      if (free < 0) break;
-      if (!held.has(who)) slots[free] = { who, much: dt ? 0 : 1 };
-    }
-    return slots;
-  }
-
-  // Who is met in a body of their own, close by (near.js; a trial): its code is asked for with the first of them a visitor comes to.
-  const NEAR = new Set(__NEAR_PEOPLE__);      // public/world/near is the list (vite.config.js)
-  const met = { list: null, asked: false, camera: null };
-  function near(v) {
-    if (!v) return;
-    if (!met.asked && home.figures.some((f) => NEAR.has(f.id) && Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) < 16)) {
-      met.asked = true;
-      import('./near.js').then(({ makeNear }) => { if (gone) return; met.list = home.figures.filter((f) => NEAR.has(f.id)).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
-    }
-    for (const one of met.list ?? []) one.update(v, met.camera);
-  }
+  // Whose shade falls on the town (folk.js): everybody of every district, those who go about, the beasts.
+  const families = () => [...stages.flatMap((s) => s.people.flatMap((m) => m.userData.folk ?? [])), ...(met.list[0]?.folk() ?? [])];
 
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
@@ -730,25 +702,16 @@ async function build(ctx, world) {
     flyers.update(dt, v);
     indoors.update(t, dt, v);
     for (const f of figures) f.update(t, dt, v, f.lit ? world.pet.at : null);
-    if (day) near(v);
+    for (const one of met.list) one.update(v ?? met.camera?.position ?? null, met.camera, !!v, !complete);
     fur?.update(v);
     for (const f of roamers) {
       const s = stageAt(f.mesh.position.x, f.mesh.position.z);
       for (const k of ROAMS) f.lit[k].value = s.uniforms[k].value;
     }
-    for (const s of stages) {
-      s.uniforms.vlBody.value.fill(0);
-      for (const [i, f] of nearest(s, dt, v).entries()) {
-        if (!f) continue;
-        const p = f.who.mesh.position;
-        const much = f.much * f.much * (3 - 2 * f.much);
-        s.uniforms.vlBody.value.set([p.x, height(p.x, p.z), p.z, f.who.body.h * much], i * 4);
-        s.uniforms.vlBodyR.value[i] = f.who.body.r * much;
-        f.who.cede?.(much);
-      }
-    }
+    folk.update(families());
     const f = figures.find((q) => q.id === world.line);
     const s = !f && things.find((q) => q.id === world.line);
+    if (f || s) board.near(dt, figures.filter((q) => q.head && Math.hypot(q.mesh.position.x - v.x, q.mesh.position.z - v.z) < KEEPS_OFF + 0.6 && !indoors.walled({ x: v.x, y: height(v.x, v.z) + 1.6, z: v.z }, { x: q.mesh.position.x, y: q.mesh.position.y + q.head.at.y, z: q.mesh.position.z })));
     if (f) board.show({ x: f.mesh.position.x, z: f.mesh.position.z, top: f.mesh.position.y + f.box.h + 0.12, side: 0 }, postOf(f.id));
     else board.show(s ? { x: s.at[0], z: s.at[1], top: s.foot + (s.sign?.top ?? s.y[1]), side: s.sign?.side ?? 0 } : null, s && (indoors.sign(s.id) ?? postOf(s.kind ?? s.id)));
   }
@@ -802,7 +765,6 @@ async function build(ctx, world) {
     const round = Math.hypot(eye.x, eye.z) > 15.5 && world.at?.out !== false;      // past the rotunda's wall, on any side of it; the back of a bay is as far out, and indoors
     const out = eye.z > DOOR.to - 0.3 || round;
     if (walking) rest();
-    else filled();
     for (const o of hushed) o.visible = true;
     hushed.length = 0;
     if (walking && begun) indoors.pause(camera, covered());
@@ -838,6 +800,10 @@ async function build(ctx, world) {
     for (const s of stages) s.lit.forEach((l, i) => { s.uniforms.vlLampOf.value[i * 4 + 3] = l.w; });
   }
 
+  const stood = performance.now();
+  await Promise.race([bodies, new Promise((go) => setTimeout(go, LATE_MS))]);
+  if (met.list.length) performance.measure?.('walk:bodies', { start: stood, detail: met.list.filter((one) => !one.here).map((one) => one.id) });      // how long that was and who is missing 
+
   // A register built while the visitor is out there comes up with the ground they stand on.
   world.ground.dress(mode);
   if (world.at?.out) {
@@ -855,7 +821,7 @@ async function build(ctx, world) {
     place: placeFrame,
     dispose() {
       gone = true;
-      for (const one of met.list ?? []) one.dispose();
+      for (const one of met.list) one.dispose();
       indoors.dispose();
       for (const s of stages) {
         s.depth?.dispose();
@@ -868,6 +834,7 @@ async function build(ctx, world) {
       if (sky) sky.value = 0;
       for (const s of stages) for (const m of Object.values(s.materials)) m.dispose();
       for (const f of figures) f.dispose();
+      folk.dispose();
       dragon?.dispose();
       flyers.dispose();
     },
@@ -1335,7 +1302,8 @@ function blind({ THREE }) {
 // The sign of what the centre of the view is on: the title of the post it opens, set as the broadside in the room
 // sets one (stations/writing.js), the words before its colon large, their pivot word in italics, the rest under them.
 // It keeps one size on screen, whatever the distance, so it reads from wherever its thing can be asked; and it
-// stands over the thing, or beside it, and whole inside the view (posts.js placeSign()).
+// stands over the thing, or beside it, and whole inside the view, and on nobody's head who is near (posts.js placeSign()).
+const KEEPS_OFF = 4;                                                  // metres; and some more, or a step at just that distance would send it to and fro
 function postSign({ THREE, rig, palette }) {
   const W = 2.2;
   const H = 1.0;                                                      // the most a title takes: its card is as tall as its words, from the foot of this up
@@ -1390,25 +1358,53 @@ function postSign({ THREE, rig, palette }) {
   let shown = null;
   const foot = new THREE.Vector3();
   let side = 0;
+  // The heads near by: their figures, a list made with every step of the town. How it went round them the last time, where that was, and what it has still to go
+  // since it changed its way: it glides there, and with the view and the thing it moves as one.
+  let heads = [];
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const went = { way: null, x: 0, y: 0, by: 0 };
+  const rest = [0, 0];
+  const crown = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const seen = (camera) => heads.flatMap(({ id, head, mesh: { position, rotation } }) => {
+    crown.copy(head.at).applyAxisAngle(UP, rotation.y).add(position).applyMatrix4(camera.matrixWorldInverse);
+    const d = -crown.z;
+    return d > 0.3 ? [{ id, x: crown.x / d, y: crown.y / d, rx: head.rx / d, ry: head.ry / d, off: Math.hypot(crown.x, d) > KEEPS_OFF }] : [];
+  });
   // Placed as it is drawn, by the camera it is drawn with: the lens widens with the screen's shape and at a run.
   mesh.onBeforeRender = (renderer, scene, camera) => {
     const p = mesh.position.copy(foot).applyMatrix4(camera.matrixWorldInverse);
     const far = Math.max(0.6, -p.z);
     const lens = camera.projectionMatrix.elements;
-    const at = placeSign([p.x / far, p.y / far + 0.1 * SPAN], side / far, [W * SPAN, tall * SPAN], [1 / lens[0], 1 / lens[5]]);
+    const at = placeSign([p.x / far, p.y / far + 0.1 * SPAN], side / far, [W * SPAN, tall * SPAN], [1 / lens[0], 1 / lens[5]], seen(camera), went.way);
+    if (went.way !== null && at.way !== went.way) { rest[0] += went.x - at.x; rest[1] += went.y - at.y; }
+    const k = still.matches ? 0 : Math.exp(-went.by / 0.12);
+    rest[0] *= k;
+    rest[1] *= k;
+    Object.assign(went, { way: at.way, x: at.x, y: at.y, by: 0 });
+    at.x += rest[0];
+    at.y += rest[1];
     p.set(at.x * far, at.y * far, -far).applyMatrix4(camera.matrixWorld);
     mesh.quaternion.copy(camera.quaternion);                          // square to the view, so a sign to one side does not lean
     mesh.scale.setScalar(SPAN * at.k * far);
     mesh.updateMatrixWorld(true);
     mesh.userData.tall = tall;                                        // for scripts/check-village.mjs
   };
+  const anew = () => { went.way = null; rest.fill(0); };
   return {
     mesh,
+    // Who is near, and that so much time has gone by.
+    near(dt, who) {
+      heads = who;
+      went.by += dt;
+    },
     // over: { x, z, top, side } of what is asked, and its post.
     show(over, post) {
+      if (!mesh.visible) anew();
       mesh.visible = !!over;
       if (!over) return;
       if (post !== shown) {
+        anew();
         shown = post;
         rig.redraw(mesh.material.map, face(post));
       }

@@ -343,11 +343,11 @@ def eating_house(R):
     ys, low, mid, head = [0, 0.52, 1.2, 1.8, 2.44, 3.2, TOP], 0.52, 1.46, 2.44
     R.put('stone-dado', wall([-0.3, 0.37, 1.15, 1.92, 2.30], [low, 1.2, 1.8, head]), T=R.back)      # the paint draws a line each 1.55 m along the street: a frame stands on each
     R.put('stone-dado', wall([stair[0], stair[1], b], [low, stair[3], head], ((stair[0], stair[1], 0, stair[3]),)), T=R.back)
-    R.put('stone-paint-black', wall([-0.3, stair[0]], [0, low]), wall([stair[1], b], [0, low]), T=R.back)
+    R.put('stone-fresco-black', wall([-0.3, stair[0]], [0, low]), wall([stair[1], b], [0, low]), T=R.back)
     R.put('stone-plaster', wall(even(-0.3, b, 0.9), [head, 3.2, TOP]), T=R.back)
     for T, a, c in ((R.left, 0.45, 2.6), (R.right, -2.6, -0.45)):
         R.put('stone-dado', wall(even(a, c, 0.72), [low, 1.2, 1.8, head]), T=T)
-        R.put('stone-paint-black', wall([a, c], [0, low]), T=T)
+        R.put('stone-fresco-black', wall([a, c], [0, low]), T=T)
         R.put('stone-plaster', wall(even(a, c, 1.0), [head, 3.2, TOP]), T=T)
     stile = proto('room-stile', lambda: detail.seen(geo(block(-0.5, 0.5, 0, 1, 0, 0.018, bevel=0.0)), lambda P: P[:, :, 2].max(axis=1) > 0.001))
     line = proto('room-line', lambda: detail.seen(geo(prism([(-0.5, 0), (0.5, 0), (0.0, 0.010)], 0, 1, 'y')), lambda P: P[:, :, 2].max(axis=1) > 0.001))
@@ -367,7 +367,7 @@ def eating_house(R):
 
     # in the middle of a panel, a picture no bigger than a hand: a jug and two apples; a cockerel would be next door's
     for T, u in ((R.right, -1.95), (R.left, 1.95)):
-        R.put('stone-paint-black', block(u - 0.19, u + 0.19, 1.34, 1.72, 0, 0.012, bevel=0.0), T=T)
+        R.put('stone-fresco-black', block(u - 0.19, u + 0.19, 1.34, 1.72, 0, 0.012, bevel=0.0), T=T)
         R.put('stone-plaster-ochre' if u < 0 else 'stone-paper', block(u - 0.165, u + 0.165, 1.365, 1.695, 0, 0.018, bevel=0.0), T=T)
         R.lay('stone-glaze-green' if u < 0 else 'stone-clay', proto('room-jug-relief', lambda: fronts.proud(fronts.jar_relief(1))), [T @ shift(u - 0.03, 1.54, 0.018) @ sized(0.72, 0.72, 0.30)])
         R.lay('stone-fruit-red', fronts.goods()['fruit'][1], [T @ shift(u + dx, 1.395, 0.018) @ sized(0.7, 0.7, 0.35) for dx in (0.075, 0.120)])
@@ -419,7 +419,7 @@ def apothecary(R):
         R.put('stone-paint-cream', wall([a, c] if c - a < 3 else [a, 1.5, c], [head + 0.10, TOP]), T=T)
 
     # the case the glass stands in, black inside, and the sun over it
-    R.put('stone-paint-black', wall([-0.27, 0.55, 1.35, 2.14], [1.12, 2.0, 2.90]), T=R.back @ shift(0, 0, 0.022))
+    R.put('stone-fresco-black', wall([-0.27, 0.55, 1.35, 2.14], [1.12, 2.0, 2.90]), T=R.back @ shift(0, 0, 0.022))
     mid = 0.94
     bow = lambda q, k: [(mid + q * math.sin(a), 2.62 + k * math.cos(a)) for a in np.linspace(-1.02, 1.02, 13)]
     outer, inner = bow(1.42, 0.98), bow(1.30, 0.86)

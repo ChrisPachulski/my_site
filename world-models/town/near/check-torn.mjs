@@ -66,11 +66,11 @@ function measured(tris, mid, old) {
   return { ...all, picture };
 }
 
-const only = process.env.ONLY?.split(','); const was = existsSync(KEPT) ? JSON.parse(readFileSync(KEPT)) : {}; const now = {}; let failed = 0; let asked = 0;
+const only = process.env.ONLY?.split(','); const was = existsSync(KEPT) ? JSON.parse(readFileSync(KEPT)) : {}; const now = {}; let failed = 0; let asked = 0; const who = [];      // who failed, to be named in the last line, which is all that a log is read by
 const top = (list) => Math.max(0, ...list); const most = top(Object.values(was).map((w) => top(w.slit)));
 for (const mode of process.env.MODE ? [process.env.MODE] : ['day', 'night']) for (const actor of cast) {
   const figure = actor[mode]?.figure; if (!figure || !['roman', 'folk'].includes(actor[mode].kind) || now[figure] || (only && !only.includes(actor.id) && !only.includes(figure))) continue;
-  const it = await plainOf(actor.id, { dir: new URL('public/world/village/', ROOT), cast, mode }); if (!it) { console.log('FAILED ' + figure.padEnd(16) + 'is in no file'); failed += 1; continue; }
+  const it = await plainOf(actor.id, { dir: new URL('public/world/village/', ROOT), cast, mode }); if (!it) { console.log('FAILED ' + figure.padEnd(16) + 'is in no file'); failed += 1; who.push(figure); continue; }
   const J = it.joints; if (!J.pelvis || !J.chest) { console.log('       ' + figure.padEnd(16) + 'is no person'); continue; }
   const knee = J['shin.L'] ? J['shin.L'].clone().lerp(J['shin.R'], 0.5) : J.pelvis.clone().setY(J.pelvis.y * 0.5); const old = was[figure]; const found = measured(it.tris, J.pelvis.clone().lerp(knee, 0.35), old); asked += 1;
   now[figure] = { slit: found.slit, open: found.open }; const said = [];
@@ -78,11 +78,11 @@ for (const mode of process.env.MODE ? [process.env.MODE] : ['day', 'night']) for
     if (!old) { said.push(k + ' ' + top(found[k]) + ', not there before'); return k === 'slit' && top(found.slit) > most; }
     const more = found[k].map((v, n) => v - old[k][n]); const n = more.indexOf(Math.max(...more)); said.push(k + ' ' + (more[n] < 0 ? '' : '+') + more[n] + ' mm2' + (more[n] > MORE[k] ? ' (' + old[k][n] + ' before, limit +' + MORE[k] + ') from ' + from(n) : '')); return more[n] > MORE[k];
   });
-  if (!accept) failed += over.length > 0;
+  if (!accept && over.length) { failed += 1; who.push(figure); }
   console.log((over.length && !accept ? 'FAILED ' : 'ok     ') + figure.padEnd(16) + said.join('   '));
   if (process.env.LOOK) { mkdirSync(process.env.LOOK, { recursive: true }); writeFileSync(process.env.LOOK + '/' + figure + '.ppm', Buffer.concat([Buffer.from('P6 ' + DOTS + ' ' + DOTS + ' 255\n'), found.picture])); }
 }
 if (!asked) { console.error('check-torn: nobody was measured'); process.exit(2); }
 if (accept) { writeFileSync(KEPT, '{\n' + Object.entries({ ...was, ...now }).map(([n, v]) => ' ' + JSON.stringify(n) + ': ' + JSON.stringify(v)).join(',\n') + '\n}\n'); console.log(asked + ' figures written down as accepted'); process.exit(0); }
-console.log((failed ? 'FAILED' : 'PASSED') + ' check-torn: ' + failed + ' of ' + asked + ' figures are torn worse than the accepted ones');
+console.log((failed ? 'FAILED' : 'PASSED') + ' check-torn: ' + failed + ' of ' + asked + ' figures are torn worse than the accepted ones' + (who.length ? ': ' + who.join(', ') : ''));
 process.exit(failed ? 1 : 0);

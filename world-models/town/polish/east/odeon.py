@@ -43,7 +43,7 @@ def floor(m):
     n, q, r0 = 32, 1.1545, 0.66
     by = {}
     for k in range(11):
-        mat = ('stone-paint-black', 'stone-glaze-red', 'stone-paint-black', 'stone-glaze-green', 'stone-paint-black', 'stone-glaze-honey')[k % 6]
+        mat = ('stone-dark', 'stone-glaze-red', 'stone-dark', 'stone-glaze-green', 'stone-dark', 'stone-glaze-honey')[k % 6]
         for i in range(n):
             by.setdefault(mat, []).append(place(0, 0.043, 0, 360 * (i + 0.5 * (k % 2)) / n) @ size(r0 * q ** k, 1, r0 * q ** k))
     for mat, at in by.items():
@@ -55,9 +55,9 @@ def floor(m):
     small = made('floor-diamond', lambda: geo(prism([(0, -0.05), (0.05, 0), (0, 0.05), (-0.05, 0)], 0, 0.043, 'y')))
     lay(m, 'stone-glaze-red', loz, [place(0, 0, 0, 7.5 * k) @ shift(0, 0, 3.505) for k in range(0, 48, 2)])
     lay(m, 'stone-glaze-honey', loz, [place(0, 0, 0, 7.5 * k) @ shift(0, 0, 3.505) for k in range(1, 48, 2)])
-    lay(m, 'stone-paint-black', small, [place(0, 0, 0, 7.5 * (k + 0.5)) @ shift(0, 0, 3.505 + s * 0.13) for k in range(48) for s in (-1, 1)])
+    lay(m, 'stone-dark', small, [place(0, 0, 0, 7.5 * (k + 0.5)) @ shift(0, 0, 3.505 + s * 0.13) for k in range(48) for s in (-1, 1)])
     ring(0.58, 0.64, 0.046, 'stone-glaze-red')
-    m.add('stone-paint-black', lathe([(0, 0.0), (0.575, 0.0), (0.575, 0.042), (0, 0.042)], 64))
+    m.add('stone-dark', lathe([(0, 0.0), (0.575, 0.0), (0.575, 0.042), (0, 0.042)], 64))
     petal = made('floor-petal', lambda: geo(prism([(0, 0.12), (0.06, 0.24), (0.075, 0.36), (0.045, 0.47), (0, 0.545), (-0.045, 0.47), (-0.075, 0.36), (-0.06, 0.24)], 0, 0.048, 'y')))
     lay(m, 'stone-gold', petal, [place(0, 0, 0, 45 * k) for k in range(8)])
     lay(m, 'stone-marble', petal, [place(0, 0, 0, 45 * k + 22.5) @ size(0.72, 0.97, 0.98) for k in range(8)])
@@ -164,8 +164,8 @@ def front(sculpted=None):
     niches = [{'u': 1.33 * (k - 3), 'w': 0.84, 'y0': 0.16, 'y1': 0.50 if k % 2 else 0.90, 'arch': bool(k % 2), 'rise': 0.40} for k in range(7)]
     m.add('stone-travertine', geo(parts.wall(SW, -0.1, SH - 0.02, deep + 0.02, niches, u0=-SW / 2)).xf(F))
     arched, plain = [F @ shift(o['u'], 0, 0) for o in niches if o['arch']], [F @ shift(o['u'], 0, 0) for o in niches if not o['arch']]
-    m.add('stone-paint-red', [geo(block(-0.42, 0.42, 0.155, 0.92, -deep - 0.03, -deep + 0.012, bevel=0)).xf(M) for M in arched])
-    m.add('stone-paint-blue', [geo(tkit.dice(block(-0.42, 0.42, 0.155, 0.92, -deep - 0.03, -deep + 0.012, bevel=0), 0.3)).xf(M) for M in plain])
+    m.add('stone-fresco-red', [geo(block(-0.42, 0.42, 0.155, 0.92, -deep - 0.03, -deep + 0.012, bevel=0)).xf(M) for M in arched])
+    m.add('stone-fresco-blue', [geo(tkit.dice(block(-0.42, 0.42, 0.155, 0.92, -deep - 0.03, -deep + 0.012, bevel=0), 0.3)).xf(M) for M in plain])
     lay(m, 'stone-marble', kit.fine(archivolt(), 5.0), arched)
     lay(m, 'stone-gold', kit.fine(made('scallop-head', water.shell), 4.0), [M @ shift(0, 0.50, -0.325) @ size(0.735, 0.70, 0.9) for M in arched])
     lay(m, 'stone-marble', made('front-key', lambda: geo(join(prism([(-0.038, 0.885), (0.038, 0.885), (0.058, 1.03), (-0.058, 1.03)], -0.02, 0.072, 'z', 0.008), move(ball(0.022, (0, 0, 0), 2, (1, 1.3, 0.6)), 0, 0.965, 0.075)))), arched)
@@ -230,7 +230,8 @@ def field(m, G, a, b, y0, y1, ground, what):
 @cache
 def sleeve():
     """The lower part of a column's shaft, stuccoed smooth and painted, with a gilt fillet over it: (paint, gilt)."""
-    return (square.soft(geo(lathe([(0.196, 0.17), (0.2085, 0.18), (0.2085, 1.08), (0.2125, 1.088), (0.196, 1.09)], 32))), geo(lathe([(0.196, 1.085), (0.218, 1.090), (0.222, 1.104), (0.218, 1.118), (0.196, 1.124)], 32)))
+    # the shaft in it is 0.201 m in radius at its arrises. Thinned to few sides the paint cut into it, and the marble stood out of the red in spikes
+    return (kit.fine(square.soft(geo(lathe([(0.196, 0.17), (0.2140, 0.18), (0.2140, 1.08), (0.2175, 1.088), (0.196, 1.09)], 24))), 12.0), kit.fine(geo(lathe([(0.196, 1.085), (0.223, 1.090), (0.227, 1.104), (0.223, 1.118), (0.196, 1.124)], 24)), 5.0))
 
 
 def odeon():
@@ -255,13 +256,13 @@ def odeon():
     floor(m)
     boards_(m)
     G = shift(0, 0, WALL)
-    field(m, G, -2.88, -1.40, SH + 1.06, SH + 2.97, 'stone-paint-black', 'mask')
-    field(m, G, 1.40, 2.88, SH + 1.06, SH + 2.97, 'stone-paint-black', 'mask')
-    field(m, G, -2.97, -1.13, E1 + 0.93, E1 + 2.12, 'stone-paint-green', 'lyre')
-    field(m, G, 1.13, 2.97, E1 + 0.93, E1 + 2.12, 'stone-paint-green', 'lyre')
+    field(m, G, -2.88, -1.40, SH + 1.06, SH + 2.97, 'stone-fresco-black', 'mask')
+    field(m, G, 1.40, 2.88, SH + 1.06, SH + 2.97, 'stone-fresco-black', 'mask')
+    field(m, G, -2.97, -1.13, E1 + 0.93, E1 + 2.12, 'stone-fresco-green', 'lyre')
+    field(m, G, 1.13, 2.97, E1 + 0.93, E1 + 2.12, 'stone-fresco-green', 'lyre')
     paint, gilt = sleeve()
     at = [place(x, SH, WALL + 0.55) for x in (-5.6, -2.4, -1.5, 1.5, 2.4, 5.6)]
-    lay(m, 'stone-paint-red', paint, at)
+    lay(m, 'stone-fresco-red', paint, at)
     lay(m, 'stone-gold', gilt, at)
     lay(m, 'stone-gold', kit.fine(made('scallop-head', water.shell), 4.0), [shift(x, E1 + 1.86, WALL - 0.46) @ size(0.86, 0.86, 1.2) for x in (-4.0, 0.0, 4.0)])
     ante = made('eave-leaf', temple.antefix)

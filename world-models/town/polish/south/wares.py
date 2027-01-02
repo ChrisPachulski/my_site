@@ -80,6 +80,18 @@ def words(rows, wide, line, seed, high=0.50):
     return out
 
 
+def written(M, spots, lie, seed=0):
+    """words() set down on a page that is not flat. M: the page's frame, x across it, y up, z toward who reads; lie(x): how high the page is there. A hand
+    does not keep quite to the line."""
+    r, out = tkit.rng(('written', seed)), []
+    for n, S in spots:
+        a, b = S[0, 3], S[0, 3] + S[0, 0]
+        h, k = lie(a), lie(b)
+        over = max(0.0, *[lie(a + (b - a) * t) - h - (k - h) * t for t in (0.25, 0.5, 0.75)])
+        out.append((n, M @ shift(a, h + over + 0.0006, -S[1, 3] + 0.10 * S[1, 1] * r.gauss(0, 1)) @ rot('z', math.degrees(math.atan2(k - h, b - a))) @ rot('x', -90) @ rot('z', 1.2 * r.gauss(0, 1)) @ np.diag([S[0, 0], S[1, 1], 1.0, 1.0])))
+    return out
+
+
 def word(n):
     """A word 1 long and 1 to the head of its small letters: a stem or two a letter, some joined over or under, some rising, some hanging."""
     r, V = tkit.rng(('word', n)), []
@@ -147,11 +159,15 @@ def cards(m):
     # the slate: a name a line and how it stood three weeks running, up, level or down, in chalk
     S = F @ place(1.18, 0.0, -0.18, -14) @ rot('x', -9)
     m.add('stone-wood-worn', geo(join(*[walls.bar([(s * 0.30 - 0.024, -0.019), (s * 0.30 + 0.024, -0.019), (s * 0.30 + 0.024, 0.012), (s * 0.30 + 0.017, 0.021), (s * 0.30 - 0.017, 0.021), (s * 0.30 - 0.024, 0.012)], [0, 0.4, 0.8, 1.32], 'y', 0.003, s) for s in (-1, 1)], *[block(-0.30, 0.30, y, y + 0.046, -0.018, 0.018, bevel=0.005) for y in (0.34, 1.225)], tube([(0, 1.16, -0.02), (0, 0.0, -0.42)], [0.014, 0.018], 8), move(turn(tkit.to_bm(torus(0.030, 0.005, 12, 4)), 'x', 0), 0, 1.30, 0))).xf(S))
-    m.add('stone-paint-black', geo(block(-0.28, 0.28, 0.38, 1.23, -0.012, 0.006, bevel=0)).xf(S))
+    edge = [(-0.28, 0.38), (-0.11, 0.38), (-0.085, 0.392), (-0.05, 0.384), (-0.02, 0.38), (0.28, 0.38), (0.28, 1.168), (0.262, 1.176), (0.247, 1.203), (0.216, 1.212), (0.200, 1.23), (-0.14, 1.23), (-0.155, 1.221), (-0.185, 1.219), (-0.20, 1.23), (-0.28, 1.23)]      # its corner and its rim chipped
+    m.add('stone-slate', geo(prism(edge, -0.012, 0.006, 'z')).xf(S))
+    rubbed = tkit.rng('rubbed')
     chalk, mark = {}, geo(block(-0.5, 0.5, -0.5, 0.5, 0, 1, bevel=0))
 
     def line(x0, y0, x1, y1, mat='stone-paper', w=0.0062):
         L = math.hypot(x1 - x0, y1 - y0)
+        if L < 0.06 and rubbed.random() < (0.45 if x0 < -0.16 and 0.55 < y0 < 0.80 else 0.10):      # a sleeve has been over it
+            return
         chalk.setdefault(mat, []).append(S @ shift((x0 + x1) / 2, (y0 + y1) / 2, 0.0058) @ rot('z', math.degrees(math.atan2(y1 - y0, x1 - x0))) @ np.diag([L, w * r.uniform(0.75, 1.2), 0.0010, 1.0]))
     line(-0.25, 1.172, 0.25, 1.176, w=0.004)
     line(0.005, 1.20, 0.0, 0.41, w=0.0035)
@@ -790,15 +806,16 @@ def mouth(m):
     parts.lantern(m, P @ rot('y', 200) @ shift(0, 2.52, 0.30), 'night', 120.0, size=0.9)
     m.add(IRON, geo(tube([(0, 2.60, 0.0), (0, 2.66, 0.14), (0, 2.62, 0.28), (0, 2.53, 0.30)], 0.010, 7)).xf(P @ rot('y', 200)))
     # box along the shrine's plinth and round the olive's foot; herbs among it
-    shrub = [flora.sow(flora.ruffled(sculpt.ell((0, 0.17, 0), (0.30, 0.21, 0.26)), 0.05, 0.13, 5 + k), 150, lambda p: 0.135, lambda P_, N: N * [0.8, 0.6, 0.8] + np.array([0, 0.45, 0]), wide=0.85, seed=('mouth', k), step=0.05, sink=0.05, reach=0.14, swing=55.0) for k in range(2)]
-    core = geo(flora.rough(tkit.box(0.44, 0.27, 0.36, (0, 0.14, 0), bevel=0.10), 0.03, 6.0, 1))
+    shrub = [flora.sow(flora.ruffled(sculpt.ell((0, 0.17, 0), (0.30, 0.21, 0.26)), 0.05, 0.13, 5 + k), 210, lambda p: 0.145, lambda P_, N: N * [0.8, 0.6, 0.8] + np.array([0, 0.45, 0]), wide=0.85, seed=('mouth', k), step=0.05, sink=0.05, reach=0.14, swing=55.0) for k in range(2)]
+    stems = geo(join(*[tube([(0.02 * math.sin(a), -0.03, 0.02 * math.cos(a)), (0.07 * math.sin(a + 0.3), 0.11, 0.06 * math.cos(a + 0.3)), (q * math.sin(a), 0.25, 0.85 * q * math.cos(a))], [0.010, 0.007, 0.0025], 4, caps=False)
+                       for k in range(8) for a, q in [(TAU * (k + 0.3 * math.sin(5 * k)) / 8, 0.12 + 0.05 * (k % 3))]]))      # seen between the leaves; a solid block there was a dark stone
     spots = [(9.35 + 0.05 * math.sin(3 * k), 86.2 + 0.62 * k, 1.0 + 0.25 * math.sin(2.1 * k)) for k in range(10)] + [(5.4, 90.2, 0.8), (5.95, 90.45, 1.05), (6.6, 90.3, 0.85), (6.5, 80.7, 0.8), (9.4, 80.9, 0.95), (9.6, 82.6, 0.8)]
     bush = [[], []]
     for k, (x, z, q) in enumerate(spots):
         bush[k % 2].append(place(x, -0.03, z, 77 * k, q))
     for k in range(2):
         m.add('stone-sprig-box', scatter(shrub[k], bush[k]))
-    m.add('stone-leaf-olive', scatter(core, [M @ sized(0.92, 0.86, 0.92) for Ms in bush for M in Ms]))
+    m.add('stone-bark', scatter(stems, [M for Ms in bush for M in Ms]))
     # steps of flat stone across the grass from the kerb to the ancestors
     way = [(4.75, 88.9), (5.35, 88.45), (5.95, 88.2), (6.6, 87.75), (7.25, 87.55)]
     for k, (x, z) in enumerate(way):

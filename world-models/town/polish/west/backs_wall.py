@@ -7,7 +7,7 @@ import numpy as np
 
 import flora
 import tkit
-from polish import fronts, market, square, walls
+from polish import fronts, logs, market, square, walls
 from polish.west import backs_kit as kit
 from polish.west.kit import whole
 from polish.west.backs_kit import DARK, GREY, IRON, RED, STRAW, WORN, bar, curve, lay, near, once, poles, size
@@ -23,37 +23,6 @@ def on(z, y=0.0, out=0.0):
 
 
 # -- the woodpile
-
-def billet(kind, long=0.84, r=0.098):
-    """Firewood about its own length, z from -long / 2: (wood, bark). kind 0 is a round, 1 split in half, 2 a quarter."""
-    rr = tkit.rng(('billet', kind))
-    turn_, n = (TAU, math.pi, 0.56 * math.pi)[kind], (7, 5, 4)[kind]
-    q = r * (0.84, 1.0, 1.28)[kind]
-    arc = [(q * near(rr, 0.94, 1.07) * math.cos(turn_ * i / (n - 1 if kind else n)), q * near(rr, 0.94, 1.07) * math.sin(turn_ * i / (n - 1 if kind else n))) for i in range(n)]
-    mid = np.mean(arc + ([(0, 0)] if kind else []), axis=0)
-    arc = [(x - mid[0], y - mid[1]) for x, y in arc]
-    core = [(-mid[0], -mid[1])] if kind else []
-    wood = loft([[(x * 0.97, y * 0.97, z) for x, y in arc + core] for z in (-long / 2, long / 2)])
-    ring = arc + (arc[:1] if kind == 0 else [])
-    skin = tkit.Geo(*kit.skin([[(x * 1.03, y * 1.03, z) for z in (-long / 2 + 0.008, long / 2 - 0.008)] for x, y in ring]))
-    A = skin.V[skin.L.reshape(-1, 4)]
-    if float((np.cross(A[:, 1] - A[:, 0], A[:, 3] - A[:, 0])[:, :2] * A.mean(axis=1)[:, :2]).sum()) < 0:
-        skin = tkit.Geo(skin.V, skin.L.reshape(-1, 4)[:, ::-1].ravel(), skin.C)
-    return geo(wood), skin
-
-
-def billets(m, laid):
-    """laid: [(kind, 4x4, its wood)]."""
-    for kind in range(2):
-        if 'w-billet-%d' % kind not in square._made:
-            square._made['w-billet-%d' % kind], square._made['w-bark-%d' % kind] = map(whole, billet(kind + 1))     # a log in fewer triangles is a shard
-        Ms = kit.gathered([M for k, M, _ in laid if max(1, k) == kind + 1], 9)
-        for mat, some in ((WORN, Ms[::3]), ('stone-bread', [M for i, M in enumerate(Ms) if i % 3])):      # weathered, and freshly split
-            if some:
-                lay(m, mat, square._made['w-billet-%d' % kind], some)
-        if Ms:
-            lay(m, 'stone-bark', square._made['w-bark-%d' % kind], Ms)
-
 
 def axe():
     """An axe, its head about the origin with the edge toward +x and its haft down -y: (iron, haft)."""
@@ -71,25 +40,24 @@ def stump():
     return square.creased(square.whirl([(0, -0.03), (0.315, -0.03), (0.285, 0.10), (0.268, 0.425), (0, 0.437)], 13, ridge), 50)
 
 
-def woodpile(long=3.2, high=5):
+def woodpile(long=3.2, high=7):
     """Split logs stacked against a wall behind z = 0, bark up on the top course, some taken from one end, under a lean-to of shingles; before it a block with
     an axe in it, what it has just split, and its chips."""
     m = tkit.Model('woodpile')
     b = kit.Lay(m, 'woodpile')
     r = b.r
-    laid = []
-    for j in range(high):
-        full = long / 2 - 0.02 - (0.0 if j < 3 else 0.42 * (j - 2) + 0.1 * r.random())      # taken from the near end first
-        x = -long / 2 + 0.05 + 0.06 * (j % 2)
-        while x < full:
-            kind = (1, 2, 1, 2, 0)[int(5 * r.random())]
-            step = (0.172, 0.200, 0.178)[kind]
-            turned = 360 * r.random() if kind == 0 else (180 if r.random() < 0.55 else 0) + near(r, -30, 30) if j < high - 1 else near(r, -22, 22)
-            laid.append((kind, shift(x + step / 2, 0.145 + 0.155 * j + 0.012 * r.random(), 0.56 + near(r, -0.045, 0.06)) @ rot('y', near(r, -2.5, 2.5)) @ rot('z', turned) @ size(near(r, 0.92, 1.06)), GREY if r.random() < 0.28 else WORN))
-            x += step
-    for k, (x, z, yaw, kind) in enumerate(((0.92, 1.52, 75, 1), (1.02, 1.30, 120, 2), (0.10, 1.32, 15, 2), (0.80, 1.28, 40, 1))):      # just split, where they fell
-        laid.append((kind, shift(x, 0.045, z) @ rot('y', yaw) @ rot('z', 200 + 60 * k) @ size(0.92, 0.92, 0.5), WORN))
-    billets(m, laid)
+    rows = [(-long / 2 + 0.03 + 0.05 * (j % 2), long / 2 - 0.16 - (0.0 if j < 4 else 0.42 * (j - 3) + 0.1 * r.random())) for j in range(high)]      # taken from the near end first
+    at = logs.refuse_hanging('the taverns\' logs', logs.settled(r, rows, 0.085, -0.56, 1.68), 0.085)
+    T = np.array([[0, 0, 1.0, 0], [0, 1.0, 0, 0], [-1.0, 0, 0, 0], [0, 0, 0, 1.0]])      # the pile's own frame, turned to run along the wall, its logs' ends to the yard
+    fresh = [(1, shift(x, 0.045, z) @ rot('y', yaw) @ rot('x', turned) @ size(0.92)) for x, z, yaw, turned in ((0.92, 1.52, 15, 200), (1.02, 1.30, 60, 260), (0.10, 1.32, -75, 20), (0.80, 1.28, -50, 80))]      # just split, where they fell
+    for k, Ms in at.items():
+        bark, wood = logs.split_log(k)
+        Ms, new = [T @ M for M in Ms], [M for kind, M in fresh if kind == k]
+        grey, worn = Ms[::4], [M for i, M in enumerate(Ms) if i % 4]
+        lay(m, 'stone-bark', bark, Ms + new)
+        for mat, some in ((GREY, grey), (WORN, worn), ('stone-bread', new)):      # weathered, and freshly split: the pile was all of it the colour of new bread
+            if some:
+                lay(m, mat, wood, some)
     b.build(DARK, [bar((-1.70, 0.045, z), (1.70, 0.045, z), 0.09, 0.08) for z in (0.30, 0.82)])
     # its roof
     for x in (-1.76, 1.76):

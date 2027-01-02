@@ -63,8 +63,7 @@
   "toll-taker": [
     {"thing":"straw","on":["pelvis"],"most":62,"why":"sits on the stool"},
     {"thing":"wood-red","on":["pelvis"],"most":52,"why":"sits on the stool"},
-    {"of":"day","thing":"toll-table","on":["hand.R","hand.L","forearm.R"],"most":30,"why":"writes, and counts coins"},
-    {"of":"night","thing":"toll-table","on":["forearm.R","hand.R","hand.L"],"most":57,"why":"the sleeves and the hands lie on the table; to be mended with the pose"}
+    {"of":"night","thing":"toll-table","on":["hand.L"],"most":20,"why":"takes a coin out of the dish"}
   ],
   "shepherd": [
     {"of":"night","thing":"hatch-hatched","on":["forearm.L","hand.L"],"most":70,"why":"carries the egg"}
@@ -108,5 +107,8 @@
   ],
   "carter": [
     {"thing":"draught","on":["hand.L","hand.R","pelvis"],"most":30,"why":"holds the beast's foot on the lap"}
+  ],
+  "laundress": [
+    {"thing":"cloth-blue","on":["hand.L","hand.R"],"most":25,"why":"holds the towel by its upper corners"}
   ]
 }
