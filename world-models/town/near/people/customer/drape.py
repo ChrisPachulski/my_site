@@ -13,8 +13,8 @@ import cloth                                                 # noqa: E402
 import numpy as np                                           # noqa: E402
 from scipy.spatial import cKDTree                            # noqa: E402
 
-OVER, NEAR, ROUNDS = 0.0085, 0.050, 16                       # metres the sleeve lies off her arm; how deep in it cloth is looked for; how often
-ROUND, BEYOND = 0.090, 0.150                                 # metres from her elbow: so far all of it, and from there on none, for over her shoulder the head cloth lies on it and has no room
+OVER, NEAR, ROUNDS = 0.0120, 0.050, 16                       # metres the sleeve lies off her arm; how deep in it cloth is looked for; how often
+ROUND, BEYOND = 0.105, 0.155                                 # metres from her elbow: so far all of it, and from there on none, for over her shoulder the head cloth lies on it and has no room
 
 
 class Soft(cloth.Sheet):
