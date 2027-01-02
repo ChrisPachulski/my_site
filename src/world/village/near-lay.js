@@ -10,7 +10,7 @@ export const UNIT = 0.0005;                                            // metres
 const CELL = 0.03;
 const SPACED = 0.008;                                                  // the plain one's surface is known by spots so far apart,
 const CLOSE = 0.08;                                                    // and whoever finds none nearer than this on their own limb lies with the corners beside them
-const PRESSED = [0.2, 0.012];                                          // cloth over cloth and cloth over skin keep their order where they lie: as far off the plain surface as they stand, by this share, and no further than this
+const PRESSED = [0.02, 0.05];                                          // cloth over cloth and cloth over skin keep their order where they lie: the further off the plain surface they stand the further they lie, but never so far as the first; half of it from the second
 const UNDER = 0.003;                                                   // so far under the other's surface the plain one sinks
 
 // trunk and legs are one: a skirt hangs from the hips over both knees
@@ -31,7 +31,14 @@ function near(P, limb) {
   const list = new Uint32Array(n);
   for (let i = 0; i < n; i += 1) { const k = cell(i); list[put[k]] = i; put[k] += 1; }
   const found = { i: -1, far: Infinity };
-  return (x, y, z, its, reach) => {
+  const all = (x, y, z, its, reach, each) => {
+    const [a0, a1, b0, b1, c0, c1] = [x - reach - low[0], x + reach - low[0], y - reach - low[1], y + reach - low[1], z - reach - low[2], z + reach - low[2]].map((v) => Math.floor(v / CELL));
+    for (let c = Math.max(0, c0); c <= Math.min(d - 1, c1); c += 1) for (let b = Math.max(0, b0); b <= Math.min(h - 1, b1); b += 1) for (let a = Math.max(0, a0); a <= Math.min(w - 1, a1); a += 1) {
+      const k = a + w * (b + h * c);
+      for (let q = first[k]; q < first[k + 1]; q += 1) { const i = list[q]; if (its === limb[i] && (P[i * 3] - x) ** 2 + (P[i * 3 + 1] - y) ** 2 + (P[i * 3 + 2] - z) ** 2 <= reach * reach) each(i); }
+    }
+  };
+  return Object.assign((x, y, z, its, reach) => {
     const at = [Math.floor((x - low[0]) / CELL), Math.floor((y - low[1]) / CELL), Math.floor((z - low[2]) / CELL)];
     let least = reach * reach;
     found.i = -1;
@@ -53,12 +60,12 @@ function near(P, limb) {
     }
     found.far = Math.sqrt(least);
     return found;
-  };
+  }, { all });
 }
 
 // A surface as spots so far apart, each with the limb of its triangle and the way that looks.
 function spotted(P, I, limbOfCorner) {
-  const [out, limb, way] = [[], [], []];
+  const [out, limb, way, of] = [[], [], [], []];
   for (let t = 0; t < I.length; t += 3) {
     const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3];
     const [ux, uy, uz, vx, vy, vz] = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2], P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
@@ -72,9 +79,10 @@ function spotted(P, I, limbOfCorner) {
       out.push(P[a] + ux * u + vx * v, P[a + 1] + uy * u + vy * v, P[a + 2] + uz * u + vz * v);
       limb.push(limbOfCorner(I[t]));
       way.push(nx / l, ny / l, nz / l);
+      of.push(t, u, v);
     }
   }
-  return { P: Float32Array.from(out), limb: Uint8Array.from(limb), way: Float32Array.from(way) };
+  return { P: Float32Array.from(out), limb: Uint8Array.from(limb), way: Float32Array.from(way), of: Float32Array.from(of) };
 }
 
 // How each bone stands in the pose somebody was made in (doc.bones, doc.pose), sixteen numbers each, as near.js heldBack() has it before it is turned back. turns: the plain figure's bones as they are this moment, whose
@@ -129,7 +137,8 @@ export function lay(body, { position, part, index, pose }, limbs) {
       const { i: k } = find(x, y, z, limbs[bone[i]], CLOSE);
       if (k < 0) { lost.push(i); last = -1; continue; }
       const [px, py, pz, nx, ny, nz] = [on.P[k * 3], on.P[k * 3 + 1], on.P[k * 3 + 2], on.way[k * 3], on.way[k * 3 + 1], on.way[k * 3 + 2]];
-      const off = Math.max(-PRESSED[1], Math.min(PRESSED[1], ((x - px) * nx + (y - py) * ny + (z - pz) * nz) * PRESSED[0]));
+      const stood = (x - px) * nx + (y - py) * ny + (z - pz) * nz;
+      const off = (PRESSED[0] * stood) / (Math.abs(stood) + PRESSED[1]);
       write(i, px + nx * off, py + ny * off, pz + nz * off, 0);
       [mx, my, mz, last] = [x, y, z, i];
     }
@@ -181,4 +190,72 @@ function joined(lists) {
 // Which bone each corner goes with most.
 export function mostly(who, much) {
   return Uint8Array.from({ length: who.length / 4 }, (_, i) => { let k = 0; if (much) for (let c = 1; c < 4; c += 1) if (much[i * 4 + c] > much[i * 4 + k]) k = c; return who[i * 4 + k]; });
+}
+
+// ---- colours ----
+// The plain figure takes on the other's colours while it is still small, long before it gives way to them, so that no colour changes when they come. For each of its corners: what of the other is seen there, as
+// they lie on it (the tunic under a mantle is in the dark, and its sheet says so), and the mean of their sheet round that spot, times what the one light makes brighter or darker than the other (GAINS: of each sort of stuff, red, green and blue, as both were drawn at 12 m: near-tints.mjs).
+//   sheets: { cloth, skin, open }, each { data, w, h } as a canvas gives it, open: the second picture of the cloth, in whose blue is how open wool lies; body as for lay(), with at, the places on the sheet, 0 to 1, kind, and open, of what is not wool, one each; lies: what lay() gave; dye: the hair's colour
+//   kind: of each plain corner, its finish (figures.js); lit: whether it shines   -> three numbers a corner; NaN: it stays as it is
+const ROUND = 0.018;
+const HAIRY = [52, 54, 55];
+const EYES = [60, 61, 62];
+export const GAINS = { skin: [1, 1, 1], wool: [1, 1, 1], twill: [1, 1, 1], thing: [1, 1, 1], hair: [1, 1, 1] };
+export const stuffOf = (sort, kind) => (sort === 'skin' ? 'skin' : kind < 1.5 ? 'wool' : kind < 2.5 ? 'twill' : 'thing');
+const straight = Float32Array.from({ length: 256 }, (_, i) => { const v = i / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+export function tints(body, lies, { position, part, index, pose, kind, lit }, limbs, sheets, dye, gains = GAINS) {
+  const n = position.length / 3;
+  const stands = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 1) put(pose, part[i] * 16, position[i * 3], position[i * 3 + 1], position[i * 3 + 2], stands, i * 3);
+  const ways = new Float32Array(n * 3);
+  for (let t = 0; t < index.length; t += 3) {
+    const [a, b, c] = [index[t] * 3, index[t + 1] * 3, index[t + 2] * 3];
+    const [ux, uy, uz, vx, vy, vz] = [stands[b] - stands[a], stands[b + 1] - stands[a + 1], stands[b + 2] - stands[a + 2], stands[c] - stands[a], stands[c + 1] - stands[a + 1], stands[c + 2] - stands[a + 2]];
+    for (const q of [a, b, c]) { ways[q] += uy * vz - uz * vy; ways[q + 1] += uz * vx - ux * vz; ways[q + 2] += ux * vy - uy * vx; }
+  }
+  const parts = ['cloth', 'skin'].filter((s) => body[s]).map((sort) => {
+    const { position: P, index: I, bone, at, kind: k, open } = body[sort];
+    const s = spotted(Float32Array.from(P, (v, i) => v + lies[sort][Math.floor(i / 3) * 4 + (i % 3)] * UNIT), I, (i) => limbs[bone[i]]);
+    const many = s.limb.length;
+    const [paint, stuff, seen] = [new Float32Array(many * 3), new Array(many), new Float32Array(many)];
+    const { data, w, h } = sheets[sort];
+    for (let i = 0; i < many; i += 1) {
+      const [t, u, v] = [s.of[i * 3], s.of[i * 3 + 1], s.of[i * 3 + 2]];
+      const [a, b, c] = [I[t], I[t + 1], I[t + 2]];
+      const on = [0, 1].map((q) => at[a * 2 + q] * (1 - u - v) + at[b * 2 + q] * u + at[c * 2 + q] * v);
+      const px = (Math.min(h - 1, Math.max(0, Math.floor(on[1] * h))) * w + Math.min(w - 1, Math.max(0, Math.floor(on[0] * w)))) * 4;
+      stuff[i] = stuffOf(sort, k[a]);
+      seen[i] = sort === 'cloth' && k[a] < 2.5 ? sheets.open.data[px + 2] / 255 : open[a];
+      for (let q = 0; q < 3; q += 1) paint[i * 3 + q] = straight[data[px + q]] * gains[stuff[i]][q];
+    }
+    return { ...s, paint, stuff, seen };
+  });
+  const all = { P: joined(parts.map((p) => p.P)), limb: joined(parts.map((p) => p.limb)), paint: joined(parts.map((p) => p.paint)), stuff: parts.flatMap((p) => p.stuff), seen: joined(parts.map((p) => p.seen)) };
+  const find = near(all.P, all.limb);
+  const out = new Float32Array(n * 3).fill(NaN);
+  const some = [];
+  for (let i = 0; i < n; i += 1) {
+    if (lit?.[i] || EYES.includes(kind[i])) continue;
+    if (HAIRY.includes(kind[i])) { for (let q = 0; q < 3; q += 1) out[i * 3 + q] = dye[q] * gains.hair[q]; continue; }
+    const [x, y, z] = [stands[i * 3], stands[i * 3 + 1], stands[i * 3 + 2]];
+    const l = Math.hypot(ways[i * 3], ways[i * 3 + 1], ways[i * 3 + 2]) || 1;
+    some.length = 0;
+    find.all(x, y, z, limbs[part[i]], ROUND, (k) => some.push(k));
+    if (some.length < 4 || some.every((k) => all.seen[k] < 0.25)) { some.length = 0; find.all(x, y, z, limbs[part[i]], 3 * ROUND, (k) => some.push(k)); }      // only what lies in the dark: who covers it lies a little aside
+    if (!some.length) { const { i: k } = find(x, y, z, limbs[part[i]], 0.3); if (k < 0) continue; some.push(k); }
+    // of each sort of stuff there: how open it lies, how far out, and its colour, the open of it counting most
+    const sums = {};
+    for (const k of some) {
+      const s = sums[all.stuff[k]] ??= { n: 0, seen: 0, up: 0, w: 0, paint: [0, 0, 0] };
+      const w = 0.02 + all.seen[k] ** 2;
+      s.n += 1;
+      s.seen += all.seen[k];
+      s.up += ((all.P[k * 3] - x) * ways[i * 3] + (all.P[k * 3 + 1] - y) * ways[i * 3 + 1] + (all.P[k * 3 + 2] - z) * ways[i * 3 + 2]) / l;
+      s.w += w;
+      for (let q = 0; q < 3; q += 1) s.paint[q] += w * all.paint[k * 3 + q];
+    }
+    const top = Object.values(sums).map((s) => [s.seen / s.n + (15 * s.up) / s.n + 0.3 * (s.n / some.length), s]).sort((p, q) => q[0] - p[0])[0][1];
+    for (let q = 0; q < 3; q += 1) out[i * 3 + q] = top.paint[q] / top.w;
+  }
+  return out;
 }

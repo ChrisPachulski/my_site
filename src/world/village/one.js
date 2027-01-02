@@ -173,17 +173,22 @@ export const risen = (now, most) => (most > 0.02 ? Math.min(1.1, now / most) : 0
 
 // How the one takes the place of the other: 0, the plain figure; 1, they themselves. It goes by how far off they are, from BEGIN to DONE metres coming nearer and from KEEP to GONE going away, so it stands still while
 // the visitor does; and never faster than LONG seconds for the whole of it, longer yet close by, where it is only seen at all because a file came late. Out of view there is nobody to see it and it is done at once.
-export const [BEGIN, DONE, KEEP, GONE] = [14, 8.5, 12, 18];
-export const LONG = [[6, 3], [Infinity, 1.6]];                   // nearer than so many metres, so many seconds
+// A visitor walks nine metres a second, and eighteen after a little (walk.js): what is to be over before they arrive begins far off.
+export const [BEGIN, DONE, KEEP, GONE] = [26, 9, 14, 34];
+export const LONG = [[6, 4], [Infinity, 1.6]];                   // nearer than so many metres, so many seconds
+// Nobody is ever left half see-through: the first of it, up to WHOLE, runs to its end by time alone once it has begun, and so does the last of it going back. Only the growing beyond that stands still with the visitor.
+export const WHOLE = 0.5;
 const part = (x) => Math.min(1, Math.max(0, x));
 export function changing() {
   let [much, last] = [0, null];
   return {
     get busy() { return last !== null; },
     drop() { [much, last] = [0, null]; },                        // let go of while they stood there: who is fetched again comes anew
-    // here: whether they have a place; far: metres; seen: whether they are in the view; at: seconds, any clock
-    show(here, far, seen, at) {
-      const to = here ? Math.max(part((BEGIN - far) / (BEGIN - DONE)), Math.min(much, part((GONE - far) / (GONE - KEEP)))) : 0;
+    // here: whether they have a place; far: metres; seen: whether they are in the view; at: seconds, any clock; may: whether it may begin, the plain figure having their colours
+    show(here, far, seen, at, may = true) {
+      let to = 0;
+      if (here && far < BEGIN && (may || much > 0 || !seen)) to = Math.max(WHOLE, part((BEGIN - far) / (BEGIN - DONE)), Math.min(much, part((GONE - far) / (GONE - KEEP))));
+      else if (here && far < GONE) { to = Math.min(much, part((GONE - far) / (GONE - KEEP))); if (to < WHOLE) to = 0; }
       if (!seen) { much = here && far < BEGIN ? 1 : to; last = null; return much; }
       if (Math.abs(much - to) < 1e-6) { much = to; last = null; return much; }
       const step = last === null ? 0 : Math.min(0.1, Math.max(0, at - last)) / LONG.find(([near]) => far < near)[1];      // a frame that took long is not a jump
@@ -193,6 +198,25 @@ export function changing() {
     },
   };
 }
-// What of it happens when: they come in over the plain figure while they lie on it; as soon as they hide it, it sinks to where they will stand, ahead of them, or it would show through a skirt narrower than its own; they grow into their own shape; their single hairs; and last how their surface leans and its pores.
-const ease = (x) => { const k = part(x); return k * k * (3 - 2 * k); };
-export const stages = (much) => ({ veil: ease(much / 0.35), grow: part((much - 0.4) / 0.5), sunk: ease((much - 0.35) / 0.22), hairs: ease((much - 0.5) / 0.4), fine: ease((much - 0.75) / 0.25) });
+// Before any of that the plain figure takes on their colours (near-lay.js, tints()), from TINGE[0] metres to TINGE[1], in TINGE[2] seconds or more, and gives them back the same way. It costs no place: whoever's files are there does it.
+export const TINGE = [45, 28, 1.5];
+export function tinging() {
+  let [much, last] = [0, null];
+  return {
+    get busy() { return last !== null; },
+    drop() { [much, last] = [0, null]; },
+    // on: whether they themselves are to be seen at all, over it or in its place
+    show(on, far, seen, at) {
+      const to = on ? 1 : part((TINGE[0] - far) / (TINGE[0] - TINGE[1]));
+      if (!seen || Math.abs(much - to) < 1e-6) { much = to; last = null; return much; }
+      const step = last === null ? 0 : Math.min(0.1, Math.max(0, at - last)) / TINGE[2];
+      last = at;
+      much = much < to ? Math.min(to, much + step) : Math.max(to, much - step);
+      return much;
+    },
+  };
+}
+// What of it happens when: they come in over the plain figure while they lie on it, hair and all; as soon as they hide it, it sinks to where they will stand, ahead of them, or it would show through a skirt narrower than its own. That
+// far it goes by itself (WHOLE). Then they grow into their own shape, their hair with them; and last how their surface leans and its pores.
+export const ease = (x) => { const k = part(x); return k * k * (3 - 2 * k); };
+export const stages = (much) => ({ veil: ease(much / 0.3), sunk: ease((much - 0.3) / (WHOLE - 0.3)), grow: part((much - WHOLE) / 0.45), fine: ease((much - 0.7) / 0.3) });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { BEGIN, CLOSE, DONE, GONE, KEEP, LONG, MOST, SPOT, TIME, amongFirst, asDrawn, changing, company, costs, dearest, fetching, inSight, risen, stages, together, total } from '../../src/world/village/one.js';
+import { BEGIN, CLOSE, DONE, GONE, KEEP, LONG, MOST, SPOT, TIME, amongFirst, asDrawn, changing, company, costs, dearest, fetching, WHOLE, TINGE, inSight, risen, stages, tinging, together, total } from '../../src/world/village/one.js';
 
 const person = (id) => ({ id, woken: 0, wake() { this.woken += 1; } });
 // somebody so many radians from where the visitor looks, in a view half a radian and more to each side
@@ -83,28 +83,42 @@ test('two who were timed together have a place both or neither, where both can b
 const walked = (path, long, dt = 1 / 60) => { const one = changing(); const out = []; for (let t = 0; t <= long; t += dt) { const { far, seen = true, here = true } = path(t); out.push({ t, far, much: one.show(here, far, seen, t), busy: one.busy }); } return out; };
 
 test('whoever is walked up to has changed long before the visitor is there, a little at a time', () => {
-  for (const pace of [1, 1.5, 3, 5]) {
-    const all = walked((t) => ({ far: Math.max(1, 20 - pace * t) }), 20);
+  for (const pace of [1.4, 5, 9, 18]) {
+    const all = walked((t) => ({ far: Math.max(1, 40 - pace * t) }), 30);
     assert.equal(all[0].much, 0);
-    all.forEach((q, i) => assert.ok(!i || (q.much >= all[i - 1].much && q.much - all[i - 1].much < 1 / 60 / 1.6 + 1e-9)));
+    all.forEach((q, i) => assert.ok(!i || (q.much >= all[i - 1].much && q.much - all[i - 1].much < 1 / 60 / LONG[1][1] + 1e-9)));
     assert.ok(all.every(({ far, much }) => far < BEGIN || much === 0));
     const done = all.find(({ much }) => much === 1);
-    assert.ok(done.far > (pace < 3.3 ? DONE - 0.2 : 5), pace + ' m/s: whole at ' + done.far.toFixed(1) + ' m');
+    assert.ok(done.far > (pace < 10 ? DONE - 0.2 : 0.99), pace + ' m/s: whole at ' + done.far.toFixed(1) + ' m');
   }
 });
 
-test('while the visitor stands still nothing changes, and whoever has changed stays so for a good way back', () => {
-  const still = walked((t) => ({ far: Math.max(11, 16 - 2 * t) }), 30).slice(-600);
-  assert.ok(still[0].much > 0.2 && still[0].much < 0.8 && still.every((q) => q.much === still[0].much && !q.busy));
-  const back = walked((t) => ({ far: t < 10 ? Math.max(5, 16 - 2 * t) : Math.min(GONE + 1, 5 + (t - 10)) }), 30);
+test('whoever has begun is brought so far that nothing is seen through, also when the visitor stops; only the growing stands still', () => {
+  for (const stop of [25.9, 24, 20, 13, 9.5]) {
+    const still = walked((t) => ({ far: Math.max(stop, 30 - 9 * t) }), 30).slice(-600);
+    assert.ok(still[0].much >= WHOLE && still.every((q) => q.much === still[0].much && !q.busy), stop + ' m: ' + still[0].much);
+    assert.ok(stages(still[0].much).veil === 1 && stages(still[0].much).sunk === 1);
+  }
+  assert.ok(walked((t) => ({ far: Math.max(15, 30 - 9 * t) }), 30).at(-1).much < 0.8);
+});
+
+test('the way back is the same road, and turning round on it never jumps or begins anew', () => {
+  const back = walked((t) => ({ far: t < 10 ? Math.max(5, 30 - 9 * t) : Math.min(GONE + 1, 5 + 9 * (t - 10)) }), 30);
   assert.ok(back.filter((q) => q.t > 8 && q.far < KEEP).every((q) => q.much === 1));
   assert.equal(back.at(-1).much, 0);
+  for (const [mid, wide, speed] of [[10, 1, 5], [14, 4, 9], [26, 1, 5], [26, 4, 9], [30, 5, 9], [20, 15, 18]]) {
+    const all = walked((t) => ({ far: mid + wide * Math.sin((speed / wide) * t) }), 60);
+    all.forEach((q, i) => assert.ok(!i || Math.abs(q.much - all[i - 1].much) < 1 / 60 / LONG[1][1] + 1e-9));
+    if (mid === 10 && wide === 1) assert.ok(all.slice(600).every((q) => q.much >= WHOLE), 'nobody begins anew at ten metres');
+    for (let i = 300; i < all.length; i += 1) if (all.slice(i - 300, i).every((q) => q.much === all[i].much)) assert.ok(all[i].much === 0 || all[i].much >= WHOLE);
+  }
 });
 
 test('one whose files came late changes slowly wherever the visitor stands, and at once only where nobody looks', () => {
-  const late = walked((t) => ({ far: 2, here: t > 1 }), 8);
+  const late = walked((t) => ({ far: 4, here: t > 1 }), 8);
   const whole = late.find((q) => q.much === 1);
-  assert.ok(whole.t - 1 >= LONG[0][1] - 0.05 && LONG.every(([, s]) => s >= 1.5), String(whole.t));
+  assert.ok(whole.t - 1 >= LONG[0][1] - 0.05 && LONG[0][1] > LONG[1][1] && LONG.every(([, s]) => s >= 1.5), String(whole.t));
+  late.forEach((q, i) => assert.ok(!i || q.much - late[i - 1].much < 1 / 60 / LONG[0][1] + 1e-9));
   const gone = walked((t) => ({ far: 2, seen: t < 1 || t > 2, here: t > 1.5 }), 3);
   assert.ok(gone.every((q) => q.much === 0 || q.much === 1));
   assert.equal(gone.at(-1).much, 1);
@@ -116,10 +130,21 @@ test('one whose files came late changes slowly wherever the visitor stands, and 
   assert.equal(one.show(false, 2, true, 7), 0);
 });
 
-test('they are laid over the plain figure before they grow, and it is gone into them before it goes', () => {
-  assert.deepEqual(stages(0), { veil: 0, grow: 0, sunk: 0, hairs: 0, fine: 0 });
-  assert.deepEqual(stages(1), { veil: 1, grow: 1, sunk: 1, hairs: 1, fine: 1 });
-  for (let k = 0; k <= 1; k += 0.01) { const s = stages(k); if (s.veil < 1) assert.ok(s.grow === 0 && s.sunk === 0); assert.ok(s.sunk >= s.grow, 'the plain one goes ahead: ' + k); if (k > 0.91) assert.ok(s.grow === 1 && s.sunk === 1); }
+test('the plain figure has the colours of the other before that one begins, and gives them back after', () => {
+  const walk = (path, long) => { const [dye, one] = [tinging(), changing()]; const out = []; let k = 0; for (let t = 0; t < long; t += 1 / 60) { const far = path(t); const c = dye.show(k > 0, far, true, t); k = one.show(true, far, true, t, c === 1); out.push({ far, c, k }); } return out; };
+  for (const path of [(t) => Math.max(1, 50 - 3 * t), (t) => Math.max(1, 60 - 18 * t), () => 4, (t) => 26 + 24 * Math.cos(t / 6), (t) => 26 + 24 * Math.cos(t / 3)]) {
+    const all = walk(path, 40);
+    assert.ok(all.every(({ c, k }) => k === 0 || c === 1));
+    all.forEach((q, i) => assert.ok(!i || Math.abs(q.c - all[i - 1].c) < 1 / 60 / TINGE[2] + 1e-9));
+    assert.ok(all.some(({ k }) => k === 1));
+  }
+  assert.ok(walk((t) => Math.max(1, 60 - 3 * t), 40).every(({ far, c }) => far < TINGE[0] || c === 0));
+});
+
+test('they hide the plain figure before it sinks, and it is gone into them before they grow', () => {
+  assert.deepEqual(stages(0), { veil: 0, sunk: 0, grow: 0, fine: 0 });
+  assert.deepEqual(stages(1), { veil: 1, sunk: 1, grow: 1, fine: 1 });
+  for (let k = 0; k <= 1; k += 0.01) { const s = stages(k); if (s.sunk > 0) assert.equal(s.veil, 1); if (s.grow > 0) assert.equal(s.sunk, 1); }
 });
 
 test('whether somebody is in the view goes by the whole breadth of them, and a little beyond its edge', () => {

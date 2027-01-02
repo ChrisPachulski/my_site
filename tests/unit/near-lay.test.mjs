@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { UNIT, lay, limbOf, mostly, standing } from '../../src/world/village/near-lay.js';
+import { UNIT, GAINS, lay, limbOf, mostly, standing, stuffOf, tints } from '../../src/world/village/near-lay.js';
 
 // a tube about the upright through x, r wide, from low to high, open at both ends
 const tube = (x, r, low, high, bone, rows = 20, round = 24) => {
@@ -39,6 +39,23 @@ test('an arm lies on the arm and not on the trunk beside it, and what hangs free
   let late = 0;
   for (let i = 0; i < long.bone.length; i += 1) { const y = place(long.position, lies.cloth, i)[1]; assert.ok(y < 1.03, 'nothing lies in the air: ' + y); late += lies.cloth[i * 4 + 3]; if (long.position[i * 3 + 1] > 1.12) assert.equal(lies.cloth[i * 4 + 3], 1); }
   assert.ok(late > 100 && late < long.bone.length);
+});
+
+test('the plain figure takes the colour of what is outermost over each corner, the mean of it there, and hair that of the dye', () => {
+  const [skin, cloth, plain] = [tube(0, 0.1, 0, 1, 0), tube(0, 0.16, 0.5, 1, 0), tube(0, 0.13, 0, 1, 0)];
+  const body = Object.fromEntries(Object.entries({ cloth, skin }).map(([k, t]) => [k, { ...t, at: new Float32Array(t.bone.length * 2).fill(0.5), kind: new Float32Array(t.bone.length).fill(k === 'cloth' ? 2 : 0), open: new Float32Array(t.bone.length).map((_, i) => (t.position[i * 3 + 1] > 0.5 ? 0.1 : 0.9)) }]));
+  const one = (...c) => ({ data: Uint8ClampedArray.from({ length: 64 }, (_, i) => [...c, 255][i % 4]), w: 4, h: 4 });
+  const given = { ...plainOf(plain), kind: new Uint8Array(plain.bone.length).fill(56), lit: new Uint8Array(plain.bone.length) };
+  given.kind[0] = 55;
+  given.lit[1] = 1;
+  const limbs = [0, 2, 3];
+  const ones = Object.fromEntries(Object.keys(GAINS).map((k) => [k, [1, 1, 1]]));
+  const got = tints(body, lay(body, given, limbs).lies, given, limbs, { cloth: one(255, 0, 0), skin: one(0, 0, 255), open: one(128, 128, 230) }, [0.1, 0.2, 0.3], { ...ones, twill: [0.5, 1, 1] });
+  const at = (i) => [0, 1, 2].map((c) => +got[i * 3 + c].toFixed(3));
+  assert.deepEqual(at(0), [0.1, 0.2, 0.3]);
+  assert.ok(Number.isNaN(got[3]));
+  for (let i = 2; i < plain.bone.length; i += 1) { const y = plain.position[i * 3 + 1]; if (Math.abs(y - 0.5) > 0.03) assert.deepEqual(at(i), y > 0.5 ? [0.5, 0, 0] : [0, 0, 1]); }
+  assert.deepEqual(['skin', 'cloth', 'cloth', 'cloth'].map((s, i) => stuffOf(s, [1, 1, 2, 4][i])), ['skin', 'wool', 'twill', 'thing']);
 });
 
 test('a bone that is turned is turned back: the plain figure sinks where it stands, in the numbers it was made in', () => {

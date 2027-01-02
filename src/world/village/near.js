@@ -13,11 +13,11 @@
 import { PARTS } from './material.js';
 import { DYES } from './near-shapes.js';
 import { UNIT } from './near-lay.js';
-import { GONE, MOST, amongFirst, asDrawn, changing, company, costs, fetching, hairShare, inSight, risen, stages, together } from './one.js';
+import { GONE, MOST, amongFirst, asDrawn, changing, company, costs, fetching, hairShare, inSight, risen, ease, stages, tinging, together } from './one.js';
 import { gaze } from './reads.js';
 
-const FETCH = 26;                                                     // metres off at which it is asked for,
-const FORGET = 36;                                                    // further off than which it is let go again
+const FETCH = 60;                                                     // metres off at which it is asked for,
+const FORGET = 75;                                                    // further off than which it is let go again
 const SHADE = 512;                                                    // a side of the map of its own shadow on itself
 const [WIDE, HIGH, NIGH, LONG] = [1.9, 2.1, 0.1, 5.9];                // what the sun's camera sees of them, metres: across, up, from how far off it, and how deep
 const RAD = Math.PI / 180;
@@ -63,10 +63,10 @@ async function brought(path, signal) {
   return res.blob();
 }
 
-async function opened({ THREE }, blob, f) {
+async function opened({ THREE }, blob, f, sheets) {
   const file = await blob.arrayBuffer();
   const plain = plainOne(f);
-  const { doc, shapes, sinks } = await beside({ file, plain: plain.sent }, [file, ...plain.give]);
+  const { doc, shapes, sinks, tint } = await beside({ file, plain: plain.sent, sheets }, [file, ...plain.give]);
   const geometry = {};
   for (const [name, { attributes, index, groups, userData }] of Object.entries(shapes)) {
     const g = geometry[name] = new THREE.BufferGeometry();
@@ -75,16 +75,19 @@ async function opened({ THREE }, blob, f) {
     for (const { start, count, materialIndex } of groups) g.addGroup(start, count, materialIndex);
     g.userData = userData;
   }
-  return { doc, geometry, plain: { of: f.geometry, sinks } };
+  return { doc, geometry, plain: { of: f.geometry, sinks, tint } };
 }
 // The plain figure's corners as they are now, for where theirs lie on it: a copy, which the worker may keep.
-function plainOne({ geometry: { attributes: { position, vlPart }, index }, turns }) {
-  const sent = { position: position.array.slice(), part: Uint8Array.from({ length: position.count }, (_, i) => Math.round(vlPart.getX(i))), index: index.array.slice(), turns: turns.slice() };
+function plainOne({ geometry: { attributes: { position, vlPart, vlAux }, index }, turns }) {
+  const each = (get) => Uint8Array.from({ length: position.count }, (_, i) => get(i));
+  const sent = { position: position.array.slice(), part: each((i) => Math.round(vlPart.getX(i))), index: index.array.slice(), turns: turns.slice(), kind: each((i) => Math.round(vlAux.getZ(i))), lit: each((i) => (vlAux.getY(i) > 0 ? 1 : 0)) };
   return { sent, give: Object.values(sent).map((a) => a.buffer) };
 }
-// The plain one goes into the other by so much, 0 to 1: its corners are moved here, for the short while it takes, and of the whole crowd's (figures.js throng()) only its own are sent to the card again.
-function sinking(f, { of, sinks }) {
-  const own = of.attributes.position;
+// The plain one goes into the other by so much, 0 to 1, or takes on its colours: its corners are changed here, for the short while it takes, and of the whole crowd's (figures.js throng()) only its own are sent to the card again.
+// what: 'position' or 'color'; to: what each number of it becomes, NaN where it stays.
+function becoming(f, what, { of, [what === 'color' ? 'tint' : 'sinks']: to }) {
+  if (!to) return () => {};
+  const own = of.attributes[what];
   const was = own.array.slice();
   let now = 0;
   let crowd = null;
@@ -93,14 +96,14 @@ function sinking(f, { of, sinks }) {
     let top = f.mesh;
     while (top.parent) top = top.parent;
     crowd = null;
-    top.traverse((o) => { if (o.name === 'village-throng' && o.geometry.attributes.position.array.buffer === own.array.buffer) crowd = o.geometry.attributes.position; });
+    top.traverse((o) => { if (o.name === 'village-throng' && o.geometry.attributes[what].array.buffer === own.array.buffer) crowd = o.geometry.attributes[what]; });
     return crowd;
   };
   return (much) => {
     if (much === now || f.geometry !== of) return;                    // it has got another body since: that one stays as it is
     now = much;
     const a = own.array;
-    for (let i = 0; i < a.length; i += 1) a[i] = was[i] + (sinks[i] - was[i]) * much;
+    for (let i = 0; i < a.length; i += 1) if (to[i] === to[i]) a[i] = was[i] + (to[i] - was[i]) * much;
     const all = found();
     if (!all) return;
     all.addUpdateRange((a.byteOffset - all.array.byteOffset) / 4, a.length);
@@ -169,6 +172,8 @@ void main() { gl_FragColor = vec4(0.5 * (z(vec2(1.0, 14.0), 0.21) + z(vec2(14.0,
 
 // A hair goes with one bone, and with the whole of it.
 const HAIR_TURN = 'mat4 vlTurn = vlParts[int(nfWho.x + 0.5)];';
+// From where they lie on the plain figure to where they are; who has far to go, last. Their shade on themselves is cast by what is drawn, so it goes the same way.
+const LAID = `if (nfGrow < 1.0) at += nfLies.xyz * (${UNIT} * (1.0 - smoothstep(0.0, 1.0, (nfGrow - 0.25 * nfLies.w) / 0.75)));`;
 const TURN = `mat4 vlTurn = vlParts[int(nfWho.x + 0.5)] * nfMuch.x + vlParts[int(nfWho.y + 0.5)] * nfMuch.y + vlParts[int(nfWho.z + 0.5)] * nfMuch.z + vlParts[int(nfWho.w + 0.5)] * nfMuch.w;`;
 // The town's daylight (material.js), as much of it as falls on somebody who stands in the open: the sun, the sky and the warm paving, the shade of what stands round them, and
 // their own. No lamps, no shops, no room. How much of the town's sun a corner has, and how much sunlit ground lies before it, is worked out at the corners.
@@ -241,7 +246,7 @@ void main() {
   #else
   ${TURN}
   #endif
-  mat4 m = modelMatrix * vlTurn; vec3 at = position; if (nfGrow < 1.0) at += nfLies.xyz * (${UNIT} * (1.0 - smoothstep(0.0, 1.0, (nfGrow - 0.25 * nfLies.w) / 0.75)));      // from where they lie on the plain figure; who has far to go, last
+  mat4 m = modelMatrix * vlTurn; vec3 at = position; ${LAID}
   #ifdef NF_CLOTH
   at += nfGive * nfFar;
   #endif
@@ -405,7 +410,7 @@ const SKIN = `
   nfFineN.xy = clamp(lean, -0.9, 0.9); diffuseColor.rgb = c.rgb;
 }`;
 const HAIR = `
-uniform sampler2D nfFine; uniform float nfVeil; uniform float nfHairs; varying vec2 vNf; varying vec3 vNfLit;
+uniform sampler2D nfFine; uniform float nfVeil; varying vec2 vNf; varying vec3 vNfLit;
 #ifdef NF_ONE
 varying float vNfThin;
 #else
@@ -422,11 +427,7 @@ void main() {
     a *= 0.70 * smoothstep(0.02, 0.35, vNf.y) * (1.0 - smoothstep(0.50, 0.92, vNf.y)) * (1.0 - smoothstep(0.30, 0.50, abs(vNf.x - 0.5)));      // the flat ones have no edge
     c *= 0.70 + 0.60 * h.r;
   #endif
-  #ifdef NF_ONE
-  a *= nfHairs;
-  #else
   a *= nfVeil;
-  #endif
   if (a < 0.04) discard;
   gl_FragColor = vec4(c, a);
   #include <tonemapping_fragment>
@@ -560,7 +561,8 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   let state = null;
   const shown = { value: 0 };
   const change = changing();
-  const how = { nfVeil: { value: 0 }, nfGrow: { value: 0 }, nfHairs: { value: 0 }, nfLeans: { value: 0 } };      // what of it has happened (one.js, stages())
+  const tinge = tinging();
+  const how = { nfVeil: { value: 0 }, nfGrow: { value: 0 }, nfLeans: { value: 0 } };      // what of it has happened (one.js, stages())
   const turns = new Float32Array(PARTS * 16);
   for (let i = 0; i < PARTS; i += 1) turns[i * 16 + 15] = 1;
 
@@ -575,7 +577,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     const [body, ...sheets] = await Promise.all(['.near', '-cloth.avif', '-cloth-n.avif', '-skin.avif', '-skin-n.avif'].map((part) => brought('world/near/' + name + part, signal)));
     arrived();
     for (let k = 0; f.fill && k < 600; k += 1) await breath(signal);   // the plain one gets a body of its own first (figures.js), or theirs would lie on one that is gone
-    const [what, ...pictures] = await Promise.all([opened(ctx, body, f), ...sheets.map((sheet, i) => picture(ctx, sheet, i % 2 === 0, undo))]);      // colours first of each two
+    const [what, ...pictures] = await Promise.all([opened(ctx, body, f, { cloth: sheets[0], open: sheets[1], skin: sheets[2] }), ...sheets.map((sheet, i) => picture(ctx, sheet, i % 2 === 0, undo))]);      // colours first of each two
     signal.throwIfAborted();
     const back = heldBack(THREE, what.doc);
     const { geometry } = what;
@@ -609,7 +611,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       a_.multiplyScalar(Math.cos(down)).addScaledVector(up, -Math.sin(down));
     });
     const parts = { cloth: { ...own(cloth, clothN, tabby), nfFar: rise, ...(what.doc.shadeAt === 'corners' && { nfAtCorners: { value: 1 } }) }, skin: { ...own(skin, skinN, pore), ...eyed }, hair: { ...own(null, null, strands), nfTall: tall, nfMore: more, nfSkull: ball, nfDye: { value: (what.doc.hair.dye ?? DYES).map((v) => new THREE.Vector3(...v)) }, nfHue: { value: what.doc.hair.dye ? 0.45 : 0.18 } } };
-    const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { vlParts: { value: turns } }, vertexShader: `attribute vec4 nfWho; attribute vec4 nfMuch; uniform mat4 vlParts[${PARTS}]; void main() { ${TURN} gl_Position = projectionMatrix * modelViewMatrix * vlTurn * vec4(position, 1.0); }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
+    const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { vlParts: { value: turns }, nfGrow: how.nfGrow }, vertexShader: `attribute vec4 nfWho; attribute vec4 nfMuch; uniform mat4 vlParts[${PARTS}]; attribute vec4 nfLies; uniform float nfGrow; void main() { ${TURN} vec3 at = position; ${LAID} gl_Position = projectionMatrix * modelViewMatrix * vlTurn * vec4(at, 1.0); }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
     for (const [sort, maps] of Object.entries(parts)) {
       const material = clad(ctx, light, maps, sort, false, sort === 'hair');      // the single hairs; the flat locks have a shader of their own
       // the flat locks keep no depth: a hair behind their thin ends is still to be seen
@@ -634,7 +636,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       mesh.renderOrder = over ? (first_ ? -10.598 : mesh.name === 'near-hair' ? -10.594 : -10.596) : first_ ? -11.5 : -11;
       if (!first_ && mesh.name !== 'near-hair') Object.assign(mesh.material, over ? { blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 } : { blending: 1 });      // as the hair has it, and three's NormalBlending, which on what is not see-through is none
     });
-    const sink = sinking(f, what.plain);
+    const [sink, dye] = ['position', 'color'].map((sort) => becoming(f, sort, what.plain));
     // the sun's look at him alone
     const camera = new THREE.OrthographicCamera(-WIDE / 2, WIDE / 2, HIGH / 2, -HIGH / 2, NIGH, NIGH + LONG);
     const cast = new THREE.Scene();
@@ -719,7 +721,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       renderer.setRenderTarget(was);
       cast.children = [];
     }
-    return { group, order, sink, follow, reads, shade, thinned, free, cost: asDrawn(what.doc) };
+    return { group, order, sink, dye, follow, reads, shade, thinned, free, cost: asDrawn(what.doc) };
   }
 
   const me = { id: name, shown, wake };
@@ -727,9 +729,11 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const forgotten = () => {
     load.drop();
     change.drop();
+    tinge.drop();
     shown.value = 0;
     f.worn = false;
     state?.sink(0);
+    state?.dye(0);
     state?.free();
     state = null;
   };
@@ -750,13 +754,17 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const q = state && eye && camera && far < GONE ? { far, cost: costs(state.cost, far), ...sight(eye, camera) } : null;
       const here = place.asks(me, q, shown.value);
       if (!state) { if (import.meta.env.DEV) told.set(name, { id: name, far, ready: false, k: 0, held: false, seen: false }); return; }
-      const seen = !!q && inSight(q);
+      const seen = !!eye && !!camera && inSight({ far, ...sight(eye, camera) });
       const was = shown.value;
-      shown.value = change.show(here, far, seen, performance.now() / 1000);
-      if (change.busy) wake();
+      const at = performance.now() / 1000;
+      const force = import.meta.env.DEV ? window.__near.force?.[name] : null;      // { tinge, k }, for whoever measures the two against each other
+      const tinged = force ? force.tinge : tinge.show(shown.value > 0, far, seen, at);
+      shown.value = force ? force.k : change.show(here, far, seen, at, tinged === 1);
+      if (change.busy || tinge.busy) wake();
+      state.dye(ease(tinged));
       const much = stages(shown.value);
-      [how.nfVeil.value, how.nfGrow.value, how.nfHairs.value, how.nfLeans.value] = [much.veil, much.grow, much.hairs, much.fine];
-      if (import.meta.env.DEV) told.set(name, { id: name, far, ready: true, k: shown.value, held: here, seen });
+      [how.nfVeil.value, how.nfGrow.value, how.nfLeans.value] = [much.veil, much.grow, much.fine];
+      if (import.meta.env.DEV) told.set(name, { id: name, far, ready: true, tinge: tinged, k: shown.value, held: here, seen });
       if ((was > 0 && was < 1) !== (shown.value > 0 && shown.value < 1)) state.order(shown.value > 0 && shown.value < 1);
       state.sink(shown.value < 1 ? much.sunk : 0);
       f.worn = shown.value === 1;                                     // only then the throng leaves the plain figure out: until then it stands under them
