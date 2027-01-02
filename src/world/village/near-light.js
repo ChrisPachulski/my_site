@@ -34,3 +34,22 @@ export function lightFile({ pieces, ...rest }) {
   for (const k of PIECES) { out.set(pieces[k], at); at += pieces[k].length; }
   return out;
 }
+
+// ---- fetched, and not yet opened ----
+// Each light file is asked for with the town's own first files, and each whole one in the background once the door is open: then all that is left when a visitor comes is to unpack them. All of them together are some twelve megabytes here, and
+// nothing on the card. A file that failed is forgotten, for whoever asks again.
+export const WHOLE = ['.near', '-cloth.avif', '-cloth-n.avif', '-skin.avif', '-skin-n.avif'];
+const kept = new Map();
+function keep(name, make) {
+  if (!kept.has(name)) { const one = make(); kept.set(name, one); one.catch(() => kept.delete(name)); }
+  return kept.get(name);
+}
+const brought = async (path, priority) => {
+  const res = await fetch(import.meta.env.BASE_URL + 'world/near/' + path, { priority });
+  if (!res.ok) throw new Error('near: ' + path + ' ' + res.status);
+  return res.blob();
+};
+export const lightBytes = (name) => keep(name + '.light', () => brought(name + '.light', 'auto'));
+export const wholeBytes = (name) => keep(name, () => Promise.all(WHOLE.map((part) => brought(name + part, 'low'))));
+// given up after so long by whoever waits for it: the file itself goes on coming, and is there for the next try
+export const within = (promise, signal) => new Promise((done, failed) => { promise.then(done, failed); signal.addEventListener('abort', () => failed(signal.reason), { once: true }); });

@@ -11,14 +11,15 @@
 //   near.update(eye, camera)                 once a frame; eye { x, y, z } or null
 //   near.dispose()                           when its town is put away
 import { PARTS } from './material.js';
-import { lightOne } from './near-light.js';
+import { lightBytes, lightOne, wholeBytes, within } from './near-light.js';
 import { DYES } from './near-shapes.js';
-import { MOST, QUARTER, PATIENCE, arrival, asDrawn, company, costs, dotAt, entrance, fetching, hairShare, inSight, nextBody, offBy, risen, stock, together } from './one.js';
+import { MOST, QUARTER, asDrawn, company, costs, dotAt, entrance, fetching, hairShare, heading, inSight, nextBody, offBy, risen, soonest, stock, together } from './one.js';
 import { gaze } from './reads.js';
 
 const FETCH = 90;                                                     // metres off at which the whole one is asked for: a visitor walks nine metres a second, and eighteen after a little (walk.js)
 const SHADED = 40;                                                    // and nobody who is out of view farther off than this keeps a map of their own shade: whoever is drawn has one, or they would change in full view
-const AT_ONCE = 2;                                                    // so many are fetched at the same time
+const AT_ONCE = 2;                                                    // so many are fetched, and so many unpacked, at the same time
+const AGAIN = 10;                                                     // seconds before a file that failed in the background is asked for again
 const SHADE = 512;                                                    // a side of the map of its own shadow on itself
 const [WIDE, HIGH, NIGH, LONG] = [1.9, 2.1, 0.1, 5.9];                // what the sun's camera sees of them, metres: across, up, from how far off it, and how deep
 const RAD = Math.PI / 180;
@@ -57,12 +58,6 @@ function halted() {
 const frame = () => new Promise((done) => { const t = setTimeout(done, 200); requestAnimationFrame(() => { clearTimeout(t); setTimeout(done); }); });      // after that frame is drawn, not in it
 // signal: what this is a piece of is given up, and ends here.
 const breath = async (signal) => { await frame(); signal?.throwIfAborted(); };
-
-async function brought(path, signal) {
-  const res = await fetch(import.meta.env.BASE_URL + path, { priority: 'low', signal });
-  if (!res.ok) throw new Error('near: ' + path + ' ' + res.status);
-  return res.blob();
-}
 
 async function opened({ THREE }, blob) {
   const file = await blob.arrayBuffer();
@@ -482,6 +477,8 @@ if (import.meta.env.DEV) window.__near = Object.assign(() => [...told.values()],
 
 const place = company();
 const ready = stock();
+const going = heading();
+const next = stock(AT_ONCE);                                          // whose whole files are fetched in the background, packed: in the end everybody's
 const coming = new Set();
 // Each light body keeps a map of its own shade; they are drawn anew by turns, one a frame, for an arm moves slowly and the sun hardly.
 const turnsOf = [];
@@ -688,10 +685,10 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const { THREE, renderer } = ctx;
   let [whole, light] = [null, null];                                  // their two bodies, once each is there
   let tried = null;
-  const there = new Promise((done) => { tried = done; setTimeout(done, PATIENCE * 1000); });      // their light body is, or could not be had at the first try, or takes longer than anybody waits for at a door
+  const there = new Promise((done) => { tried = done; });             // their light body is, or could not be had at the first try
+  let [packed, again, began] = [null, 0, 0];                          // true while their whole files come, 'here' once they are
   const shown = { value: 0 };                                         // 1 while it is the whole one
   const me = { id: name, shown, wake };
-  const soon = arrival();
   const comes = entrance();
   const size = new THREE.Vector2();
 
@@ -706,13 +703,14 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   };
   const ofWhole = fetching(trying(async (signal, arrived, undo) => {
     shared(ctx).catch(() => {});                                      // beside the files, and with a clock of its own; told when it is waited for
-    const [body, ...sheets] = await Promise.all(['.near', '-cloth.avif', '-cloth-n.avif', '-skin.avif', '-skin-n.avif'].map((part) => brought('world/near/' + name + part, signal)));
+    const [body, ...sheets] = await within(wholeBytes(name), signal);
     arrived();
+    began = performance.now();
     return dressed(signal, undo, await opened(ctx, body), sheets, false);
-  }), { done: (they) => { coming.delete(me); whole = they; f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => { coming.delete(me); console.warn('world: nobody nearer', e); }, wake });
+  }), { done: (they) => { coming.delete(me); whole = they; f.mesh.add(they.group); if (import.meta.env.DEV) (window.__near.took ??= {})[name] = Math.round(performance.now() - began); wake(); }, spare: (they) => they.free(), warn: (e) => { coming.delete(me); console.warn('world: nobody nearer', e); }, wake });
   const ofLight = fetching(trying(async (signal, arrived, undo) => {
     shared(ctx).catch(() => {});
-    const file = await brought('world/near/' + name + '.light', signal);
+    const file = await within(lightBytes(name), signal);
     arrived();
     const { pieces: { body, ...sheets }, ...said } = lightOne(await file.arrayBuffer());
     return dressed(signal, undo, { ...await opened(ctx, body), ...said }, ['cloth', 'cloth-n', 'skin', 'skin-n'].map((k) => sheets[k]), true);
@@ -727,6 +725,8 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   };
 
   return {
+    id: name,
+    get here() { return !!light; },
     get ready() { return !!whole; },
     there,
     // eye { x, y, z }: the visitor, or the page's camera while nobody walks (walking); camera: what is seen with
@@ -739,9 +739,15 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const ahead = !sight || inSight(sight);
       const seen = ahead && f.mesh.visible;                           // and no house before them
       const dot = camera ? dotAt(far, 2 * Math.atan(1 / camera.projectionMatrix.elements[5]), renderer.getDrawingBufferSize(size).y) : 1;
-      const at = soon(far, performance.now() / 1000);
+      const t = performance.now() / 1000;
+      const at = eye ? soonest(x - eye.x, z - eye.z, going(eye.x, eye.z, t)) : 99;
       const fixed = seen && shown.value === 1 && light.off > QUARTER * dot;
-      // their files
+      // their files: packed, for everybody, the soonest first, once all the light ones are in and the visitor walks
+      if (next.asks(me, packed === 'here' || !walking || !light || t < again ? Infinity : at, packed === true) && !packed) {
+        packed = true;
+        wholeBytes(name).then(() => { packed = 'here'; wake(); }, () => { [packed, again] = [null, performance.now() / 1000 + AGAIN]; });
+      }
+      // and unpacked, for the few they are wanted of first
       const mayHave = ready.asks(me, walking && far < FETCH && light ? at : Infinity, !!whole || coming.has(me), fixed);
       if (mayHave && !whole && (coming.has(me) || coming.size < AT_ONCE)) { coming.add(me); ofWhole.ask(); }
       if (!mayHave && (whole || coming.has(me))) forgotten();
@@ -756,7 +762,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       if (light && (now !== light || (!seen && far > SHADED))) light.rest();
       if (!now?.group.visible || !camera) return;
       now.follow();
-      now.reads?.(performance.now() / 1000);
+      now.reads?.(t);
       now.thinned(far);
       f.mesh.updateWorldMatrix(true, true);
       now.shade(now === whole || theirTurn(me));
@@ -764,6 +770,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     // The town they stood in is put away: their places go to whoever stands in the next one, or nobody there would ever be drawn close again.
     dispose() {
       ready.asks(me, Infinity);
+      next.asks(me, Infinity);
       place.asks(me, null);
       for (const look of kit?.looks ?? []) if (look.of === me) look.of = null;
       forgotten();

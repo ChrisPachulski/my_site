@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { MOST, QUARTER, SPOT, TIME, arrival, asDrawn, company, costs, dearest, dotAt, entrance, fetching, inSight, nextBody, offBy, risen, stock, together, total } from '../../src/world/village/one.js';
+import { MOST, QUARTER, SPOT, TIME, asDrawn, company, costs, dearest, dotAt, entrance, fetching, heading, inSight, nextBody, offBy, risen, soonest, stock, together, total } from '../../src/world/village/one.js';
 
 // the site's own paces, out of walk.js
 const [WALK, JOG] = ['WALK', 'JOG'].map((name) => Number(readFileSync(new URL('../../src/world/walk.js', import.meta.url), 'utf8').match(new RegExp('^const ' + name + ' = ([0-9.]+);', 'm'))[1]));
@@ -70,14 +70,24 @@ test('nobody swings at the edge', () => {
   assert.ok(changes <= 1, String(changes));
 });
 
-test('whoever the visitor is soonest at comes first, by the pace they come at', () => {
-  const [ahead, aside] = [arrival(), arrival()];
-  let [a, b] = [0, 0];
-  for (let t = 0; t <= 2; t += 1 / 60) { const z = 40 - WALK * t; a = ahead(Math.hypot(0, z), t); b = aside(Math.hypot(15, z - 30), t); }
-  assert.ok(Math.abs(a - 22 / WALK) < 0.2 && b > a, a + ' ' + b);
-  const still = arrival();
-  for (let t = 0; t < 2; t += 1 / 60) a = still(6, t);
-  assert.equal(a, 4);
+test('whoever stands straight ahead goes before who is nearer but beside the way, and for one who stands still the nearest are first', () => {
+  const walk = (pace) => { const go = heading(); let g = null; for (let t = 0; t <= 2; t += 1 / 60) g = go(0, pace * t, t); return g; };
+  for (const pace of [WALK, JOG]) {
+    const going = walk(pace);
+    assert.ok(Math.abs(going.z - pace) < 0.1 && Math.abs(going.x) < 1e-9);
+    const [ahead, beside, behind, near] = [[0, 33], [12, 15], [0, -6], [1, 5]].map(([x, z]) => soonest(x, z, going));
+    assert.ok(near < ahead && ahead < beside && Math.abs(ahead - 33 / pace) < 0.1, [near, ahead, beside].join());
+    assert.ok(behind > soonest(0, 20, going), 'who was passed is not wanted');
+  }
+  const still = { x: 0, z: 0 };
+  assert.ok(soonest(3, 4, still) < soonest(0, 6, still));
+  const put = heading();
+  put(0, 0, 0);
+  assert.deepEqual({ ...put(50, 0, 1 / 60) }, { x: 0, z: 0 }, 'put somewhere else is not walked there');
+  const same = heading();
+  same(0, 0, 0);
+  const first = { ...same(0, 0.15, 1 / 60) };
+  assert.deepEqual({ ...same(0, 0.15, 1 / 60) }, first, 'asked twice in a frame it says the same');
 });
 
 test('the soonest have a place, as many as can be drawn in one view within the time', () => {

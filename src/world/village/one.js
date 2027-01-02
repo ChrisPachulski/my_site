@@ -31,14 +31,27 @@ export function entrance() {
     return came;
   };
 }
-// In how many seconds the visitor is there, at the pace they come nearer now; one who stands still or goes away is taken to come at a stroll, so that then the nearest are first.
-export function arrival() {
-  let [far, at, speed] = [null, 0, 0];
-  return (now, t) => {
-    if (far !== null && t > at) speed += (Math.max(0, (far - now) / (t - at)) - speed) * (1 - Math.exp((at - t) / 0.15));
-    [far, at] = [now, t];
-    return now / Math.max(1.5, speed);
+// Which way the visitor goes and how fast, out of where they are from one frame to the next: { x, z } in metres a second. Whoever asks in the same frame gets the same.
+export function heading() {
+  let [was, at] = [null, 0];
+  const going = { x: 0, z: 0 };
+  return (x, z, t) => {
+    if (was && t === at) return going;
+    const [dt, far] = [t - at, was ? Math.hypot(x - was.x, z - was.z) : 0];
+    if (!was || dt > 1 || far > 5) [going.x, going.z] = [0, 0];      // put somewhere else, and not walked there
+    else { const k = 1 - Math.exp(-dt / 0.15); going.x += ((x - was.x) / dt - going.x) * k; going.z += ((z - was.z) / dt - going.z) * k; }
+    [was, at] = [{ x, z }, t];
+    return going;
   };
+}
+// In how many seconds somebody so far to the east and south of the visitor is wanted: when they are passed, and a second more for every metre beside the way over two. So who stands straight ahead goes before who is nearer but to the side. Of one
+// who stands still, or strolls, the nearest are first.
+export function soonest(x, z, going) {
+  const fast = Math.hypot(going.x, going.z);
+  const still = Math.hypot(x, z) / 1.5;
+  if (fast < 1.5) return still;
+  const t = Math.max(0, (x * going.x + z * going.z) / fast ** 2);
+  return Math.min(still, t + Math.max(0, Math.hypot(x - going.x * t, z - going.z * t) - 2));
 }
 
 // What the dearest view takes, as wide as half to each side, of all ways the visitor may look from where they are. list: { id, ms, far, turn }, turn: which way each is, radians.

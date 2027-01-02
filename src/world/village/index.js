@@ -52,6 +52,7 @@ import { makeInteriors } from './interiors/index.js';
 import { makeSound } from './sound.js';
 import { pacing, sliced } from '../pace.js';
 import { INTERIORS, within as inRoom } from './interiors/plan.js';
+import { lightBytes } from './near-light.js';
 
 const SLICE_MS = 7;                                                   // how long a district's building holds the thread at a time, where frames are quick
 const REST_MS = 34;                                                   // frames while the visitor stands: at most 30 a second, the room's breath included
@@ -96,7 +97,11 @@ const rawOf = (name) => 'world/village/' + name + '.glb';
 const pathOf = (name) => __VILLAGE_MODELS__[name] ?? (import.meta.env.DEV ? rawOf(name) : null);
 
 // The forecourt's models, asked for before there is a room to build it by: a page opened at #walk is going to want them (World.jsx).
-export const fetchAhead = (rig, mode) => { for (const name of files(mode)) if (pathOf(name)) rig.loadGlb(pathOf(name), rawOf(name)); };
+export const fetchAhead = (rig, mode) => {
+  for (const name of files(mode)) if (pathOf(name)) rig.loadGlb(pathOf(name), rawOf(name));
+  if (mode === 'day') for (const name of __NEAR_PEOPLE__) lightBytes(name);      // and whoever has a body of their own (near.js)
+};
+const LATE_MS = 3000;                                                 // the town itself stands: so much longer the door waits for somebody's file, and then opens without them (one.js, entrance())
 
 export async function createVillage(engine, opts) {
   const ground = makeGround();
@@ -315,6 +320,9 @@ async function build(ctx, world) {
   const { THREE, rig, palette, mode, scene, sun, yieldEach, renderer } = ctx;
   const day = mode === 'day';
   const scenes = {};
+  const nearer = day && __NEAR_PEOPLE__.length ? import('./near.js') : null;      // asked for with the first files, and theirs too
+  nearer?.catch(() => {});                                            // heard of where it is waited for
+  if (nearer) for (const name of __NEAR_PEOPLE__) lightBytes(name);
   const drawnMaps = (world.maps ??= detailMaps(ctx));                    // the same for both registers
   const pace = async () => { if (yieldEach) await yieldEach(); };
   const beasts = day ? null : import('./dragon.js').catch(() => null);  // the dragons' code: a visitor by day never fetches it, and one it does not reach has a roof without a dragon
@@ -527,7 +535,7 @@ async function build(ctx, world) {
   }
   await people(home, CAST, scenes['town-' + mode], heaps);                // of coarse bodies, all but the companion: nobody is nearer than the square until the door is open
   early(Object.assign(new THREE.Group(), { children: [...home.people] }));      // lent, not moved
-  const bodies = NEAR.size ? import('./near.js').then(({ makeNear }) => { met.list = home.figures.filter((f) => f.near).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); return Promise.all(met.list.map((one) => one.there)); }).catch((e) => console.warn('world: nobody has a body of their own', e)) : null;
+  const bodies = nearer ? nearer.then(({ makeNear }) => { met.list = home.figures.filter((f) => f.near).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); return Promise.all(met.list.map((one) => one.there)); }).catch((e) => console.warn('world: nobody has a body of their own', e)) : null;
   const roamers = figures.filter((f) => f.lit);
 
   const indoors = makeInteriors(ctx, { mode, state: world.rooms, ground: world.ground, maps: drawnMaps, leaves: doors });
@@ -831,7 +839,9 @@ async function build(ctx, world) {
     for (const s of stages) s.lit.forEach((l, i) => { s.uniforms.vlLampOf.value[i * 4 + 3] = l.w; });
   }
 
-  await bodies;                                                       // the door stays shut until they all stand there
+  const stood = performance.now();
+  await Promise.race([bodies, new Promise((go) => setTimeout(go, LATE_MS))]);
+  if (met.list.length) performance.measure?.('walk:bodies', { start: stood, detail: met.list.filter((one) => !one.here).map((one) => one.id) });      // how long that was and who is missing 
 
   // A register built while the visitor is out there comes up with the ground they stand on.
   world.ground.dress(mode);
