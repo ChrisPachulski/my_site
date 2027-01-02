@@ -96,7 +96,7 @@ test('everybody else is the same body from arm\'s length to the far end of the t
         if (f.box.h) f.show(eye, false);
         f.mesh.updateMatrixWorld(true);
         camera.position.copy(eye);
-        camera.lookAt(f.mesh.position.x, f.mesh.position.y + 0.8, f.mesh.position.z);
+        camera.lookAt(f.geometry.boundingSphere.center.clone().applyMatrix4(f.mesh.matrixWorld));      // pigeons go up before one who comes so near
         camera.updateMatrixWorld(true);
         mesh.onBeforeRender(null, null, camera);
         const n = mesh.userData.drawn.indexOf(f.id);
