@@ -1,7 +1,7 @@
 import { PAIRS } from './pairs.js';
 
-// Whoever has a body of their own (near.js) is drawn from it at every distance: as a light one made out of it, or whole. Which of the two goes by what can be seen and by nothing else: how many metres the light one is off the
-// whole one at worst (its error, in the file) against how many metres a dot of the screen is where they stand. Under half a dot nobody can see which of them it is, and only there, or out of view, is the one put
+// Whoever has a body of their own (near.js) is drawn from it at every distance: as one of the town's figures reduced out of it (figures.js), as a light one, or whole. Which of them goes by what can be seen and by nothing else: how many metres each is off the
+// whole one at worst (its error, in the file of the light one) against how many metres a dot of the screen is where they stand. Under half a dot nobody can see which of them it is, and only there, or out of view, is the one put
 // in the place of the other: in one frame, all of it at once. (meshoptimizer's rule, and stricter by half.)
 //
 // The whole one is dear. TIME is what all in one view may take together, and what one alone may (seal.mjs, shoot-cost.mjs); MOST, how many are ready and drawn whole at once: whoever the visitor is soonest at. Who has no place, or
@@ -14,10 +14,14 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Metres to a dot of the picture on somebody so far off, the nearest of them: tall, how many dots the picture is high; lens, how wide it looks from top to bottom, radians.
 export const dotAt = (far, lens, tall) => (Math.max(0.05, far - 0.35) * 2 * Math.tan(lens / 2)) / tall;
-// whole: which they are now; here: whether they have a place; seen: whether they are in the view. Gives which they are to be.
-export function nextBody({ whole, here, seen, error, dot }) {
-  if (seen && error > HALF * dot) return whole;
-  return here && error > (HALF * dot) / (whole ? BEHIND : AHEAD);
+// Which of their bodies they are to be, from the least to the most: FAR, SLIGHT, WHOLE. now: which they are; errors: of each how many metres it is off the whole one at worst, Infinity where nobody can say; has: whether each is there;
+// here: whether they have a place to be whole; seen: whether they are in the view. The least that will do, or the best there is; and no step in view that could be seen, whichever way.
+export const [FAR, SLIGHT, WHOLE] = [0, 1, 2];
+export function nextBody({ now, errors, has, here, seen, dot }) {
+  const may = (k) => has[k] && (k !== WHOLE || here);
+  const will = (k) => errors[k] <= (HALF * dot) / (k < now ? BEHIND : AHEAD);
+  const to = [FAR, SLIGHT, WHOLE].find((k) => may(k) && will(k)) ?? [WHOLE, SLIGHT, FAR].find(may);
+  return !seen || Math.max(errors[now], errors[to]) <= HALF * dot ? to : now;
 }
 // In how many seconds the visitor is there, at the pace they come nearer now; one who stands still or goes away is taken to come at a stroll, so that then the nearest are first.
 export function arrival() {
