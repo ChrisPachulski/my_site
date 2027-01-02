@@ -404,16 +404,16 @@ def badger_treader(lift):
 
 # -- the washing
 
-def hanging(p, line):
-    """Both hands up at a sheet's corner on the line. line: how high it is, how far before the figure."""
+def hanging(p, line, lean=(9, 4, -28)):
+    """Both hands up at the corners of a towel on the line, the right one drawing its edge in a little. line: how high it is, how far before the figure, who leans toward it (lean: back, breast and head, degrees): upright she does not reach it (near/check-hold.mjs)."""
     y, z = line
-    p.pose.update({'spine': (-4, 0, 0), 'chest': (-5, 0, 0), 'head': (-14, 6, 0), 'foot.L': (0, 10, 0), 'foot.R': (0, -10, 0), 'thigh.L': (-5, 0, 2), 'shin.L': (7, 0, 0)})
+    p.pose.update({'spine': (lean[0], 0, 0), 'chest': (lean[1], 0, 0), 'head': (lean[2], 6, 0), 'foot.L': (0, 10, 0), 'foot.R': (0, -10, 0), 'thigh.L': (-5, 0, 2), 'shin.L': (7, 0, 0)})
     aim = lambda sg: [((0, -1, 0), (-0.25 * sg, 0.75, 0.60), 0.8)]
-    F.both_ends(p, 'R', (((-0.215, y, z), RPINCH, aim(-1)), dict(start=[-120, 0, -10, -50, 0, 0, 0, 0])), (((-0.215, y + 0.02, z), RPINCH, aim(-1)), {}))
+    F.both_ends(p, 'R', (((-0.215, y, z), RPINCH, aim(-1)), dict(start=[-120, 0, -10, -50, 0, 0, 0, 0])), (((-0.180, y + 0.003, z), RPINCH, aim(-1)), {}))
     a, _ = p.reach('L', (0.215, y, z), P_.PINCH, aim(1), start=[-120, 0, 10, -50, 0, 0, 0, 0])
     p.pose.update(a)
     if p.rig.name == 'mouse-laundress':                                # she hears who comes up the path: a cheek and an ear over her shoulder
-        p.pose['head'] = (-6, 62, 0)
+        p.pose['head'] = (lean[2], 62, 0)
 
 
 RPINCH = (-P_.PINCH[0], P_.PINCH[1], P_.PINCH[2])
@@ -421,19 +421,19 @@ RPINCH = (-P_.PINCH[0], P_.PINCH[1], P_.PINCH[2])
 
 def laundress():
     p = Person('laundress', h=1.66, bulk=0.92)
-    hanging(p, (1.905, 0.385))
+    hanging(p, (1.890, 0.335))
     P_.person(p, ('human', dict(skin='c', hair='auburn', cut='parted', years=33, jaw=0.86, brow=0.62, nose=0.75, wide=0.96, smile=0.75, look=(0, 8))), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.88, hem=0.14, sash='cream')
     kerchief(p, 'cream')
     return p
 
 
 def mouse_laundress():
-    box = 0.55
+    box = 0.65                                                       # from one of 0.55 she came 5 cm short of the line
     p = Person('mouse-laundress', h=1.24, lift=box)
-    hanging(p, (1.905, 0.385))
+    hanging(p, (1.905, 0.376), (2, 0, -8))
     P_.person(p, ('mouse', dict(look=(0, 6), coat='hazel')), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.92, head_size=1.34, hem=0.16, sash='cream', sleeves=0.8)
-    s = 1.0
-    crate = join(*[block(-0.27 * s, 0.27 * s, -box + 0.01 + 0.18 * k, -box + 0.16 + 0.18 * k, sz * 0.19 - 0.012, sz * 0.19 + 0.012, bevel=0.004) for k in range(3) for sz in (-1, 1)], *[block(sx * 0.258 - 0.012, sx * 0.258 + 0.012, -box + 0.01 + 0.18 * k, -box + 0.16 + 0.18 * k, -0.18, 0.18, bevel=0.004) for k in range(3) for sx in (-1, 1)], *[block(-0.275, 0.275, -0.022, -0.002, -0.205 + 0.104 * k, -0.107 + 0.104 * k, bevel=0.004) for k in range(4)])
+    s, high = 1.0, (box - 0.01) / 3
+    crate = join(*[block(-0.27 * s, 0.27 * s, -box + 0.01 + high * k, -box + high - 0.02 + high * k, sz * 0.19 - 0.012, sz * 0.19 + 0.012, bevel=0.004) for k in range(3) for sz in (-1, 1)], *[block(sx * 0.258 - 0.012, sx * 0.258 + 0.012, -box + 0.01 + high * k, -box + high - 0.02 + high * k, -0.18, 0.18, bevel=0.004) for k in range(3) for sx in (-1, 1)], *[block(-0.275, 0.275, -0.022, -0.002, -0.205 + 0.104 * k, -0.107 + 0.104 * k, bevel=0.004) for k in range(4)])
     p.rig.add('pelvis', 'stone-timber', P_.shell(crate, WOOD, 'wood', 0.75, 25))
     return p
 

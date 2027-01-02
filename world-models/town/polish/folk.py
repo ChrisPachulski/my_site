@@ -1071,10 +1071,10 @@ def person(p, who, hands, dress, cloth, girth=1.0, belly=0.0, **k):
 
 
 def bellows_mouse(M):
-    """forecourt.bellows_mouse() on a taller box: from the old one her hand closed 36 to 59 mm short of the bellows' pole."""
+    """forecourt.bellows_mouse() on a taller box: from the old one her hand closed 36 to 59 mm short of the bellows' pole. Her right arm's angles were looked for as the boy's were: her fist stays on the pole all through the pull."""
     box = 0.48
     p = P_.Person('bellows-mouse', h=1.0, lift=box)
-    forecourt.pump(p, M, 0.06, 0.02, 8, 16)
+    forecourt.pump(p, M, 0.06, 0.02, 8, 16, arm=({'upperarm.R': (27.2, 33.7, -99.8), 'forearm.R': (-7.2, -83.9, 0), 'hand.R': (33.5, 40.0, 23.9)}, {'upperarm.R': (28.2, 7.8, -99.7), 'forearm.R': (-4.0, -63.3, 0), 'hand.R': (-3.0, 31.1, -15.0)}))
     person(p, ('mouse', dict(coat='hazel')), {'L': 'relax', 'R': 'grip'}, 'tunic', 'ochre', girth=0.92, head_size=1.42, sash='red')
     high = (box - 0.028) / 3
     at = [(-box + 0.006 + high * k, -box + high - 0.004 + high * k) for k in range(3)]

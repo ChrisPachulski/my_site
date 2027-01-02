@@ -51,7 +51,7 @@ export async function plainOf(id, { dir = new URL('public/world/village/', ROOT)
       const of = kind === 51 || (kind === 50 && rough > 70 && rough < 84 && /^(hand|foot)/.test(bone)) ? 'skin' : [55, 54, 52].includes(kind) ? 'hair' : [56, 63, 64, 70].includes(kind) ? 'cloth' : kind === 57 ? 'hide' : [60, 61].includes(kind) ? 'eye' : 'thing';
       tris.push({ at: at.map((i) => spot[i]), bone, of, colour: tint.setRGB(...colour).convertLinearToSRGB().toArray() });
     }
-    return { tris, joints: joints(bones, pose), bones, pose, made, own: P, part: (i) => Math.round(B.getX(i)), corners: geometry.index.array.slice(start, Math.min(start + count, geometry.index.count)) };
+    return { tris, joints: joints(bones, pose), bones, pose, act: fig.userData.act ?? {}, made, own: P, part: (i) => Math.round(B.getX(i)), corners: geometry.index.array.slice(start, Math.min(start + count, geometry.index.count)) };
   }
   return null;
 }

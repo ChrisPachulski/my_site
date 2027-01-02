@@ -108,5 +108,8 @@
   ],
   "carter": [
     {"thing":"draught","on":["hand.L","hand.R","pelvis"],"most":30,"why":"holds the beast's foot on the lap"}
+  ],
+  "laundress": [
+    {"thing":"cloth-blue","on":["hand.L","hand.R"],"most":25,"why":"holds the towel by its upper corners"}
   ]
 }

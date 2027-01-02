@@ -54,6 +54,30 @@ try {
   say(await close(page, 40000), 'a file never comes: they come all the same');
   say(n > 1 && page.warned.length === n - 1, 'and the page said so: asked ' + n + ' times, said ' + page.warned.length);
   await page.close();
+  // Less patience from here on: what all share hangs (the worker's own file), and then a machine that is slow with files which came in time.
+  const hurried = (p) => p.route('**/src/world/village/one.js*', async (r) => { const res = await r.fetch(); const was = await res.text(); const body = was.replace('PATIENCE = 30', 'PATIENCE = 3'); say(body !== was, 'less patience'); await r.fulfill({ response: res, body }); });
+  page = await entered(async (p) => {
+    await hurried(p);
+    await alone(p);
+    n = 0;
+    await p.route('**/near-worker.js*', (r) => { n += 1; if (n > 1) return r.continue(); return undefined; });      // never answered
+  });
+  await stand(page);
+  say(await close(page, 60000), 'what all share never comes: it is begun again, and they come all the same');
+  say(n > 1 && page.warned.length > 0, 'and the page said so: the worker asked for ' + n + ' times, said ' + page.warned.length);
+  await page.close();
+  page = await entered(async (p) => {
+    await hurried(p);
+    await alone(p);
+    n = 0;
+    await p.route('**/world/near/' + who + '.near', (r) => { n += 1; return r.continue(); });
+    await p.addInitScript(() => { const was = window.createImageBitmap.bind(window); window.createImageBitmap = async (from, ...more) => { if (window.__slow && from instanceof Blob) await new Promise((done) => { setTimeout(done, 6000); }); return was(from, ...more); }; });
+  });
+  await page.evaluate(() => { window.__slow = true; });
+  await stand(page);
+  say(await close(page, 60000), 'a slow machine: they come');
+  say(n === 1 && page.warned.length === 0, 'and at the first try: asked ' + n + ' times, said ' + page.warned.length);
+  await page.close();
   page = await entered();
   await stand(page);
   say(await close(page, 60000), 'they are there');

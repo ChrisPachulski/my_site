@@ -221,22 +221,26 @@ def pole(M, t):
     return a + (b - a) * t, (b - a) / np.linalg.norm(b - a)
 
 
-def pump(p, M, first, second, lean, tilt):
-    """The right hand on the bellows' pole, the other on the hip; the back gives with the pull."""
+def pump(p, M, first, second, lean, tilt, arm=None):
+    """The right hand on the bellows' pole, the other on the hip; the back gives with the pull. arm: the right arm's angles at both ends, if they were looked for in the joints themselves."""
     p.pose.update({'spine': (4, 12, tilt), 'chest': (2, 8, tilt * 0.6), 'head': (0, -8, -tilt), 'thigh.R': (-14, 0, -4), 'shin.R': (16, 0, 0), 'thigh.L': (10, 0, 4), 'shin.L': (4, 0, 0), 'foot.L': (-14, 10, 0)})
     p.act.update({'spine': (lean, 14, tilt * 0.8), 'chest': (5, 8, tilt * 0.6)})
     x = [-60, 0, -80, -40, 0, 0, 0, 0]
     over = p.at('upperarm.R', -0.13, 0.225, 0.02) + np.array([0, p.lift, 0])       # the bellows' own end is under the pole: the arm goes over it
-    for t, ends in ((first, p.pose), (second, p.act)):
+    for t, ends in ((first, p.pose), (second, p.act)) if arm is None else ():
         at, way = pole(M, t)
         a, x = p.reach('R', at, (-GRIP[0], GRIP[1], GRIP[2]), [((0, 0, 1), way, 0.4), ((1, 0, 0), (0, -1, 0), 0.4)], elbow=over, start=x, pose={**p.pose, **{b: p.act[b] for b in ('spine', 'chest') if ends is p.act}})
         ends.update(a)
+    if arm is not None:
+        p.pose.update(arm[0])
+        p.act.update(arm[1])
     rests(p, 'L', p.at('pelvis', 0.150, 0.075, 0.055) + np.array([0, p.lift, 0]), (-0.02, -0.075, 0.0), [((0, -1, 0), (-0.55, -0.35, 0.75), 0.5), ((-1, 0, 0), (-0.8, 0, -0.5), 0.6)], elbow=p.at('upperarm.L', 0.13, -0.22, -0.10) + np.array([0, p.lift, 0]))
 
 
 def boy(M):
     p = Person('caster-boy', h=1.3)
-    pump(p, M, 0.08, 0.03, 9, 9)
+    # reach() left his hand 4 cm off the pole at the end of the pull. So both ends were looked for together with what lies between them: the middle of his fist stays within 5 mm of the pole's, at one place of it, his thumb toward him, and the arm goes over the bellows (near/check-hold.mjs, check-inside.mjs)
+    pump(p, M, 0.08, 0.03, 9, 9, arm=({'upperarm.R': (-139.1, -41.5, -4.9), 'forearm.R': (-49.1, -70.1, 0), 'hand.R': (-6.4, 12.8, -9.7)}, {'upperarm.R': (-141.5, -59, -5.3), 'forearm.R': (-50.2, -79.9, 0), 'hand.R': (-3.8, 9.6, -21.3)}))
     person(p, ('human', dict(skin='c', hair='brown', cut='boy', years=11, iris='brown', child=True, nose=0.32, jaw=0.72, brow=0.5, wide=1.04, smile=0.8)), {'L': 'relax', 'R': 'grip'}, 'tunic', 'red', girth=0.92, head_size=1.16, hem=0.54)
     return p
 
