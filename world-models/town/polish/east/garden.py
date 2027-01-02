@@ -266,7 +266,7 @@ def mushrooms(m, spots):
     for (kind, dress), Ms in sets.items():
         top, glow = KINDS[kind][dress]
         mats = {'cap': top, 'stalk': 'stone-petal-white', 'gills': glow, 'under': 'stone-petal-white', 'ring': 'stone-petal-white', 'spot': 'stone-petal-white'}
-        set_down(m, mushroom(kind % 2), mats, Ms, 'night')
+        set_down(m, mushroom(2 if kind % 2 else 0), mats, Ms, 'night')      # the tall one's cap is a bell's shape, and there is none in the town: it is not laid
 
 
 def cluster(r, x, y, z, big, count, kinds=(0, 1, 2, 3), wide=0.26):
