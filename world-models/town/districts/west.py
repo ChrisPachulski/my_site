@@ -138,6 +138,12 @@ def own():
     for key, module, name in MADE:
         if west.wanted(key):
             out.append((getattr(west.of(module), name)(), at(key), None, key))
+    if west.wanted('drying'):                                         # by night a mouse hangs out the washing, and stands on a box for it
+        from districts import west_cast
+        from polish import market
+        box, (x, z, yaw) = tkit.Model('mouse-box'), PEOPLE['laundress']
+        market.stood_on(box, np.eye(4), 0.53, west_cast.MOUSE_BOX - 0.002, 0.39, 'washing')
+        out.append((box, place(x, 0, z, yaw), None, 'drying'))
     if west.wanted('lodge'):
         out.append((west.of('yard').lodge_day(), at('lodge'), None, 'lodge'))
     if west.wanted('stock'):

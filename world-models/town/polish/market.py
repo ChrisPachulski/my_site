@@ -947,6 +947,36 @@ def crate(b, x, z, yaw=0.0, w=0.56, h=0.30, d=0.38, mat='stone-wood-worn', y=0.0
     b.m.add(mat, geo(join(*out)).xf(place(x, y, z, yaw) @ rot('x', tilt)), 'shell')
 
 
+def stood_on(m, M, w, h, d, seed=0, layer='night'):
+    """A chest of old boards somebody short stands on, its top h over the ground at M: three boards a side nailed to posts in its corners, four across the top. No two
+    boards are one width, one length or one colour, and light falls in between them. It is the town's and not the figure's: a figure's wood has no grain."""
+    r, by, nails = tkit.rng(('stood on', seed)), {}, []
+    size = square.size
+    board = square.made('old-board', lambda: geo(planed(0.045, 0.20)))
+    stuffs = ('stone-wood-worn', 'stone-wood-grey', 'stone-wood-worn', 'stone-timber')
+    for face in range(4):
+        G = rot('y', 90 * face)
+        long, out = (w, d / 2) if face % 2 == 0 else (d - 0.050, w / 2)
+        y, left = 0.004, h - 0.030
+        for k in range(3):
+            high = (left - y) / (3 - k) * (1.0 + 0.10 * (r.random() - 0.5) if k < 2 else 1.0)
+            L = long - 0.010 * r.random()
+            at = G @ shift(0.004 * (r.random() - 0.5), y + high / 2, out - 0.011) @ rot('z', 0.9 * (r.random() - 0.5))
+            by.setdefault(stuffs[int(4 * r.random())], []).append(at @ rot('z', -90) @ shift(0, -L / 2, 0) @ size(high - 0.007, L, 0.020))
+            nails += [at @ shift(s * (L / 2 - 0.030), e * 0.22 * high, 0.010) @ rot('x', 90) @ size(0.0065) for s in (-1, 1) for e in (-1, 1)]
+            y += high
+    across = (d + 0.022) / 4
+    for k in range(4):
+        L = w + 0.026 - 0.016 * r.random()
+        at = shift(0.006 * (r.random() - 0.5), h - 0.014, across * (k - 1.5)) @ rot('y', 0.9 * (r.random() - 0.5))
+        by.setdefault(stuffs[(k + 1) % 4], []).append(at @ rot('z', -90) @ shift(0, -L / 2, 0) @ rot('y', 90) @ size(across - 0.006, L, 0.022))
+        nails += [at @ shift(s * (w / 2 - 0.022), 0.0105, e * 0.25 * across) @ size(0.0065) for s in (-1, 1) for e in (-1, 1)]
+    by.setdefault('stone-timber-dark', []).extend(shift(sx * (w / 2 - 0.042), 0, sz * (d / 2 - 0.042)) @ size(0.040, h - 0.028, 0.040) for sx in (-1, 1) for sz in (-1, 1))
+    for mat, at in by.items():
+        square.lay(m, mat, board, [M @ q for q in at], layer)
+    square.lay(m, 'stone-iron', square.made('old-nail', lambda: geo(lathe([(1.0, 0), (0.8, 0.35), (0, 0.5)], 6))), [M @ q for q in nails], layer)
+
+
 def slip(b, x, y, z, yaw, size=1.0, tally=3, layer='day', lean=-12):
     """A price board: black, framed, a few chalk strokes and a ring on it; no letters."""
     M = place(x, y, z, yaw) @ rot('x', lean)

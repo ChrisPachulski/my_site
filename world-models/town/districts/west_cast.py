@@ -427,14 +427,14 @@ def laundress():
     return p
 
 
+MOUSE_BOX = 0.65
+
+
 def mouse_laundress():
-    box = 0.65                                                       # from one of 0.55 she came 5 cm short of the line
+    box = MOUSE_BOX                                                  # west.py has it stand there; from one of 0.55 she came 5 cm short of the line
     p = Person('mouse-laundress', h=1.24, lift=box)
     hanging(p, (1.905, 0.376), (2, 0, -8))
     P_.person(p, ('mouse', dict(look=(0, 6), coat='hazel')), {'L': 'pinch', 'R': 'pinch'}, 'long', 'red', girth=0.92, head_size=1.34, hem=0.16, sash='cream', sleeves=0.8)
-    s, high = 1.0, (box - 0.01) / 3
-    crate = join(*[block(-0.27 * s, 0.27 * s, -box + 0.01 + high * k, -box + high - 0.02 + high * k, sz * 0.19 - 0.012, sz * 0.19 + 0.012, bevel=0.004) for k in range(3) for sz in (-1, 1)], *[block(sx * 0.258 - 0.012, sx * 0.258 + 0.012, -box + 0.01 + high * k, -box + high - 0.02 + high * k, -0.18, 0.18, bevel=0.004) for k in range(3) for sx in (-1, 1)], *[block(-0.275, 0.275, -0.022, -0.002, -0.205 + 0.104 * k, -0.107 + 0.104 * k, bevel=0.004) for k in range(4)])
-    p.rig.add('pelvis', 'stone-timber', P_.shell(crate, WOOD, 'wood', 0.75, 25))
     return p
 
 

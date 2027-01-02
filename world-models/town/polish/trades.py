@@ -725,6 +725,8 @@ def forge():
         by.setdefault(('lit-ember' if k % 3 else 'stone-soot', 'coal-' + 'abc'[k % 3]), []).append(place(-0.22 + 0.05 * k, 0.030 + 0.030 * (1 - abs(k - 4) / 4), -0.02 - 0.03 * (k % 4), 70 * k, 0.016 + 0.004 * (k % 3)))
     bellows(m)
     m.anchor('bellows', 2.9, 0, 0.1, 270)
+    from polish import folk, market
+    market.stood_on(m, place(2.9, 0, 0.1, 270), 0.48, folk.MOUSE_BOX - 0.004, 0.36, 'bellows')      # by night a mouse has the bellows
     # the anvil on its stump
     A = shift(0.3, 0, 1.5)
     trunk = []
