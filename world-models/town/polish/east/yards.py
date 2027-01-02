@@ -8,7 +8,7 @@ import numpy as np
 import flora
 import sculpt
 import tkit
-from polish import market, square, trades, walls
+from polish import logs, market, square, trades, walls
 from polish.east import kit
 from tkit import TAU, block, geo, join, lathe, loft, move, place, prism, rot, shift, tube, turn
 
@@ -119,44 +119,6 @@ def nail():
 # -- the smithy's back
 
 @cache
-def split_log(k):
-    """A round split by the axe, half a metre long along +x: (its bark, its pale cleft faces and cut ends). k 0 a half, 1 a quarter, 2 a thin whole one."""
-    r = tkit.rng(('split', k))
-    span = ((-1.62, 1.55), (-0.86, 0.80), (0, TAU))[k]
-    q = (0.098, 0.118, 0.066)[k]
-    n, L = (9, 7, 13)[k], 0.25
-    arc = [span[0] + (span[1] - span[0]) * i / (n - 1) for i in range(n)][:n - (k == 2)]
-    bump = [1 + 0.10 * (r.random() - 0.5) for _ in arc]
-    sag = 0.0 if k == 2 else q * (0.42 if k == 0 else 0.62)
-    ring = lambda x, e: [(x + 0.012 * e * math.sin(3 * a + k), q * f * math.cos(a) - sag, q * f * math.sin(a)) for a, f in zip(arc, bump)]      # noqa: E731
-    rows = [ring(-L, 1), ring(-0.04, 0), ring(L, 1)]
-    bark = square.soft(quads(np.array(rows), closed=k == 2, out=None if k == 2 else (0, 1, 0)))
-    heart = [(-L, -sag * 1.04 - 0.004, 0.0), (L, -sag * 1.04 + 0.004, 0.0)]
-    P, F = [], []
-    for s, row in ((0, rows[0]), (1, rows[-1])):                         # an end, a fan from its pith
-        at = len(P)
-        P += [heart[s]] + row
-        m_ = len(row)
-        for i in range(m_ if k == 2 else m_ - 1):
-            t = (at, at + 1 + i, at + 1 + (i + 1) % m_)
-            F += t if s else t[::-1]
-    if k != 2:                                                           # the faces the wedge left, from the pith out to the bark
-        for e in (0, -1):
-            at = len(P)
-            P += [heart[0], heart[1], rows[2][e], rows[1][e], rows[0][e]]
-            t = [(at, at + 1, at + 2), (at, at + 2, at + 3), (at, at + 3, at + 4)]
-            F += [i for f in t for i in (f if e == 0 else f[::-1])]
-    g = tkit.Geo(np.array(P, dtype=np.float64), np.array(F, dtype=np.int64), np.full(len(F) // 3, 3, dtype=np.int64))
-    c = np.array([0, -sag * 0.3, 0])
-    A = g.V[g.L.reshape(-1, 3)]
-    N = np.cross(A[:, 1] - A[:, 0], A[:, 2] - A[:, 0])
-    T = g.L.reshape(-1, 3).copy()
-    wrong = (N * (A.mean(axis=1) - c)).sum(axis=1) < 0
-    T[wrong] = T[wrong][:, ::-1]
-    return bark, tkit.Geo(g.V, T.ravel(), g.C)
-
-
-@cache
 def shake(k):
     """A cleft oak shingle, 0.2 by 0.62."""
     r = tkit.rng(('shake', k))
@@ -167,32 +129,16 @@ def shake(k):
 def woodpile(m, z0=38.2, z1=42.8):
     """Split logs in a lean-to against the wall: posts on stones, a roof of oak shakes, what was taken gone from one end."""
     r = tkit.rng('woodpile')
-    at = {0: [], 1: [], 2: []}
-    span = {k: np.concatenate([g.V for g in split_log(k)]) for k in at}
-    tops = np.full(int((z1 - z0) * 100) + 40, 0.10)                     # how high the pile is so far, a centimetre of its length each: every log comes to rest on what lies under it
-    for row in range(9):
-        z = z0 + 0.12 + 0.05 * (row % 2)
-        end = z1 - 0.24 - (0.0 if row < 4 else 0.42 * (row - 3) if row < 8 else 1.9)
-        under = tops.copy()
-        while z < end:
-            k = r.choice((0, 0, 1, 1, 1, 2))
-            up = r.choice((0, 0, 180, 90, -90)) if k == 1 else r.choice((0, 180)) if k == 0 else 360 * r.random()
-            M = place(0, 0, 0, 5 * (r.random() - 0.5) + 180 * (r.random() < 0.5)) @ rot('x', up + 14 * (r.random() - 0.5)) @ size(1.0 + 0.10 * r.random(), 1, 1)
-            W = span[k] @ np.array(M)[:3, :3].T
-            lo, hi = W.min(axis=0), W.max(axis=0)
-            cells = slice(int((z - z0) * 100), int((z - z0 + hi[2] - lo[2]) * 100) + 1)
-            y = under[cells.start + 3:cells.stop - 3].max() - lo[1] - 0.008
-            at[k].append(shift(FACE + 0.36 + 0.05 * (r.random() - 0.5), y, z - lo[2]) @ M)
-            tops[cells] = np.where(tops[cells] > under[cells], np.maximum(tops[cells], y + hi[1]), y + hi[1])
-            z += (hi[2] - lo[2]) * 0.98
+    rows = [(z0 + 0.12 + 0.05 * (row % 2), z1 - 0.24 - (0.0 if row < 4 else 0.42 * (row - 3) if row < 8 else 1.9)) for row in range(9)]
+    at = logs.refuse_hanging('the smith\'s logs, the back row', logs.settled(r, rows, 0.10, FACE + 0.36), 0.10, FACE)
     more = {k: [shift(0.52, 0, 0) @ M for M in v] for k, v in at.items()}
+    logs.refuse_hanging('the smith\'s logs, the front row', more, 0.10, FACE + 0.5)
     for k in at:                                                        # two deep, the front one moved out from the wall whichever way round a log lies; the front one is what is seen
-        bark, wood = split_log(k)
+        bark, wood = logs.split_log(k)
         some = [M for M in more[k]] + [M for M in at[k] if M[1, 3] > 1.1 or M[2, 3] > z1 - 2.1]
-        cut = len(some) // 3
         lay(m, 'stone-bark', bark, some)
-        lay(m, 'stone-bread', wood, some[:cut])
-        lay(m, 'stone-wood-worn', wood, some[cut:])
+        lay(m, 'stone-bread', wood, some[::6])
+        lay(m, 'stone-wood-worn', wood, [M for i, M in enumerate(some) if i % 6])
     rods(m, 'stone-timber-dark', [((FACE + d, 0.055, z0 + 0.1), (FACE + d, 0.055, z1 - 0.08), 0.045) for d in (0.24, 0.66, 1.0)])
     posts = [z0 + 0.02, (z0 + z1) / 2, z1 - 0.02]
     top, back = 1.62, 1.98
@@ -244,7 +190,7 @@ def block_and_axe(m, x, z):
     lay(m, 'stone-bread', chip, chips[::2])
     lay(m, 'stone-wood-worn', chip, chips[1::2])
     for k, (a, b, yaw) in enumerate(((x + 0.46, z + 0.16, 40), (x + 0.36, z - 0.40, 110), (x - 0.02, z + 0.50, -14))):
-        bark, wood = split_log(k % 2)
+        bark, wood = logs.split_log(k % 2)
         M = [place(a, 0.03, b, yaw) @ rot('x', (180, 90, 20)[k])]
         lay(m, 'stone-bark', bark, M)
         lay(m, 'stone-bread', wood, M)

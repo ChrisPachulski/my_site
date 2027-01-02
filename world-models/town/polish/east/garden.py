@@ -295,7 +295,7 @@ def scarecrow(m, x, z, yaw):
     m.add('stone-paint-red', geo(lathe([(0.129, 1.822), (0.133, 1.824), (0.128, 1.858), (0.122, 1.858), (0.129, 1.822)], 26)).xf(G @ rot('z', -4) @ shift(0.002, 0, -0.01)))
     r = tkit.rng('scarecrow')
     straws = [G @ shift(s * (0.222 + 0.05 * (r.random() - 0.5)), 1.12 + 0.05 * r.random(), 0) @ rot('z', s * (10 + 40 * (r.random() - 0.5))) @ rot('x', 40 * (r.random() - 0.5)) @ shift(0, -0.17, 0) @ size(0.0028, 0.20, 0.0028) for s in (-1, 1) for _ in range(12)]
-    straws += [G @ shift(0.03 * r.gauss(0, 1), 0.56, 0.03 * r.gauss(0, 1)) @ rot('y', 360 * r.random()) @ rot('x', 12 * r.random()) @ size(0.0028, 0.18, 0.0028) for _ in range(14)]
+    straws += [G @ shift(0.03 * r.gauss(0, 1), 0.44, 0.03 * r.gauss(0, 1)) @ rot('y', 360 * r.random()) @ rot('x', 12 * r.random()) @ size(0.0028, 0.18, 0.0028) for _ in range(14)]
     lay(m, 'stone-straw', square.made('stem', square.stem), straws)
 
 
