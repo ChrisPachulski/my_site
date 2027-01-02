@@ -2,8 +2,9 @@
 // strands: public/world/near/<name>.light, fetched once the town stands, whoever the visitor is soonest at first.
 //
 //   the file: a length (four bytes, the small end first), so much JSON, and after it its five pieces, one after another
-//   { near, error, far, hairs, cost, pieces: { body, cloth, 'cloth-n', skin, 'skin-n' } }
-//     near      the sum (sha1) of the .near file it was made of; error: metres it is off that one at worst, outline and hair; far: the same of the town's own figure of them, or nothing where that was not made of this body
+//   { near, error, look, far, farLook, hairs, cost, pieces: { body, cloth, 'cloth-n', skin, 'skin-n' } }
+//     near      the sum (sha1) of the .near file it was made of; error: metres it is off that one at worst, outline and hair; look: the same for its sun, shade and colour (one.js, offBy()); far, farLook: the same two of the town's own figure of them,
+//               or nothing where that was not made of this body
 //     hairs     the share of its single hairs that is drawn, each as much thicker as the whole one's are where so few are (one.js, hairShare()); nothing: all, as they are
 //     cost      what it takes to draw, milliseconds, at MEASURED (one.js)
 //     pieces    how many bytes each is: body, a .near file of its own, gzipped (world-models/town/near/pack.py; light: true in its JSON); the others an avif each

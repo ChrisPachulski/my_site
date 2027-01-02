@@ -17,6 +17,9 @@ export const dotAt = (far, lens, tall) => (Math.max(0.05, far - 0.35) * 2 * Math
 // Which of their bodies they are to be, from the least to the most: FAR, SLIGHT, WHOLE. now: which they are; errors: of each how many metres it is off the whole one at worst, Infinity where nobody can say; has: whether each is there;
 // here: whether they have a place to be whole; seen: whether they are in the view. The least that will do, or the best there is; and no step in view that could be seen, whichever way.
 export const [FAR, SLIGHT, WHOLE] = [0, 1, 2];
+// How far off the whole one a body is, by both it is asked: error, its outline, metres at worst; look, its sun and shade and colour: half a dot, in metres, from where on nobody can tell the two pictures apart. The worse of them counts, and a
+// body of which either is not known is never taken for the whole one in view.
+export const offBy = (error, look) => (error >= 0 && look >= 0 ? Math.max(error, look) : Infinity);
 export function nextBody({ now, errors, has, here, seen, dot }) {
   const may = (k) => has[k] && (k !== WHOLE || here);
   const will = (k) => errors[k] <= (HALF * dot) / (k < now ? BEHIND : AHEAD);

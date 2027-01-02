@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { HALF, MOST, SPOT, TIME, arrival, asDrawn, company, costs, dearest, dotAt, fetching, inSight, nextBody, risen, stock, together, total } from '../../src/world/village/one.js';
+import { HALF, MOST, SPOT, TIME, arrival, asDrawn, company, costs, dearest, dotAt, fetching, inSight, nextBody, offBy, risen, stock, together, total } from '../../src/world/village/one.js';
 
 // the site's own paces, out of walk.js
 const [WALK, JOG] = ['WALK', 'JOG'].map((name) => Number(readFileSync(new URL('../../src/world/walk.js', import.meta.url), 'utf8').match(new RegExp('^const ' + name + ' = ([0-9.]+);', 'm'))[1]));
@@ -47,6 +47,15 @@ test('a body that came late is not taken until nobody looks, and a far one that 
   assert.equal(nextBody({ now: 0, here: true, seen: true, has: ALL, errors: ERRORS[2], dot: 1 }), 0);
   assert.equal(nextBody({ now: 0, here: true, seen: false, has: ALL, errors: ERRORS[2], dot: 1 }), 1);
   assert.equal(nextBody({ now: 0, here: true, seen: false, has: [true, false, false], errors: [Infinity, Infinity, 0], dot: 1 }), 0);
+});
+
+test('the outline and the look both count, the worse of them, and what is not known is not good enough', () => {
+  assert.equal(offBy(0.007, 0.004), 0.007);
+  assert.equal(offBy(0.004, 0.012), 0.012);
+  for (const [a, b] of [[0.007, undefined], [undefined, 0.004], [undefined, undefined], [null, 0.004], [NaN, 0.004]]) assert.equal(offBy(a ?? undefined, b), Infinity);
+  const far = (look) => Array.from({ length: 400 }, (_, i) => 40 - i * 0.1).find((d) => nextBody({ now: 1, here: true, seen: true, has: ALL, errors: [Infinity, offBy(0.007, look), 0], dot: dotAt(d, LENS, 1080) }) === 2);
+  assert.ok(far(0.004) < 15 && far(0.014) > 28, 'a look that is told apart farther off brings the whole one in farther off');
+  assert.equal(far(undefined), undefined);
 });
 
 test('nobody swings at an edge', () => {

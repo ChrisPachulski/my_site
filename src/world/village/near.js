@@ -13,7 +13,7 @@
 import { PARTS } from './material.js';
 import { lightOne } from './near-light.js';
 import { DYES } from './near-shapes.js';
-import { FAR, HALF, MOST, SLIGHT, WHOLE, arrival, asDrawn, company, costs, dotAt, fetching, hairShare, inSight, nextBody, risen, stock, together } from './one.js';
+import { FAR, HALF, MOST, SLIGHT, WHOLE, arrival, asDrawn, company, costs, dotAt, fetching, hairShare, inSight, nextBody, offBy, risen, stock, together } from './one.js';
 import { gaze } from './reads.js';
 
 const FETCH = 60;                                                     // metres off at which the whole one is asked for: a visitor walks nine metres a second, and eighteen after a little (walk.js)
@@ -703,7 +703,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const dressed = async (signal, undo, what, sheets, light_) => {
     const pictures = await Promise.all(sheets.map((sheet, i) => picture(ctx, sheet, i % 2 === 0, undo)));      // colours first of each two
     signal.throwIfAborted();
-    return Object.assign(await bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, me }), { error: what.error, far: what.far });
+    return Object.assign(await bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, me }), { error: what.error, look: what.look, far: what.far, farLook: what.farLook });
   };
   const ofWhole = fetching(trying(async (signal, arrived, undo) => {
     shared(ctx).catch(() => {});                                      // beside the files, and with a clock of its own; told when it is waited for
@@ -738,7 +738,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const seen = !!sight && f.mesh.visible && inSight(sight);
       const dot = camera ? dotAt(far, 2 * Math.atan(1 / camera.projectionMatrix.elements[5]), renderer.getDrawingBufferSize(size).y) : 1;
       const at = soon(far, performance.now() / 1000);
-      const errors = [light?.far ?? Infinity, light?.error ?? Infinity, 0];
+      const errors = [offBy(light?.far, light?.farLook), offBy(light?.error, light?.look), 0];
       const fixed = seen && body === WHOLE && Math.min(...errors.slice(0, 2)) > HALF * dot;
       // their files
       if (next.asks(me, light || late ? Infinity : at) || late) ofLight.ask();
