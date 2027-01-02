@@ -790,15 +790,16 @@ def mouth(m):
     parts.lantern(m, P @ rot('y', 200) @ shift(0, 2.52, 0.30), 'night', 120.0, size=0.9)
     m.add(IRON, geo(tube([(0, 2.60, 0.0), (0, 2.66, 0.14), (0, 2.62, 0.28), (0, 2.53, 0.30)], 0.010, 7)).xf(P @ rot('y', 200)))
     # box along the shrine's plinth and round the olive's foot; herbs among it
-    shrub = [flora.sow(flora.ruffled(sculpt.ell((0, 0.17, 0), (0.30, 0.21, 0.26)), 0.05, 0.13, 5 + k), 150, lambda p: 0.135, lambda P_, N: N * [0.8, 0.6, 0.8] + np.array([0, 0.45, 0]), wide=0.85, seed=('mouth', k), step=0.05, sink=0.05, reach=0.14, swing=55.0) for k in range(2)]
-    core = geo(flora.rough(tkit.box(0.44, 0.27, 0.36, (0, 0.14, 0), bevel=0.10), 0.03, 6.0, 1))
+    shrub = [flora.sow(flora.ruffled(sculpt.ell((0, 0.17, 0), (0.30, 0.21, 0.26)), 0.05, 0.13, 5 + k), 210, lambda p: 0.145, lambda P_, N: N * [0.8, 0.6, 0.8] + np.array([0, 0.45, 0]), wide=0.85, seed=('mouth', k), step=0.05, sink=0.05, reach=0.14, swing=55.0) for k in range(2)]
+    stems = geo(join(*[tube([(0.02 * math.sin(a), -0.03, 0.02 * math.cos(a)), (0.07 * math.sin(a + 0.3), 0.11, 0.06 * math.cos(a + 0.3)), (q * math.sin(a), 0.25, 0.85 * q * math.cos(a))], [0.010, 0.007, 0.0025], 4, caps=False)
+                       for k in range(8) for a, q in [(TAU * (k + 0.3 * math.sin(5 * k)) / 8, 0.12 + 0.05 * (k % 3))]]))      # seen between the leaves; a solid block there was a dark stone
     spots = [(9.35 + 0.05 * math.sin(3 * k), 86.2 + 0.62 * k, 1.0 + 0.25 * math.sin(2.1 * k)) for k in range(10)] + [(5.4, 90.2, 0.8), (5.95, 90.45, 1.05), (6.6, 90.3, 0.85), (6.5, 80.7, 0.8), (9.4, 80.9, 0.95), (9.6, 82.6, 0.8)]
     bush = [[], []]
     for k, (x, z, q) in enumerate(spots):
         bush[k % 2].append(place(x, -0.03, z, 77 * k, q))
     for k in range(2):
         m.add('stone-sprig-box', scatter(shrub[k], bush[k]))
-    m.add('stone-leaf-olive', scatter(core, [M @ sized(0.92, 0.86, 0.92) for Ms in bush for M in Ms]))
+    m.add('stone-bark', scatter(stems, [M for Ms in bush for M in Ms]))
     # steps of flat stone across the grass from the kerb to the ancestors
     way = [(4.75, 88.9), (5.35, 88.45), (5.95, 88.2), (6.6, 87.75), (7.25, 87.55)]
     for k, (x, z) in enumerate(way):
