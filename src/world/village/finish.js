@@ -386,6 +386,7 @@ export const SURFACE = `
       float base_ = up - (q.x > 29.5 && q.z < 31.3 ? (up > 0.60 ? 0.88 : -0.28) : q.x > 5.0 && q.z > 118.0 && q.z < 138.0 ? 0.30 : 0.10);
       float torn_ = 0.58 * vlN2(u * vec2(2.3, 3.1) + 31.0) + 0.27 * vlN2(u * vec2(7.9, 9.1) + 13.0) + 0.10 * vlN2(u * 23.0) + 0.05 * vlN2(u * 67.0);
       torn_ += 0.15 * exp(-max(base_, 0.0) / 0.13) - 0.05 * smoothstep(0.2, 0.9, base_); float crack_ = abs(vlF2(u * vec2(1.1, 0.8) + 0.10 * vlN2(u * 7.0) + 61.0) - 0.5); torn_ += 0.07 * (1.0 - smoothstep(0.0, 0.05, crack_));
+      if (q.x > 29.5 && q.z < 31.3 && up < 0.60) torn_ -= 0.30 * smoothstep(0.03, 0.15, base_);      ${'' /* round the faces in the stage's niches it is whole */}
       float off_ = smoothstep(0.700, 0.706 + 1.5 * px, torn_) * wide; lime_ = max(lime_, 0.92 * off_); hgt -= 0.0010 * off_; k *= 1.0 - 0.25 * smoothstep(0.685, 0.700, torn_) * (1.0 - off_) * mid;
       diffuseColor.rgb = mix(diffuseColor.rgb, vlStucco * vec3(0.86, 0.80, 0.70), lime_); k *= 1.0 + 0.16 * (hair_ - 0.5) * fine;
     }
