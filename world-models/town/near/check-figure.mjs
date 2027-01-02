@@ -1,5 +1,6 @@
 // The town's plain figures as a visitor has them, put together by the site's own figures.js, without a browser: for check-plain.mjs and check-torn.mjs.
-//   plainOf(id, { dir, cast, mode }) -> { tris, joints, bones, pose }      tris: triangles in the pose they hold, { at: three corners, bone, of: skin, cloth, hide, hair, eye or thing, colour: red to blue, 0 to 1 as on a screen }
+//   plainOf(id, { dir, cast, mode }) -> { tris, joints, bones, pose, made, own, part, corners }      made: the figure itself, which update(t, dt) moves; own, part, corners: its points unposed, whose bone each is on, and three of them a triangle of tris
+//        tris: triangles in the pose they hold, { at: three corners, bone, of: skin, cloth, hide, hair, eye or thing, colour: red to blue, 0 to 1 as on a screen }
 import { readdirSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -50,7 +51,7 @@ export async function plainOf(id, { dir = new URL('public/world/village/', ROOT)
       const of = kind === 51 || (kind === 50 && rough > 70 && rough < 84 && /^(hand|foot)/.test(bone)) ? 'skin' : [55, 54, 52].includes(kind) ? 'hair' : [56, 63, 64, 70].includes(kind) ? 'cloth' : kind === 57 ? 'hide' : [60, 61].includes(kind) ? 'eye' : 'thing';
       tris.push({ at: at.map((i) => spot[i]), bone, of, colour: tint.setRGB(...colour).convertLinearToSRGB().toArray() });
     }
-    return { tris, joints: joints(bones, pose), bones, pose };
+    return { tris, joints: joints(bones, pose), bones, pose, made, own: P, part: (i) => Math.round(B.getX(i)), corners: geometry.index.array.slice(start, Math.min(start + count, geometry.index.count)) };
   }
   return null;
 }
