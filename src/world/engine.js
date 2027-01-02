@@ -1196,10 +1196,7 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     }
     poolClock = now;
     camera.near = NEAR;
-    if (room.annex) {
-      if (fk > 0 && pose.pos.z > DOOR_Z) camera.near = NEAR_OUT;
-      room.annex.place({ eye: pose.pos, walking: fk > 0, camera, held: room.pool?.held.point ?? [], lampOf: (h) => room.pool.data[h.i]?.lamp });
-    }
+    if (room.annex && fk > 0 && pose.pos.z > DOOR_Z) camera.near = NEAR_OUT;
     const { w, h } = size();
     const aspect = w / h;
     camera.aspect = aspect;
@@ -1217,6 +1214,11 @@ export async function createEngine(host, { mode = 'night', hour = DEFAULT_HOUR, 
     camera.quaternion.copy(pose.quat);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
+    // The town chooses its pieces by the camera this frame is drawn with: asked before it was set, whoever turned quickly had a strip at the edge of the picture without paving, line or tree for a frame.
+    if (room.annex) {
+      room.annex.place({ eye: pose.pos, walking: fk > 0, camera, held: room.pool?.held.point ?? [], lampOf: (h) => room.pool.data[h.i]?.lamp });
+      camera.updateProjectionMatrix();                               // it may have brought the near plane closer
+    }
     // Walking, the room is lit to be walked: the fill comes up and the visitor carries a light, both
     // eased in and out with walk mode's hand-over. The document's room is as it was.
     const L = room.palette.light;
