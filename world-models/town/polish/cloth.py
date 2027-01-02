@@ -43,8 +43,10 @@ def ease(a, b, x):
 
 # How each one's clothes are made and what has become of them. edge: the place on the ramp of its bands (2 the dye of the border, 1.25 the
 # cloth's own selvage). folds: how deep. patch: [(garment, how far round, how far down)]. soil: how far up from the hem the dirt has gone. neck: how it is cut there.
-PLAIN = dict(edge=2.0, folds=1.0, soil=0.5, patch=(), neck='scoop')
+PLAIN = dict(edge=2.0, folds=1.0, soil=0.5, patch=(), neck='scoop', mouth=1.0)      # mouth: how slack a sleeve is at its end, of what it would be: less where the arm turns it to whoever comes
 WORN = {
+    'laundress': dict(neck='slit', mouth=0.25),   # both arms up to the line
+    'toll-n': dict(mouth=0.25),                   # both hands out over the table
     'client-d': dict(edge=2.0, folds=0.9, soil=0.35),
     'watcher-d': dict(edge=2.0, folds=0.8, soil=0.25),
     'player-d0': dict(edge=2.0, folds=1.15, soil=0.5),
@@ -344,6 +346,9 @@ def sleeve(p, side, cloth, end=0.66, wide=1.0, border=True, tris=430, snug=False
                 bent = near * np.clip(dirs @ unit(unit(a - e) + unit(wr - e)), 0, 1)
                 cross = cross * (1 + 2.5 * near)
             hang = (0.018 if not long_ else 0.0 if snug else 0.018 if bone == 'forearm.' else 0.008) * u ** 1.4 * under
+            if last:
+                slack = 1.0 - (1.0 - w['mouth']) * ease(0.35, 0.95, t)
+                hang, h, r = hang * slack, h * slack, r * (slack + (0.62 if long_ else 0.86) * (1.0 - slack))      # a wrist is thinner than the arm over its elbow
             sunk = ((-0.0060, -0.0004, 0.0022)[i] if i < 3 else 0.0045) if bone == 'upperarm.' else 0.0060      # sewn on in a clean line round the shoulder
             lifted = 0.0016 if last and i >= len(rows) - 2 else 0.0
             P = mid + dirs * (r + (h + cross + hang + sunk + lifted) * min(1, f) * s)[:, None]
