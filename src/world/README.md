@@ -1123,9 +1123,10 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **The odeon's audience** is `LISTENERS` in `districts/east.js` and `COMPANY` in `east_cast.py`: eight on the seats, their legs as the lender's, because a lap's cloth was laid over those. `claps` gives
   one a burst of clapping.
 - **Lights that float over a hand** are bones named `orb0` to `orb2` with a lit ball each. A figure that can be asked shows a glow round what it carries only if its model says `glows`.
-- **Shadows.** The shader has room for six in a district (`BODIES`): the six nearest the visitor, each in a slot of their own (`nearest()` in `index.js`). One who comes 1.2 m nearer than another takes the
-  slot when that one's shadow has shrunk away, about half a second later, so none jumps. `shade` gives everybody a soft spot underfoot and, by day, a long one away from the sun,
-  that dark (`shaded()`), which fades as the shader's comes (`cede()`). Whoever has no `shade` has a shadow only if they are among a district's first ten. Those of a district who stand share one draw call for it, which hangs on whoever of them walks: a district with nobody who walks shows none.
+- **Shadows.** One kind for everybody, people and beasts, near or far, from the first picture on: nothing is given, taken or grown in view. All of them stand in one map of their own (`folk.js`), which is the ground
+  seen along the sun, or the moon, two centimetres a spot; `material.js` (`vlFolkLit()`) follows a spot along the light to it and asks whether anybody is higher on that way, so it lies right on a step, a kerb or a wall.
+  Only who has moved by half a spot is drawn again. They are drawn at one fixed level of their own corners (`steps()`), or as their light body (`near.js`, `family()`), whatever the eye sees of them. Where the town's own shade lies it
+  adds nothing. Everybody has a small dark touch under the feet besides (`shaded()`); those of a district who stand share one draw call for it (`touches()`).
 - **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress, or the register in which it is one: shorter steps, and no faster than such steps go). They give way to each other and stop for a visitor who is before them. Nobody
   can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already. They step up on to what is higher; what rolls goes round it, so the children's hoop
   passes between the street's crossing stones (`ROUND` in `districts/south.js`, `CROSSING` in `plan.js`).

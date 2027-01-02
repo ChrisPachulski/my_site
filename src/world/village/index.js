@@ -39,11 +39,12 @@ import { makeCompanion } from './companion.js';
 import { unbury } from './buried.js';
 import { divide, lays, painter, smoothed, unstepped } from './batch.js';
 import { KIND, makeBundle } from './bundle.js';
-import { BODIES, LAMP_ROOM, WELL_LIGHT, gridOver, lampCells, lampGrid, villageMaterial } from './material.js';
+import { makeFolk } from './folk.js';
+import { LAMP_ROOM, PARTS, WELL_LIGHT, gridOver, lampCells, lampGrid, villageMaterial } from './material.js';
 import { clouds, ranges } from './distance.js';
 import { sortOf } from './finish.js';
 import { skyClock } from '../aurora.js';
-import { makeFigure, throng } from './figures.js';
+import { makeFigure, throng, touches } from './figures.js';
 import { makeFlyers } from './flyers.js';
 import { districtStandin, standin } from './standins.js';
 import { makeSight } from './sight.js';
@@ -399,12 +400,14 @@ async function build(ctx, world) {
     vlAir: { value: AIRS[mode].map(([css, k]) => { const c = rig.color(css, k); return new THREE.Vector4(c.r, c.g, c.b, SHINE[mode]); }) },
   };
   const toSun = day ? sun.clone().normalize() : new THREE.Vector3(...MOON).normalize();
+  const folk = makeFolk(ctx, toSun, PARTS);
+  if (import.meta.env.DEV) window.__folk = Object.assign(folk.told, { again: (n) => folk.update(families(), (p) => p.row < n) });
+  Object.assign(uniforms, folk.uniforms);
   // A district as it stands in this register: its meshes, and the uniforms that are its own, its shadow map, its lamps and who is in it.
   function district(d, own) {
     const mine = {
       ...uniforms, vlSunDir: { value: toSun }, vlSun: { value: rig.color(...OPEN[mode].sun) }, vlTexel: { value: 1 / SHADOW }, vlShadow: { value: null }, vlShadowM: { value: new THREE.Matrix4() },
       vlGlintAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlGlintOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampAt: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlLampOf: { value: new Float32Array(LAMP_ROOM[mode].most * 4) }, vlCell: { value: lampCells({ THREE }) }, vlGrid: { value: new THREE.Vector4() },
-      vlBody: { value: new Float32Array(BODIES * 4) }, vlBodyR: { value: new Float32Array(BODIES) },
     };
     const stood = new THREE.Group();
     stood.name = 'village-' + d.id;
@@ -532,6 +535,8 @@ async function build(ctx, world) {
     }
     const together = await throng(ctx, s.uniforms, s.figures, s === home ? pace : slice);
     if (together) s.people.push(together);
+    const feet = touches(s.uniforms);
+    if (feet) s.people.push(feet);
   }
   await people(home, CAST, scenes['town-' + mode]);                       // everybody in their own body at once: a coarse one until the town stood was seen to change
   early(Object.assign(new THREE.Group(), { children: [...home.people] }));      // lent, not moved
@@ -685,34 +690,8 @@ async function build(ctx, world) {
   const stageAt = (x, z) => stages.find((s) => s.id === districtOf(x, z)) ?? home;
   let masked = false;
 
-  // Whom the shader gives a shadow in a district: of those in it, the BODIES nearest the visitor, each in a slot of their own. Who comes nearer than another by CLOSER takes
-  // their slot once that one's shadow has shrunk away, and theirs grows; the soft one figures.js lays under everybody comes and goes against it (cede()).
-  // Who has no soft one has a slot only if they are among the first.
-  const FIRST = 10;
-  const CLOSER = 1.2;
-  const TURN = 0.45;                                                   // seconds a shadow takes to come or go
-  const nobody_ = (f) => f.body?.h > 0;
-  function nearest(s, dt, v) {
-    const slots = (s.slots ??= Array(BODIES).fill(null));
-    s.casts ??= [...roamers, ...s.figures.filter((f, i) => f.cedes || i < FIRST - roamers.length)].filter(nobody_);
-    const held = new Set(slots.filter(Boolean).map((k) => k.who));
-    const off = (f) => (v ? Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) - (held.has(f) ? CLOSER : 0) : 0);
-    const want = new Set(s.casts.map((f) => [off(f), f]).sort((p, q) => p[0] - q[0]).slice(0, BODIES).map(([, f]) => f));
-    slots.forEach((k, i) => {
-      if (!k) return;
-      k.much = Math.min(1, Math.max(0, k.much + (want.has(k.who) ? 1 : -1) * (Math.min(dt, 0.05) / TURN)));
-      if (k.much === 0 && !want.has(k.who)) {
-        k.who.cede?.(0);
-        slots[i] = null;
-      }
-    });
-    for (const who of want) {
-      const free = slots.indexOf(null);
-      if (free < 0) break;
-      if (!held.has(who)) slots[free] = { who, much: dt ? 0 : 1 };
-    }
-    return slots;
-  }
+  // Whose shade falls on the town (folk.js): everybody of every district, those who go about, the beasts.
+  const families = () => [...stages.flatMap((s) => s.people.flatMap((m) => m.userData.folk ?? [])), ...(met.list[0]?.folk() ?? [])];
 
   function update(t, dt, v) {
     uniforms.vlTime.value = t % 600;
@@ -727,17 +706,7 @@ async function build(ctx, world) {
       const s = stageAt(f.mesh.position.x, f.mesh.position.z);
       for (const k of ROAMS) f.lit[k].value = s.uniforms[k].value;
     }
-    for (const s of stages) {
-      s.uniforms.vlBody.value.fill(0);
-      for (const [i, f] of nearest(s, dt, v).entries()) {
-        if (!f) continue;
-        const p = f.who.mesh.position;
-        const much = f.much * f.much * (3 - 2 * f.much);
-        s.uniforms.vlBody.value.set([p.x, height(p.x, p.z), p.z, f.who.body.h * much], i * 4);
-        s.uniforms.vlBodyR.value[i] = f.who.body.r * much;
-        f.who.cede?.(much);
-      }
-    }
+    folk.update(families());
     const f = figures.find((q) => q.id === world.line);
     const s = !f && things.find((q) => q.id === world.line);
     if (f) board.show({ x: f.mesh.position.x, z: f.mesh.position.z, top: f.mesh.position.y + f.box.h + 0.12, side: 0 }, postOf(f.id));
@@ -862,6 +831,7 @@ async function build(ctx, world) {
       if (sky) sky.value = 0;
       for (const s of stages) for (const m of Object.values(s.materials)) m.dispose();
       for (const f of figures) f.dispose();
+      folk.dispose();
       dragon?.dispose();
       flyers.dispose();
     },
