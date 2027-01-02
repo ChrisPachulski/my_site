@@ -1,5 +1,6 @@
 // Can a visitor see that somebody of the town without a body of their own (near.js) is drawn otherwise from afar than from close by? From inside a worktree, its dev server up:
-//   DEV=<address> node world-models/town/near/check-crowd.mjs OUT [--mode day|night] [--only crier,mason] [--part 2/3] [--at 4,7,10,14.5,16,22,30,45,62] [--sides 3]
+//   DEV=<address> node world-models/town/near/check-crowd.mjs OUT [--mode day|night] [--only crier,mason] [--part 2/3] [--at 4,7,10,14.5,16,22,30,45,62] [--sides 3] [--own] [--lights FOLDER]
+// --own: instead those who have a body of their own, held light: as the page has them, against the same with all their triangles (near.js, fewer.js). --lights: their light files from there.
 // The clock stands. From each distance and side the same moment is drawn three times by the same camera: as the page has it; with the town told that the eye is a step before them (so they are drawn as they are from there); and
 // that again with everybody set half a dot aside. The first and second are compared with FLIP, over their box and by the worst patch of 8 x 8 dots, and the third says how much is too much: who differs by more than half a dot does is SEEN.
 // (A sixth of a dot is what fewer.js allows by its numbers; half of one is what a picture can tell.) A side where they are hidden says nothing. Nothing is asked of the page but where somebody stands, so it finds what the page does not know of.
@@ -8,7 +9,7 @@
 // Exit 1: somebody is seen to change; 2: nothing was compared; 3: somebody could not be looked at.
 import { chromium } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { DISTRICTS } from '../../../src/world/village/districts/index.js';
@@ -21,6 +22,7 @@ if (!OUT || !process.env.DEV) { console.error('DEV=<address> check-crowd.mjs OUT
 const MODE = said('mode', 'day');
 const FAR = said('at', '4,7,10,14.5,16,22,30,45,57,62').split(',').map(Number);
 const SIDES = Number(said('sides', 3));
+const OWN = more.includes('--own');
 const [W, H] = [1920, 1080];
 const HOOKS = [
   ['index.js', 'f.show(eye, out', 'f.show(window.__eye ?? eye, out', true],
@@ -87,6 +89,7 @@ const ALL = [...CAST, ...DISTRICTS.flatMap((d) => d.cast)].filter((a) => a[MODE]
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
 const shots = [];
 const blind = [];
+let fewer = 0;                                                         // looks at who have a body of their own in which some of them were drawn with fewer triangles: with none of those nothing is proved
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.setDefaultTimeout(240000);
@@ -101,6 +104,8 @@ try {
     }
     await r.fulfill({ response: res, body: t });
   });
+  const files = said('lights');
+  if (files) await page.route(/\/world\/near\/[^/]+\.light/, (r) => { const file = files + '/' + new URL(r.request().url()).pathname.split('/').pop(); return existsSync(file) ? r.fulfill({ body: readFileSync(file) }) : r.continue(); });
   await page.addInitScript(hold);
   await page.addInitScript((m) => localStorage.setItem('display-mode', m), MODE === 'day' ? 'office-hours' : 'after-hours');
   await page.goto(process.env.DEV, { waitUntil: 'domcontentloaded' });
@@ -113,7 +118,8 @@ try {
   await page.waitForTimeout(3000);
   console.log('hooks found: ' + met.size + ' of ' + HOOKS.length + (met.size < HOOKS.length ? ', without: ' + HOOKS.filter(([, a]) => !met.has(a)).map(([file, a]) => file + ' ' + a.slice(0, 40)).join(' | ') : ''));
   const near = new Set(await page.evaluate(() => { const ids = []; window.__world.inspect().scene.traverse((o) => { if (/^(near|light)-cloth$/.test(o.name)) { const m = (o.parent.parent ?? o.parent).matrixWorld.elements; const f = window.__village.probe().figures.find((q) => Math.hypot(q.x - m[12], q.z - m[14]) < 0.2); if (f) ids.push(f.id); } }); return ids; }));
-  let who = ALL.filter((a) => !near.has(a.id)).map((a) => a.id);
+  let who = ALL.filter((a) => near.has(a.id) === OWN).map((a) => a.id);
+  if (OWN) await page.evaluate(() => { for (const { id } of window.__near()) window.__near.force[id] = 'light'; });
   if (said('only')) who = who.filter((id) => said('only').split(',').includes(id));
   if (said('part')) { const [k, n] = said('part').split('/').map(Number); who = who.filter((_, i) => i % n === k - 1); }
   mkdirSync(OUT, { recursive: true });
@@ -150,11 +156,15 @@ try {
         const name = (b) => OUT + '/' + [MODE, id, far, n, b].join('_') + '.png';
         const shoot = (b) => page.screenshot({ path: name(b), clip });
         await shoot('page');
-        await page.evaluate(async ([who_, at]) => { const f = window.__of(who_); const d = Math.hypot(at[0] - f.x, at[1] - f.z); window.__eye = window.__world.inspect().camera.position.clone().set(f.x + (at[0] - f.x) / d, f.y + 1.6, f.z + (at[1] - f.z) / d); await window.__tick(0, 3); }, [id, [x, z]]);
+        const many = () => page.evaluate(() => { let n = 0; window.__world.inspect().scene.traverse((o) => { if (/^many-/.test(o.name)) for (let i = 0; i < o._multiDrawCount; i += 1) n += o._multiDrawCounts[i] / 3; }); return n; });
+        const few = OWN ? await many() : 0;
+        if (OWN) await page.evaluate(async () => { window.__near.every = true; await window.__tick(0, 3); });
+        else await page.evaluate(async ([who_, at]) => { const f = window.__of(who_); const d = Math.hypot(at[0] - f.x, at[1] - f.z); window.__eye = window.__world.inspect().camera.position.clone().set(f.x + (at[0] - f.x) / d, f.y + 1.6, f.z + (at[1] - f.z) / d); await window.__tick(0, 3); }, [id, [x, z]]);
         await shoot('close');
+        if (OWN && few < await many()) fewer += 1;
         const moved = await page.evaluate(async (who_) => { const ok = window.__aside(who_, 0.5); await window.__tick(0, 3); const f = window.__of(who_); return ok && f; }, id);
         await shoot('aside');
-        await page.evaluate(async (who_) => { window.__aside(who_, 0); window.__eye = null; await window.__tick(0, 1); }, id);
+        await page.evaluate(async (who_) => { window.__aside(who_, 0); window.__eye = null; if (window.__near) window.__near.every = false; await window.__tick(0, 1); }, id);
         shots.push({ id, far, n, at: [x, z], walks: !moved || !!ALL.find((a) => a.id === id).path || ALL.find((a) => a.id === id).pose === 'flock', names: ['page', 'close', 'aside'].map(name), box: [box[0] - clip.x, box[1] - clip.y, box[2] - clip.x, box[3] - clip.y] });
         taken += 1;
       }
@@ -171,6 +181,7 @@ const got = JSON.parse(run.stdout);
 const rows = shots.map((s, i) => ({ ...s, is: got[2 * i], most: got[2 * i + 1] }));
 const middle = (a) => a.sort((p, q) => p - q)[a.length >> 1];
 const usual = (far) => { const all = rows.filter((r) => !r.walks && r.far === far && r.most.worst > 0.1).map((r) => r.most); return all.length ? { worst: middle(all.map((m) => m.worst)), mean: middle(all.map((m) => m.mean)) } : null; };      // who is half hidden has next to none
+if (OWN) { console.log('with fewer triangles in ' + fewer + ' of ' + shots.length + ' looks'); if (!fewer) { console.log('NOT RUN: nobody was drawn with fewer triangles'); process.exit(2); } }
 let [looked, seen] = [0, 0];
 for (const id of new Set(rows.map((r) => r.id))) {
   const bad = [];

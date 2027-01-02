@@ -40,6 +40,51 @@ export function stepsOf(M, { position, normal, color, vlPart, vlAux, index }) {
   }).filter(({ list }) => list.length && list.length < whole.length);
 }
 
+// The same of a light body (near.js), whose corners hang on up to four bones each and have a place on a sheet. Its triangles may not be judged in the pose it was made in alone: poses are the turns of its bones at the ends of what it does,
+// and how far each of them takes a corner counts as its place does, in metres. So does where a corner lies on the sheet, as far as that is on the body.
+//   one      a geometry of near-shapes.js: position, normal, nfAt, nfSort, nfWho, nfMuch and, of cloth, nfGive
+//   poses    [Float32Array], sixteen numbers a bone, from the pose it was made in
+const [PLACES, OPENS, MOVES] = [0.5, 0.05, 1];
+export function stepsOfBody(M, { attributes: { position, normal, nfAt, nfSort, nfWho, nfMuch, nfGive }, index }, poses) {
+  const many = position.count;
+  const P = Float32Array.from(position.array);
+  const whole = Uint32Array.from(index.array);
+  const ratios = [];                                                  // metres on the body to one on the sheet
+  for (let t = 0; t < whole.length; t += 3) {
+    const [a, b] = [whole[t], whole[t + 1]];
+    const on = Math.hypot(nfAt.getX(a) - nfAt.getX(b), nfAt.getY(a) - nfAt.getY(b));
+    if (on > 1e-5) ratios.push(Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]) / on);
+  }
+  const scale = ratios.sort((p, q) => p - q)[ratios.length >> 1] ?? 1;
+  const wide = 6 + 3 * poses.length + (nfGive ? 3 : 0);
+  const A = new Float32Array(many * wide);
+  const kept = new Uint8Array(many);
+  const spots = new Map();
+  for (let i = 0; i < many; i += 1) {
+    const [x, y, z] = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+    let at = i * wide;
+    for (const v of [normal.getX(i), normal.getY(i), normal.getZ(i), nfAt.getX(i) * scale, nfAt.getY(i) * scale, nfSort.getY(i)]) { A[at] = v; at += 1; }
+    const much = [0, 1, 2, 3].map((j) => nfMuch.array[i * 4 + j]);
+    const all = much[0] + much[1] + much[2] + much[3];
+    for (const pose of poses) for (let c = 0; c < 3; c += 1) {
+      let to = 0;
+      for (let j = 0; j < 4; j += 1) if (much[j]) { const e = nfWho.array[i * 4 + j] * 16 + c; to += much[j] * (pose[e] * x + pose[e + 4] * y + pose[e + 8] * z + pose[e + 12]); }
+      A[at] = to / all - P[i * 3 + c];
+      at += 1;
+    }
+    if (nfGive) for (const v of [nfGive.getX(i), nfGive.getY(i), nfGive.getZ(i)]) { A[at] = v; at += 1; }
+    const key = [x, y, z].map((v) => Math.round(v * 1e5)).join();      // where two finishes meet on a spot both stay, as above
+    const on = spots.get(key);
+    if (on === undefined) spots.set(key, i);
+    else if (nfSort.getX(on) !== nfSort.getX(i)) kept[on] = kept[i] = 1;
+  }
+  const weights = [LEANS, LEANS, LEANS, PLACES, PLACES, OPENS, ...new Array(wide - 6).fill(MOVES)];
+  return STEPS.map((most) => {
+    const [list, off] = M.simplifyWithAttributes(whole, P, 3, A, wide, weights, kept, 3, most, ['ErrorAbsolute']);
+    return { list: inOrder(list, many), off: Math.max(off, most) };
+  }).filter(({ list }) => list.length && list.length < whole.length);
+}
+
 // The same triangles one after another as they share corners, for a card keeps the last it worked out (SIZE of them) and works out every other anew: 17 in a hundred fewer than as the reducer leaves them.
 // Sander, Nehab and Barczak, Fast Triangle Reordering for Vertex Locality and Reduced Overdraw, 2007.
 const SIZE = 20;

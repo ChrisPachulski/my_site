@@ -15,6 +15,7 @@ import { PARTS } from './material.js';
 import { lightBytes, lightOne, unstuck, wholeBytes, within } from './near-light.js';
 import { DYES } from './near-shapes.js';
 import { MOST, QUARTER, TIME, asDrawn, company, costs, dotAt, entrance, fetching, hairShare, heading, inSight, nextBody, offBy, risen, soonest, stock, together } from './one.js';
+import { stepAt, stepsOfBody } from './fewer.js';
 import { gaze } from './reads.js';
 import { FULL, LEAST, LEAST_CLOTH, PICTURES, bytes, fitting, mayGrow, nearest, next as nextSheet, purse } from './sheets.js';
 
@@ -578,9 +579,9 @@ function heldBack(THREE, { bones, pose }) {
   return all.map((m) => m.clone().invert());
 }
 
-// For whoever films it or looks after it, on a dev server: how each of them stands; force: { <name>: 'light', 'whole' or 'nobody' }, to be that whatever can be seen; sides: { <name>: [four] }, how large their pictures are to be; slow: milliseconds every larger picture comes late; maps: how many maps of somebody's own shade were drawn so far.
+// For whoever films it or looks after it, on a dev server: how each of them stands; force: { <name>: 'light', 'whole' or 'nobody' }, to be that whatever can be seen; sides: { <name>: [four] }, how large their pictures are to be; slow: milliseconds every larger picture comes late; maps: how many maps of somebody's own shade were drawn so far; every: true for the light ones with all their triangles from wherever (fewer.js).
 const told = new Map();
-if (import.meta.env.DEV) window.__near = Object.assign(() => [...told.values()], { force: {}, sides: {}, maps: 0 });
+if (import.meta.env.DEV) window.__near = Object.assign(() => [...told.values()], { force: {}, sides: {}, maps: 0, every: false });
 
 const free = import.meta.env.DEV && window.__many;                     // for who times them: as many as there are (shoot-far.mjs)
 const place = company({ most: Infinity, sure: MOST, time: free ? Infinity : TIME });                             // how many, the time says and the memory (purse())
@@ -627,7 +628,10 @@ function movedAs(THREE, doc, f) {
     });
     return far;
   };
-  return { turns, rise, head, follow, stirred, settle: () => { stirred(); were.set(now); } };
+  // The ends of what they do, for whoever makes them of fewer triangles (fewer.js): the arm risen, and the head turned to either side as far as it goes after a visitor.
+  const [bow, aside, tilt] = doc.pose.head ?? [0, 0, 0];
+  const ways = () => [{ ...doc.pose, ...doc.act }, ...[-66, 66].map((more) => ({ ...doc.pose, head: [bow, aside + more, tilt] }))].map((pose) => { const out = new Float32Array(PARTS * 16); heldBack(THREE, { ...doc, pose }).forEach((b, i) => b.invert().multiply(back[i]).toArray(out, i * 16)); return out; });
+  return { turns, rise, head, follow, stirred, ways, settle: () => { stirred(); were.set(now); } };
 }
 // The eyes of who reads (skin.py, "reads"): mid, their two middles; frame, which way is left, up and ahead of them; at, where the sheet has the eye.
 function readsAs(THREE, book, f) {
@@ -777,8 +781,8 @@ async function bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, 
     return one.target;
   };
   const casts = light_ ? group.children.slice(0, 2) : group.children.slice(3, 5);      // cloth and skin
-  const shade = (anew = true, slack = STIR) => {
-    anew ||= !kept || stirred() > slack;
+  const shade = (anew = true, slack = STIR, cast_ = true) => {      // cast_: whether their map may be drawn anew; not for who is out of the picture
+    anew = cast_ ? anew || !kept || stirred() > slack : !kept;
     if (anew) settle();
     heart.fromArray(skull.at).applyMatrix4(m.fromArray(turns, head * 16)).applyMatrix4(f.mesh.matrixWorld);
     ball.value.set(heart.x, heart.y, heart.z, skull.r - 0.004);      // less the breadth of a hair: from nine metres it is drawn three millimetres wide
@@ -840,6 +844,7 @@ async function bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, 
 // each is a row of nfBook: three draws for all of them, by the very words each alone is drawn by. Who cannot be seen takes no room in the picture: their corners all fall on one spot.
 
 // Corners and faces of everybody, one after another; who comes later is added behind, and the card is given what is new.
+const ROOM = 2.6;                                                     // in the index, for each of them whole and with fewer triangles besides (fewer.js): 0.65, 0.48 and 0.36 of their cloth and skin
 function heap(THREE) {
   let [corners, faces] = [0, 0];
   const mine = { geometry: null, alone: null };                       // alone: the same again, to draw one of them by
@@ -850,7 +855,7 @@ function heap(THREE) {
       if (was) all.set(was.attributes[name].array.subarray(0, corners * itemSize));
       g.setAttribute(name, new THREE.BufferAttribute(all, itemSize, normalized));
     }
-    const index = new Uint32Array(n);
+    const index = new Uint32Array(Math.ceil(n * ROOM));
     if (was) index.set(was.index.array.subarray(0, faces));
     return g.setIndex(new THREE.BufferAttribute(index, 1));
   };
@@ -861,7 +866,7 @@ function heap(THREE) {
     const count = attributes.position.count;
     const all = { ...attributes, nfOne: new THREE.BufferAttribute(new Float32Array(count).fill(row), 1) };
     const was = mine.geometry;
-    if (!was || was.attributes.position.count < corners + count || was.index.count < faces + index.length) {
+    if (!was || was.attributes.position.count < corners + count || was.index.count < faces + index.length * ROOM) {
       const share = was ? 1.5 : 1.2 * __NEAR_PEOPLE__.length;          // the first says how much room so many want
       const g = made(all, Math.ceil((corners + count) * share), Math.ceil((faces + index.length) * share), was);
       mine.free();
@@ -870,12 +875,28 @@ function heap(THREE) {
     }
     for (const [name, a] of Object.entries(all)) put(mine.geometry.attributes[name], corners * a.itemSize, a.array);
     put(mine.geometry.index, faces, Uint32Array.from(index, (i) => i + corners));
-    const at = [faces, index.length];
+    const at = Object.assign([faces, index.length], { base: corners, offs: [], steps: [] });
     [corners, faces] = [corners + count, faces + index.length];
-    mine.geometry.setDrawRange(0, faces);
     return at;
   };
+  // Another list of triangles over somebody's corners; nothing where there is no more room, and they go on with those they have.
+  mine.also = (list, base) => {
+    if (faces + list.length > mine.geometry.index.count) return null;
+    put(mine.geometry.index, faces, Uint32Array.from(list, (i) => i + base));
+    faces += list.length;
+    return [faces - list.length, list.length];
+  };
   return mine;
+}
+
+// Whether a ball lies wholly outside one of the frame's four sides, or behind the eye. e: the camera's two matrices together
+function outside(e, x, y, z, r) {
+  for (let k = 0; k < 5; k += 1) {
+    const [s, i] = k < 4 ? [k % 2 ? 1 : -1, k >> 1] : [0, 0];
+    const [a, b, c, d] = [0, 4, 8, 12].map((q) => e[q + 3] + s * e[q + i]);
+    if (a * x + b * y + c * z + d < -r * Math.hypot(a, b, c)) return true;
+  }
+  return false;
 }
 
 let many = null;
@@ -911,19 +932,42 @@ function manyOf(ctx, uniforms, common, [first, , face]) {
     heaps[sort] = heap(THREE);
     const material = clad(ctx, light, maps, sort);
     if (sort === 'hair') material.depthWrite = false; else material.depthFunc = 3;      // as when each was drawn alone (bodied())
-    const mesh = meshes[sort] = Object.assign(new THREE.Mesh(undefined, material), { name: 'many-' + sort, renderOrder: -11, frustumCulled: false, matrixAutoUpdate: false, matrixWorldAutoUpdate: false });      // their bones stand in the town already
+    const mesh = meshes[sort] = Object.assign(new THREE.Mesh(undefined, material), { name: 'many-' + sort, renderOrder: -11, frustumCulled: false, matrixAutoUpdate: false, matrixWorldAutoUpdate: false, isBatchedMesh: true, _matricesTexture: null, _indirectTexture: null, _colorsTexture: null, _multiDrawStarts: new Int32Array(people), _multiDrawCounts: new Int32Array(people), _multiDrawCount: 0 });      // their bones stand in the town already; each is a stretch of the index of their own, as in figures.js, throng()
+    mesh.onBeforeRender = (_, scene, camera) => runs(sort, mesh, camera);
     group.add(mesh);
   }
   // Asked as the picture is drawn: what a house hides is found out after everybody was moved on (index.js, placeFrame()), and told a frame ahead the first to come out from behind one was missing for a frame.
   Object.defineProperty(group, 'visible', { get: () => rows.some((one, row) => one && lit(row)), set() {} });
   const lit = (row) => rows[row].group.visible && rows[row].f.mesh.visible;
   // who is to be seen is asked for as the picture is drawn
-  meshes.cloth.onBeforeRender = () => {
+  const flags = () => {
     for (let row = 0; row < people; row += 1) {
       const at = (row * BOOK + OF_MORE) * 4;
       const on = rows[row] && lit(row) ? 1 : 0;
       if (data[at] !== on) { data[at] = on; book.needsUpdate = true; }
     }
+  };
+  // Who is drawn and with how many triangles: fewer only where that is off the light body by under a sixth of a dot (fewer.js), from the nearest of them on, a hand held out.
+  const eye = new THREE.Matrix4();
+  const runs = (sort, mesh, camera) => {
+    if (sort === 'cloth') flags();
+    eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const e = camera.matrixWorld.elements;
+    const high = renderer.getDrawingBufferSize(size).y;
+    let n = 0;
+    for (let row = 0; row < people; row += 1) {
+      if (!rows[row]?.at || !lit(row)) continue;
+      const at = rows[row].at[sort];
+      const { x, y, z } = rows[row].f.mesh.position;
+      if (outside(eye.elements, x, y + 0.95, z, 1.25)) continue;      // by the camera that draws, not by where it looked a frame ago: whoever turns round at once finds them there
+      const far = Math.hypot(e[12] - x, Math.max(0, Math.abs(e[13] - y) - 1.8), e[14] - z);
+      const step = import.meta.env.DEV && window.__near.every ? 0 : stepAt(at.offs, dotAt(far - REACH + 0.35, 2 * Math.atan(1 / camera.projectionMatrix.elements[5]), high));
+      const [from, count] = step ? at.steps[step - 1] : at;
+      mesh._multiDrawStarts[n] = from * 4;
+      mesh._multiDrawCounts[n] = count;
+      n += 1;
+    }
+    mesh._multiDrawCount = n;
   };
   const depth = new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: { NF_MANY: '' }, uniforms: { nfBook: { value: book } }, vertexShader: DEEP, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
   const cast = new THREE.Scene();
@@ -941,6 +985,7 @@ function manyOf(ctx, uniforms, common, [first, , face]) {
       for (const sort of Object.keys(parts)) { at[sort] = heaps[sort].add(geometry[sort], geometry[sort].index.array, row); meshes[sort].geometry = heaps[sort].geometry; }
       return at;
     },
+    also: (sort, list, base) => heaps[sort].also(list, base),
     seen() {
       if (!group.parent) rows.find(Boolean)?.f.mesh.parent?.add(group);      // they are made before they stand in the town
       tall.value = renderer.getDrawingBufferSize(size).y;
@@ -1014,22 +1059,24 @@ async function joined(ctx, f, uniforms, what, pictures, { signal, undo, me }) {
   const { eyed, reads } = readsAs(THREE, doc.eyes, f);
   if (doc.eyes) { us.reader = me; for (const k of Object.keys(eyed)) us.eyes[k].value = eyed[k].value; us.eyes.nfReads.value = row; }
   let free = () => { free = () => {}; if (us.reader === me) [us.reader, us.eyes.nfReads.value] = [null, -9]; f.mesh.remove(group); rest(); us.gone(row); };
+  let had = false;
   let kept = false;                                                   // their own shade is in its place
   const rest = () => { if (!kept) return; turnsOf.splice(turnsOf.indexOf(me), 1); kept = false; };
   undo.push(() => free());
-  const at = us.add(row, geometry);
+  const at = us.rows[row].at = us.add(row, geometry);
   await laidIn(ctx, us.sheets, pictures, row, signal);
   for (const { bitmap } of pictures) bitmap.close();
   await us.linked();
   signal.throwIfAborted();
-  const { turns, rise, head, follow, stirred, settle } = movedAs(THREE, doc, f);
+  const { turns, rise, head, follow, stirred, ways, settle } = movedAs(THREE, doc, f);
   const { skull } = geometry.skin.userData;
   const lips = Math.min(1.5, 0.84 * topOf(geometry.skin));
   const [m, w, shadeM, heart] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Vector3()];
   const put = (where, ...values) => us.data.set(values, (row * BOOK + where) * 4);
   (doc.hair.dye ?? DYES).forEach((v, i) => put(OF_DYE + i, ...v));
-  const shade = (anew = true, slack = STIR) => {
-    anew ||= !kept || stirred() > slack;
+  const shade = (anew = true, slack = STIR, cast_ = true) => {      // cast_: whether their map may be drawn anew; not for who is out of the picture
+    anew = cast_ ? anew || !kept || stirred() > slack : !had;      // had: once, or whoever is turned round to at once would have no shade of their own for a frame
+    had = true;
     if (anew) settle();
     const stands = f.mesh.matrixWorld;
     for (let i = 0; i < PARTS; i += 1) w.multiplyMatrices(stands, m.fromArray(turns, i * 16)).toArray(us.data, (row * BOOK + i * 4) * 4);
@@ -1042,8 +1089,23 @@ async function joined(ctx, f, uniforms, what, pictures, { signal, undo, me }) {
     us.casts(row, at);
     if (!kept) { kept = true; turnsOf.push(me); }
   };
+  // M: meshoptimizer's reducer; slice: awaited between one list and the next
+  const fewer = async (M, slice) => {
+    for (const sort of ['cloth', 'skin']) {
+      const steps = stepsOfBody(M, geometry[sort], ways());
+      await slice();
+      if (us.rows[row]?.group !== group) return;                      // gone meanwhile
+      for (const { list, off } of steps) {
+        const run = us.also(sort, list, at[sort].base);
+        if (!run) return;
+        at[sort].steps.push(run);
+        at[sort].offs.push(off);
+      }
+      await slice();
+    }
+  };
   us.folk.who[row] = { f, turns, follow, runs: () => [at.cloth, at.skin] };
-  return { group, follow, reads, shade, rest, seen: us.seen, folk: us.family, thinned() {}, free: () => free(), cost: asDrawn(doc) };
+  return { group, follow, reads, shade, rest, seen: us.seen, folk: us.family, fewer, thinned() {}, free: () => free(), cost: asDrawn(doc) };
 }
 
 export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
@@ -1142,6 +1204,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     folk: () => (many ? [many.family()] : []),
     get ready() { return !!whole; },
     there,
+    fewer: async (M, slice) => { await there; await light?.fewer?.(M, slice); },      // once they stand in the town: lists of fewer triangles for afar
     // eye { x, y, z }: the visitor, or the page's camera while nobody walks (walking); camera: what is seen with
     update(eye, camera, walking = true) {
       ofLight.ask();                                                  // again, where it failed
@@ -1180,7 +1243,8 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       if (light) shown.value = whole && (force ? force !== 'light' : nextBody({ whole: shown.value === 1, here, seen, off: light.off, dot })) ? 1 : 0;
       const now = comes(!!light, seen) && force !== 'nobody' ? (shown.value ? whole : light) : null;
       if (import.meta.env.DEV) told.set(name, { id: name, far, ready: !!whole, light: !!light, body: !now ? 'nobody' : shown.value ? 'whole' : 'light', held: here, seen, dot, off: light?.off, soon: at, stage: whole ? 'there' : me.stage, coming: coming.has(me), may: mayHave, packed, sides: whole?.maps.map((q) => q.image.width), goal, room, sheets: sheets_, near, bytes: whole ? shape + whole.maps.reduce((s, q) => s + bytes(q.image.width), 0) : 0 });
-      for (const one of [whole, light]) if (one) one.group.visible = ahead && one === now;
+      // Whoever is not in the picture is posed all the same, and left out only where it is drawn: ahead goes by the camera of the last frame, and a quick turn of the head found nobody there for one.
+      for (const one of [whole, light]) if (one) one.group.visible = one === now && (ahead || one === light || far < SHADED);
       light?.seen?.();
       for (const one of [whole, light]) if (one && (now !== one || (!seen && far > SHADED))) one.rest();
       if (whole) resize(near, seen && now === whole, import.meta.env.DEV ? window.__near.sides[name] : null, at);
@@ -1190,7 +1254,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       now.reads?.(t);
       now.thinned(far);
       f.mesh.updateWorldMatrix(true, true);
-      now.shade(theirTurn(me), Math.min(STIR, dot / 2));              // and no edge of it lags by more than half a dot where that is less
+      now.shade(ahead && theirTurn(me), ahead ? Math.min(STIR, dot / 2) : Infinity, ahead);              // and no edge of it lags by more than half a dot where that is less
     },
     // The town they stood in is put away: their places go to whoever stands in the next one, or nobody there would ever be drawn close again.
     dispose() {

@@ -662,6 +662,7 @@ async function build(ctx, world) {
     try {
       reducer ??= import('./vendor/meshopt_simplifier.js').then(({ MeshoptSimplifier: M }) => M.ready.then(() => M));
       const M = await reducer;
+      if (s === home) for (const one of met.list) if (!gone) await one.fewer(M, slice);      // who has a body of their own: the light ones
       for (const mesh of s.people) if (!gone) await mesh.userData.fewer?.(M, slice);
     } catch (e) { console.warn('world: nobody with fewer triangles', e); }
   }
