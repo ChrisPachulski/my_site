@@ -25,5 +25,9 @@ test('a machine whose load changed during the run is told; the load from before 
   assert.deepEqual(changed([3, 11, 12, 20, 33]), { low: 11, high: 33 });
   assert.equal(changed([2, 11, 12, 14, 13]), null);
   assert.equal(changed([1, 2, 5, 3]), null);                            // twice as much of very little
+  assert.equal(changed([5, 10, 6, 6, 3]), null);                        // the night of 1 Jan 2027, refused over this: twenty cores, calm all the while
+  assert.equal(changed([5, 6, 12]), null);
+  assert.deepEqual(changed([5, 6.5, 13]), { low: 6.5, high: 13 });
+  assert.equal(changed([5, 7, 13]), null);                              // over twelve, but not twice as much
   assert.equal(changed([2, 30]), null);
 });

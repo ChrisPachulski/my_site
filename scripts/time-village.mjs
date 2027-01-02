@@ -23,7 +23,7 @@
 // A side has a number a page at a stand; the middle one of here against the middle one of base is the stand's, and what the clock can tell is how far the middle half of a side's pages lies
 // apart (village/verdict.mjs). "over" is said only where the difference is larger than that, "ok" only where that is within the limit, and else nothing: another program that draws all the
 // while makes every block of a page longer alike, which is narrow and still wrong (36 ms at 7 % wide for 12). The load of the machine is read before each page; if it doubles or halves while
-// the run lasts, the run is refused and ends there. Exit 1: a stand is over the limit; 2: nothing said of one, or refused: again, later.
+// the run lasts and is over 12 then, the run is refused and ends there. Exit 1: a stand is over the limit; 2: nothing said of one, or refused: again, later.
 // Never two towns at once: with both open the order of opening told more than the code did, 0.0 ms one way and 2.1 the other, on a card that had other work (1 Jan 2027).
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
