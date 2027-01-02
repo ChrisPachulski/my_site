@@ -45,6 +45,7 @@ def ease(a, b, x):
 # cloth's own selvage). folds: how deep. patch: [(garment, how far round, how far down)]. soil: how far up from the hem the dirt has gone. neck: how it is cut there.
 PLAIN = dict(edge=2.0, folds=1.0, soil=0.5, patch=(), neck='scoop', mouth=1.0)      # mouth: how slack a sleeve is at its end, of what it would be: less where the arm turns it to whoever comes
 WORN = {
+    'bellows-mouse': dict(lent=0.5),              # made leaning at the bellows, and worn by ten who stand upright
     'laundress': dict(neck='slit', mouth=0.25),   # both arms up to the line
     'mouse-laundress': dict(mouth=0.25),          # and hers
     'toll-n': dict(mouth=0.25),                   # both hands out over the table
@@ -212,6 +213,8 @@ def tunic_top(p, cloth, trunk, belt=1.055, stripes=False, **_):
     eased = lambda q: a + (az0 - a) * (1 - q) ** 2                        # from the opening's own shape to even columns by the points of the shoulders      # noqa: E731
     front = ease(-0.1, 0.7, np.cos(a))
     G, K, lit, much = [], [], [], []
+    lent = w.get('lent')                                                   # how far what is under the ribs goes back to where it is on who stands upright: it is all on the chest's bone, and stood open over the belt there
+    upright = F.frame(p, 'chest') @ np.linalg.inv(F.frame(p, 'spine'))
     limbs = [(p.at('upperarm.' + side), unit(p.at('forearm.' + side) - p.at('upperarm.' + side))) for side in 'LR']
 
     def row(y, el, az, k, off=0.0, h=None, dye=0.0):
@@ -234,6 +237,8 @@ def tunic_top(p, cloth, trunk, belt=1.055, stripes=False, **_):
             k = k + dye * h
             off = off * clear + h - 0.0030 * under
         P = P + n * (np.asarray(off + 0 * a) * s)[:, None]
+        if lent:
+            P = P + (through(upright, P) - P) * (lent * ease(1.32, 1.12, y))
         G.append(P)
         K.append(np.clip(k + tone(P, 7), 0, 1))
     n1, n2 = (6, 4) if toga else (max(6, many(8)), many(6))
@@ -270,6 +275,8 @@ def tunic_top(p, cloth, trunk, belt=1.055, stripes=False, **_):
         h = deep * wave * size * w['folds'] * full
         row(low + dy, 0 * a, az, k, out * full, h, 26)
         G[-1] = G[-1] + unit(F.frame(p, 'spine')[:3, 1]) * (lean * s * full)[:, None]
+    if lent:                                                              # and on down behind the belt, so that there is cloth where it still lifts
+        row(low - 0.060, 0 * a, az, 0.42, -0.034)
     lines = []
     if stripes:                                                           # the clavi: from the shoulders down either side of the breast, before and behind
         for x in (0.62, -0.62, math.pi - 0.62, -math.pi + 0.62):
