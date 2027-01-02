@@ -8,12 +8,38 @@ import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PAIRS } from '../../src/world/village/pairs.js';
 import { TIME } from '../../src/world/village/one.js';
-import { DEAREST, TAKEN, opened, closed, drawnWith, isSeen, listed, look, sum, tools, untaken, wrong, wrongPair } from '../../world-models/town/near/seal.mjs';
+import { DEAREST, TAKEN, opened, closed, drawnWith, isSeen, listed, look, sum, tools, untaken, wrong, wrongLight, wrongPair } from '../../world-models/town/near/seal.mjs';
 
 const folder = new URL('../../public/world/near/', import.meta.url);
 for (const who of readdirSync(folder).filter((f) => f.endsWith('.near')).map((f) => f.slice(0, -5))) {
   test(`${who} is sealed, with the pictures they were sealed with`, () => assert.deepEqual(wrong(who, folder), []));
 }
+
+test('whoever is there whole is there light, made of that very file, and nobody is there light alone', () => {
+  const names = (end) => readdirSync(folder).filter((f) => f.endsWith(end)).map((f) => f.slice(0, -end.length)).sort();
+  assert.ok(names('.near').length > 0);
+  assert.deepEqual(names('.light'), names('.near'));
+  for (const who of names('.near')) assert.deepEqual(wrongLight(who, folder), [], who);
+});
+
+test('a light file that is missing, broken, of another whole file or too far off is refused', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'light-'));
+  const there = pathToFileURL(dir + '/');
+  const [whole, light] = ['talk-a.near', 'talk-a.light'].map((f) => readFileSync(new URL(f, folder)));
+  const put = (a, b) => { writeFileSync(join(dir, 'talk-a.near'), a); writeFileSync(join(dir, 'talk-a.light'), b); return wrongLight('talk-a', there); };
+  writeFileSync(join(dir, 'talk-a.near'), whole);
+  assert.match(wrongLight('talk-a', there)[0], /no light file/);
+  assert.deepEqual(put(whole, light), []);
+  const it = opened(whole);
+  assert.match(put(closed({ ...it, doc: { ...it.doc, cost: [1, 1, 1] } }), light)[0], /another whole one/);
+  assert.match(put(whole, light.subarray(0, 5000))[0], /cannot be read/);
+  const at = light.indexOf('"error":') + 8;
+  const far = Buffer.from(light);
+  far.write('0.0', at); far.write('9', at + 3);
+  assert.match(put(whole, far)[0], /off the whole one/);
+  assert.deepEqual(wrongLight('nobody', there), ['a light file of nobody who is there']);
+  rmSync(dir, { recursive: true });
+});
 
 test('two are let in by what they cost together only where it was measured of the very files that are there', () => {
   for (const pair of PAIRS) assert.deepEqual(wrongPair(pair, folder), [], pair.who.join(' and '));

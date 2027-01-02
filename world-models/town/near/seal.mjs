@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { MEASURED, SPOT, TIME, asDrawn, hairShare } from '../../../src/world/village/one.js';
 import { PAIRS } from '../../../src/world/village/pairs.js';
+import { lightOne } from '../../../src/world/village/near-light.js';
 
 export const SHEETS = ['cloth', 'cloth-n', 'skin', 'skin-n'];
 export const CARD = /Radeon/;      // the deathstar's: another card's milliseconds are others
@@ -29,8 +30,8 @@ const HERE = new URL('./', import.meta.url);
 export const sum = (bytes) => createHash('sha1').update(bytes).digest('hex');
 const ofFile = (path) => sum(readFileSync(path));
 
-// what makes somebody; not the door, nor what only takes pictures or times of them. (TOOLS of near-tools-1 to -3 has some of the door's in it: they are not asked for)
-const isMaker = (f) => !/^(shoot|check-|set-cost|stamp|seal|install)/.test(f);
+// what makes somebody; not the door, nor what only takes pictures or times of them, nor light.mjs, which works the light file out of a finished one. (TOOLS of near-tools-1 to -3 has some of the door's in it: they are not asked for)
+const isMaker = (f) => !/^(shoot|check-|set-cost|stamp|seal|install|light)/.test(f);
 const makers = () => readdirSync(HERE).filter((f) => /\.(py|sh|mjs)$/.test(f) && isMaker(f)).sort();
 const differ = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((f) => isMaker(f) && a[f] !== b[f]);
 export function tools() {
@@ -102,6 +103,16 @@ export function wrong(who, folder) {
     ...(asDrawn(doc) ?? []).map((ms, i) => ms > DEAREST + 1e-9 && +ms.toFixed(3) + ' ms at ' + MEASURED[i] + ' m'),
     size > MOST && Math.round(size / 1000) + ' kB',
   ].filter(Boolean);
+}
+
+// Why the light file of somebody in folder (light.mjs) may not be there, in the words of wrong(): it has to be made of the very whole file that is there
+export const OFF = 0.010;      // metres, body and cloth: more is a bad reduction
+export function wrongLight(who, folder) {
+  const [light, whole] = ['.light', '.near'].map((end) => new URL(who + end, folder));
+  if (!existsSync(whole)) return ['a light file of nobody who is there'];
+  if (!existsSync(light)) return ['no light file: node world-models/town/near/light.mjs there ' + who];
+  let it; try { const b = readFileSync(light); it = lightOne(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); } catch (e) { return ['the light file cannot be read: ' + e.message]; }
+  return [it.near !== ofFile(whole) && 'the light file was made of another whole one', !(it.error > 0 && it.error <= OFF) && 'the light body is ' + it.error + ' m off the whole one'].filter(Boolean);
 }
 
 // for how many of two the new shade is to be added to what they took together: not for who keeps the old one
@@ -224,7 +235,7 @@ function run([what, ...rest]) {
     // the pair they are of was timed of the same shape: it goes on with the file as it is now
     const all = PAIRS.map((p) => { const i = p.who.indexOf(who); if (i < 0) return p; if (p.spot || p.near[i] !== was) fail(who + ': the pair was timed of another file, or with the new shade: time it again'); const { card, adds: _, ...rest_ } = p; return { ...rest_, near: p.near.map((s, j) => (j === i ? ofFile(there) : s)), adds: adding(p.who, new URL('./', there)), card }; });
     writeFileSync(new URL('../../../src/world/village/pairs.js', HERE), listing(all));
-    console.log(who + ': the shade is asked at the', where === 'spot' ? 'spot' : 'corners');
+    console.log(who + ': the shade is asked at the', where === 'spot' ? 'spot' : 'corners', '- now make the light file again (light.mjs)');
   } else if (what === 'pair') {
     const it = JSON.parse(readFileSync(rest[0]));
     const faults = wrongPair(it, new URL('../../../public/world/near/', HERE));
