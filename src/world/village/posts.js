@@ -59,12 +59,40 @@ export function titled(post) {
 // Where a sign stands in the view, all of it inside the frame wherever the thing is looked at from. Everything is
 // as wide or as high as it looks a metre away. at: the sign's foot over its thing, [right, up] of the view's middle;
 // side: how far right of that it would stand; size: the card's width and height; half: half the view's.
-// Returns the foot's middle, and what the card shrinks to in a view narrower than it is.
+// heads: whose head is near, { id, x, y, rx, ry, off } each, the middle and half the size: it lies on none of them. off: a
+// little too far to matter, so it may stay on that one but goes to no place where it would be. Where one is in its place it goes over that head, or beside it, or as the last thing under it, whichever is the shortest way.
+// kept: the way it had the last time, which it keeps till that leads nowhere or another is much shorter.
+// Returns the foot's middle, what the card shrinks to in a view narrower than it is, and the way.
 const EDGE = 0.04;                                                    // clear of the frame's sides
 const HEAD = 0.459;                                                   // its head at most this far over the middle, clear of the page's nav; its foot no further under it, clear of the HUD
-export function placeSign(at, side, size, half) {
+const GAP = 0.045;                                                    // between it and a head, where it goes
+const LEAST = 0.015;                                                  // and where it is: less than GAP, or it would go to and fro
+const STAY = 0.15;                                                    // how much shorter another way has to be
+const TIGHT = 0.5;                                                    // and how much longer one counts that only just fits into the view: a step on and it would not
+const UNDER = 0.3;                                                    // how much longer one that leads down counts: it lies on a body there
+export function placeSign(at, side, size, half, heads = [], kept = null) {
   const k = Math.min(1, (half[0] - EDGE) / (size[0] / 2));
-  const x = Math.max(0, half[0] - EDGE - (size[0] * k) / 2);
-  const y = Math.min(HEAD, half[1] - EDGE);
-  return { x: Math.min(x, Math.max(-x, at[0] + side)), y: Math.max(-y, Math.min(at[1], y - size[1] * k)), k };
+  const [wide, tall] = [(size[0] * k) / 2, size[1] * k];
+  const right = Math.max(0, half[0] - EDGE - wide);
+  const top = Math.min(HEAD, half[1] - EDGE);
+  const own = { x: Math.min(right, Math.max(-right, at[0] + side)), y: Math.max(-top, Math.min(at[1], top - tall)) };
+  // How much of the heads is under a card there, each taken this much bigger all round: nought is clear.
+  const covers = (x, y, gap, stays) => heads.reduce((sum, h) => {
+    if (stays && h.off) return sum;
+    const over = Math.min(x + wide, h.x + h.rx + gap) - Math.max(x - wide, h.x - h.rx - gap);
+    const up = Math.min(y + tall, h.y + h.ry + gap) - Math.max(y, h.y - h.ry - gap);
+    return over > 1e-6 && up > 1e-6 ? sum + over * up : sum;
+  }, 0);
+  if ((kept ?? 'own') === 'own' && !covers(own.x, own.y, LEAST, true)) return { ...own, k, way: 'own' };
+  const xs = [['', own.x], ...heads.flatMap((h) => [[h.id + ' right', h.x + h.rx + GAP + wide], [h.id + ' left', h.x - h.rx - GAP - wide]])].filter(([, x]) => Math.abs(x) <= right);
+  const ys = [['', own.y], ...heads.flatMap((h) => [[h.id + ' over', h.y + h.ry + GAP], [h.id + ' under', h.y - h.ry - GAP - tall]])].filter(([, y]) => y >= -top && y <= top - tall);
+  let best = null;
+  for (const [a, x] of xs) for (const [b, y] of ys) {
+    const way = [a, b].filter(Boolean).join(', ') || 'own';
+    const on = covers(x, y, way === kept ? LEAST : GAP, way === kept);
+    const room = Math.min(a ? right - Math.abs(x) : 1, b ? Math.min(y + top, top - tall - y) : 1);
+    const long = Math.abs(x - own.x) + Math.abs(y - own.y) + (y < own.y ? UNDER : 0) + (way === kept ? -STAY : room < GAP ? TIGHT : 0);
+    if (!best || on < best.on - 1e-9 || (on < best.on + 1e-9 && long < best.long)) best = { x, y, way, on, long };
+  }
+  return { x: best.x, y: best.y, k, way: best.way };
 }
