@@ -133,7 +133,8 @@ def dyed(s, col, high, x, y, k):
     light = (col[r] @ [0.3, 0.55, 0.15]) / (rgb('#4c2b23') @ [0.3, 0.55, 0.15])
     a, b = (x[r] - 0.01) * room, (y[r] - 0.01) * room
     slow, yarn, pick = grain(a.shape, 60, 22, seed=201), grain(a.shape, (0.9, 26), seed=202), grain(a.shape, (26, 0.9), seed=203)
-    tone = 0.5 + 0.5 * np.clip(0.50 * slow + 0.17 * yarn + 0.13 * pick, -1, 1)
+    # little cloud in it: in broad bars of light and dark it looked from behind like the grain of wood
+    tone = 0.5 + 0.5 * np.clip(0.07 * slow + 0.06 * yarn + 0.05 * pick, -1, 1)
     base = rgb('#51453a') * (1 - tone[..., None]) + rgb('#75685a') * tone[..., None]
     edge = np.minimum(b, my - b)
     for at, wide in ((0.070, 0.0085), (0.094, 0.0030)):
@@ -143,7 +144,7 @@ def dyed(s, col, high, x, y, k):
     dust = smooth(my - b, 0.20, 0.0) * (0.35 + 0.65 * smooth(slow + 0.5 * pick, -0.8, 1.2))
     base = base * (1 - 0.34 * dust[..., None]) + rgb('#9a8a72') * 0.34 * dust[..., None]
     felt = smooth(grain(a.shape, (18, 34), seed=204) + 0.3 * slow, 1.3, 2.2)[..., None]
-    base = base * (1 - 0.22 * felt) + rgb('#8b7e6e') * 0.22 * felt
+    base = base * (1 - 0.10 * felt) + rgb('#8b7e6e') * 0.10 * felt
     lint = nd.gaussian_filter(smooth(grain(a.shape, (0.8, 1.7), seed=205), 3.2, 3.8), 0.9)[..., None]
     base = base * (1 - 0.5 * lint) + rgb('#b9ab95') * 0.5 * lint
     for at, up, w, h in ((1.12, my - 0.31, 0.030, 0.021), (2.05, my - 0.24, 0.018, 0.025)):
@@ -152,7 +153,7 @@ def dyed(s, col, high, x, y, k):
         over = nd.gaussian_filter((np.sin(u * TAU / 0.0046) * np.sin(v * TAU / 0.0046) > 0) * 1.0, 0.7)
         base = base * (1 - box[..., None]) + rgb('#6b5a4c') * (0.82 + 0.25 * over)[..., None] * box[..., None]
         high[r] += box * (0.0006 + 0.0006 * over)
-    col[r] = base * np.clip(light, 0.6, 1.5)[..., None] ** 0.45
+    col[r] = base * np.clip(light, 0.6, 1.5)[..., None] ** 0.08
     x0, y0 = SIDE, 2.530 + DROP
     f = (slice(int(y0 * k), int((2.558 + DROP) * k)), slice(int(x0 * k), None))
     col[f] = rgb('#5d5145') * ((col[f] @ [0.3, 0.55, 0.15]) / (rgb('#4f2a22') @ [0.3, 0.55, 0.15]))[..., None]

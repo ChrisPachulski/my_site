@@ -34,7 +34,7 @@ def row(tier, degrees, toward=(41.0, 14.0)):
     return x, z, inward + max(-18.0, min(18.0, turn_))                   # the knees go over the edge, the head does the rest
 
 
-SPOTS = {'player': (40.5, 12.7, 80.0), 'first': row(1, 25), 'second': row(1, 70), 'drawer': (52.36, 61.42, 4.0), 'joiner': (52.98, 70.18, 270.0)}
+SPOTS = {'player': (40.6, 12.7, 80.0), 'first': row(1, 25), 'second': row(1, 70), 'drawer': (52.36, 61.42, 4.0), 'joiner': (52.98, 70.18, 270.0)}
 
 
 def seated(p, feet=((4, -10), (-4, 14)), lean=(8, 0, 0)):

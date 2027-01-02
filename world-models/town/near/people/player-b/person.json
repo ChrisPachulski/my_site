@@ -136,5 +136,9 @@
     "belt": false,
     "holds": []
   },
- "seen": "659f1c1b177be0a79e7b5802a0cdd6d5050ccaef"
+ "seen": "659f1c1b177be0a79e7b5802a0cdd6d5050ccaef",
+  "cost": [0.685, 0.603, 0.373],
+  "costHair": [1, 1, 0.563],
+  "costSaid": "upper bounds: others drew on the card during this run (1 Jan 2027), and the old man timed beside them lay 8 in a hundred apart; that can only add",
+  "timed": "95e14117c9ca0d677c7872053bc725e3f51aa713"
 }

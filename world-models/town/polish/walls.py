@@ -19,7 +19,7 @@ import layout
 import parts
 import sculpt
 import tkit
-from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, move, place, prism, rot, scatter, shift, tube, turn
+from tkit import TAU, ball, block, cylinder, geo, join, lathe, loft, merge, move, place, prism, rot, scatter, shift, tube, turn
 
 HOUSES = ('row-west', 'smithy', 'counting', 'bakery', 'schola')
 PUBLIC = ('schola', 'lean')                                     # not a private house: palm leaves along its eaves
@@ -1572,12 +1572,18 @@ def trough(w):
 
 
 @cache
-def bell_flower():
-    """A flower that opens at dusk: a bell of five points, hanging from its stalk at the origin."""
-    n, rings = 10, []
-    for k, (r, y) in enumerate(((0.10, -0.10), (0.24, -0.30), (0.27, -0.62), (0.40, -0.86))):
-        rings.append([(r * math.cos(TAU * j / n) * (1.22 if k == 3 and j % 2 == 0 else 1), y - (0.14 if k == 3 and j % 2 == 0 else 0), r * math.sin(TAU * j / n) * (1.22 if k == 3 and j % 2 == 0 else 1)) for j in range(n)])
-    return geo(join(loft(rings), tube([(0, -0.1, 0), (0, 0.10, 0)], 0.03, 3)))
+def dusk_star():
+    """A flower that opens at dusk, wide open: five pointed petals round a small hollow, its face to +z, 1 m across."""
+    ring = [(q * math.sin(TAU * j / 10), q * math.cos(TAU * j / 10), z) for j in range(10) for q, z in (((0.50, 0.05), (0.17, 0.0))[j % 2],)]
+    V = np.array([(0, 0, -0.04), (0, 0, -0.13), *ring], dtype=np.float64)
+    L = [i for j in range(10) for i in (0, 2 + (j + 1) % 10, 2 + j, 1, 2 + j, 2 + (j + 1) % 10)]
+    return tkit.Geo(V, np.array(L), np.full(20, 3))
+
+
+@cache
+def star_flower():
+    """One of them on its stalk, hanging from the origin and looking out, a little down."""
+    return merge([dusk_star().xf(shift(0, -0.50, 0.24) @ rot('x', 18)), geo(tube([(0, 0.10, 0), (0, -0.28, 0.0), (0, -0.46, 0.13)], 0.03, 3))])
 
 
 def window_casement(m, M, o, layer='night', box=False, seed=0, lit=True, shutters=False):
@@ -1630,7 +1636,7 @@ def window_casement(m, M, o, layer='night', box=False, seed=0, lit=True, shutter
             x = w * (0.94 * r.random() - 0.47)
             put('stone-leaf-box', leaves(OVAL, 4, j % 2, 0.30, 0.35), T @ facing((x, 0.010, 0.185), (0.5 * (r.random() - 0.5), -1.0, 0.30), (0, 0.35, 1), 0.22 + 0.10 * r.random()))
             if j < 3:
-                put(('lit-cyan', 'lit-magenta')[(j + k) % 2], bell_flower(), T @ place(x + 0.05, -0.02 - 0.05 * r.random(), 0.235, 60 * j, 0.062))
+                put(('lit-cyan', 'lit-magenta')[(j + k) % 2], star_flower(), T @ place(x + 0.05, -0.02 - 0.05 * r.random(), 0.235, 24 * (j - 1), 0.088))
 
 
 @cache

@@ -113,7 +113,8 @@ try {
       return best;
     };
     const info = gl.getExtension('WEBGL_debug_renderer_info');
-    const out = { card: gl.getParameter(info.UNMASKED_RENDERER_WEBGL), triangles: group.children.map((m) => [m.name, m.geometry.index.count / 3]) };
+    const spot = group.children.find((m) => m.name === 'near-cloth').material.fragmentShader.includes('nfDyed(');      // the shade of dyed wool is asked at every spot (one.js, SPOT)
+    const out = { card: gl.getParameter(info.UNMASKED_RENDERER_WEBGL), spot, triangles: group.children.map((m) => [m.name, m.geometry.index.count / 3]) };
     const children = [...group.children];
     // out of sight: all that is drawn but him. Lights stay.
     const hid = [];
@@ -240,12 +241,12 @@ try {
   if (wide.some((w) => !(w <= WIDE))) { console.log('REFUSED ' + like + ': the quickest quarter is ' + wide.join(', ') + ' % wide, over ' + WIDE + ': others were drawing on the card'); process.exitCode = 3; delete process.env.SAY; }
   if (said.pair && process.env.SAY) {
     const ms = said.pair.map((p) => p.ms);      // nearer is never cheaper: between two distances the page goes by the nearer
-    writeFileSync(process.env.SAY, JSON.stringify({ who: names, near: names.map((n) => createHash('sha1').update(readFileSync(new URL('../../../public/world/near/' + n + '.near', import.meta.url))).digest('hex')), at: said.pair.map((p) => p.d), cost: ms.map((_, i) => Math.max(...ms.slice(i))), wide, card: said.card }) + '\n');
+    writeFileSync(process.env.SAY, JSON.stringify({ who: names, near: names.map((n) => createHash('sha1').update(readFileSync(new URL('../../../public/world/near/' + n + '.near', import.meta.url))).digest('hex')), at: said.pair.map((p) => p.d), cost: ms.map((_, i) => Math.max(...ms.slice(i))), spot: said.spot, wide, card: said.card }) + '\n');
   }
   if (!said.pair && process.env.SAY) {
     const at = Object.keys(said).filter((k) => said[k].all !== undefined).map(Number).sort((p, q) => p - q);
     const file = folder ? folder + '/' + who + '.near' : new URL('../../../public/world/near/' + who + '.near', import.meta.url);
-    writeFileSync(process.env.SAY, JSON.stringify({ who, near: createHash('sha1').update(readFileSync(file)).digest('hex'), at, cost: at.map((k) => said[k].all), hair: at.map((k) => said[k].hair), fills, sides: at.map((k) => said[k].sides.map((s) => s.fills)), deg: at.map((k) => said[k].deg), far: at.map((k) => said[k].far), wide, card: said.card }) + '\n');
+    writeFileSync(process.env.SAY, JSON.stringify({ who, near: createHash('sha1').update(readFileSync(file)).digest('hex'), at, cost: at.map((k) => said[k].all), hair: at.map((k) => said[k].hair), fills, sides: at.map((k) => said[k].sides.map((s) => s.fills)), deg: at.map((k) => said[k].deg), far: at.map((k) => said[k].far), wide, spot: said.spot, card: said.card }) + '\n');
   }
   if (errors.length) console.log('ERRORS', errors);
 } finally { await browser.close(); }

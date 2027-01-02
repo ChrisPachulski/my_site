@@ -3,12 +3,12 @@
 // away and comes back. At each step it is written down who is drawn close and what that costs by those numbers. Pictures and two films go to OUTFOLDER.
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, renameSync } from 'node:fs';
-import { costs, TIME } from '../../../src/world/village/one.js';
+import { asDrawn, costs, TIME, total } from '../../../src/world/village/one.js';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const [out, one = 'talk-a', other = 'talk-b'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const table = Object.fromEntries([one, other].map((who) => [who, JSON.parse(readFileSync(new URL(`people/${who}/person.json`, import.meta.url))).cost]));
-const dear = (far) => Object.entries(far).reduce((n, [who, d]) => n + costs(table[who], d), 0);
+const table = Object.fromEntries([one, other].map((who) => [who, asDrawn(JSON.parse(readFileSync(new URL(`people/${who}/person.json`, import.meta.url))))]));
+const dear = (far) => total(Object.entries(far).map(([id, d]) => ({ id, ms: costs(table[id], d), far: d })));
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
 let failed = 0;
 const say = (ok, what) => { if (!ok) failed += 1; console.log(ok ? 'ok  ' : 'FAIL', what); };
