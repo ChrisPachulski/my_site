@@ -23,18 +23,18 @@
 //                     each is drawn here by the same law for the part of it the pool is not carrying
 //                     (vlLamp.w of the second row), so a lantern across the piazza still lights its wall
 //                     and none goes out, or comes on, as the pool's slots change hands
-//   vlBody            the figures, as upright capsules: they darken the ground they stand on and throw a
-//                     shadow along the sun, or the moon
+//   vlFolk            the shade people and beasts throw by the sun, or the moon: a map of the ground with how high
+//                     somebody stands over each spot of it, seen along the light (folk.js)
 // The lamps are many and each reaches a few metres, so the ground is a grid whose cells each list the
 // lamps that reach them (lampGrid()): a spot is lit by its cell's, not by all of them.
 import { TRACE } from './plan.js';
 import { FOOT, FOOT_MAP, STREET, footing } from './batch.js';
 import { CUTOUT, FINISH, MIRROR, RELIEF, SOWN, SURFACE_HEAD, roomLevel, surfaceOf } from './finish.js';
 import { skyClock, skyMap } from '../aurora.js';
+import { FOLK_LIT } from './folk.js';
 import { WIND } from './wind.js';
 
 export { FINISH };
-export const BODIES = 6;
 export const WELL_LIGHT = 1.85;                                      // how high over the room's floor the fountain's light is (index.js lampsOf)
 const GLOW_AT = WELL_LIGHT.toFixed(2);
 // The lamps of one stretch of ground, a district's: a grid of cells over it (grid: { x, z, step, deep }, its corner and a cell's sides). Every
@@ -108,18 +108,6 @@ const FINISHES = `
   diffuseColor.rgb *= k;
 }`;
 
-const BODY_AO = `
-#ifndef VL_PARTS
-if (vVlPos.y < 1.6) for (int i = 0; i < VL_BODIES; i++) {
-  vec4 b = vlBody[i];
-  if (b.w <= 0.0) continue;
-  float r = vlBodyR[i];
-  float d = length(vVlPos.xz - b.xz) / r;
-  float up = (vVlPos.y - b.y) / (r * 2.0);
-  if (up > -0.3 && up < 1.0 && d < 3.0) diffuseColor.rgb *= 1.0 - 0.62 * exp(-d * d * 0.9) * (1.0 - max(up, 0.0));
-}
-#endif`;
-
 // Where a cloud's shade lies by day, by its middle and half its size, [x, z, across, deep]: over the piazza's north-west and its south-east, so that the fountain
 // and the way to the street stand in the sun between them; over the library's roof; and one or two in the other districts. The street has shade enough of its own.
 const CLOUDS = [[-13, 41.5, 20, 7.5], [16, 71.5, 15, 5.5], [-20, 93, 13, 8], [50, 27, 12, 9], [-49, 9, 13, 10], [-20, -24, 14, 9]];
@@ -139,6 +127,9 @@ float vlCloud(vec3 p) {
 ${CLOUDS.map(([x, z, rx, rz]) => `  c = max(c, 1.0 - smoothstep(0.62, 1.16, length((g - vec2(${x.toFixed(1)}, ${z.toFixed(1)}) - vec2(0.0, 0.16) * (g.x - ${x.toFixed(1)})) / vec2(${rx.toFixed(1)}, ${rz.toFixed(1)}))));`).join('\n')}
   return 1.0 - 0.80 * c;
 }
+#endif
+#ifndef VL_PARTS
+${'' /* The shade of people and beasts (folk.js). Soft as the town's. */}${FOLK_LIT}
 #endif
 ${'' /* The still geometry's shadow: sixteen texels weighted as a tent three wide, so an edge is soft by its own */}
 ${'' /* width and never stepped. The card compares and blends four texels a read, so it is four reads. */}
@@ -163,18 +154,7 @@ float vlShade(vec3 n) {
   #ifdef VL_DAY
   lit *= vlCloud(vVlPos);
   #endif
-  if (vVlPos.y > 3.4) return lit;                                    ${'' /* over every head */}
-  vec2 h = vlSunDir.xz;
-  float hh = dot(h, h);
-  for (int i = 0; i < VL_BODIES; i++) {
-    vec4 b = vlBody[i];
-    if (b.w <= 0.0) continue;
-    float t = max(0.0, dot(b.xz - vVlPos.xz, h) / hh);
-    vec3 at = vVlPos + vlSunDir * t;
-    float r = vlBodyR[i];
-    float over = max(0.0, max(b.y + r * 0.5 - at.y, at.y - (b.y + b.w - r))) * 0.75;
-    lit *= smoothstep(r * 0.62, r * (1.05 + 0.12 * t), length(vec2(length(at.xz - b.xz), over)));
-  }
+  if (lit > 0.0) lit *= vlFolkLit(vVlPos);
   #endif
   return lit;
 }`;
@@ -330,7 +310,7 @@ export function villageMaterial({ THREE }, mode, uniforms, { sort = 'wall', ...o
   if (soft) Object.assign(m, { depthWrite: false, blending: 5, blendEquation: 100, blendSrc: 204, blendDst: 205, blendSrcAlpha: 200, blendDstAlpha: 201 });
   m.userData.uniforms = own;
   m.userData.long = !cut && !soft;                                    // the card is a quarter to half a second at its first draw (engine.js primed())
-  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, VL_BODIES: BODIES, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
+  m.defines = { ...(day ? { VL_DAY: '' } : {}), VL_LAMPS: uniforms.vlLampAt.value.length / 4, ...(o.parts ? { VL_PARTS: PARTS } : {}), ...(o.parts ? {} : { ['VL_' + (cut ? 'CUT' : soft ? 'SOFT' : 'OF_' + sort.toUpperCase())]: '' }), ...(cut && o.smooth ? { VL_A2C: '' } : {}) };
   m.customProgramCacheKey = () => 'village-34';                       // the defines are in three's own key
   m.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, own);
@@ -403,7 +383,6 @@ if (abs(vlAux.z - ${FINISH.window}.0) < 0.5) gl_Position = projectionMatrix * ve
     f = need(f, '#include <common>', `#include <common>
 varying vec4 vVl; varying vec3 vVlPos; varying vec3 vVlNormal;
 uniform vec3 vlSky; uniform vec3 vlEarth; uniform vec2 vlRoom; uniform vec3 vlShut;
-uniform vec4 vlBody[VL_BODIES]; uniform float vlBodyR[VL_BODIES];
 #ifdef VL_OF_FLOOR
 uniform sampler2D vlFoot;                                              ${'' /* the feet of what stands on the piazza (batch.js, footing()) */}
 uniform sampler2D vlFootS;                                             ${'' /* and in the street */}
@@ -413,7 +392,7 @@ float vlTrodden(vec2 p) { if (p.y > ${STREET.z.toFixed(1)} + 0.2) return ${FOOT_
 uniform vec4 vlLampAt[VL_LAMPS]; uniform vec4 vlLampOf[VL_LAMPS]; uniform highp sampler2D vlCell; uniform vec4 vlGrid;
 #endif
 ` + RULE + (o.parts ? NOISE : '') + SUN + (o.parts ? '' : SURFACE_HEAD) + SHADE + LAMPS + (day ? '' : NORTHERN + WAY) + (wet ? MIRROR : ''));
-    f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + surfaceOf(sort)) + BODY_AO);
+    f = need(f, '#include <color_fragment>', '#include <color_fragment>\nvec3 vlPaint = diffuseColor.rgb;\nfloat vlLit = vVl.y / 60.0;\n' + (o.parts ? FINISHES : CUTOUT + surfaceOf(sort)));
     f = need(f, '#include <roughnessmap_fragment>', 'float roughnessFactor = ' + (o.parts ? 'vVl.x / 255.0;' : 'clamp(vVl.x / 255.0 + vlGloss, 0.07, 1.0);'));
     if (wet) f = need(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vlMetal.r > 0.0) metalnessFactor = 0.55;');      // what the sun and the lamps find on bronze is in its own colour
     if (!o.parts) f = need(f, '#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (cut || soft ? 'normal = normalize((viewMatrix * vec4(normalize(vVlNormal) * vlTurn, 0.0)).xyz);' : RELIEF));

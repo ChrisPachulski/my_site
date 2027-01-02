@@ -931,7 +931,7 @@ square of ground 6 m a side, or one tree. A frame draws of it, in one call (`WEB
 - of a tree or a bush fewer cards from 60 m (`THIN`; sooner from up on the wall). Its cards are in an order of no meaning, so any first part of them is a thinner crown;
 - a roof's tiles to 96 m and its plain slopes from there; a house's small things to there, or their boxes past it (`KIND`).
 
-A figure is not drawn behind a house, has fewer corners the smaller it is on the screen (`FINE` and `LEAN` in `figures.js`), and past 60 m is a still likeness of itself in its district's mesh (`likeness()`). The room, through its door, goes
+A figure is not drawn behind a house, and everywhere else it is the same one, at work and with all its corners, however far off: see From further off. The room, through its door, goes
 when a house hides the doorway, and round the back of the rotunda. A camera that `sight.js` has not seen (the stills script's) gets the whole of a bundle at its finest.
 
 **Light.** Fragments outdoors take the engine's lights as the room's stone does, and four things more, all uniforms of
@@ -1105,8 +1105,6 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   the hip and one that carries something on the head; the coarse bodies go without. A sleeve is still taken from the lender's other side, in a mirror, where that arm is held more like the wearer's (`lent()`).
 - **Folds and builds.** `built()` makes a body broader, deeper or thinner by `like.build`, and `like.mien` and `like.years` do the same for a head (`fgMien` in the shader).
   Every tunic hangs in folds from the shoulder and the belt (`fgPleats()`), a sitter's only above the belt; they are drawn, not modelled. What shines as a ball is made round here (`ballOf()`).
-- **Further off** (`thinned()`) corners are brought together cell by cell. Where two kinds of cloth or two parts meet, both sides are joined to the same corner, or the seam gapes at ten metres; round
-  the neck the cells stay at 2 cm, or the trim is rags; and the lightest corner stands for its cell, or a sleeve's lining paints its outside dark. A face whose corners moved past each other is turned round again (`turned()`). Look at a change to the clothes from ten metres as well as from one.
 - **What they hold** is lent too: `like.holds` names whoever has the same basket, purse, staff, loaf or lantern in the same hand, so that it is in the file once. It is turned from the lender's pose to
   this one's, and hangs plumb. `like.plumb` does so for a cloak that was draped on somebody bent over a table, and draws in its flare (`DRAWN`).
 - **One draw.** `throng()` puts everybody of a district, keepers and pigeons too, in one geometry on one material, and writes how their parts are turned, where they stand and what their face is into a
@@ -1125,9 +1123,10 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
 - **The odeon's audience** is `LISTENERS` in `districts/east.js` and `COMPANY` in `east_cast.py`: eight on the seats, their legs as the lender's, because a lap's cloth was laid over those. `claps` gives
   one a burst of clapping.
 - **Lights that float over a hand** are bones named `orb0` to `orb2` with a lit ball each. A figure that can be asked shows a glow round what it carries only if its model says `glows`.
-- **Shadows.** The shader has room for six in a district (`BODIES`): the six nearest the visitor, each in a slot of their own (`nearest()` in `index.js`). One who comes 1.2 m nearer than another takes the
-  slot when that one's shadow has shrunk away, about half a second later, so none jumps. `shade` gives everybody a soft spot underfoot and, by day, a long one away from the sun,
-  that dark (`shaded()`), which fades as the shader's comes (`cede()`). Whoever has no `shade` has a shadow only if they are among a district's first ten. Those of a district who stand share one draw call for it, which hangs on whoever of them walks: a district with nobody who walks shows none.
+- **Shadows.** One kind for everybody, people and beasts, near or far, from the first picture on: nothing is given, taken or grown in view. All of them stand in one map of their own (`folk.js`), which is the ground
+  seen along the sun, or the moon, two centimetres a spot; `material.js` (`vlFolkLit()`) follows a spot along the light to it and asks whether anybody is higher on that way, so it lies right on a step, a kerb or a wall.
+  Only who has moved by half a spot is drawn again. They are drawn at one fixed level of their own corners (`steps()`), or as their light body (`near.js`, `family()`), whatever the eye sees of them. Where the town's own shade lies it
+  adds nothing. Everybody has a small dark touch under the feet besides (`shaded()`); those of a district who stand share one draw call for it (`touches()`).
 - **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress, or the register in which it is one: shorter steps, and no faster than such steps go). They give way to each other and stop for a visitor who is before them. Nobody
   can be stopped by them or ask them: `at`, where everybody of the cast is solid, is put in something solid already. They step up on to what is higher; what rolls goes round it, so the children's hoop
   passes between the street's crossing stones (`ROUND` in `districts/south.js`, `CROSSING` in `plan.js`).
@@ -1145,13 +1144,12 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   breathes in and out again, and its tail goes (`giving()`; `turn` in the cast is how far its head may go to each side). A long beast's `touch` lists uprights to aim at, [how far before its middle, half its width].
   One that sleeps (`calm` 0) stirs besides when somebody comes within 2.4 m, and so does one with `stirs`: the pups, whose F is their basket's story. The dovecote's doves look at whoever stops in the street before them, and one of them goes up (`flyers.js`). None of it has a sound.
 - **A light they carry** (a lantern, the owl's, a hoop) is a glow and a pool on level ground (`shining()`), one draw for all the lights of one bearer. It lights nothing else.
-- **From further off** everybody, keepers too, is drawn with fewer corners by one rule (`thinned()`, `LEAN`): corners closer together than a step are one from where that step is 4 mm to each metre of distance (`FINE`), 3 pixels of a page 900 high. One number makes all of them coarser or finer. The dogs alone keep `levelsOf()`, which is finer. Eyes keep finer cells, and writing in a hand stays whole. Both sides are drawn at once:
-  fronts first and then the backs that show was timed (2026-12-29) and was no quicker anywhere, at the odeon's stage 0.3 ms slower. Past eight metres one of the crowd is posed on every second frame, past twelve on every third. Past fifteen a still likeness
-  stands for whoever neither walks nor carries a light (`far`, `sight.js`), all of them in the one draw call of the district's cast. One who walks is gone past fifty-five, at 24 pixels, and a pigeon on the ground past twenty (`gone`).
-  Keepers move until sixty. The piazza's frame
-  is held by this: whoever adds people measures it (`shoot-village.mjs --cost`).
+- **From further off** nobody changes: one body each, moving, from arm's length to the far end of the town. Until January 2027 corners were joined at 3, 5, 9, 15 and 25 m and a still likeness stood in from 15 m, and visitors saw it: a step of
+  12 mm was off by 4 to 8 mm, which is a quarter of a dot only from 30 to 50 m on. `near/check-crowd.mjs` draws the same moment as from there and as from close by, and compares the pictures. Both sides are drawn at once:
+  fronts first and then the backs that show was timed (2026-12-29) and was no quicker anywhere, at the odeon's stage 0.3 ms slower. Past eight metres one of the crowd is posed on every second frame, past twelve on every third.
+  The piazza's frame is held by this: whoever adds people measures it (`shoot-village.mjs --cost`).
 - **After hours** their cloth is a little paler and warmer than its dye, and along the edges turned from the eye they take the aurora and the lamps behind them (`dress()` in `figures.js`).
-  From three metres off to seven and a half a dark coat gets grey in it and its pale marks get paler, on a face the most (`fgOff`, `fgFar`), or a badger was headless at eight metres; from close by it is black. `likeness()` has the same sum for who stands far off: change both.
+  From three metres off to seven and a half a dark coat gets grey in it and its pale marks get paler, on a face the most (`fgOff`, `fgFar`), or a badger was headless at eight metres; from close by it is black.
 - **Room round them.** A group leaves a visitor a way round every pair, and nobody stands before a door, a stall or where a caption is read. `check-village.mjs` sets a spot aside as somebody's only if
   they are seen there and it is within their radius and the visitor's: a solid with nobody in it still fails.
 - **The pigeons**, by day: `flock()`, three birds to a mesh, one bird in the file in four coats. They walk, peck, and go up for the next of their `roosts` when a visitor comes within two metres.

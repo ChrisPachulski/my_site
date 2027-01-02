@@ -7,9 +7,8 @@
 //                                           o.own: it is one of many of its kind and the shader is to know it from the others (finish.js, vVlOwn)
 //                                           o.kind: KIND, which distances it is drawn at. o.card: which laying of its card this is, 0 the first
 //                                           o.vast: large, or a whole tree far off on one card: never thinned
-//                                           o.who: of the kind away, whose likeness it is (figures.js): a chunk of its own
+//                                           o.who: of the kind away, whose likeness it is (a shut door's leaves, interiors/index.js): a chunk of its own
 //                                           o.flat: the ground and what lies in it: drawn last, and throws no shade
-//                                           o.dyed: its corners' own colours, three floats each, for the paint's
 //                                           o.gone: { list, at }, its triangles that nobody can see, a byte each (buried.js): they are drawn for an eye inside a house alone
 //   b.tree(leaves, matrix, paint, laid)     a tree's leaves (batch.js, leaves()): a chunk of their own
 //   await b.build(pace) -> mesh             or null, when nothing was added
@@ -226,7 +225,6 @@ export function makeBundle({ THREE }, { cards = false, whole: plain = false } = 
           } else shade *= 1 - it.soft * (1 - data.C[i * 4]);
           if (!dark) shade = sky = 1;
           else if (it.open) [shade, sky] = [OPEN.get(finish), 1];
-          if (it.dyed) color = { r: it.dyed[i * 3], g: it.dyed[i * 3 + 1], b: it.dyed[i * 3 + 2] };
           C[k * 4] = half(color.r * shade);
           C[k * 4 + 1] = half(color.g * shade);
           C[k * 4 + 2] = half(color.b * shade);

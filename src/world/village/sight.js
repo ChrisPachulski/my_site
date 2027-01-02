@@ -15,7 +15,7 @@ import { GROUND } from './plan.js';
 import { KIND, SIDES, STEP } from './bundle.js';
 
 const ROOF = 96;                                                      // metres at which a roof's tiles give way to its slopes in one paint (export_site.py, SKIN), and a house's small things to their boxes (batch.js)
-const AWAY = 60;                                                      // where one of the cast gives way to a still likeness: it is thirty pixels tall. One of a crowd says from where itself (figures.js, far)
+const AWAY = 60;                                                      // where the leaves of a house's shut door give way to a still likeness of them (interiors/index.js)
 const THIN = [60, 90, 130, 200];                                       // and at which a crown goes to its next level (bundle.js): thinner, and thinner
 const HIGH = 5;                                                       // up on the wall the whole town's trees are in one view: there from nearer
 const INDOORS = 45;                                                   // from further off nobody sees into a shop; its shut door shows from anywhere (judge())
@@ -112,7 +112,7 @@ export function makeSight({ THREE }, hides, mode) {
     k.asked = place;
     k.near = k.box.distanceToPoint(eye);
     k.hidden = (k.kind === KIND.near && k.near > ROOF) || (k.kind === KIND.far && farthest(k.box, eye) <= ROOF);     // so nothing is left out between the two
-    if (k.who) k.hidden = !(k.who.away = k.near > (k.who.far ?? AWAY));
+    if (k.who) k.hidden = !(k.who.away = k.near > AWAY);
     if (k.hidden) return;
     const { min, max } = k.box;
     // A door's leaves stand a hand's breadth inside the house's box (interiors/index.js, hung()): to whoever is before them they are not in the house. Seen too much from the side (LEAF) the jamb hides them.

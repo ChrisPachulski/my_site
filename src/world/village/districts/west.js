@@ -143,7 +143,6 @@ export const west = {
   ],
   nodes: [],
   hides: [],
-  // People first: the shader gives the first of a district's figures a shadow of their own (material.js, BODIES). The flock's is in the model.
   cast: [
     person('shepherd', -41.7, 17.3, 300, 'stand', 'shepherd', 'goat-keeper'),
     person('mason', -3.6, -26.4, 24, 'strike', 'mason', 'boar-mason'),
