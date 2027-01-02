@@ -40,7 +40,7 @@ export async function plainOf(id, { dir = new URL('public/world/village/', ROOT)
     const { geometry } = made; const { bones, pose } = fig.userData; const turn = posed(bones, pose);
     made.update(0, 0, null, null);                                     // the cloth over a shoulder and an elbow is on bones between two others, which only the figure itself turns
     const own = (i) => new THREE.Matrix4().fromArray(made.turns, i * 16); const chest = bones.findIndex(([n]) => n === 'chest'); const still = turn[chest]?.clone().multiply(own(chest).invert());
-    const names = bones.map(([n]) => n); for (let i = bones.length; still && i * 16 < made.turns.length; i += 1) { turn.push(still.clone().multiply(own(i))); names.push('upperarm.L'); }
+    const names = bones.map(([n]) => n); for (let i = bones.length, n = 0; still && i * 16 < made.turns.length; i += 1, n += 1) { turn.push(turn[names.indexOf(n < 6 ? 'chest' : n < 8 ? 'upperarm.L' : 'upperarm.R')]?.clone() ?? turn[chest].clone()); names.push('upperarm.L'); }      // in the pose held these are where the bone before the joint is; what update() left was a moment of the act, and a sleeve stood off its arm
     const { position: P, color: C, vlAux: A, vlPart: B } = geometry.attributes; const { start, count } = geometry.drawRange;
     const spot = Array.from({ length: P.count }, (_, i) => new V().fromBufferAttribute(P, i).applyMatrix4(turn[Math.round(B.getX(i))]));
     const tint = new THREE.Color(); const tris = [];
