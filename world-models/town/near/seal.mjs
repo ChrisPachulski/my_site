@@ -112,12 +112,14 @@ export const drawnOf = (bytes) => sum(bytes.subarray(4 + bytes.readUInt32LE(0)))
 // What makes the light files is frozen too, by its own sum, which every one of them carries: a change to it is written in here, and then all of them are made again and looked at again. Made with a setting of its own it is a trial.
 export const LIGHT = '77ce0692ebcfb8b85851a2b80a64ade90c04d3c8';
 export const lightMaker = () => (["FACES","SHEET","LEAN","PLACE","KEEP","WHOLE","FLAGS","LETS","REACH","NOBAKE","Q","NEED"].some((k) => process.env[k]) ? 'trial' : sum(['light.mjs', 'vendor/meshopt_simplifier.js'].map((f) => ofFile(new URL(f, HERE))).join(' ')));
+// whose light file light.mjs alone does not make right: it has to carry the name of what people/WHO/mend.mjs mends on it (mend.mjs)
+export const MENDS = { reader: 'fold on the left arm and left sleeve', speaker: 'fold on the belly', 'seller-b': 'beard' };
 export function wrongLight(who, folder) {
   const [light, whole] = ['.light', '.near'].map((end) => new URL(who + end, folder));
   if (!existsSync(whole)) return ['a light file of nobody who is there'];
   if (!existsSync(light)) return ['no light file: node world-models/town/near/light.mjs there ' + who];
   let it; const b = readFileSync(light); try { it = lightOne(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); } catch (e) { return ['the light file cannot be read: ' + e.message]; }
-  return [it.by !== LIGHT && 'the light file was not made by the frozen light.mjs', it.near !== ofFile(whole) && 'the light file was made of another whole one', !(it.error > 0 && it.error <= OFF) && 'the light body is ' + it.error + ' m off the whole one',
+  return [it.by !== LIGHT && 'the light file was not made by the frozen light.mjs', it.mended !== MENDS[who] && (MENDS[who] ? 'the light file is as light.mjs makes it, and has to be mended: node world-models/town/near/mend.mjs ' + who : 'the light file says it was mended, and there is no such mend'), it.near !== ofFile(whole) && 'the light file was made of another whole one', !(it.error > 0 && it.error <= OFF) && 'the light body is ' + it.error + ' m off the whole one',
     !(it.look > 0) ? 'nobody has compared the light body with the whole one (look)' : it.lookOf !== drawnOf(b) && 'another light body was compared with the whole one (look) than this'].filter(Boolean);
 }
 
