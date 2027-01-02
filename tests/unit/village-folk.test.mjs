@@ -32,9 +32,9 @@ test('who stands still is drawn once, and who moves by half a spot again, alone'
   assert.equal(step(), 2);
   assert.equal(step(), 0);
   assert.equal(draws(), 1);
-  a.mesh.position.x += 0.01;
+  a.mesh.position.x += 0.006;
   assert.equal(step(), 0);
-  a.mesh.position.x += 0.01;
+  a.mesh.position.x += 0.006;
   assert.equal(step(), 1);
   b.turns[13] += 0.05;      // one limb
   assert.equal(step(), 1);
@@ -66,7 +66,7 @@ test('a picture keeps to a grid that lies still on the ground', () => {
 });
 
 test('a body for its shade has fewer triangles and is no smaller', () => {
-  const geometry = new THREE.SphereGeometry(0.3, 64, 48);
+  const geometry = new THREE.SphereGeometry(0.3, 128, 96);
   geometry.setAttribute('vlPart', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count), 1));
   const few = roughly(geometry);
   assert.ok(few.length < geometry.index.count * 0.8 && few.length > 300, few.length + ' of ' + geometry.index.count);

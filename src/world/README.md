@@ -1124,7 +1124,7 @@ outdoors, and it sits and stays. It waits on the porch while the visitor is in t
   one a burst of clapping.
 - **Lights that float over a hand** are bones named `orb0` to `orb2` with a lit ball each. A figure that can be asked shows a glow round what it carries only if its model says `glows`.
 - **Shadows.** One kind for everybody, people and beasts, near or far, from the first picture on: nothing is given, taken or grown in view. All of them stand in one map of their own (`folk.js`), which is the ground
-  seen along the sun, or the moon, three centimetres a spot; `material.js` (`vlFolkLit()`) follows a spot along the light to it and asks whether anybody is higher on that way, so it lies right on a step, a kerb or a wall.
+  seen along the sun, or the moon, two centimetres a spot; `material.js` (`vlFolkLit()`) follows a spot along the light to it and asks whether anybody is higher on that way, so it lies right on a step, a kerb or a wall.
   Only who has moved by half a spot is drawn again. They are drawn at one fixed level of their own corners (`steps()`), or as their light body (`near.js`, `family()`), whatever the eye sees of them. Where the town's own shade lies it
   adds nothing. Everybody has a small dark touch under the feet besides (`shaded()`); those of a district who stand share one draw call for it (`touches()`).
 - **Walking.** `path`, `pace`, `from` (how far along it at first), `free` (which arms swing), `robe` (a long dress, or the register in which it is one: shorter steps, and no faster than such steps go). They give way to each other and stop for a visitor who is before them. Nobody

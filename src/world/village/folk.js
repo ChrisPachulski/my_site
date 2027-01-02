@@ -12,13 +12,13 @@
 //   turns   the bones they are drawn by, as the corners of that geometry want them
 //   light   whether it is a light body's (near.js: nfWho, nfMuch, nfOne) or a plain one's (vlPart, fgWho)
 
-const SIDE = 96;                                                      // of somebody's own picture, spots
+const SIDE = 144;                                                     // of somebody's own picture, spots
 const ROW = 11;                                                       // pictures beside one another
-const SPOT = 0.03;                                                    // metres a spot, for somebody of a man's size; half of it for a dog, twice for an ox
+const SPOT = 0.02;                                                    // metres a spot, for somebody of a man's size; half of it for a dog, twice for an ox
 const GROUND = { x: [-64, 59], z: [-35, 153] };                       // what of the town the cells cover, metres, a cell each
 const FULL = 8;                                                       // so many may lie over one cell
 const HIGH = [-2, 14];                                                // heights the pictures hold
-const STEP = 0.015;                                                   // metres somebody may move before they are drawn again: half a spot
+const STEP = 0.010;                                                   // metres somebody may move before they are drawn again: half a spot
 const ROOM = 1.15;                                                    // how much wider than their plain figure a body may be
 
 // How the town asks (material.js). lit: how much of the sun the spot at p has for all who stand about.
@@ -68,7 +68,7 @@ function lumps({ attributes: { position, vlPart } }) {
 }
 
 // The triangles of a body whose corners are brought together by COARSE, for its shade: each corner goes with the first of its bone in the same cell.
-const COARSE = 0.024;                                                 // metres, under a spot
+const COARSE = 0.016;                                                 // metres, under a spot
 export function roughly({ index, attributes: { position, vlPart } }) {
   const first = new Map();
   const to = new Uint32Array(position.count);
