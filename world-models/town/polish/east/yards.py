@@ -167,20 +167,28 @@ def shake(k):
 def woodpile(m, z0=38.2, z1=42.8):
     """Split logs in a lean-to against the wall: posts on stones, a roof of oak shakes, what was taken gone from one end."""
     r = tkit.rng('woodpile')
-    at, low = {0: [], 1: [], 2: []}, 0.09
-    for row in range(8):
-        z = z0 + 0.20 + 0.05 * (row % 2)
-        end = z1 - 0.16 - (0.0 if row < 3 else 0.42 * (row - 2) if row < 6 else 1.9)
+    at = {0: [], 1: [], 2: []}
+    span = {k: np.concatenate([g.V for g in split_log(k)]) for k in at}
+    tops = np.full(int((z1 - z0) * 100) + 40, 0.10)                     # how high the pile is so far, a centimetre of its length each: every log comes to rest on what lies under it
+    for row in range(9):
+        z = z0 + 0.12 + 0.05 * (row % 2)
+        end = z1 - 0.24 - (0.0 if row < 4 else 0.42 * (row - 3) if row < 8 else 1.9)
+        under = tops.copy()
         while z < end:
             k = r.choice((0, 0, 1, 1, 1, 2))
-            w = (0.196, 0.172, 0.128)[k]
             up = r.choice((0, 0, 180, 90, -90)) if k == 1 else r.choice((0, 180)) if k == 0 else 360 * r.random()
-            at[k].append(place(FACE + 0.36 + 0.05 * (r.random() - 0.5), low + 0.066 + 0.158 * row + 0.012 * (r.random() - 0.5), z + w / 2, 5 * (r.random() - 0.5) + 180 * (r.random() < 0.5)) @ rot('x', up + 14 * (r.random() - 0.5)) @ size(1.0 + 0.10 * r.random(), 1, 1))
-            z += w * 0.99
-    more = {k: [M @ shift(0.52, 0, 0) for M in v] for k, v in at.items()}
-    for k in at:                                                        # two deep; the front one is what is seen
+            M = place(0, 0, 0, 5 * (r.random() - 0.5) + 180 * (r.random() < 0.5)) @ rot('x', up + 14 * (r.random() - 0.5)) @ size(1.0 + 0.10 * r.random(), 1, 1)
+            W = span[k] @ np.array(M)[:3, :3].T
+            lo, hi = W.min(axis=0), W.max(axis=0)
+            cells = slice(int((z - z0) * 100), int((z - z0 + hi[2] - lo[2]) * 100) + 1)
+            y = under[cells.start + 3:cells.stop - 3].max() - lo[1] - 0.008
+            at[k].append(shift(FACE + 0.36 + 0.05 * (r.random() - 0.5), y, z - lo[2]) @ M)
+            tops[cells] = np.where(tops[cells] > under[cells], np.maximum(tops[cells], y + hi[1]), y + hi[1])
+            z += (hi[2] - lo[2]) * 0.98
+    more = {k: [shift(0.52, 0, 0) @ M for M in v] for k, v in at.items()}
+    for k in at:                                                        # two deep, the front one moved out from the wall whichever way round a log lies; the front one is what is seen
         bark, wood = split_log(k)
-        some = [M for M in more[k]] + [M for M in at[k] if M[1, 3] > 1.1 or M[2, 3] > z1 - 0.9]
+        some = [M for M in more[k]] + [M for M in at[k] if M[1, 3] > 1.1 or M[2, 3] > z1 - 2.1]
         cut = len(some) // 3
         lay(m, 'stone-bark', bark, some)
         lay(m, 'stone-bread', wood, some[:cut])
