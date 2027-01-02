@@ -1,15 +1,17 @@
 // Everybody of the built town is put together as the page does it, without a page: by both registers, in every district, and on the square by their coarse bodies first and their own after. One who throws
 // here leaves the visitor without a town (index.js, people()), and neither build-village-models.mjs --check nor check-plain.mjs sees a coarse body. MODELS=folder takes other files than public/world/village's.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { unstep } from '../../src/world/village/batch.js';
 import { makeCompanion } from '../../src/world/village/companion.js';
 import { DISTRICTS } from '../../src/world/village/districts/index.js';
-import { makeFigure } from '../../src/world/village/figures.js';
+import { makeFigure, throng } from '../../src/world/village/figures.js';
 import { makeGround } from '../../src/world/village/ground.js';
+import { lightOne } from '../../src/world/village/near-light.js';
 import { CAST } from '../../src/world/village/plan.js';
 
 const FOLDER = process.env.MODELS ? new URL('file://' + process.env.MODELS + '/') : new URL('../../public/world/village/', import.meta.url);
@@ -49,3 +51,44 @@ for (const mode of ['day', 'night']) for (const [file, cast] of [['town', CAST],
     assert.ok(made > 0, 'nobody was made');
   });
 }
+
+test('whoever has a body of their own is never drawn as the town\'s plain figure: not in the throng, from no distance, and not as a likeness for afar', async () => {
+  const scene = await town('town-day');
+  const ctx = { THREE, mode: 'day', rig };
+  const uniforms = light();
+  const all = [];
+  for (const actor of CAST.filter((a) => a.day && a.verb !== 'call' && scene.getObjectByName('fig-' + a.day.figure)).slice(0, 8)) all.push(await makeFigure(ctx, actor, uniforms, scene.getObjectByName('fig-' + actor.day.figure), async () => {}, true));
+  const people = all.filter((f) => f.turns);
+  assert.ok(people.length > 3);
+  const [own, ...others] = people;
+  own.near = true;
+  const mesh = await throng(ctx, uniforms, people);
+  assert.equal(mesh.geometry.attributes.position.count, others.reduce((n, f) => n + f.geometry.attributes.position.count, 0), 'their corners are not even sent');
+  assert.equal(own.mesh.material.visible, false);
+  const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 500);
+  for (let far = 1; far < 200; far *= 1.3) {
+    camera.position.copy(own.mesh.position).add({ x: 0, y: 1.2, z: far });
+    camera.lookAt(own.mesh.position.x, own.mesh.position.y + 1, own.mesh.position.z);
+    camera.updateMatrixWorld(true);
+    for (const f of people) { f.show(camera.position, false); f.mesh.updateMatrixWorld(true); }
+    assert.equal(own.mesh.visible, true, 'what hangs on them is drawn from ' + far.toFixed(0) + ' m too');
+    mesh.onBeforeRender(null, null, camera);
+    assert.ok(!mesh.userData.drawn.includes(own.id));
+  }
+  assert.throws(() => own.likeness(), /a body of their own/);
+  assert.match(readFileSync(new URL('../../src/world/village/index.js', import.meta.url), 'utf8'), /!f\.near && f\.box\.h\) for \(const \{[^}]*\} of f\.likeness\(\)\)/);
+});
+
+test('whoever has a whole body has a light one made of that very body: else the plain figure would be drawn', () => {
+  const folder = new URL('../../public/world/near/', import.meta.url);
+  const wrong = [];
+  for (const who of readdirSync(folder).filter((f) => f.endsWith('.near')).map((f) => f.slice(0, -5))) {
+    const path = new URL(who + '.light', folder);
+    if (!existsSync(path)) { wrong.push(who + ': no light file'); continue; }
+    const bytes = readFileSync(path);
+    const { near, error, look } = lightOne(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+    if (near !== createHash('sha1').update(readFileSync(new URL(who + '.near', folder))).digest('hex')) wrong.push(who + ': made of another file');
+    if (!(error > 0 && look > 0)) wrong.push(who + ': does not say how far it is off');
+  }
+  assert.deepEqual(wrong, []);
+});

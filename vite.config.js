@@ -30,10 +30,10 @@ const VILLAGE_MODELS = (existsSync(VILLAGE_DIR) ? readdirSync(VILLAGE_DIR) : [])
   .map((f) => f.slice(0, -'.glb'.length))
   .sort()
 
-// Who has a body of their own from close by (src/world/village/near.js): public/world/near is the one list, by the figure's own id.
+// Who has a body of their own (src/world/village/near.js): public/world/near is the one list, by the figure's own id. It takes both files, the whole one and the light one: tests/unit/near-sealed.test.mjs refuses a .near without its .light.
 const NEAR_DIR = new URL('./public/world/near/', import.meta.url)
 const NEAR_PEOPLE = (existsSync(NEAR_DIR) ? readdirSync(NEAR_DIR) : [])
-  .filter((f) => f.endsWith('.near'))
+  .filter((f, _, all) => f.endsWith('.near') && all.includes(f.slice(0, -'.near'.length) + '.light'))
   .map((f) => f.slice(0, -'.near'.length))
   .sort()
 // The dogs' fur (src/world/village/fur.js), fetched once the town stands.
