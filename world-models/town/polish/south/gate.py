@@ -836,6 +836,56 @@ for _k in range(3):
         SHAPES['dove-%s%d' % (_part, _k)] = functools.partial(lambda k, n: dove_parts(k)[n], _k, _n)
 
 
+@cache
+def walker(kind):
+    """A dove that a visitor stands over, as it goes about the ground, facing +z, its feet at the origin: its head up (0), or pecking (2). {what it is painted: shape}.
+    The piazza's pigeon (forecourt.py) in still stuffs: a trunk, two closed wings with two bars and dark ends, a neck that shines, a bill, eyes that are seen from above."""
+    from polish.south import whole
+    e, q, b = sculpt.ell, sculpt.path, sculpt.blend
+    low = kind == 2
+    trunk = b(0.05, e((0, 0.106, -0.004), (0.056, 0.058, 0.102), (0 if low else -17, 0, 0)), e((0, 0.104 if low else 0.119, 0.054), (0.050, 0.055, 0.052)))
+    tail = [(0, 0.100, -0.070), (0, 0.094, -0.135), (0, 0.092, -0.190)] if low else [(0, 0.088, -0.070), (0, 0.070, -0.135), (0, 0.060, -0.190)]
+    trunk = b(0.022, trunk, q(tail, [0.030, 0.034, 0.041], ((0, 1, 0.24), 0.16)))
+    lift = (lambda y, z: y - 0.22 * z) if low else (lambda y, z: y)      # a bird that bends carries its wings level
+    shield = b(0.006, e((0.047, lift(0.119, -0.012), -0.012), (0.0150, 0.043, 0.080), (2 if low else -15, 8, 0)), q([(0.047, lift(0.118, -0.050), -0.050), (0.033, lift(0.098, -0.108), -0.108), (0.015, lift(0.084, -0.168), -0.168)], [0.026, 0.017, 0.007], ((1, 0.35, 0), 0.34)))
+    slant = lambda P: P[:, 2] + 0.62 * (P[:, 1] - 0.110)      # noqa: E731
+    if low:
+        neck = b(0.020, q([(0, 0.110, 0.066), (0, 0.092, 0.112), (0, 0.058, 0.136)], [0.043, 0.029, 0.021]), e((0, 0.044, 0.142), (0.0215, 0.0255, 0.0215)))
+        H = shift(0, 0.044, 0.142) @ rot('x', 68)
+    else:
+        neck = b(0.020, q([(0, 0.132, 0.056), (0, 0.166, 0.076), (0, 0.196, 0.084)], [0.043, 0.030, 0.0215]), e((0, 0.212, 0.092), (0.0215, 0.0215, 0.0255)))
+        H = shift(0, 0.212, 0.092)
+    band = (lambda P: 0.012 - np.abs(P[:, 1] - 0.5 * (P[:, 2] - 0.112) - 0.088)) if low else (lambda P: 0.013 - np.abs(P[:, 1] + 0.10 * (P[:, 2] - 0.08) - 0.172))
+    made_ = [(sculpt.mould(trunk, 0.0075, 380, lines=[(lambda P: -0.160 - P[:, 2], 1)], eps=0.005), ('coat', 'dark')),
+             (sculpt.mould(sculpt.both(shield), 0.0065, 560, lines=[*[(lambda P, a=a, w=w: w - np.abs(slant(P) - a), 1) for a, w in ((-0.036, 0.0055), (-0.066, 0.0070))], (lambda P: -0.112 - slant(P), 1)], eps=0.004), ('wing', 'dark')),
+             (sculpt.mould(neck, 0.0060, 300, lines=[(band, 1)], eps=0.004), ('coat', 'neck'))]
+    foot = b(0.0, q([(0.021, 0.060, 0.004), (0.023, 0.007, 0.010)], [0.0062, 0.0042]), *[q([(0.023, 0.005, 0.010), (0.023 + 0.015 * t, 0.0034, 0.038 - 0.006 * abs(t))], [0.0044, 0.0028]) for t in (-1, 0, 1)], q([(0.023, 0.005, 0.010), (0.023, 0.0034, -0.010)], [0.0042, 0.0026]))
+    out = {'feet': [sculpt.mould(sculpt.both(foot), 0.0040, 200)]}
+    for g, names in made_:
+        F, N, K = g.L.reshape(-1, 3), g.N.reshape(-1, 3, 3), np.asarray(g.K).reshape(-1, 3).mean(axis=1)
+        for k, name in enumerate(names):
+            some = (K > 0.5) == bool(k)
+            used, at = np.unique(F[some], return_inverse=True)
+            out.setdefault(name, []).append(sculpt.Skin(g.V[used], at.reshape(-1, 3), N[some].reshape(-1, 3), np.zeros(int(some.sum()) * 3), None, None))
+    shapes = {name: whole(square.skins(gs) if len(gs) > 1 else gs[0]) for name, gs in out.items()}
+    shapes['bill'] = whole(geo(tube([(0, -0.003, 0.022), (0, -0.005, 0.039), (0, -0.009, 0.047), (0, -0.013, 0.050)], [0.0060, 0.0044, 0.0028, 0.0008], 6)).xf(H))
+    shapes['eyes'] = whole(merge([geo(move(turn(lathe([(0.0056, -0.002), (0.0050, 0.0022), (0.0026, 0.0038), (0, 0.0042)], 8), 'z', -90 * s), s * 0.0188, 0.0055, 0.0095)).xf(H) for s in (-1, 1)]))
+    return shapes
+
+
+for _k in (0, 2):
+    for _part in ('coat', 'dark', 'wing', 'neck', 'feet', 'bill', 'eyes'):
+        SHAPES['walker-%s%d' % (_part, _k)] = functools.partial(lambda k, n: walker(k)[n], _k, _part)
+# white with slate at the wing's ends; white with grey wings; blue-grey, as most are; tan
+COATS = ({'coat': 'stone-fur-white', 'wing': 'stone-fur-white', 'dark': 'stone-fur-grey', 'neck': 'stone-petal-white'}, {'coat': 'stone-fur-white', 'wing': 'stone-fur-grey', 'dark': 'stone-slate', 'neck': 'stone-fur-grey'},
+         {'coat': 'stone-fur-grey', 'wing': 'stone-petal-white', 'dark': 'stone-slate', 'neck': 'stone-glaze-green'}, {'coat': 'stone-fur-tan', 'wing': 'stone-fur-white', 'dark': 'stone-fur-brown', 'neck': 'stone-fur-brown'})
+
+
+def walking(p, kind, M, coat=0, layer='shell'):
+    for part, mat in {**COATS[coat], 'feet': 'stone-fruit-rose', 'bill': 'stone-slate', 'eyes': 'stone-eye'}.items():
+        p.set('walker-%s%d' % (part, kind), mat, M, layer)
+
+
 def bird(p, kind, M, coat=0, layer='shell'):
     body, wings = (('stone-fur-white', 'stone-fur-white'), ('stone-fur-white', 'stone-fur-grey'), ('stone-fur-grey', 'stone-fur-grey'), ('stone-fur-tan', 'stone-fur-white'))[coat]
     p.set('dove-body%d' % kind, body, M, layer)
@@ -1059,7 +1109,7 @@ def birds(m, p):
     grain = []
     for k in range(6):                                                  # south of the arch, clear of whoever goes in
         x, z = -4.95 + 0.42 * math.sin(2.4 * k), 144.65 + 0.48 * math.cos(2.4 * k) + 0.24 * k
-        bird(p, (2, 0, 2, 0, 2, 0)[k], place(x, -0.012, z, 137 * k), (0, 1, 0, 2, 0, 3)[k], 'day')
+        walking(p, (2, 0, 2, 0, 2, 0)[k], place(x, -0.012, z, 137 * k), (0, 1, 2, 2, 0, 3)[k], 'day')
     for k in range(34):
         a, d = TAU * r.random(), 0.75 * r.random() ** 0.7
         grain.append(place(-4.95 + d * math.sin(a), -0.020, 145.2 + 1.2 * d * math.cos(a), 360 * r.random()) @ size(0.0062, 0.0040, 0.0042))
@@ -1076,7 +1126,7 @@ def birds(m, p):
     homes = [(place(-6.22, -0.02, 145.42, 20), 1, 0), (place(-6.10, -0.02, 144.90, 70), 0, 1), (place(-6.17, 0.392, 145.24, 130) @ rot('z', 4) @ size(0.94), 1, 0)]
     for n, (H, kind, coat) in enumerate(homes):
         cage(p, H)
-        bird(p, kind, H @ place(0.02, 0.030, -0.01, 80 * n + 20, 0.94), coat)
+        walking(p, 0, H @ place(0.02, 0.030, -0.01, 80 * n + 20, 0.94), coat)
         p.set('straw', 'stone-straw', [H @ place(0.06 * math.sin(2 * k), 0.034, 0.06 * math.cos(2 * k), 100 * k) for k in range(3)])
     sack = market.outward(made('grain-sack')).xf(place(-6.10, -0.02, 146.02, 10))
     m.add('stone-rope', sack)
