@@ -46,6 +46,7 @@ def ease(a, b, x):
 PLAIN = dict(edge=2.0, folds=1.0, soil=0.5, patch=(), neck='scoop', mouth=1.0)      # mouth: how slack a sleeve is at its end, of what it would be: less where the arm turns it to whoever comes
 WORN = {
     'laundress': dict(neck='slit', mouth=0.25),   # both arms up to the line
+    'mouse-laundress': dict(mouth=0.25),          # and hers
     'toll-n': dict(mouth=0.25),                   # both hands out over the table
     'client-d': dict(edge=2.0, folds=0.9, soil=0.35),
     'watcher-d': dict(edge=2.0, folds=0.8, soil=0.25),
