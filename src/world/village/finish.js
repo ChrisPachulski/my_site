@@ -379,11 +379,14 @@ export const SURFACE = `
     if (${is('fresco')} && side) {
       ${'' /* Paint brushed on the wall (world-models/town/polish/fresco.py): the lime comes through between the hairs of the brush, more where the rain and the sun reach it, and it has rubbed off in specks. */}
       float hair_ = vlN2(u * vec2(97.0, 11.0) + 3.0); float thin_ = cloud + 0.16 * (trowel - 0.5);
-      float lime_ = max(clamp(0.10 + 0.34 * smoothstep(0.46, 0.72, thin_) + 0.42 * (hair_ - 0.5) * fine, 0.0, 0.72), 0.66 * smoothstep(0.80, 0.94, vlN2(u * 71.0) + 0.80 * (thin_ - 0.5)) * mid);
-      ${'' /* And it comes off stone and plaster in small flakes with an edge to them, few on the wall and many along the foot, where the wet gets behind it. */}
+      float lime_ = max(clamp(0.10 + 0.34 * smoothstep(0.46, 0.72, thin_) + 0.42 * (hair_ - 0.5) * fine, 0.0, 0.72), 0.50 * smoothstep(0.90, 1.00, vlN2(u * 71.0) + 0.80 * (thin_ - 0.5)) * mid);
+      ${'' /* And it is lost from stone and plaster in few patches, large and small, joined, with a broken edge: along the foot, where the wet gets behind it, and where a */}
+      ${'' /* crack has let it in; whole between them. The stage's columns stand on its floor (odeon.py, SH), the garden's painted foot on a kerb. */}
       lime_ *= mix(0.22, 1.0, smoothstep(0.03, 0.12, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))));      ${'' /* on black a veil of lime is grey dirt: it was brushed on thicker */}
-      float flake_ = 0.58 * vlN2(u * vec2(31.0, 27.0) + 11.0) + 0.42 * vlN2(u * vec2(79.0, 71.0)) + 0.30 * (thin_ - 0.5) + 0.20 * exp(-max(up - 0.15, 0.0) / 0.16);
-      float off_ = smoothstep(0.800, 0.812 + 2.0 * px, flake_) * mid; lime_ = max(lime_, 0.90 * off_); hgt -= 0.0008 * off_;
+      float base_ = up - (q.x > 29.5 && q.z < 31.3 ? (up > 0.60 ? 0.88 : -0.28) : q.x > 5.0 && q.z > 118.0 && q.z < 138.0 ? 0.30 : 0.10);
+      float torn_ = 0.58 * vlN2(u * vec2(2.3, 3.1) + 31.0) + 0.27 * vlN2(u * vec2(7.9, 9.1) + 13.0) + 0.10 * vlN2(u * 23.0) + 0.05 * vlN2(u * 67.0);
+      torn_ += 0.15 * exp(-max(base_, 0.0) / 0.13) - 0.05 * smoothstep(0.2, 0.9, base_); float crack_ = abs(vlF2(u * vec2(1.1, 0.8) + 0.10 * vlN2(u * 7.0) + 61.0) - 0.5); torn_ += 0.07 * (1.0 - smoothstep(0.0, 0.05, crack_));
+      float off_ = smoothstep(0.700, 0.706 + 1.5 * px, torn_) * wide; lime_ = max(lime_, 0.92 * off_); hgt -= 0.0010 * off_; k *= 1.0 - 0.25 * smoothstep(0.685, 0.700, torn_) * (1.0 - off_) * mid;
       diffuseColor.rgb = mix(diffuseColor.rgb, vlStucco * vec3(0.86, 0.80, 0.70), lime_); k *= 1.0 + 0.16 * (hair_ - 0.5) * fine;
     }
     if (${is('infill')} && side) {
