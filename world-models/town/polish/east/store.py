@@ -396,7 +396,7 @@ def chest(m, C):
     walls_ = [block(-w, w, y0, y1, s * d - 0.018, s * d + 0.018, bevel=0.005) for y0, y1 in ((0.03, 0.172), (0.176, 0.318), (0.322, h)) for s in (-1, 1)] + [block(s * w - 0.018, s * w + 0.018, y0, y1, -d, d, bevel=0.005) for y0, y1 in ((0.03, 0.172), (0.176, 0.318), (0.322, h)) for s in (-1, 1)]
     m.add('stone-timber', geo(join(*walls_, block(-w, w, 0.03, 0.07, -d, d, bevel=0))).xf(C))
     m.add('stone-timber-dark', geo(join(*[block(sx * w - 0.045, sx * w + 0.045, 0, 0.05, sz * d - 0.045, sz * d + 0.045, bevel=0.010) for sx in (-1, 1) for sz in (-1, 1)])).xf(C))
-    L = C @ shift(0, h, -d - 0.01) @ rot('x', -104)
+    L = C @ shift(0, h, -d - 0.01) @ rot('x', -95)                     # nearly upright: further back it cut through the long robes
     arc = [(d + (d + 0.02) * math.cos(a), 0.02 + 0.15 * math.sin(a)) for a in np.linspace(0, math.pi, 11)]
     inner = [(d + (d - 0.02) * math.cos(a), 0.02 + 0.115 * math.sin(a)) for a in np.linspace(math.pi, 0, 11)]
     m.add('stone-timber', geo(prism(arc + inner, -w - 0.015, w + 0.015, 'x')).xf(L))
@@ -455,7 +455,7 @@ def store(m, B):
     shelves(m, S)
     on_shelves(m, S)
     costumes(m, S)
-    chest(m, S @ place(4.20, 0.02, 1.27, 3))
+    chest(m, S @ place(4.20, 0.02, 1.39, 3))
     workplace(m, S)
     thunder(m, S @ place(2.02, 0.02, 1.02, 20))
     wings(m, S @ shift(4.42, 2.45, 0.42) @ rot('x', 8))
