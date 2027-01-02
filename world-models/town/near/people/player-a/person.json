@@ -178,5 +178,9 @@
       "R"
     ]
   },
- "seen": "735def6db2ef1c1def3586865e23b3f60eb4b575"
+ "seen": "735def6db2ef1c1def3586865e23b3f60eb4b575",
+  "cost": [0.72, 0.619, 0.403],
+  "costHair": [1, 1, 0.563],
+  "costSaid": "upper bounds: others drew on the card during this run (1 Jan 2027), and the old man timed before him was refused for it; that can only add",
+  "timed": "79082eb191aa727defee2c14b88913fb72aa9dff"
 }
