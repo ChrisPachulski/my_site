@@ -4,7 +4,7 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, AlwaysDepth, BackSide, Box3, BoxGeometry, BufferAttribute,
   BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry,
-  CylinderGeometry, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
+  CylinderGeometry, DataArrayTexture, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
   FogExp2, FramebufferTexture, FrontSide, Group, HalfFloatType, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LatheGeometry,
   LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, NormalBlending,
   Object3D, OrthographicCamera, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, PointLight, Points,
@@ -25,7 +25,7 @@ import { loadShade as shadeOf, shadeUniforms, lightsWithSky, SHADE_PARS, SHADE_A
 const USED = {
   ACESFilmicToneMapping, AdditiveBlending, AlwaysDepth, BackSide, Box3, BoxGeometry, BufferAttribute,
   BufferGeometry, CanvasTexture, CapsuleGeometry, CatmullRomCurve3, CircleGeometry, Color, ConeGeometry,
-  CylinderGeometry, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
+  CylinderGeometry, DataArrayTexture, DataTexture, DepthTexture, DirectionalLight, DoubleSide, Euler, ExtrudeGeometry, Float32BufferAttribute,
   FogExp2, FramebufferTexture, FrontSide, Group, HalfFloatType, HemisphereLight, InstancedBufferAttribute, InstancedMesh, LatheGeometry,
   LinearFilter, LinearSRGBColorSpace, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, NoColorSpace, NormalBlending,
   Object3D, OrthographicCamera, PCFShadowMap, PMREMGenerator, PerspectiveCamera, PlaneGeometry, PointLight, Points,

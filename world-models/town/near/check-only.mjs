@@ -64,20 +64,22 @@ try {
       // whether their own body is drawn as the page has it; and then it is put there whether or not it is, to learn where they stand: a page that had hidden it once passed as one in which nobody could be seen
       const drawn = mine.filter((g) => { for (let o = g; o; o = o.parent) if (!o.visible) return false; return true; }).length;
       const light = mine.find((g) => g.getObjectByName('light-cloth'));
-      if (!drawn && light) { light.visible = true; light.parent.visible = true; light.updateWorldMatrix(true, true); }
+      if (!drawn && light) { light.visible = true; light.parent.visible = true; const many = window.__world.inspect().scene.getObjectByName('village-near-many'); if (many) many.visible = true; light.updateWorldMatrix(true, true); }
       const [before, behind] = [Math.max(0.1, far - 0.8), far + 0.8];
-      const [own, past] = [shoot(before), shoot(behind)];
+      const [own, past, page_] = [shoot(before), shoot(behind), shoot(camera.near)];
       for (const g of mine) g.visible = false;
+      const gone = shoot(camera.near);
       figures.forEach((f, i) => { f.visible = stood[i]; });
       const [left, leftPast] = [shoot(before), shoot(behind)];
       mine.forEach((g, i) => { g.visible = were[i]; });
       let [rows, all] = [[], []];
       for (let i = 0; i < W * H; i += 1) if (differ(own, left, i)) { all.push(i); rows.push(Math.floor(i / W)); }
       if (!all.length) return { n: 0 };
+      const clear = all.filter((i) => differ(page_, gone, i)).length / all.length;      // with everything that stands before them, which the other pictures cut away: a house hides them by right
       rows.sort((p, q) => p - q);
       const mid = rows[Math.floor(rows.length / 2)];      // the picture is read from below: over the middle is the upper half
       const upper = all.filter((i) => Math.floor(i / W) >= mid);
-      return { n: upper.length, open: upper.filter((i) => differ(own, past, i)).length / upper.length, other: upper.filter((i) => differ(left, leftPast, i)).length / upper.length, drawn };
+      return { n: upper.length, open: upper.filter((i) => differ(own, past, i)).length / upper.length, other: upper.filter((i) => differ(left, leftPast, i)).length / upper.length, drawn, clear };
     };
   });
   const people = (await page.evaluate(() => { const near = new Set(window.__near().map((q) => q.id)); return window.__village.probe().figures.filter((f) => near.has(f.id)).map((f) => ({ id: f.id, x: f.x, z: f.z })); })).filter((f) => !asked.length || asked.includes(f.id));
@@ -96,21 +98,26 @@ try {
       console.log(name + ': ' + say.all.draws.toFixed(1) + ' draws, ' + Math.round(say.all.triangles) + ' triangles; without their bodies ' + say.without.draws.toFixed(1) + ' and ' + Math.round(say.without.triangles) + '; in view ' + say.in.length + ': ' + say.in.join(', '));
     }
   } else {
-    let [looked, hid, most] = [0, 0, 0];
+    let [looked, hid, nowhere, most] = [0, 0, 0, 0];
     for (const f of people) for (const far of FAR) {
-      let best = null;
+      let [best, stood] = [null, 0];
       for (const side of [0, 45, 90, 135, 180, 225, 270, 315]) {
         const a = (side * Math.PI) / 180;
         await page.evaluate((p) => window.__to(...p), [f.x + Math.sin(a) * far, f.z + Math.cos(a) * far, f.x, f.z]);
+        if (!(await page.evaluate(([x, z]) => { const d = window.__walk.debug(); return d.room('town', x, z) >= d.CLEAR; }, [f.x + Math.sin(a) * far, f.z + Math.cos(a) * far]))) continue;      // nobody can stand there: out of the inside of a house everybody is hidden
+        stood += 1;
         const got = await page.evaluate((p) => window.__stands(...p), [f.x, f.z, far]);
-        if (got.n > 30000 / (far * far) && !(got.open < 0.5)) { best = { side, ...got }; break; }
+        if (got.n > 30000 / (far * far) && !(got.open < 0.5) && got.clear > 0.5 && !(best?.other < got.other)) {
+          best = { side, ...got };
+          if (got.drawn !== 1 || got.other <= 0.5) break;             // a neighbour shoulder to shoulder covers them from one side; somebody who stands in them does from all
+        }
       }
-      if (!best) { hid += 1; continue; }
+      if (!best) { if (stood) hid += 1; else nowhere += 1; continue; }
       looked += 1;
       most = Math.max(most, best.other);
       if (best.other > 0.5 || best.drawn !== 1) { wrong += 1; console.log('FAIL ' + f.id + ' from ' + far + ' m, side ' + best.side + ': ' + (100 * best.other).toFixed(0) + ' % of their upper half is still somebody without their own body; bodies of their own drawn: ' + best.drawn); }
     }
-    console.log((wrong ? 'FAILED' : 'PASSED') + ' check-only: ' + people.length + ' people, ' + looked + ' looks between ' + FAR[0] + ' and ' + FAR.at(-1) + ' m, at most ' + (100 * most).toFixed(0) + ' % of anybody is something else, ' + hid + ' more where they cannot be seen from any of eight sides');
+    console.log((wrong ? 'FAILED' : 'PASSED') + ' check-only: ' + people.length + ' people, ' + looked + ' looks between ' + FAR[0] + ' and ' + FAR.at(-1) + ' m, at most ' + (100 * most).toFixed(0) + ' % of anybody is something else, ' + hid + ' more where they cannot be seen from any of eight sides, ' + nowhere + ' where nobody can stand');
     if (!looked) wrong += 1;
   }
 } finally { await browser.close(); }
