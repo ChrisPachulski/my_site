@@ -724,6 +724,7 @@ def roll(p):
 def crier_day():
     p = Person('crier-d', h=1.74, bulk=1.02, lift=0.30)
     proclaim(p, p.s, MOUTH_D)
+    p.act.update({'upperarm.R': (-42.6, -31.3, -4.5), 'forearm.R': (-142.7, 84.3, 3.0), 'hand.R': (28.6, 35.3, -28.4)})      # looked for on the one drawn in full when a visitor is near, whose shoulders are lower: both have one pose
     P_.person(p, ('human', dict(skin='a', hair='auburn', cut='curls', beard='short', years=42, iris='green', nose=1.1, smile=0.9)), {'L': 'grip', 'R': 'flat'}, 'tunic', 'cream', girth=1.02, sash='red', shoe='boot', belly=0.3)
     mantle(p, 'teal')
     roll(p)
