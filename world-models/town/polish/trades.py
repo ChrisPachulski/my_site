@@ -1424,7 +1424,7 @@ def long_table(w, d, stools, seed):
         z0, z1 = -d / 2 + d * k / 4, -d / 2 + d * (k + 1) / 4
         b = tkit.dice(block(-inner + 0.001, inner - 0.001, T - 0.046, T - 0.0015 * (k % 2), z0 + 0.0012, z1 - 0.0012, bevel=0.005), 0.36)
         m.add('stone-wood-worn', b)
-    m.add('stone-wood-worn', [(tkit.dice(block(min(s * inner, s * w / 2), max(s * inner, s * w / 2), T - 0.050, T + 0.001, -d / 2 - 0.004, d / 2 + 0.004, bevel=0.009), 0.40)) for s in (-1, 1)])
+    m.add('stone-wood-worn', [(tkit.dice(block(min(s * inner, s * (w / 2 + 0.05)), max(s * inner, s * (w / 2 + 0.05)), T - 0.050, T + 0.001, -d / 2 - 0.004, d / 2 + 0.004, bevel=0.009), 0.40)) for s in (-1, 1)])
     frame = []
     for sx in (-1, 1):
         x = sx * (w / 2 - 0.16)
