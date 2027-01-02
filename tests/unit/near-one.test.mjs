@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { MOST, QUARTER, SPOT, TIME, asDrawn, company, costs, dearest, dotAt, entrance, fetching, heading, inSight, nextBody, offBy, risen, soonest, stock, together, total } from '../../src/world/village/one.js';
+import { AFAR, MOST, QUARTER, SPOT, TIME, asDrawn, company, costs, dearest, dotAt, entrance, fetching, heading, inSight, nextBody, offBy, risen, soonest, stock, together, total } from '../../src/world/village/one.js';
 
 // the site's own paces, out of walk.js
 const [WALK, JOG] = ['WALK', 'JOG'].map((name) => Number(readFileSync(new URL('../../src/world/walk.js', import.meta.url), 'utf8').match(new RegExp('^const ' + name + ' = ([0-9.]+);', 'm'))[1]));
@@ -184,7 +184,9 @@ test('what somebody costs lies between the distances it was measured at', () => 
   const table = [1.16, 0.88, 0.5];
   assert.equal(costs(table, 0.3), 1.16);
   assert.equal(costs(table, 0.9), 0.88);
-  assert.equal(costs(table, 5), 0.5);
+  assert.equal(costs(table, 2.2), 0.5);
+  const far = [2.2, 5, 10, 15, 20, 30].map((d) => costs(table, d));
+  assert.ok(far.every((ms, i) => !i || ms < far[i - 1]) && Math.abs(far[5] - 0.5 * AFAR.share.at(-1)) < 1e-9 && costs(table, 60) === far[5], far.join());
   assert.ok(costs(table, 1.5) < 0.88 && costs(table, 1.5) > 0.5);
   assert.equal(costs(undefined, 2), 1.2);
 });
@@ -343,4 +345,15 @@ test('what all share fails: it is begun again at the next asking', async () => {
   const b = t.ask('one');
   t.made[1].ok('kit');
   assert.equal(await b, 'kit');
+});
+test('the three the visitor is soonest at have a place whatever the others take, and nobody farther off keeps them out', () => {
+  const place = company({ most: Infinity, sure: 3 });
+  const one = (id) => ({ id, wake() {} });
+  const at = (soon, cost, far, fixed = false) => ({ soon, far, cost, turn: 0, half: 0.7, fixed });
+  const near = ['a', 'b', 'c'].map(one);
+  const many = Array.from({ length: 12 }, (_, i) => one('far' + i));
+  many.forEach((q, i) => place.asks(q, at(3 + i, 0.3, 25)));
+  near.forEach((q, i) => place.asks(q, at(0.2 + i / 10, 0.9, 1)));
+  assert.deepEqual(near.map((q, i) => place.asks(q, at(0.2 + i / 10, 0.9, 1))), [true, true, true]);
+  assert.ok(many.every((q, i) => !place.asks(q, at(3 + i, 0.3, 25))), 'who is farther off waits');
 });
