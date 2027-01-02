@@ -1,9 +1,11 @@
 // What a run of time-village.mjs has shown at one stand, and whether the machine stayed the same under it. Apart from the script, so that tests/unit/verdict.test.mjs can hold it.
 
 // Other programs on the machine: its load, one number before each page (os.loadavg()[0]). The first is from before the run's own work and does not count.
+// Another machine is one whose load has at least doubled and gone over BUSY: on twenty cores 3 and 10 are both calm, and the run's own browser makes as much.
+const BUSY = 12;
 export function changed(loads) {
   const [low, high] = [Math.min(...loads.slice(1)), Math.max(...loads.slice(1))];
-  return loads.length > 2 && high > 2 * low && high - low > 4 ? { low, high } : null;
+  return loads.length > 2 && high >= 2 * low && high > BUSY ? { low, high } : null;
 }
 
 // The middle one of a side's pages, and how far its middle half lies apart: one page that had company says nothing of the others.
