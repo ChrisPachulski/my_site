@@ -1,8 +1,8 @@
 import { PAIRS } from './pairs.js';
 
 // A few people are drawn as they are at arm's reach (near.js): it is dear. The nearest have a place, as many as can be drawn within the time there is, whichever way the visitor turns: who stands behind them costs
-// nothing until they look round, and then is there already. Whoever has a place keeps it while the visitor is about: changing somebody is what must not be seen, so nobody nearer than CLOSE is changed in full view, neither
-// way, but while they are out of it. TIME is what all in one view may take together, and what one alone may (seal.mjs, shoot-cost.mjs). Whoever is drawn alone is drawn whatever they cost.
+// nothing until they look round, and then is there already. Whoever has a place keeps it while the visitor is about: changing somebody is what must not be seen, so nobody nearer than CLOSE loses it in full view, whoever
+// else comes. Who is that near without one, because their files came late or there was no room, still gets it where there is room, and changes the more slowly (changing()). TIME is what all in one view may take together, and what one alone may (seal.mjs, shoot-cost.mjs). Whoever is drawn alone is drawn whatever they cost.
 export const [TIME, MOST] = [1.2, 6];                            // milliseconds; people
 export const CLOSE = 6;                                          // metres
 const AHEAD = 1.5;                                               // who has a place counts as so much nearer: two as far off as each other do not take turns
@@ -36,25 +36,25 @@ export function company({ time = TIME, most = MOST, pairs = PAIRS } = {}) {
       for (const { one, keeps } of order) {
         if (next.has(one)) continue;
         if (keeps) { next.add(one); continue; }                  // they stay as they are, whatever that takes
-        if (!held.has(one) && !drawn.has(one) && fixed(one)) continue;      // and so does who is still the plain one
         const other = mate(one);
-        const both = other && !next.has(other) && !(fixed(other) && !held.has(other)) ? [one, other] : [one];
+        const both = other && !next.has(other) ? [one, other] : [one];
         for (const some of both.length > 1 ? [both, [one]] : [both]) {
           if (next.size + some.length > most) continue;
           if (next.size + some.length === 1 || cost([...next, ...some]) <= time * (some.every((q) => held.has(q)) ? 1 : 0.95)) { for (const q of some) next.add(q); break; }
         }
       }
+      // Who comes waits until whoever has to go for it is gone, where all of them together would take too long.
+      const there = new Set([...drawn.keys(), ...[...next].filter((one) => was.has(one))].filter((one) => all.has(one)));
       held.clear();
-      for (const one of next) held.add(one);
+      for (const one of next) if (was.has(one) || there.has(one) || !there.size || cost([...there, one]) <= time) { held.add(one); there.add(one); }
       for (const one of new Set([...was, ...next])) if (one !== who && was.has(one) !== next.has(one)) one.wake();
       return held.has(who);
     },
   };
 }
 
-// What somebody costs at so many metres, in milliseconds, between the distances it was measured at (shoot-cost.mjs); as dear as the dearest may be where nobody has measured. A table may end
-// sooner than the distances do: beyond its last it stays at that.
-export const MEASURED = [0.6, 0.9, 2.2, 5, 9, 14];
+// What somebody costs at so many metres, in milliseconds, between the distances it was measured at (shoot-cost.mjs); as dear as the dearest may be where nobody has measured.
+export const MEASURED = [0.6, 0.9, 2.2];
 export function costs(table, far) {
   if (!table) return TIME;
   if (far <= MEASURED[0]) return table[0];

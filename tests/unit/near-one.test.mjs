@@ -32,15 +32,29 @@ test('the dearest view counts, and not all there are', () => {
   near(dearest([q(0, 0.5), q(2, 0.5)], Math.PI, []), 1);
 });
 
-test('nobody close by is changed in full view, neither way', () => {
+test('nobody close by loses their place in full view, and who is there without one gets it where there is room', () => {
   const [a, b] = ['a', 'b'].map(person);
   const place = company({ pairs: [] });
-  assert.equal(place.asks(a, at(0, CLOSE - 1), 0), false);               // plain, and seen from close by: they stay so
-  assert.equal(place.asks(a, at(0, CLOSE - 1, 0.3, 2), 0), true);        // and get their place once the visitor looks away
-  assert.equal(place.asks(a, at(0, CLOSE - 1), 1), true);
+  assert.equal(place.asks(a, at(0, CLOSE - 1), 0), true);                // their files came late
   assert.deepEqual(settled(place, [[a, at(0, 5, 0.8), 1], [b, at(0.3, 9, 0.3), 1]]), [true, true]);
-  assert.deepEqual(settled(place, [[b, at(0.3, 5, 0.5), 1], [a, at(0, 1, 1.1), 1]]), [true, true]);      // both are close: both stay, though it takes longer
+  const c = person('c');
+  assert.deepEqual(settled(place, [[b, at(0.3, 5, 0.5), 1], [a, at(0, 1, 1.1), 1], [c, at(0.1, 0.8, 0.5)]]), [true, true, false]);      // both are close: both stay, though it takes longer, and a third nearer than either gets no place
+  place.asks(c, null);
   assert.deepEqual(settled(place, [[a, at(0, 1, 1.1), 1], [b, at(0.3, 8, 0.5), 1]]), [true, false]);     // further off one may go, slowly
+});
+
+test('who comes waits until whoever goes for it is gone, where all of them together would take too long', () => {
+  const [a, b] = ['a', 'b'].map(person);
+  const place = company({ pairs: [] });
+  assert.equal(place.asks(a, at(0, 10, 0.8), 0), true);
+  assert.equal(place.asks(a, at(0, 10, 0.8), 1), true);
+  assert.equal(place.asks(b, at(0.2, 7, 0.8), 0), false);
+  assert.equal(place.asks(a, at(0, 10, 0.8), 0.6), false);
+  assert.equal(place.asks(b, at(0.2, 7, 0.8), 0), false);
+  const woken = b.woken;
+  assert.equal(place.asks(a, at(0, 10, 0.8), 0), false);
+  assert.ok(b.woken > woken);
+  assert.equal(place.asks(b, at(0.2, 7, 0.8), 0), true);
 });
 
 test('two as far off as each other do not take turns, and whoever loses a place is woken', () => {
