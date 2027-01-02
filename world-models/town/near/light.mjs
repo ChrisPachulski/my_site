@@ -70,6 +70,17 @@ function seen(sets) {
 }
 
 
+// On squares of more than three millimetres the smallest triangles are met by none: of the ball of an eye and from between the lips so many were taken for hidden that one looked through them, into the veil behind.
+// So on a head whoever lies next to what is seen stays too, RINGS times over, and the balls of the eyes whole.
+const RINGS = 2; const FACE = 500;                                     // and so many triangles more for them
+function besides(m, keep, head) {
+  const spot = new Map(); const at = Int32Array.from({ length: m.n }, (_, i) => { const k = at3(m.P, i).map((v) => Math.round(v * 20000)).join(); if (!spot.has(k)) spot.set(k, i); return spot.get(k); });
+  const much = (i) => [0, 1, 2, 3].reduce((s, k) => s + (m.who[i * 4 + k] === head ? m.much[i * 4 + k] : 0), 0) / [0, 1, 2, 3].reduce((s, k) => s + m.much[i * 4 + k], 0);
+  const own = keep.map((_, t) => (much(m.F[t * 3]) > 0.5 ? 1 : 0));
+  for (let r = 0; r < RINGS; r += 1) { const met = new Uint8Array(m.n); keep.forEach((v, t) => { if (v && own[t]) for (let k = 0; k < 3; k += 1) met[at[m.F[t * 3 + k]]] = 1; }); keep.forEach((v, t) => { if (!v && own[t] && [0, 1, 2].some((k) => met[at[m.F[t * 3 + k]]])) keep[t] = 1; }); }
+  keep.forEach((v, t) => { if (m.sort[m.F[t * 3] * 2] > 5.5) keep[t] = 1; });
+}
+
 function spotsOn(m, keep, of) {
   const out = [];
   for (let t = 0; t < m.F.length; t += 3) {
@@ -357,11 +368,11 @@ function lids(m) {
 async function light(who, folder, out, more, locks) {
   const bytes = readFileSync(folder + '/' + who + '.near'); const what = await read(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)); const { doc } = what;
   const bare = { doc: { ...doc, lines: undefined }, data: what.data }; const made = shapes(THREE, bare, true); const whole = shapes(THREE, what);
-  const parts = { cloth: plain(made.cloth), skin: plain(made.skin) }; const first = { cloth: { ...parts.cloth }, skin: plain(whole.skin) }; const keep = seen([parts.cloth, parts.skin]); const to = teller();
+  const parts = { cloth: plain(made.cloth), skin: plain(made.skin) }; const first = { cloth: { ...parts.cloth }, skin: plain(whole.skin) }; const keep = seen([parts.cloth, parts.skin]); besides(parts.skin, keep[1], doc.bones.findIndex(([b]) => b === 'head')); const to = teller();
   const near = new Map(); const nk = (p) => p.map((v) => Math.floor(v / 0.006)).join(); for (const p of spotsOn(parts.cloth, keep[0], (three, w, q) => q)) { const k = nk(p); if (!near.has(k)) near.set(k, []); near.get(k).push(p); }
   const lying = (p) => { const o = p.map((v) => Math.floor(v / 0.006)); for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const q of near.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) if (Math.hypot(...sub(q, p)) < 0.006) return true; return false; };
   const head = { light: true, error: 0, step: STEP, start: START, bones: doc.bones, pose: doc.pose, act: doc.act, meshes: [], ...(doc.eyes && { eyes: doc.eyes }), ...(doc.shadeAt && { shadeAt: doc.shadeAt }) }; const said = [];
-  ['cloth', 'skin'].forEach((name, k) => { const faces = Math.round(FACES * SHARE[name]) + (k ? 0 : more); const { I, error } = fewer(parts[name], keep[k], faces, k ? lids(parts.skin) : null); head.meshes.push(meshed(to, name, parts[name], I)); said.push(name + ' ' + I.length / 3 + ' of ' + parts[name].F.length / 3 + ' off ' + (1000 * error).toFixed(1)); });
+  ['cloth', 'skin'].forEach((name, k) => { const faces = Math.round(FACES * SHARE[name]) + (k ? FACE : more); const { I, error } = fewer(parts[name], keep[k], faces, k ? lids(parts.skin) : null); head.meshes.push(meshed(to, name, parts[name], I)); said.push(name + ' ' + I.length / 3 + ' of ' + parts[name].F.length / 3 + ' off ' + (1000 * error).toFixed(1)); });
   const lines = cords(what, to, lying); if (lines) { const { drawn, ...rest } = lines; head.lines = rest; said.push('cords ' + rest.each.length + ' of ' + doc.lines.each.length + ', ' + drawn); }
   const dir = mkdtempSync(join(tmpdir(), 'light-')); process.once('exit', () => rmSync(dir, { recursive: true, force: true })); execFileSync('avifdec', ['--no-strict', folder + '/' + who + '-skin.avif', dir + '/skin.png'], { stdio: 'ignore' });
   const sides = execFileSync('magick', [dir + '/skin.png', '-format', '%w %h', 'info:']).toString().split(' ').map(Number); const high = Math.round((sides[1] * BAKE) / sides[0]); const head_ = scalp(first.skin, whole.hair, high);
