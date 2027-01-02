@@ -3,7 +3,7 @@
 // before anybody came and after all were let go again (FORGET in near.js). Whoever a visitor goes up to must come, and nobody may be asked for from farther off than FETCH.
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { costs, TIME } from '../../../src/world/village/one.js';
+import { asDrawn, costs, TIME, total } from '../../../src/world/village/one.js';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const FETCH = 16;
 const AWAY = 32;
@@ -41,13 +41,14 @@ try {
   // every frame: who is drawn close, how far off, and how much of them
   await page.evaluate((all_) => {
     window.__frames = [];
-    let [last, longest] = [performance.now(), 0];
+    const begun = performance.now();
+    let [last, longest] = [begun, 0];
     const look = () => {
       const at = performance.now();
-      [last, longest] = [at, Math.max(longest, at - last)];
-      window.__longest = longest;
       const { scene, camera } = window.__world.inspect();
       const e = camera.matrixWorld.elements;
+      if (at - last > longest) { longest = at - last; window.__longest = { ms: longest, x: e[12], z: e[14], after: (at - begun) / 1000 }; }
+      last = at;
       const now = [];
       scene.traverse((o) => {
         if (o.name !== 'near-cloth' || !o.parent.visible) return;
@@ -60,7 +61,7 @@ try {
     };
     look();
   }, all);
-  const table = Object.fromEntries(all.map((f) => [f.id, JSON.parse(readFileSync(new URL(`people/${f.id}/person.json`, import.meta.url))).cost]));
+  const table = Object.fromEntries(all.map((f) => [f.id, asDrawn(JSON.parse(readFileSync(new URL(`people/${f.id}/person.json`, import.meta.url))))]));
   const mid = [0, 50];
   // a place out of everybody's reach: as far down the line from the fountain through the door as it takes
   const off = Math.min(...all.map((f) => f.z)) - AWAY;
@@ -110,8 +111,10 @@ try {
     const far = Math.max(...mine.map(([, one]) => (Array.isArray(one.from) ? Math.hypot(one.from[0] - f.x, one.from[1] - f.z) : 99)));
     say(mine.length === 5 && far < FETCH + 2, f.id + ': ' + mine.length + ' files, ' + Math.round(mine.reduce((n, [, one]) => n + one.size, 0) / 1000) + ' kB, asked for from ' + far.toFixed(1) + ' m');
   }
-  const frames = (await page.evaluate(() => window.__frames)).map((now) => ({ now, ms: now.reduce((n, [who, far]) => n + costs(table[who], far), 0) }));
-  say(frames.length > 0, 'frames judged, every one with two or more: ' + frames.length + '; the longest frame of all took ' + Math.round(await page.evaluate(() => window.__longest)) + ' ms');
+  const frames = (await page.evaluate(() => window.__frames)).map((now) => ({ now, ms: total(now.map(([id, far]) => ({ id, ms: costs(table[id], far), far }))) }));
+  const long = await page.evaluate(() => window.__longest);
+  const beside = all.toSorted((p, q) => Math.hypot(p.x - long.x, p.z - long.z) - Math.hypot(q.x - long.x, q.z - long.z))[0];
+  say(frames.length > 0, 'frames judged, every one with two or more: ' + frames.length + '; the longest frame of all took ' + Math.round(long.ms) + ' ms, ' + Math.round(long.after) + ' s into the walk at ' + long.x.toFixed(1) + ', ' + long.z.toFixed(1) + ', ' + Math.hypot(beside.x - long.x, beside.z - long.z).toFixed(1) + ' m from ' + beside.id);
   const told = ({ now, ms }) => ms.toFixed(2) + ' ms: ' + now.map(([who, far, much]) => who + ' at ' + far.toFixed(1) + ' m, ' + Math.round(much * 100) + '% there').join('; ');
   const worst = (list) => list.toSorted((p, q) => q.ms - p.ms)[0];
   const three = frames.filter(({ now }) => now.length > 2);

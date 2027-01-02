@@ -1001,11 +1001,11 @@ def planting(m):
     shut = geo(lathe([(0, 0), (0.0065, 0.004), (0.0095, 0.016), (0.0060, 0.032), (0, 0.038)], 8))
     lay(m, 'stone-petal-red', shut, [M @ shift(0.13 * math.sin(a) * 0.9, 0.40 + 0.03 * k, 0.13 * math.cos(a) * 0.9) @ rot('x', 20) @ size(1.35) for M in put['poppy'] for k, a in enumerate((0.4, 1.7, 2.9))], 'night')
     lay(m, 'stone-petal-white', shut, [M @ shift(0.14 * x, 0.21, 0.14 * z) @ size(0.9) for M in put['daisy'] for x, z in (spot_on(5, k) for k in range(5))], 'night')
-    bell = walls.bell_flower()
+    star = walls.dusk_star()
     for k, hue in enumerate(('lit-cyan', 'lit-magenta')):
         at = [M @ shift(0.05, 0.0, 0) for M in put['lavender'][k::4]] + [M @ shift(0.10, 0.0, 0.05) for M in every[k::3]]
-        lay(m, hue, bell, [M @ shift(0.055, 0.50, 0) @ size(0.052) for M in at], 'night')
-        lay(m, 'stone-leaf-box', square.made('bell stalk', lambda: tube([(0, 0, 0), (0.004, 0.32, 0), (0.026, 0.505, 0), (0.055, 0.505, 0)], 0.0028, 4)), at, 'night')
+        lay(m, hue, star, [M @ shift(0.055, 0.512, 0) @ rot('y', 90) @ rot('x', -58) @ size(0.080) for M in at], 'night')
+        lay(m, 'stone-leaf-box', square.made('star stalk', lambda: tube([(0, 0, 0), (0.004, 0.32, 0), (0.026, 0.505, 0), (0.055, 0.505, 0)], 0.0028, 4)), at, 'night')
 
 
 # -- what stands about

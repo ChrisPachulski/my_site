@@ -57,10 +57,24 @@ const mesh = Object.fromEntries(doc.meshes.map((m) => {
   const G = new Float64Array(n * 3);
   if (m.gives) { const which = rows(data, m.which, m.gives, 1, 2); rows(data, m.give, m.gives, 3, 2).forEach((v, i) => { G[which[(i / 3) | 0] * 3 + (i % 3)] = (v - 32768) * 0.0005; }); }
   const bone = Array.from({ length: n }, (_, i) => { let k = 0; for (let c = 1; c < 4; c += 1) if (H[i * 4 + c] > H[i * 4 + k]) k = c; return W[i * 4 + k]; });
-  return [m.name, { face, n, P, W, H, G, bone, kind: Array.from({ length: n }, (_, i) => K[i * 2]) }];
+  return [m.name, { face, n, P, W, H, G, bone, at: m.name === 'cloth' && doc.lining ? grown(data, m.spot, n, 2, 2, around, true) : null, kind: Array.from({ length: n }, (_, i) => K[i * 2]) }];
 }));
 const { skin, cloth } = mesh;
 const wool = []; for (let t = 0; t < cloth.face.length; t += 3) { const k = cloth.kind[cloth.face[t]]; if (k === 1 || k === 2) wool.push(cloth.face[t], cloth.face[t + 1], cloth.face[t + 2]); }      // not belts, sandals, cords of leather
+const limbs = [...wool];                                               // what a limb's own bone must not go through: without the lining, which begins at the root of the arm
+// A lining (pack.py says where on the sheet it lies): skin may lie over the 20 mm in from its free edge, as in check-person.py. Those triangles are left out; the rest of it counts as any cloth.
+if (doc.lining) {
+  const { P, at } = cloth; const under = (i) => doc.lining.some(([a, b, c, d]) => { const [u, v] = [at[i * 2] / 8191, at[i * 2 + 1] / 8191]; return u > a - 0.0003 && v > b - 0.0003 && u < c + 0.0003 && v < d + 0.0003; });
+  const key = (i) => [0, 1, 2].map((c) => Math.round(P[i * 3 + c] * 5000)).join(); const many = new Map(); const sides = [];
+  for (let t = 0; t < wool.length; t += 3) { const ids = [wool[t], wool[t + 1], wool[t + 2]]; if (!ids.every(under)) continue; ids.forEach((i, c) => { const e = [key(i), key(ids[(c + 1) % 3])].sort().join('|'); many.set(e, (many.get(e) ?? 0) + 1); sides.push([e, i]); }); }
+  for (let t = limbs.length - 3; t >= 0; t -= 3) if (under(limbs[t]) && under(limbs[t + 1]) && under(limbs[t + 2])) limbs.splice(t, 3);
+  const edge = sides.filter(([e]) => many.get(e) === 1).map(([, i]) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]]); const kept = []; let left = 0;
+  for (let t = 0; t < wool.length; t += 3) {
+    const ids = [wool[t], wool[t + 1], wool[t + 2]]; const mid = [0, 1, 2].map((c) => ids.reduce((s, i) => s + P[i * 3 + c] / 3, 0));
+    if (ids.every(under) && edge.some((e) => Math.hypot(e[0] - mid[0], e[1] - mid[1], e[2] - mid[2]) < 0.02)) left += 1; else kept.push(...ids);
+  }
+  wool.splice(0, wool.length, ...kept); console.log('lining: ' + left + ' triangles at its edge are not asked');
+}
 if (!wool.length) { console.error(who + ': no cloth'); process.exit(2); }
 
 const back = posed(doc.bones, doc.pose).map((m) => m.invert());
@@ -82,7 +96,7 @@ function moved({ n, P, W, H, G }, B, rise) {
 // The triangles of the cloth in boxes of five centimetres, so that a short line asks only those it comes by.
 const BOX = 0.05;
 const met_ = { square: 0 };                                       // how squarely the line asked last went through it: 1 straight, 0 along it
-function boxed(C) {
+function boxed(C, wool) {
   const boxes = new Map(); const key = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + z + 512;
   for (let t = 0; t < wool.length; t += 3) {
     const [lo, hi] = [Math.min, Math.max].map((f) => [0, 1, 2].map((c) => Math.floor(f(C[wool[t] * 3 + c], C[wool[t + 1] * 3 + c], C[wool[t + 2] * 3 + c]) / BOX)));
@@ -139,7 +153,7 @@ for (const [pose, angles] of Object.entries(POSES)) {
   const B = by(angles); const rise = risen(angle(B), most); const now = posed(doc.bones, angles); const J = Object.fromEntries(doc.bones.map(([n, , at], i) => [n, new V(...at).applyMatrix4(now[i])]));
   const S = moved(skin, B, 0); const C = moved(cloth, B, rise);
   if (process.env.OUT) { const q = new THREE.Quaternion().setFromAxisAngle(new V(0, 0, 1), (-process.env.OUT * Math.PI) / 180); const o = J['upperarm.R'].clone(); const p = new V(); const arm = ['upperarm.R', 'forearm.R', 'hand.R']; for (let i = 0; i < skin.n; i += 1) if (arm.includes(names[skin.bone[i]])) { p.fromArray(S, i * 3).sub(o).applyQuaternion(q).add(o).toArray(S, i * 3); } for (const n of ['forearm.R', 'hand.R']) J[n].sub(o).applyQuaternion(q).add(o); }
-  const between = boxed(C); const line = new THREE.Line3(); const a = new V(); const p = new V();
+  const between = boxed(C, wool); const across = doc.lining ? boxed(C, limbs) : between; const line = new THREE.Line3(); const a = new V(); const p = new V();
   if (process.env.NOTCH && pose === 'act') {                           // the skin that lies under the last of the right sleeve, 4 cm round its front, goes out through it
     const o = J['upperarm.R']; const dir = J['forearm.R'].clone().sub(o); const size = dir.length(); dir.normalize(); const under = [];
     for (let i = 0; i < skin.n; i += 1) {
@@ -156,13 +170,13 @@ for (const [pose, angles] of Object.entries(POSES)) {
   for (let i = 0; i < skin.n; i += 1) {
     const from = names[skin.bone[i]]; if (!LIMBS[from] || skin.kind[i] !== 0) continue;
     line.set(J[from], J[LIMBS[from]]).closestPointToPoint(p.fromArray(S, i * 3), true, a); along[i] = a.distanceTo(J[from]); asked += 1;
-    const d = between(a.toArray(), p.toArray()); if (d < 0) continue;
+    const d = (/^upperarm/.test(from) ? across : between)(a.toArray(), p.toArray()); if (d < 0) continue;      // an upper arm comes out of a lining, which ends there
     if (e1.fromArray(N, i * 3).normalize().dot(e2.copy(p).sub(a).normalize()) > LEAVES || (/^(upperarm|forearm|thigh|shin)/.test(from) && met_.square > SQUARE)) out[i] = d;
   }
   const through = {};                                                  // how far along each limb's bone a cloth crosses it, by centimetres
   for (const [from, to] of Object.entries(LIMBS)) {
     if (!J[from] || !J[to] || /^(pelvis|spine|chest)$/.test(from)) continue; const size = J[from].distanceTo(J[to]); const many = Math.ceil(size / 0.01); const at = (k) => J[from].clone().lerp(J[to], k / many).toArray();
-    for (let k = 0; k < many; k += 1) if (between(at(k), at(k + 1)) >= 0) (through[from] ??= []).push(((k + 0.5) / many) * size);
+    for (let k = 0; k < many; k += 1) if (across(at(k), at(k + 1)) >= 0) (through[from] ??= []).push(((k + 0.5) / many) * size);
   }
   const far = []; const beside = [];
   for (let t = 0; t < skin.face.length; t += 3) {
