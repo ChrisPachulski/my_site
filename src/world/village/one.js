@@ -63,7 +63,8 @@ export const inSight = (q) => Math.abs(wrap(q.turn - q.look)) - Math.atan2(0.3, 
 
 // Who has a place to be drawn whole. Whoever could be seen to change keeps theirs, whoever else comes.
 const STAYS = 0.7;                                               // who has a place counts as so much sooner: two as far off as each other do not take turns
-export function company({ time = TIME, most = MOST, pairs = PAIRS } = {}) {
+// sure: so many, those the visitor is soonest at, have a place whatever they take: nobody stays light at arm's length because others, farther off, hold the places.
+export function company({ time = TIME, most = MOST, pairs = PAIRS, sure = 1 } = {}) {
   const all = new Map();                                         // who -> what they last said
   const held = new Set();
   const cost = (set) => { const list = [...set].map((one) => ({ id: one.id, ms: all.get(one).cost, far: all.get(one).far, turn: all.get(one).turn })); return list.length ? dearest(list, all.get([...set][0]).half, pairs) : 0; };
@@ -85,7 +86,7 @@ export function company({ time = TIME, most = MOST, pairs = PAIRS } = {}) {
         const both = other && !next.has(other) ? [one, other] : [one];
         for (const some of both.length > 1 ? [both, [one]] : [both]) {
           if (next.size + some.length > most) continue;
-          if (next.size + some.length === 1 || cost([...next, ...some]) <= time * (some.every((q) => held.has(q)) ? 1 : 0.95)) { for (const q of some) next.add(q); break; }
+          if (next.size + some.length <= sure || cost([...next, ...some]) <= time * (some.every((q) => held.has(q)) ? 1 : 0.95)) { for (const q of some) next.add(q); break; }
         }
       }
       held.clear();
@@ -98,11 +99,16 @@ export function company({ time = TIME, most = MOST, pairs = PAIRS } = {}) {
 
 // What somebody costs at so many metres, in milliseconds, between the distances it was measured at (shoot-cost.mjs); as dear as the dearest may be where nobody has measured.
 export const MEASURED = [0.6, 0.9, 2.2];
+// Farther off than that, as a share of what they cost at the last of those: nobody is small on the screen and dear. at: metres. provisional: not yet timed on a quiet card, and as long as that stands here nothing lands (near-sealed.test.mjs).
+export const AFAR = { at: [2.2, 10, 20, 30], share: [1, 0.35, 0.18, 0.11], provisional: true };
 export function costs(table, far) {
   if (!table) return TIME;
   if (far <= MEASURED[0]) return table[0];
   for (let i = 1; i < table.length; i += 1) if (far < MEASURED[i]) return table[i - 1] + ((table[i] - table[i - 1]) * Math.log(far / MEASURED[i - 1])) / Math.log(MEASURED[i] / MEASURED[i - 1]);
-  return table.at(-1);
+  const { at, share } = AFAR;
+  const k = at.findIndex((d) => far < d);
+  if (k < 0) return table.at(-1) * share.at(-1);
+  return table.at(-1) * (k ? share[k - 1] + ((share[k] - share[k - 1]) * Math.log(far / at[k - 1])) / Math.log(at[k] / at[k - 1]) : 1);
 }
 
 // The shade of dyed wool is asked at every spot since 1 Jan 2027 (near.js, nfDyed()), and at the corners before: whoever was timed with the old form costs this much more now, in milliseconds, the dearest of those
