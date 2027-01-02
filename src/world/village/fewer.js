@@ -43,9 +43,12 @@ export function stepsOf(M, { position, normal, color, vlPart, vlAux, index }) {
 // The same of a light body (near.js), whose corners hang on up to four bones each and have a place on a sheet. Its triangles may not be judged in the pose it was made in alone: poses are the turns of its bones at the ends of what it does,
 // and how far each of them takes a corner counts as its place does, in metres. So does where a corner lies on the sheet, as far as that is on the body.
 //   one      a geometry of near-shapes.js: position, normal, nfAt, nfSort, nfWho, nfMuch and, of cloth, nfGive
-//   poses    [Float32Array], sixteen numbers a bone, from the pose it was made in
+//   poses    [Float32Array], sixteen numbers a bone, from the pose it was made in (waysOf())
+//   steps    metres; the whole one's are finer (FINE), for it is the nearer one. Of these the lean and the openness may be off by as much at every step, LEANT of 1: the light falls otherwise by that, whatever the distance, and a weight that stays the same left a millimetre nothing to take away
 const [PLACES, OPENS, MOVES] = [0.5, 0.05, 1];
-export function stepsOfBody(M, { attributes: { position, normal, nfAt, nfSort, nfWho, nfMuch, nfGive }, index }, poses) {
+export const FINE = [0.001, 0.002, 0.004, 0.008];                     // at 1080 lines from 6, 12, 23 and 46 m
+const LEANT = 0.02;
+export function stepsOfBody(M, { attributes: { position, normal, nfAt, nfSort, nfWho, nfMuch, nfGive }, index }, poses, steps = STEPS) {
   const many = position.count;
   const P = Float32Array.from(position.array);
   const whole = Uint32Array.from(index.array);
@@ -78,11 +81,39 @@ export function stepsOfBody(M, { attributes: { position, normal, nfAt, nfSort, n
     if (on === undefined) spots.set(key, i);
     else if (nfSort.getX(on) !== nfSort.getX(i)) kept[on] = kept[i] = 1;
   }
-  const weights = [LEANS, LEANS, LEANS, PLACES, PLACES, OPENS, ...new Array(wide - 6).fill(MOVES)];
-  return STEPS.map((most) => {
+  return steps.map((most) => {
+    const [leans, opens] = steps === FINE ? [most / LEANT, most / LEANT / 2] : [LEANS, OPENS];
+    const weights = [leans, leans, leans, PLACES, PLACES, opens, ...new Array(wide - 6).fill(MOVES)];
     const [list, off] = M.simplifyWithAttributes(whole, P, 3, A, wide, weights, kept, 3, most, ['ErrorAbsolute']);
     return { list: inOrder(list, many), off: Math.max(off, most) };
   }).filter(({ list }) => list.length && list.length < whole.length);
+}
+
+// The ends of what somebody does, as turns of their bones from the pose they were made in, sixteen numbers a bone: the arm risen, and the head turned to either side as far as it goes after a visitor. In plain numbers, for the worker has no more of three than it needs.
+//   doc: { bones: [[name, which it hangs on, [x, y, z]]], pose: { name: [degrees about x, y, z] }, act }; room: for so many bones
+const RAD = Math.PI / 180;
+const times = (a, b) => { const out = new Array(16); for (let c = 0; c < 4; c += 1) for (let r = 0; r < 4; r += 1) out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return out; };
+const undone = (m) => { const [x, y, z] = [m[12], m[13], m[14]]; return [m[0], m[4], m[8], 0, m[1], m[5], m[9], 0, m[2], m[6], m[10], 0, -(m[0] * x + m[1] * y + m[2] * z), -(m[4] * x + m[5] * y + m[6] * z), -(m[8] * x + m[9] * y + m[10] * z), 1]; };      // turned and moved, and no more
+function stood(bones, pose) {
+  const all = [];
+  for (const [name, up, [px, py, pz]] of bones) {
+    const [x, y, z] = (pose[name] ?? [0, 0, 0]).map((v) => v * RAD);
+    const [a, b, c, d, e, f] = [Math.cos(x), Math.sin(x), Math.cos(y), Math.sin(y), Math.cos(z), Math.sin(z)];
+    const m = [c * e, c * f, -d, 0, b * d * e - a * f, b * d * f + a * e, b * c, 0, a * d * e + b * f, a * d * f - b * e, a * c, 0, 0, 0, 0, 1];      // three's 'ZYX'
+    for (let k = 0; k < 3; k += 1) m[12 + k] = [px, py, pz][k] - (m[k] * px + m[4 + k] * py + m[8 + k] * pz);
+    all.push(up < 0 ? m : times(all[up], m));
+  }
+  return all;
+}
+export function waysOf({ bones, pose, act }, room) {
+  const back = stood(bones, pose).map(undone);
+  const [bow, aside, tilt] = pose.head ?? [0, 0, 0];
+  return [{ ...pose, ...act }, ...[-66, 66].map((more) => ({ ...pose, head: [bow, aside + more, tilt] }))].map((one) => {
+    const out = new Float32Array(room * 16);
+    for (let i = 0; i < room; i += 1) for (let k = 0; k < 4; k += 1) out[i * 16 + k * 5] = 1;
+    stood(bones, one).forEach((m, i) => out.set(times(m, back[i]), i * 16));
+    return out;
+  });
 }
 
 // The same triangles one after another as they share corners, for a card keeps the last it worked out (SIZE of them) and works out every other anew: 17 in a hundred fewer than as the reducer leaves them.

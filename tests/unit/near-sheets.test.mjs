@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { FULL, PICTURES, bytes, fitting, mayGrow, nearest, next, purse, sideFor } from '../../src/world/village/sheets.js';
+import { heading, needed, stock, wanted } from '../../src/world/village/one.js';
 
 const FROM = [0.004, 0.012, 0.03];                                     // metres to a dot, from which 1024, 512 and 256 will do
 test('a picture is as small as its numbers allow, never under its least, and whole for whoever has none', () => {
@@ -45,11 +46,58 @@ test('whoever is wanted first has what they like, who is whole in view keeps the
   assert.equal(p.asks(far, { soon: 9, least: 10, most: 80, fixed: true }), 80);
   assert.equal(p.asks(near, { soon: 1, least: 10, most: 95, fixed: false }), 90);
   assert.equal(p.asks(far, { soon: 9, least: 10, most: 80, fixed: true }), 10);
-  assert.equal(p.asks(last, { soon: 20, least: 10, most: 20, fixed: false }), 0);
+  assert.equal(p.asks(last, { soon: 20, least: 10, most: 20, fixed: false }), 10, 'the last has its least before the first has all it would like');
+  assert.equal(p.asks(near, { soon: 1, least: 10, most: 95, fixed: false }), 80);
   p.asks(near, null);
   assert.equal(p.asks(far, { soon: 9, least: 10, most: 80, fixed: true }), 80);
+  const q = purse(30);
+  const [a, b, c] = [{}, {}, {}];
+  q.asks(a, { soon: 5, least: 10, most: 10, fixed: false });
+  q.asks(c, { soon: 9, least: 10, most: 10, fixed: true });
+  assert.equal(q.asks(b, { soon: 7, least: 10, most: 10, fixed: false }), 0, 'no room for a third, and whoever could be seen to go stays');
+  assert.equal(q.asks(c, { soon: 9, least: 10, most: 10, fixed: true }), 10);
 });
 test('the largest picture gives way first, and none below its least', () => {
   assert.deepEqual(fitting([2048, 1024, 2048, 256], [512, 256, 256, 256], bytes(1024) * 3 + bytes(256)), [1024, 1024, 1024, 256]);
   assert.deepEqual(fitting([2048, 2048], [512, 256], 0), [512, 256]);
+});
+
+// Forty people, as many as are to come, and ten megabytes each: none of this rests on all of them having room. Two are made ready at a time, three seconds each, as check-ready.mjs finds it in the page.
+test('with forty people and room for some, whoever has no room is far off, at a walk, a jog and a run', () => {
+  const [LENS, TALL] = [(70 * Math.PI) / 180, 1080];
+  let n = 5;
+  const chance = () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+  for (const [room, farther] of [[250e6, 0], [400e6, 10]]) for (const pace of [9, 18, 30]) {
+    const people = Array.from({ length: 40 }, () => ({ x: -45 + 90 * chance(), z: 20 + 115 * chance(), from: needed(0.004 + 0.0035 * chance(), LENS, TALL) }));
+    const [money, opens, go] = [purse(room), stock(2), heading()];
+    let [at, t, least, most] = [{ x: 0, z: 17 }, 0, Infinity, 0];
+    const frame = () => {
+      t += 1 / 30;
+      const way = go(at.x, at.z, t);
+      let used = 0;
+      for (const p of people) {
+        const far = Math.hypot(p.x - at.x, p.z - at.z);
+        const by = wanted(p.x - at.x, p.z - at.z, way, p.from);
+        p.now = { soon: by * (p.ready || p.coming ? 0.7 : 1), least: 10e6, most: 10e6 + 72e6 * Math.min(1, (9 / far) ** 2), fixed: false };
+        const has = money.asks(p, p.now);
+        const turn = opens.asks(p, has && !p.ready ? by : Infinity, !!p.coming);
+        if (!has) [p.ready, p.coming] = [false, 0];
+        else if (!p.ready && !p.coming && turn) p.coming = t;
+        if (p.coming && t - p.coming > 3) [p.ready, p.coming] = [true, 0];
+        if (!has && t > 1) least = Math.min(least, far - p.from);
+      }
+      for (const p of people) used += money.asks(p, p.now);           // once all have said where they are
+      most = Math.max(most, used);
+    };
+    for (let i = 0; i < 900; i += 1) frame();                        // half a minute on the steps
+    for (let k = 0; k < 24; k += 1) {                                 // then from one to another, and a second with each
+      const to = people[Math.floor(chance() * 40)];
+      const [x, z] = [at.x, at.z];
+      const long = Math.hypot(to.x - x, to.z - z);
+      for (let d = 0; d < long - 1.8; d += pace / 30) { at = { x: x + ((to.x - x) * d) / long, z: z + ((to.z - z) * d) / long }; frame(); }
+      for (let i = 0; i < 30; i += 1) frame();
+    }
+    assert.ok(least >= farther, room / 1e6 + ' MB at ' + pace + ' m/s: no room for somebody ' + least.toFixed(1) + ' m beyond where it would be seen');
+    assert.ok(most <= room + 1, 'used ' + most);
+  }
 });

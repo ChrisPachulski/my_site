@@ -1,6 +1,6 @@
 // Can a visitor see that somebody of the town without a body of their own (near.js) is drawn otherwise from afar than from close by? From inside a worktree, its dev server up:
-//   DEV=<address> node world-models/town/near/check-crowd.mjs OUT [--mode day|night] [--only crier,mason] [--part 2/3] [--at 4,7,10,14.5,16,22,30,45,62] [--sides 3] [--own] [--lights FOLDER]
-// --own: instead those who have a body of their own, held light: as the page has them, against the same with all their triangles (near.js, fewer.js). --lights: their light files from there.
+//   DEV=<address> node world-models/town/near/check-crowd.mjs OUT [--mode day|night] [--only crier,mason] [--part 2/3] [--at 4,7,10,14.5,16,22,30,45,62] [--sides 3] [--own | --whole] [--lights FOLDER]
+// --own: instead those who have a body of their own, held light: as the page has them, against the same with all their triangles (near.js, fewer.js). --whole: the same, held whole. --lights: their light files from there.
 // The clock stands. From each distance and side the same moment is drawn three times by the same camera: as the page has it; with the town told that the eye is a step before them (so they are drawn as they are from there); and
 // that again with everybody set half a dot aside. The first and second are compared with FLIP, over their box and by the worst patch of 8 x 8 dots, and the third says how much is too much: who differs by more than half a dot does is SEEN.
 // (A sixth of a dot is what fewer.js allows by its numbers; half of one is what a picture can tell.) A side where they are hidden says nothing. Nothing is asked of the page but where somebody stands, so it finds what the page does not know of.
@@ -22,7 +22,8 @@ if (!OUT || !process.env.DEV) { console.error('DEV=<address> check-crowd.mjs OUT
 const MODE = said('mode', 'day');
 const FAR = said('at', '4,7,10,14.5,16,22,30,45,57,62').split(',').map(Number);
 const SIDES = Number(said('sides', 3));
-const OWN = more.includes('--own');
+const WHOLE = more.includes('--whole');
+const OWN = WHOLE || more.includes('--own');
 const [W, H] = [1920, 1080];
 const HOOKS = [
   ['index.js', 'f.show(eye, out', 'f.show(window.__eye ?? eye, out', true],
@@ -89,11 +90,13 @@ const ALL = [...CAST, ...DISTRICTS.flatMap((d) => d.cast)].filter((a) => a[MODE]
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
 const shots = [];
 const blind = [];
+let wrong = 0;                                                         // what the page said went wrong: never a pass
 let fewer = 0;                                                         // looks at who have a body of their own in which some of them were drawn with fewer triangles: with none of those nothing is proved
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
   page.setDefaultTimeout(240000);
-  page.on('pageerror', (e) => console.log('PAGE', e.message));
+  page.on('pageerror', (e) => { wrong += 1; console.log('PAGE', e.message); });
+  page.on('console', (m) => { if (/^world:/.test(m.text())) { wrong += 1; console.log('SAID ' + m.text().slice(0, 300)); } });
   const met = new Set();
   await page.route(/\/world\/village\/(index|sight|figures)\.js/, async (r) => {
     const res = await r.fetch();
@@ -122,6 +125,12 @@ try {
   if (OWN) await page.evaluate(() => { for (const { id } of window.__near()) window.__near.force[id] = 'light'; });
   if (said('only')) who = who.filter((id) => said('only').split(',').includes(id));
   if (said('part')) { const [k, n] = said('part').split('/').map(Number); who = who.filter((_, i) => i % n === k - 1); }
+  // whole, and with pictures of one size, so that nothing but the triangles can differ
+  if (WHOLE) {
+    await page.evaluate((ids) => { window.__near.room = 1e10; for (const id of ids) { window.__near.force[id] = 'whole'; window.__near.sides[id] = [1024, 1024, 1024, 1024]; } window.__put([0, 17, 0, 60, 1.6]); window.__on = setInterval(() => window.__world.wake(), 30); }, who);
+    await page.waitForFunction((ids) => window.__near().filter((q) => ids.includes(q.id)).every((q) => q.body === 'whole' && q.sides?.every((s) => s === 1024)), who);
+    await page.evaluate(() => clearInterval(window.__on));
+  }
   mkdirSync(OUT, { recursive: true });
   for (const id of who) {
     let taken = 0;
@@ -156,7 +165,7 @@ try {
         const name = (b) => OUT + '/' + [MODE, id, far, n, b].join('_') + '.png';
         const shoot = (b) => page.screenshot({ path: name(b), clip });
         await shoot('page');
-        const many = () => page.evaluate(() => { let n = 0; window.__world.inspect().scene.traverse((o) => { if (/^many-/.test(o.name)) for (let i = 0; i < o._multiDrawCount; i += 1) n += o._multiDrawCounts[i] / 3; }); return n; });
+        const many = () => page.evaluate(() => { let n = 0; window.__world.inspect().scene.traverse((o) => { if (/^many-/.test(o.name)) for (let i = 0; i < o._multiDrawCount; i += 1) n += o._multiDrawCounts[i] / 3; else if (/^near-(cloth|skin)$/.test(o.name) && o.parent.visible && o.geometry.drawRange.count < Infinity) n += o.geometry.drawRange.count / 3; }); return n; });
         const few = OWN ? await many() : 0;
         if (OWN) await page.evaluate(async () => { window.__near.every = true; await window.__tick(0, 3); });
         else await page.evaluate(async ([who_, at]) => { const f = window.__of(who_); const d = Math.hypot(at[0] - f.x, at[1] - f.z); window.__eye = window.__world.inspect().camera.position.clone().set(f.x + (at[0] - f.x) / d, f.y + 1.6, f.z + (at[1] - f.z) / d); await window.__tick(0, 3); }, [id, [x, z]]);
@@ -198,5 +207,6 @@ for (const id of new Set(rows.map((r) => r.id))) {
   console.log((!n ? 'NOT CHECKED ' : bad.length ? 'SEEN        ' : 'ok          ') + id.padEnd(14) + n + ' looks' + (bad.length ? ', ' + bad.length + ' over: ' + bad.join('  ') : ''));
 }
 writeFileSync(OUT + '/rows-' + MODE + (said('part') ? '-' + said('part').replace('/', '-') : '') + '.json', JSON.stringify(rows));
+if (wrong) { console.log('FAILED check-crowd: the page said ' + wrong + ' times that something went wrong'); process.exit(1); }
 console.log(!looked ? 'NOT RUN: nothing was compared' : (seen ? 'FAILED' : blind.length ? 'NOT ALL CHECKED' : 'PASSED') + ' check-crowd, ' + MODE + ': ' + looked + ' looks at ' + new Set(rows.map((r) => r.id)).size + ' of the town, ' + seen + ' are seen to change' + (blind.length ? ', not checked: ' + [...new Set(blind)].join(' ') : ''));
 process.exit(!looked ? 2 : seen ? 1 : blind.length ? 3 : 0);

@@ -8,7 +8,7 @@ import { PAIRS } from './pairs.js';
 // whose files came late, stays light until nobody looks.
 export const [TIME, MOST] = [1.2, 3];                            // milliseconds; people
 export const QUARTER = 0.25;                                     // of a dot
-const [AHEAD, BEHIND] = [1.1, 1.3];                              // the whole one comes in so much before the light one could be told from it, and goes again so much after: a sixth of the way between, or they would take turns at the edge
+const [AHEAD, BEHIND] = [1.4, 1.65];                             // the whole one comes in so much before the light one could be told from it, and goes again so much after: a sixth of the way between, or they would take turns at the edge. At 1.1 that was two metres, three pictures at a run, and whoever missed them stayed light to arm's length
 const ASIDE = 0.25;                                              // radians beyond the view's edge that are still in view: a head turns fast
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -52,6 +52,17 @@ export function soonest(x, z, going) {
   if (fast < 1.5) return still;
   const t = Math.max(0, (x * going.x + z * going.z) / fast ** 2);
   return Math.min(still, t + Math.max(0, Math.hypot(x - going.x * t, z - going.z * t) - 2));
+}
+// From how many metres on the whole one has to be there, to be put in the place of the light one unseen: off, offBy(); lens, tall: as in dotAt(). And in how many seconds the visitor comes as near as that, if they go on as they do: who is as near already goes before all others, the nearest first.
+export const needed = (off, lens, tall) => 0.35 + (AHEAD * off * tall) / (QUARTER * 2 * Math.tan(lens / 2));
+export function wanted(x, z, going, from) {
+  const far = Math.hypot(x, z);
+  if (far < from) return far / 1000;
+  const fast = Math.hypot(going.x, going.z);
+  const still = (1.5 * (far - from)) / Math.max(4, fast);             // they may turn round
+  const along = fast > 1.5 ? (x * going.x + z * going.z) / fast : 0;
+  const beside = far ** 2 - along ** 2;
+  return 0.1 + (along > 0 && beside < from ** 2 ? Math.min(still, Math.max(0, along - Math.sqrt(from ** 2 - beside)) / fast) : still);
 }
 
 // What the dearest view takes, as wide as half to each side, of all ways the visitor may look from where they are. list: { id, ms, far, turn }, turn: which way each is, radians.

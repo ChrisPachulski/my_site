@@ -14,19 +14,22 @@
 import { PARTS } from './material.js';
 import { lightBytes, lightOne, unstuck, wholeBytes, within } from './near-light.js';
 import { DYES } from './near-shapes.js';
-import { MOST, QUARTER, TIME, asDrawn, company, costs, dotAt, entrance, fetching, hairShare, heading, inSight, nextBody, offBy, risen, soonest, stock, together } from './one.js';
-import { stepAt, stepsOfBody } from './fewer.js';
+import { MOST, QUARTER, TIME, asDrawn, company, costs, dotAt, entrance, fetching, hairShare, heading, inSight, nextBody, offBy, risen, soonest, stock, together, needed, wanted } from './one.js';
+import { stepAt, stepsOfBody, waysOf } from './fewer.js';
 import { gaze } from './reads.js';
 import { FULL, LEAST, LEAST_CLOTH, PICTURES, bytes, fitting, mayGrow, nearest, next as nextSheet, purse } from './sheets.js';
 
-const ALL = 250e6;                                                    // bytes on the card for all whole bodies together: what three took when each had all four pictures at their full size
+const STRONG = globalThis.navigator?.deviceMemory >= 8 && !!globalThis.matchMedia?.('(pointer: fine)').matches;      // what a browser says of a desktop with memory to spare; one that does not say is taken for less
+const ALL = STRONG ? 400e6 : 250e6;                                   // bytes on the card for all whole bodies together
 const FORESEEN = 6;                                                   // seconds ahead a larger picture is asked for: that long it took at the worst from its file to the card, on a busy machine
 // The shade somebody throws on themselves is drawn anew once any bone has gone so far, metres, and else by turns, one of all a frame. A spot takes itself for shaded by what stands twelve millimetres or more before it (nfOwn(): five along its
 // own way out, seven toward the sun): drawn by turns alone, seventeen frames late, a light hand went black in patches as it moved out of the place its map had it in.
 const STIR = 0.008;
 const REACH = 0.7;                                                    // metres from where somebody stands to the farthest of them
 const LEASTS = [LEAST_CLOTH, LEAST, LEAST, LEAST];
-const FETCH = 90;                                                     // metres off at which the whole one is asked for: a visitor walks nine metres a second, and eighteen after a little (walk.js)
+// A device with little memory, or whose owner saves on data, makes nobody ready who is not near, and has three places and the milliseconds for the rest: it keeps the light ones longer.
+const SPARE = !globalThis.navigator?.connection?.saveData && !(globalThis.navigator?.deviceMemory < 4);
+const FETCH = SPARE ? Infinity : 90;                                  // metres off at which the whole one is asked for
 const SHADED = 40;                                                    // and nobody who is out of view farther off than this keeps a map of their own shade: whoever is drawn has one, or they would change in full view
 const AT_ONCE = 2;                                                    // so many are fetched, and so many unpacked, at the same time
 const AGAIN = 10;                                                     // seconds before a file that failed in the background is asked for again
@@ -78,7 +81,7 @@ function shaped(THREE, parts) {
   const geometry = {};
   for (const [name, { attributes, index, groups, userData }] of Object.entries(parts)) {
     const g = geometry[name] = new THREE.BufferGeometry();
-    for (const [k, [array, itemSize, normalized]] of Object.entries(attributes)) g.setAttribute(k, new THREE.BufferAttribute(array, itemSize, normalized));
+    for (const [k, [array, itemSize, normalized, half]] of Object.entries(attributes)) g.setAttribute(k, Object.assign(new THREE.BufferAttribute(array, itemSize, normalized), half && { isFloat16BufferAttribute: true }));      // half: numbers of 16 bits, by the mark three asks for
     g.setIndex(new THREE.BufferAttribute(index, 1));
     for (const { start, count, materialIndex } of groups) g.addGroup(start, count, materialIndex);
     g.userData = userData;
@@ -579,13 +582,15 @@ function heldBack(THREE, { bones, pose }) {
   return all.map((m) => m.clone().invert());
 }
 
-// For whoever films it or looks after it, on a dev server: how each of them stands; force: { <name>: 'light', 'whole' or 'nobody' }, to be that whatever can be seen; sides: { <name>: [four] }, how large their pictures are to be; slow: milliseconds every larger picture comes late; maps: how many maps of somebody's own shade were drawn so far; every: true for the light ones with all their triangles from wherever (fewer.js).
+// For whoever films it or looks after it, on a dev server: how each of them stands; force: { <name>: 'light', 'whole' or 'nobody' }, to be that whatever can be seen; sides: { <name>: [four] }, how large their pictures are to be; slow: milliseconds every larger picture comes late; maps: how many maps of somebody's own shade were drawn so far; every: true for the light ones with all their triangles from wherever (fewer.js); room: bytes, in the place of ALL.
 const told = new Map();
-if (import.meta.env.DEV) window.__near = Object.assign(() => [...told.values()], { force: {}, sides: {}, maps: 0, every: false });
+if (import.meta.env.DEV) window.__near = Object.assign(() => [...told.values()], { force: {}, sides: {}, maps: 0, every: false, room: 0 });
 
 const free = import.meta.env.DEV && window.__many;                     // for who times them: as many as there are (shoot-far.mjs)
-const place = company({ most: Infinity, sure: MOST, time: free ? Infinity : TIME });                             // how many, the time says and the memory (purse())
-const money = purse(free ? Infinity : ALL);
+// Whoever is there whole in the few metres in which the change cannot be seen has a place, whatever they all take together: that is the one chance there is, and who was refused it stayed light as long as they were looked at (the watcher down to 2.9 m, 2 January 2027).
+// What it takes is saved on them by their distance, their hair (hairShare()), and never by leaving somebody out. How many that are is for the memory to say (purse()).
+const place = company({ most: Infinity, sure: SPARE ? Infinity : MOST, time: TIME });
+const money = purse(free ? Infinity : () => (import.meta.env.DEV && window.__near.room) || ALL);
 const growing = new Set();                                            // whose larger pictures are being made: so many at the same time as are unpacked
 // And whose turn it is for either: whoever the visitor is soonest at. Once there were places for more than three, whoever had asked first came first, and somebody at two metres waited with a picture of 256 for others at thirty.
 const [opens, grows] = [stock(AT_ONCE), stock(AT_ONCE)];
@@ -628,10 +633,7 @@ function movedAs(THREE, doc, f) {
     });
     return far;
   };
-  // The ends of what they do, for whoever makes them of fewer triangles (fewer.js): the arm risen, and the head turned to either side as far as it goes after a visitor.
-  const [bow, aside, tilt] = doc.pose.head ?? [0, 0, 0];
-  const ways = () => [{ ...doc.pose, ...doc.act }, ...[-66, 66].map((more) => ({ ...doc.pose, head: [bow, aside + more, tilt] }))].map((pose) => { const out = new Float32Array(PARTS * 16); heldBack(THREE, { ...doc, pose }).forEach((b, i) => b.invert().multiply(back[i]).toArray(out, i * 16)); return out; });
-  return { turns, rise, head, follow, stirred, ways, settle: () => { stirred(); were.set(now); } };
+  return { turns, rise, head, follow, stirred, settle: () => { stirred(); were.set(now); } };
 }
 // The eyes of who reads (skin.py, "reads"): mid, their two middles; frame, which way is left, up and ahead of them; at, where the sheet has the eye.
 function readsAs(THREE, book, f) {
@@ -733,6 +735,7 @@ async function bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, 
   const own = (colour, lean, fine) => ({ nfStreaks: { value: broad }, nfNap: { value: fluff }, nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: look, nfShadeM: shadeM });
   const sun = sunOn(ctx, uniforms);
   const light = { ...uniforms, ...sun.light, vlParts: { value: turns }, nfShown: me.shown, nfFiner: { value: Math.log2(FULL / cloth.image.width) }, nfLips: { value: Math.min(1.5, 0.84 * topOf(geometry.skin)) } };
+  const firsts = [];
   const group = new THREE.Group();
   const [tall, more] = [{ value: 1000 }, { value: 1 }];               // pixels the picture is high; and how much thicker each hair is where fewer are drawn
   const size = new THREE.Vector2();
@@ -762,6 +765,8 @@ async function bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, 
     const mesh = new THREE.Mesh(spotsOf(THREE, geometry[sort]), clad(ctx, light, parts[sort], sort, true));
     mesh.geometry.boundingSphere = geometry[sort].boundingSphere;      // out of the view together, or the one would be drawn and the other not
     mesh.name = 'near-first-' + sort;
+    mesh.userData.of = geometry[sort];
+    firsts.push(mesh);
     mesh.renderOrder = -11.5;
     group.add(mesh);
   }
@@ -800,7 +805,15 @@ async function bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, 
     renderer.autoClear = auto;
     cast.children = [];
   };
-  const thinned = (far) => {
+  // near: metres to a dot of the screen on the nearest of them
+  const thinned = (far, near) => {
+    for (const g of [geometry.cloth, geometry.skin]) {
+      const { runs, offs } = g.userData;
+      if (!runs) continue;
+      const run = runs[import.meta.env.DEV && window.__near.every ? 0 : stepAt(offs, near)];
+      g.setDrawRange(...run);
+      for (const mesh of firsts) if (mesh.userData.of === g) mesh.geometry.setDrawRange(...run);      // the look for depth with the very same ones, or nothing is equal to it
+    }
     tall.value = renderer.getDrawingBufferSize(size).y;
     const part = light_ ? what.hairs ?? 1 : hairShare(far);
     const { flat, all } = geometry.hair.userData;
@@ -1068,7 +1081,7 @@ async function joined(ctx, f, uniforms, what, pictures, { signal, undo, me }) {
   for (const { bitmap } of pictures) bitmap.close();
   await us.linked();
   signal.throwIfAborted();
-  const { turns, rise, head, follow, stirred, ways, settle } = movedAs(THREE, doc, f);
+  const { turns, rise, head, follow, stirred, settle } = movedAs(THREE, doc, f);
   const { skull } = geometry.skin.userData;
   const lips = Math.min(1.5, 0.84 * topOf(geometry.skin));
   const [m, w, shadeM, heart] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Vector3()];
@@ -1092,7 +1105,7 @@ async function joined(ctx, f, uniforms, what, pictures, { signal, undo, me }) {
   // M: meshoptimizer's reducer; slice: awaited between one list and the next
   const fewer = async (M, slice) => {
     for (const sort of ['cloth', 'skin']) {
-      const steps = stepsOfBody(M, geometry[sort], ways());
+      const steps = stepsOfBody(M, geometry[sort], waysOf(doc, PARTS));
       await slice();
       if (us.rows[row]?.group !== group) return;                      // gone meanwhile
       for (const { list, off } of steps) {
@@ -1171,7 +1184,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     began = performance.now();
     const what = await opened(ctx, body);
     const { cloth, skin, hair } = what.geometry;
-    shape = [cloth, skin, hair].reduce((sum, g) => sum + Object.values(g.attributes).reduce((s, a) => s + a.array.byteLength, g.index.array.byteLength), 0);
+    shape = [cloth, skin, hair].reduce((sum, g) => sum + Object.values(g.attributes).reduce((s, a) => s + a.array.byteLength, g.index.array.byteLength + (g.userData.spots?.byteLength ?? 0)), 0);
     const read = performance.now();
     me.stage = 'card';
     return dressed(signal, undo, what, sheets, false).then((they) => { if (import.meta.env.DEV) (window.__near.took ??= {})[name] = { worker: Math.round(read - began), card: Math.round(performance.now() - read) }; return they; });
@@ -1218,22 +1231,24 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const t = performance.now() / 1000;
       const way = eye && going(eye.x, eye.z, t);
       const at = eye ? soonest(x - eye.x, z - eye.z, way) : 99;
+      const by = eye && camera && light ? wanted(x - eye.x, z - eye.z, way, needed(light.off, 2 * Math.atan(1 / camera.projectionMatrix.elements[5]), renderer.getDrawingBufferSize(size).y)) : 99;      // and when their whole one has to be there, which is sooner: what is made ready goes by that
       const near = dot * Math.max(0.3, far - REACH) / Math.max(far, 0.01);      // a hand held out is nearer than they are
       const fixed = seen && shown.value === 1 && light.off > QUARTER * dot;
       // their files: packed, for everybody, the soonest first, once all the light ones are in and the visitor walks
-      if (next.asks(me, packed === 'here' || !walking || !light || t < again ? Infinity : at, packed === true) && !packed) {
+      if (next.asks(me, packed === 'here' || !walking || !light || t < again ? Infinity : by, packed === true) && !packed) {
         packed = true;
         wholeBytes(name).then(() => { packed = 'here'; wake(); }, () => { [packed, again] = [null, performance.now() / 1000 + AGAIN]; });
       }
       // and unpacked, for the few they are wanted of first
       const later = eye ? dot * Math.max(0.3, nearest(x - eye.x, z - eye.z, way, FORESEEN) - REACH) / Math.max(far, 0.01) : near;
+      // Everybody's whole one is made ready as soon as the visitor walks, the soonest first, as far as the memory goes, and not from some distance on: two are made at a time, two to three seconds each, and six who stand together are nine seconds, which is 80 m at a walk and 270 at a run.
       const likes = LEASTS.map((least, i) => nextSheet({ has: 0, sheet: sheets_[i], dot: near, later, least }).ask);
       const sum = (sides) => shape + sides.reduce((s, q) => s + bytes(q), 0);
-      const room = money.asks(me, walking && far < FETCH && light ? { soon: at * (whole || coming.has(me) ? 0.7 : 1), least: sum(LEASTS), most: sum(likes), fixed } : null);
+      const room = money.asks(me, walking && far < FETCH && light ? { soon: by * (whole || coming.has(me) ? 0.7 : 1), least: sum(LEASTS), most: sum(likes), fixed } : null);
       const mayHave = room > 0;
       goal = fitting(likes, LEASTS, room - shape);
       pressed = room < sum(likes);
-      const first = opens.asks(me, mayHave && !whole ? at : Infinity, coming.has(me));
+      const first = opens.asks(me, mayHave && !whole ? by : Infinity, coming.has(me));
       if (mayHave && !whole && (coming.has(me) || (first && coming.size <= AT_ONCE))) { coming.add(me); ofWhole.ask(); }
       if (!mayHave && (whole || coming.has(me))) forgotten();
       // which of the two
@@ -1252,7 +1267,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       if (!now?.group.visible || !camera) return;
       now.follow();
       now.reads?.(t);
-      now.thinned(far);
+      now.thinned(far, near);
       f.mesh.updateWorldMatrix(true, true);
       now.shade(ahead && theirTurn(me), ahead ? Math.min(STIR, dot / 2) : Infinity, ahead);              // and no edge of it lags by more than half a dot where that is less
     },
