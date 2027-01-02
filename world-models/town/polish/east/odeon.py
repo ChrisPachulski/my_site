@@ -164,8 +164,8 @@ def front(sculpted=None):
     niches = [{'u': 1.33 * (k - 3), 'w': 0.84, 'y0': 0.16, 'y1': 0.50 if k % 2 else 0.90, 'arch': bool(k % 2), 'rise': 0.40} for k in range(7)]
     m.add('stone-travertine', geo(parts.wall(SW, -0.1, SH - 0.02, deep + 0.02, niches, u0=-SW / 2)).xf(F))
     arched, plain = [F @ shift(o['u'], 0, 0) for o in niches if o['arch']], [F @ shift(o['u'], 0, 0) for o in niches if not o['arch']]
-    m.add('stone-paint-red', [geo(block(-0.42, 0.42, 0.155, 0.92, -deep - 0.03, -deep + 0.012, bevel=0)).xf(M) for M in arched])
-    m.add('stone-paint-blue', [geo(tkit.dice(block(-0.42, 0.42, 0.155, 0.92, -deep - 0.03, -deep + 0.012, bevel=0), 0.3)).xf(M) for M in plain])
+    m.add('stone-fresco-red', [geo(block(-0.42, 0.42, 0.155, 0.92, -deep - 0.03, -deep + 0.012, bevel=0)).xf(M) for M in arched])
+    m.add('stone-fresco-blue', [geo(tkit.dice(block(-0.42, 0.42, 0.155, 0.92, -deep - 0.03, -deep + 0.012, bevel=0), 0.3)).xf(M) for M in plain])
     lay(m, 'stone-marble', kit.fine(archivolt(), 5.0), arched)
     lay(m, 'stone-gold', kit.fine(made('scallop-head', water.shell), 4.0), [M @ shift(0, 0.50, -0.325) @ size(0.735, 0.70, 0.9) for M in arched])
     lay(m, 'stone-marble', made('front-key', lambda: geo(join(prism([(-0.038, 0.885), (0.038, 0.885), (0.058, 1.03), (-0.058, 1.03)], -0.02, 0.072, 'z', 0.008), move(ball(0.022, (0, 0, 0), 2, (1, 1.3, 0.6)), 0, 0.965, 0.075)))), arched)
