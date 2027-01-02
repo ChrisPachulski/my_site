@@ -43,7 +43,7 @@ test('who came late, or has no place, stays as they are until nobody looks', () 
 
 test('the outline and the look both count, the worse of them, and what is not known is not good enough at any distance', () => {
   assert.equal(offBy(0.007, 0.004), 0.007);
-  assert.equal(offBy(0.004, 0.012), 0.012);
+  assert.equal(offBy(0.004, 0.012), 0.006);
   for (const [a, b] of [[0.007, undefined], [undefined, 0.004], [undefined, undefined], [NaN, 0.004]]) {
     assert.equal(offBy(a, b), Infinity);
     for (let d = 0.5; d < 400; d += 0.5) assert.equal(nextBody({ whole: false, here: true, seen: true, off: offBy(a, b), dot: dotAt(d, LENS, 1080) }), false);

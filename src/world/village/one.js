@@ -14,9 +14,9 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // Metres to a dot of the picture on somebody so far off, the nearest of them: tall, how many dots the picture is high; lens, how wide it looks from top to bottom, radians.
 export const dotAt = (far, lens, tall) => (Math.max(0.05, far - 0.35) * 2 * Math.tan(lens / 2)) / tall;
-// How far the light one is off the whole one, by both it is asked: error, its outline, metres at worst; look, its sun and shade and colour: a quarter of a dot, in metres, from where on nobody can tell the two pictures apart. The worse of
+// How far the light one is off the whole one, by both it is asked: error, its outline, metres at worst; look, its sun and shade and colour: half a dot, in metres, where the two pictures can first not be told apart (check-seamless.mjs, which measures it), so half of it is held against the quarter. The worse of
 // them counts, and where either is not known it is never taken for the whole one in view.
-export const offBy = (error, look) => (error >= 0 && look >= 0 ? Math.max(error, look) : Infinity);
+export const offBy = (error, look) => (error >= 0 && look >= 0 ? Math.max(error, look / 2) : Infinity);
 // whole: which they are now; here: whether they have a place; seen: whether they are in the view; off: offBy(). Gives which they are to be.
 export function nextBody({ whole, here, seen, off, dot }) {
   if (seen && off > QUARTER * dot) return whole;
