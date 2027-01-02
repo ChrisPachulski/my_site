@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { FULL, PICTURES, bytes, fitting, mayGrow, nearest, next, purse, sideFor } from '../../src/world/village/sheets.js';
+import { FULL, PICTURES, bytes, fitting, mayGrow, nearest, next, opening, purse, sideFor } from '../../src/world/village/sheets.js';
 import { heading, needed, stock, wanted } from '../../src/world/village/one.js';
 
 const FROM = [0.004, 0.012, 0.03];                                     // metres to a dot, from which 1024, 512 and 256 will do
@@ -29,7 +29,7 @@ test('a larger picture is asked for before it is needed, and is put in only whil
   const at = { has: 512, sheet: { from: FROM }, dot: 0.013, later: 0.002 };
   assert.deepEqual(next(at), { ask: 2048, load: true, cut: 0 });
   assert.equal(mayGrow({ ...at, seen: true }), true);
-  assert.equal(mayGrow({ ...at, dot: 0.011, seen: true }), false, 'too late: it would sharpen before their eyes');
+  assert.equal(mayGrow({ ...at, dot: 0.011, seen: true }), false, 'too late to be put in unseen: then it opens little by little');
   assert.equal(mayGrow({ ...at, dot: 0.011, seen: false }), true);
   assert.equal(next({ has: 2048, sheet: { from: FROM }, dot: 0.005, later: 0.005 }).cut, 0, 'one step too large stays');
   assert.equal(next({ has: 2048, sheet: { from: FROM }, dot: 0.03, later: 0.03 }).cut, 512);
@@ -111,4 +111,28 @@ test('with forty people and room for some, whoever has no room is far off, at a 
     assert.ok(least >= farther, room / 1e6 + ' MB at ' + pace + ' m/s: no room for somebody ' + least.toFixed(1) + ' m beyond where it would be seen');
     assert.ok(most <= room + 1, 'used ' + most);
   }
+});
+
+test('a picture that came too late opens about a level in a second, never by a leap, and at once where nobody looks', () => {
+  assert.equal(opening(3, 0.5, false), 0);
+  let [closed, t, worst] = [3, 0, 0];
+  while (closed > 0) { const next_ = opening(closed, 1 / 60, true); worst = Math.max(worst, closed - next_); closed = next_; t += 1 / 60; }
+  assert.ok(Math.abs(t - 3) < 0.1 && worst < 0.02);
+  assert.ok(opening(3, 20, true) >= 2.9, 'a page that stood still for a while does not open them all in one picture');
+  assert.equal(opening(3, 0, true), 3);
+  assert.equal(opening(0, 1, true), 0);
+});
+
+test('the large pictures go to whoever the visitor is soonest beside, and the bodies as before to whoever must be whole soonest', () => {
+  const q = (soon, there) => ({ soon, there, least: 10, most: 80, fixed: false, holds: 0 });
+  const money = purse(200);
+  const ids = [['beside', q(1, 12)], ['ahead', q(2, 2)], ['aside', q(1.5, 9)]];
+  for (const [id, now] of ids) money.asks(id, now);
+  assert.deepEqual(ids.map(([id, now]) => money.asks(id, now)), [40, 80, 80]);
+  const old = purse(200);
+  for (const [id, now] of ids) old.asks(id, { ...now, there: undefined });
+  assert.deepEqual(ids.map(([id, now]) => old.asks(id, { ...now, there: undefined })), [80, 40, 80]);
+  const tight = purse(20);                                            // room for the least of one alone: by soon, whoever is beside the way
+  for (const [id, now] of ids) tight.asks(id, now);
+  assert.deepEqual(ids.map(([id, now]) => tight.asks(id, now) > 0), [true, false, false]);
 });

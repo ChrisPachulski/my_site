@@ -17,9 +17,9 @@ import { DYES } from './near-shapes.js';
 import { MOST, QUARTER, TIME, asDrawn, company, costs, dotAt, entrance, fetching, hairShare, heading, inSight, nextBody, offBy, risen, soonest, stock, toMake, together, needed, wanted } from './one.js';
 import { stepAt, stepsOfBody, waysOf } from './fewer.js';
 import { gaze } from './reads.js';
-import { FULL, LEAST, LEAST_CLOTH, PICTURES, bytes, fitting, mayGrow, nearest, next as nextSheet, purse } from './sheets.js';
+import { FULL, LEAST, LEAST_CLOTH, PICTURES, bytes, fitting, mayGrow, nearest, opening, next as nextSheet, purse } from './sheets.js';
 
-const STRONG = globalThis.navigator?.deviceMemory >= 8 && !!globalThis.matchMedia?.('(pointer: fine)').matches;      // what a browser says of a desktop with memory to spare; one that does not say is taken for less
+const STRONG = (globalThis.navigator?.deviceMemory ?? 8) >= 8 && !!globalThis.matchMedia?.('(pointer: fine)').matches;      // less only for who says so: Safari and Firefox never say, and with 250 all eighteen stood before the visitor with pictures too small (2 January 2027)
 const ALL = STRONG ? 400e6 : 250e6;                                   // bytes on the card for all whole bodies together
 const BEFORE = 6;                                                     // seconds: while the town is still being put together only who is wanted sooner than that is made ready. The town works up to forty milliseconds in a frame, and a body's own pieces in the same frames made half as many again over sixty (2 January 2027)
 const FORESEEN = 6;                                                   // seconds ahead a larger picture is asked for: that long it took at the worst from its file to the card, on a busy machine
@@ -139,6 +139,14 @@ function lesser(ctx, from, side) {
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was);
   gl.deleteFramebuffer(window_);
   return map;
+}
+// From which of its levels on a picture is looked at, the card's own bound: a larger one put in with as many shut as it is larger by looks as the smaller one did, for that is its very levels.
+function shut({ renderer }, map, levels) {
+  const gl = renderer.getContext();
+  renderer.initTexture(map);
+  renderer.state.bindTexture(gl.TEXTURE_2D, renderer.properties.get(map).__webglTexture);
+  gl.texParameterf(gl.TEXTURE_2D, gl.TEXTURE_MIN_LOD, levels);
+  renderer.state.unbindTexture();
 }
 // A picture of that side, out of its file. The whole of it is on the card for a moment, for its levels are made there.
 async function pictureOf(ctx, blob, colour, side, signal) {
@@ -1134,24 +1142,36 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const learnt = (i, map, asked) => { if (map.image.width < asked) sheets_[i].full = map.image.width; };      // a file that is no larger is not asked for again and again
   let shape = 7.7e6;                                                  // bytes of their shape: the mean of the eighteen, until their own file is open
   let goal = LEASTS;                                                  // how large each picture should be by the time it is there
-  let come = [null, null, null, null];                                // a larger one that is there, and waits until it can be put in unseen
+  let come = [null, null, null, null];                                // a larger one that is there, and waits until it can be put in
+  let closed = [0, 0, 0, 0];                                          // how many of the finest levels of each are shut still, and since when they open (sheets.js, opening())
+  let opened_ = 0;
   let growth = null;
   const side = (i) => whole.maps[i].image.width;
   // One of their pictures a size up or down, where that is wanted. near: metres to a dot of the screen on the nearest of them; seen: whether anybody would see it; forced: these sides, whatever can be seen (on a dev server)
   const resize = (near, seen, forced, soon) => {
+    const now = performance.now() / 1000;
+    const gone = now - opened_;
+    opened_ = now;
+    for (let i = 0; i < 4; i += 1) if (closed[i]) { closed[i] = opening(closed[i], gone, seen); shut(ctx, whole.maps[i], closed[i]); wake(); }
     const wants = [0, 1, 2, 3].some((i) => !come[i] && (forced ? forced[i] : goal[i]) > side(i));
     const turn = grows.asks(me, wants ? soon : Infinity, growing.has(me));
     for (let i = 0; i < 4; i += 1) {
       const at = { has: side(i), sheet: sheets_[i], dot: near, least: LEASTS[i], seen };
       if (come[i] && come[i].image.width <= at.has) { come[i].dispose(); come[i] = null; }      // they were walked away from meanwhile
       if (come[i]) {
-        if (!forced && !mayGrow(at)) continue;
+        if (!forced && seen && (closed[i] || !mayGrow(at))) { closed[i] += Math.log2(come[i].image.width / at.has); shut(ctx, come[i], closed[i]); } else closed[i] = 0;      // it came too late to be put in unseen: as what was there, and then sharper little by little
         whole.put(i, come[i]);
         come[i] = null;
         return;
       }
       const cut = forced ? (forced[i] < at.has ? forced[i] : 0) : goal[i] < at.has && mayGrow({ ...at, has: goal[i] }) ? (goal[i] * 4 <= at.has ? goal[i] * 2 : pressed ? goal[i] : 0) : 0;
-      if (cut) { whole.put(i, lesser(ctx, whole.maps[i], cut)); return; }
+      if (cut) {
+        const map = lesser(ctx, whole.maps[i], cut);
+        closed[i] = Math.max(0, closed[i] - Math.log2(at.has / cut));
+        if (closed[i]) shut(ctx, map, closed[i]);
+        whole.put(i, map);
+        return;
+      }
       const aim = forced ? forced[i] : goal[i];
       if (aim <= at.has || (!forced && money.over()) || growing.has(me) || !turn || growing.size > AT_ONCE) continue;      // one more than that for who comes in between
       growing.add(me);
@@ -1208,6 +1228,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     growing.delete(me);
     for (const map of come) map?.dispose();
     come = [null, null, null, null];
+    closed = [0, 0, 0, 0];
     whole?.free();
     whole = null;
   };
@@ -1246,7 +1267,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       // Everybody's whole one is made ready as soon as the visitor walks, the soonest first, as far as the memory goes, and not from some distance on: two are made at a time, two to three seconds each, and six who stand together are nine seconds, which is 80 m at a walk and 270 at a run.
       const likes = LEASTS.map((least, i) => nextSheet({ has: 0, sheet: sheets_[i], dot: near, later, least }).ask);
       const sum = (sides) => shape + sides.reduce((s, q) => s + bytes(q), 0);
-      const room = money.asks(me, walking && far < FETCH && light ? { soon: by * (whole || coming.has(me) ? 0.7 : 1), least: sum(LEASTS), most: sum(likes), fixed, holds: whole ? sum(whole.maps.map((q) => q.image.width)) : 0 } : null);
+      const room = money.asks(me, walking && far < FETCH && light ? { soon: by * (whole || coming.has(me) ? 0.7 : 1), there: at, least: sum(LEASTS), most: sum(likes), fixed, holds: whole ? sum(whole.maps.map((q) => q.image.width)) : 0 } : null);
       const mayHave = room > 0;
       goal = fitting(likes, LEASTS, room - shape);
       pressed = money.over() || room < sum(likes);
@@ -1260,7 +1281,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const force = import.meta.env.DEV ? window.__near.force[name] : null;
       if (light) shown.value = whole && (force ? force !== 'light' : nextBody({ whole: shown.value === 1, here, seen, off: light.off, dot })) ? 1 : 0;
       const now = comes(!!light, seen) && force !== 'nobody' ? (shown.value ? whole : light) : null;
-      if (import.meta.env.DEV) told.set(name, { id: name, far, ready: !!whole, light: !!light, body: !now ? 'nobody' : shown.value ? 'whole' : 'light', held: here, seen, dot, off: light?.off, soon: at, stage: whole ? 'there' : me.stage, coming: coming.has(me), may: mayHave, packed, sides: whole?.maps.map((q) => q.image.width), goal, room, sheets: sheets_, near, bytes: whole ? shape + whole.maps.reduce((s, q) => s + bytes(q.image.width), 0) : 0 });
+      if (import.meta.env.DEV) told.set(name, { id: name, far, ready: !!whole, light: !!light, body: !now ? 'nobody' : shown.value ? 'whole' : 'light', held: here, seen, dot, off: light?.off, soon: at, stage: whole ? 'there' : me.stage, coming: coming.has(me), may: mayHave, packed, sides: whole?.maps.map((q) => q.image.width), shut: closed, goal, room, sheets: sheets_, near, bytes: whole ? shape + whole.maps.reduce((s, q) => s + bytes(q.image.width), 0) : 0 });
       // Whoever is not in the picture is posed all the same, and left out only where it is drawn: ahead goes by the camera of the last frame, and a quick turn of the head found nobody there for one.
       for (const one of [whole, light]) if (one) one.group.visible = one === now && (ahead || one === light || far < SHADED);
       light?.seen?.();
