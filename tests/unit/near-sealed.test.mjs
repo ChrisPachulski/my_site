@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { PAIRS } from '../../src/world/village/pairs.js';
-import { TIME } from '../../src/world/village/one.js';
+import { AFAR, TIME } from '../../src/world/village/one.js';
 import { DEAREST, TAKEN, opened, closed, drawnWith, isSeen, listed, look, sum, tools, untaken, wrong, wrongLight, wrongPair } from '../../world-models/town/near/seal.mjs';
 
 const folder = new URL('../../public/world/near/', import.meta.url);
@@ -153,4 +153,8 @@ test('the same shape with other sheets is to be timed again, and says whose the 
   assert.equal(put(sheets), undefined);
   assert.equal(put({ ...sheets, skin: 'e' }), sum(readFileSync(join(there, 'talk-a.near'))));
   rmSync(dir, { recursive: true });
+});
+
+test('what somebody costs from far off has been timed on a quiet card', () => {
+  assert.ok(!AFAR.provisional, 'src/world/village/one.js, AFAR: still a rough number. Time it with world-models/town/near/shoot-far.mjs on a quiet card, put it in and take "provisional" out; until then nothing lands');
 });
