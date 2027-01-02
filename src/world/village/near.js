@@ -858,7 +858,10 @@ function manyOf(ctx, uniforms, common, [first, , face]) {
   cast.matrixWorldAutoUpdate = false;
   const alone = ['cloth', 'skin'].map((sort) => { const mesh = new THREE.Mesh(undefined, depth); mesh.frustumCulled = false; cast.add(mesh); return [sort, mesh]; });
   const size = new THREE.Vector2();
+  let folk = null;                                                    // what their shade on the town is drawn from (folk.js): another object whenever somebody comes or goes
   const mine = many = {
+    folk: { who: new Array(people).fill(null) },
+    family: () => (folk && folk.who.every((one, k) => one === mine.folk.who[k]) && folk.geometry === heaps.cloth.alone ? folk : folk = { light: true, geometry: heaps.cloth.alone, shapes: () => [heaps.cloth.alone, heaps.skin.alone], who: [...mine.folk.who] }),
     uniforms, group, rows, data, sheets, tall, sun,
     fits: (pictures) => pictures.every(({ bitmap }, i) => bitmap.width === sheets[i].image.width && bitmap.height === sheets[i].image.height),
     add(row, geometry) {
@@ -886,6 +889,7 @@ function manyOf(ctx, uniforms, common, [first, , face]) {
     },
     gone(row) {
       rows[row] = null;
+      mine.folk.who[row] = null;
       if (rows.some(Boolean)) return;
       if (many === mine) many = null;
       group.removeFromParent();
@@ -963,7 +967,8 @@ async function joined(ctx, f, uniforms, what, pictures, { signal, undo, me }) {
     us.casts(row, at);
     if (!kept) { kept = true; turnsOf.push(me); }
   };
-  return { group, follow, shade, rest, seen: us.seen, thinned() {}, free: () => free(), cost: asDrawn(doc) };
+  us.folk.who[row] = { f, turns, follow, runs: () => [at.cloth, at.skin] };
+  return { group, follow, shade, rest, seen: us.seen, folk: us.family, thinned() {}, free: () => free(), cost: asDrawn(doc) };
 }
 
 export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
@@ -1017,6 +1022,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   return {
     id: name,
     get here() { return !!light; },
+    folk: () => (many ? [many.family()] : []),
     get ready() { return !!whole; },
     there,
     // eye { x, y, z }: the visitor, or the page's camera while nobody walks (walking); camera: what is seen with

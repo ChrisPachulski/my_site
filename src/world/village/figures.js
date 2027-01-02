@@ -33,6 +33,9 @@ const WALKERS = new WeakMap();                                        // a villa
 const SPOTS = new WeakMap();                                          // a district's (by its uniforms): the shade under those who stand in it
 const PADS = new WeakMap();                                           // a village's: the shade under its dogs, one draw for the three
 const STAND = 48;                                                     // and how many they may be
+const TOUCH = 0.55;                                                   // how dark that is
+// The spots of a district, one mesh in the town's own axes; null where nobody stands. uniforms: the district's.
+export const touches = (uniforms) => SPOTS.get(uniforms)?.spots?.mesh ?? null;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (x) => x * x * (3 - 2 * x);
@@ -1068,6 +1071,7 @@ function dyed(geometry, ramps) {
 // Everybody of a district in one draw. They stand in one geometry, each at all its levels, and what sets one apart from the next (how its parts are turned, where it stands,
 // its face) is a row of a small picture the shader reads, written anew for whoever is in the frame. Their own meshes stay in the scene undrawn, their material not visible: whether one is seen,
 // and at which level, is asked of those as it always was, and what hangs on them (a shade, a glow) is drawn with them. userData.drawn: the ids in the last frame. breathe: awaited between one figure and the next, for whoever builds in slices.
+const SHADED = 2;                                                     // which of their levels throws the shade
 const LAMP = 0.46;                                                    // how strong the light somebody carries is on themselves
 export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
   const { THREE, mode } = ctx;
@@ -1138,6 +1142,8 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     }
     return false;
   };
+  // and what the shade they throw is drawn from (folk.js): the same corners, at one level whoever looks from wherever
+  mesh.userData.folk = [{ light: false, shapes: () => [geometry], who: all.map((f, i) => (f.actor.roosts ? null : { f, turns: f.turns, runs: () => { const [from, count] = f.steps(); return [[first[i] + from, count]]; } })) }];      // a flock has a spot under each bird (flock())
   mesh.onBeforeRender = (renderer, scene, camera) => {
     eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const seen = [];
@@ -1664,18 +1670,10 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   // visitor who is before them, and go round one who stays there (round()), but for the children, who run close behind each other; nobody is stopped by them (ground.js has them where at is, which is in something solid already).
   const way = actor.path && wayOf(actor.path);
   let floor = null;                                                    // the ground under them, which they step up on to and do not jump
-  // Whom material.js has no room to give a shadow to (index.js, nearest()): a soft spot under the feet, and in the open by day a long one from the sun.
-  // Those of a district who stay where they are share one mesh of spots, and one draw call; it hangs on the first of them who walks.
-  const all = SPOTS.get(uniforms) ?? SPOTS.set(uniforms, { used: 0, spots: null, hung: false }).get(uniforms);
-  const steps = way && underfoot(ctx, 2, 0.978);
-  if (way) {
-    mesh.add(steps.mesh);
-    if (all.spots && !all.hung) {
-      all.hung = true;
-      all.spots.mesh.updateMatrixWorld = () => {};                     // laid in the town's own axes, wherever this one goes
-      mesh.add(all.spots.mesh);
-    }
-  }
+  // The small dark touch under everybody's feet; the shade they throw is folk.js's. Those of a district who stay where they are share one mesh of spots, and one draw call (touches()).
+  const all = SPOTS.get(uniforms) ?? SPOTS.set(uniforms, { used: 0, spots: null }).get(uniforms);
+  const steps = way && underfoot(ctx, 1, 0.978);
+  if (way) mesh.add(steps.mesh);
   // By day a dog has a shade of its own shape under it, drawn a little to where the sun throws it, and a darker spot under each foot that is down, or it hangs in
   // the air. Lying it has two: one close about it where it touches the stone, and a softer one beside it from the sun. material.js's upright pillar is not for it
   // (body, below): its shadow is a round spot at one side, and what lay on the ground beside that seemed to float.
@@ -1749,34 +1747,21 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
       put(1 + i, at(0), at(2), 0.027, 0.038, 0.80 * clamp(1 - (at(1) + py - ground) / 0.05, 0, 1));
     });
   }
-  let first = 0;
-  if (!way && actor.shade !== undefined) {
-    all.spots ??= underfoot(ctx, 2 * STAND, 0.978);
-    first = 2 * all.used;
+  const touches_ = !way && /^(roman|folk)$/.test(who.kind) && !actor.roosts;
+  let mine_ = 0;
+  if (touches_) {
+    all.spots ??= underfoot(ctx, STAND, 0.978);
+    mine_ = all.used;
     all.used += 1;
-    if (all.used > STAND) throw new Error('village: more than ' + STAND + ' who stand in one district have a shade');
+    if (all.used > STAND) throw new Error('village: more than ' + STAND + ' who stand in one district');
   }
-  // One spot: from their feet that way (radians, in the town), so far off, half its width, its length, how dark.
-  function lay(i, to, off, wide, long, dark) {
-    if (way) steps.put(i, Math.sin(to - yaw) * off, 0, Math.cos(to - yaw) * off, to - yaw, wide, long, dark);
-    else all.spots.put(first + i, x + Math.sin(to) * off, mesh.position.y, z + Math.cos(to) * off, to, wide, long, dark);
-  }
-  let ceded = 0;                                                       // how much of their shadow is material.js's: that much less of this one
-  function shaded(dark) {
+  function shaded() {
     const tall = headY / 1.55;
-    lay(0, yaw, 0.02, 0.26 * tall, 0.30 * tall, 0.55 * (1 - ceded));
-    if (mode !== 'day' || !dark) return;
-    const sun = uniforms.vlSunDir.value;
-    const long = (1.62 * tall * Math.hypot(sun.x, sun.z)) / sun.y;
-    lay(1, Math.atan2(-sun.x, -sun.z), long / 2, 0.21 * tall, long * 0.44, dark * (1 - ceded));
+    const [wide, long] = [0.26 * tall, 0.30 * tall];
+    if (way) steps.put(0, 0, 0, 0.02, 0, wide, long, TOUCH);
+    else all.spots.put(mine_, x + Math.sin(yaw) * 0.02, mesh.position.y, z + Math.cos(yaw) * 0.02, yaw, wide, long, TOUCH);
   }
-  if (actor.shade !== undefined) shaded(actor.shade);
-  const cedes = !!way || actor.shade !== undefined;
-  function cede(k) {
-    if (!cedes || Math.abs(k - ceded) < 0.004) return;
-    ceded = k;
-    if (!way) shaded(actor.shade);
-  }
+  if (touches_) shaded();
   const shine = actor.verb && !source.userData.glows ? null : shining(ctx, geometry, mesh, source.userData.glows);            // a lantern, a light over a hand, a hoop of it
   const others = way && (WALKERS.get(ctx) ?? WALKERS.set(ctx, []).get(ctx));      // everybody who walks
   const gait = way && strider(THREE, bones, rest, sole(), { ran, robed, lift });
@@ -1806,10 +1791,9 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     }
     turn('hoop', null, go.gone / 0.385);
     turn('kite', null, 0.07 * Math.sin(t * 2.7), 0.20 * Math.sin(t * 1.3), 0.05 * Math.sin(t * 1.9));
-    shaded(0.62);
+    shaded();
     if (eye) {
       mesh.visible = near < CROWD.gone;
-      steps.mesh.visible = near < CROWD.small;
       geometry.setDrawRange(...levels[level(near)]);
     }
   }
@@ -1908,7 +1892,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     settle();                                                          // it has joints the coarse one had not
     this.fill = null;
   }
-  return { id: actor.id, actor, mesh, turns, nap, geometry, fill, take, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, body: pads ? { h: 0, r: 0 } : box, cedes, cede, far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, attends: () => look.on, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (way) all.spots?.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, turns, nap, geometry, fill, take, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, steps: () => levels[Math.min(SHADED, levels.length - 1)], far: actor.verb || way || shine || !source.userData.like ? undefined : CROWD.still, away: false, around, show, likeness, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, attends: () => look.on, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (touches_ && !mine_) all.spots.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // A path of [x, z] each and back to the first, its corners rounded: every spot of it is the middle of what lies ROUND metres either side.
@@ -2338,10 +2322,10 @@ function flock(ctx, actor, uniforms, source) {
       mesh.visible = far < (birds.some((b) => b.y > 0.9) ? 32 : CROWD.small);      // and so is a pigeon with its wings out, or a third of that on the ground
     }
   }
-  return { id: actor.id, actor, mesh, turns, geometry, fg: mesh.material.userData.fg, box: { h: 0, r: -0.12 }, away: false, update, dispose: () => shades.dispose() };
+  return { id: actor.id, actor, mesh, turns, geometry, fg: mesh.material.userData.fg, steps: () => levels[0], box: { h: 0, r: -0.12 }, away: false, update, dispose: () => shades.dispose() };
 }
 
-// The shade under small feet: a soft dark spot each, laid on the ground. material.js has room for a few (BODIES).
+// The shade under small feet: a soft dark spot each, laid on the ground.
 // over: how much nearer the eye it is taken, which lifts it off the ground and moves nothing in the view: 0.978 is 35 mm from a visitor's height, over the highest slab.
 function underfoot({ THREE }, many, over = 0.9985) {
   const geometry = new THREE.BufferGeometry();
