@@ -46,7 +46,7 @@ const real = (day) => photographed({
     { paints: ['porphyry'], ...STONES.porphyry },
     { paints: ['giallo'], ...STONES.giallo },
   ],
-  day, painting: 'shield-bearer', scans: [BUST], laid: laid(day),
+  day, painting: 'shield-bearer', scans: [BUST], laid: laid(day), over: ['stone', 'veined'],      // her shadow lies on the stone she stands on
 });
 
 export const LOOK = {

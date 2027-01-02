@@ -162,8 +162,8 @@ const INK = {
   day: { INK0: '#a8301f', INK1: '#c9a254', INK2: '#2a2320', LEAFY: '#4a5a34', BLACK: '#342b27', FIELD: '#fff0cf', GALLERY: '#d8c49a', BACKWALL: '#2b2524', RING0: '#b02a1c', RING1: '#0f756e', RING2: '#5f3a9c', RING3: '#cc8412', INKF: '#2b2826' },
   night: { INK0: '#c08a48', INK1: '#c99a50', INK2: '#7a5fa8', LEAFY: '#4f8a84', BLACK: '#221b2c', FIELD: '#c8bfe0', GALLERY: '#5c4658', BACKWALL: '#1b1a33', RING0: '#b02c3c', RING1: '#158a86', RING2: '#6a3fc8', RING3: '#cc8a2c', INKF: '#231f34' },
 };
-const LAID = `  if (kind == ${KIND.bellhallwood}) give = col * rung(p, n0) * 1.4;      // the birds light the wood as they do the wall
-  if (uPhotos > 0.5 && kind == ${KIND.bellhallwall} && p.z > HI.z - 0.05 && an.z > 0.6 && p.y > 0.975 && p.y < 2.95) {
+const LAID = [`  if (kind == ${KIND.bellhallwood}) give = col * rung(p, n0) * 1.4;      // the birds light the wood as they do the wall
+`, `  if (uPhotos > 0.5 && kind == ${KIND.bellhallwall} && p.z > HI.z - 0.05 && an.z > 0.6 && p.y > 0.975 && p.y < 2.95) {
     float bay_ = p.x - ${fl(PIECE.bay)}; float hand_ = 0.0035 * (noise(s * 11.0) - 0.5); float thin_ = smoothstep(0.50, 0.85, fbm(s * 5.0 + 3.0) + 0.5 * (ga.r + gb.g));
     vec3 plain_ = vPaint.rgb * (0.80 + 0.26 * grime + 0.12 * fbm(s * vec2(1.0, 6.0) + 3.0)); plain_ *= 1.0 - 0.18 * smoothstep(0.50, 0.82, fbm(vec2(s.x * 5.0, s.y * 0.6) + 21.0)) * smoothstep(1.0, 2.6, p.y);
     if (abs(bay_) < 0.60) {                                           // the bay over the desk: its lines and its bird make way for the old piece, and it hangs between the two vines
@@ -180,7 +180,7 @@ const LAID = `  if (kind == ${KIND.bellhallwood}) give = col * rung(p, n0) * 1.4
       float on_ = smoothstep(px, -px, d); col = mix(col, t, on_); rough = mix(rough, 0.76, on_); h *= 1.0 - 0.6 * on_; give = mix(give, (t + 0.022) * rung(p, n0) * 1.7, on_);
     }
   }
-`;
+`];
 const photos = (day) => photographed({
   wood: [
     { paints: ['bellhallchestnut'], ...MADE.polished },
@@ -191,7 +191,7 @@ const photos = (day) => photographed({
     { paints: ['verde'], ...STONES.verde },
     { paints: ['giallo'], ...STONES.giallo },
   ],
-  day, painting: 'red-panels', scans: [BUST], head: outline(EDGE, [0.12, 0.15, 0.66, 1.34]), laid: LAID,
+  day, painting: 'red-panels', scans: [BUST], head: outline(EDGE, [0.12, 0.15, 0.66, 1.34]), laid: LAID, over: ['bellhallwood'],
 });
 const painted = (day) => ({ head: HEAD, kinds: KINDS, inks: INK[day ? 'day' : 'night'], words: {
   NIGHTLY: String(!day), DULL: day ? '0.10' : '0.04', GLOWS: day ? '0.05' : '0.12',
