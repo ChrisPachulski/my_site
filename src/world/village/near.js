@@ -991,8 +991,10 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     const [body, ...sheets] = await within(wholeBytes(name), signal);
     arrived();
     began = performance.now();
-    return dressed(signal, undo, await opened(ctx, body), sheets, false);
-  }), { done: (they) => { coming.delete(me); whole = they; f.mesh.add(they.group); if (import.meta.env.DEV) (window.__near.took ??= {})[name] = Math.round(performance.now() - began); wake(); }, spare: (they) => they.free(), warn: (e) => { coming.delete(me); console.warn('world: nobody nearer', e); }, wake });
+    const what = await opened(ctx, body);
+    const read = performance.now();
+    return dressed(signal, undo, what, sheets, false).then((they) => { if (import.meta.env.DEV) (window.__near.took ??= {})[name] = { worker: Math.round(read - began), card: Math.round(performance.now() - read) }; return they; });
+  }), { done: (they) => { coming.delete(me); whole = they; f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => { coming.delete(me); console.warn('world: nobody nearer', e); }, wake });
   const ofLight = fetching(trying(async (signal, arrived, undo) => {
     shared(ctx).catch(() => {});
     const file = await within(lightBytes(name), signal);
