@@ -67,7 +67,8 @@ test('whose light file has to be mended is refused without that mend, and nobody
   const dir = mkdtempSync(join(tmpdir(), 'mend-'));
   const refused = (who, mended) => {
     const bytes = readFileSync(new URL(who + '.light', folder));
-    const { pieces, mended: was, ...rest } = lightOne(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+    const { pieces, ...rest } = lightOne(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+    delete rest.mended;
     const text = Buffer.from(JSON.stringify({ ...rest, ...(mended && { mended }), pieces: Object.fromEntries(Object.entries(pieces).map(([k, p]) => [k, p.size])) }));
     const long = Buffer.alloc(4);
     long.writeUInt32LE(text.length);
