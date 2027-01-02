@@ -110,8 +110,9 @@ export function company({ time = TIME, most = MOST, pairs = PAIRS, sure = 1 } = 
 
 // What somebody costs at so many metres, in milliseconds, between the distances it was measured at (shoot-cost.mjs); as dear as the dearest may be where nobody has measured.
 export const MEASURED = [0.6, 0.9, 2.2];
-// Farther off than that, as a share of what they cost at the last of those: nobody is small on the screen and dear. at: metres. provisional: not yet timed on a quiet card, and as long as that stands here nothing lands (near-sealed.test.mjs).
-export const AFAR = { at: [2.2, 10, 20, 30], share: [1, 0.35, 0.18, 0.11], provisional: true };
+// Farther off than that, as a share of what they cost at the last of those: nobody is small on the screen and dear. at: metres. An upper bound and not a mean: the dearest of three people (the old man, the
+// toga bearer, the flower seller) in four runs of shoot-far.mjs on an M-series Mac, 2 January 2027; their middle is 0.66, 0.67 and 0.61. Where provisional stands here instead, nothing lands (near-sealed.test.mjs).
+export const AFAR = { at: [2.2, 10, 20, 30], share: [1, 0.73, 0.72, 0.69] };
 export function costs(table, far) {
   if (!table) return TIME;
   if (far <= MEASURED[0]) return table[0];

@@ -1,84 +1,97 @@
-// What a whole body costs from farther off, by the card's own clock: DEV=<dev server> node world-models/town/near/shoot-far.mjs [WHO ...]      MANY=1: and what all in view cost whole against all light, where most are to be seen at once
-// With and without them by turns in neighbouring frames, many times over, and the middle of the differences: that stands other work on the card far better than the length of a frame. What is written into one.js (AFAR) is the share of what the same
-// person costs at 2.2 metres in the same run. On a shared card it is provisional.
+// What a whole body costs from farther off: DEV=<dev server> node world-models/town/near/shoot-far.mjs [WHO ...]
+// Timed as shoot-cost.mjs does it: twenty pictures at one go and then one dot read back, so that the card has done them all; with them and without by turns, in sixty blocks each; of each side the quickest quarter, for other programs can only add time.
+// Up to 2 January 2027 it asked the card's own clock for single frames: on the deathstar that jumped by a whole frame, fifteen milliseconds, for a thing of some tenths.
+// The page stands them at each distance as it does for a visitor (pictures, hair, triangles): first looking away, for a larger picture is only put in where nobody sees it change, and whoever is set down before somebody has them as they were; then at them. Said for each: milliseconds, and how wide the quickest quarter lies, in hundredths. What is written into one.js (AFAR) is the share of what the same person costs at 2.2 metres in the same run.
+// The first is timed again at the end: NOT TIMED, exit 2, if one is wider than WIDE or the first has moved by more than SAME.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const asked = process.argv.slice(2);
 const people = asked.length ? asked : ['talk-a', 'knot-a', 'chat-a'];
 const FAR = [2.2, 10, 20, 30];
-const PAIRS = Number(process.env.PAIRS ?? 150);
+const [WIDE, SAME] = [10, 0.05];
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
-const middle = (list, p = 0.5) => list.toSorted((a, b) => a - b)[Math.floor((list.length - 1) * p)];
+const rows = [];
+let wrong = 0;
 try {
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
-  page.setDefaultTimeout(300000);
-  page.on('pageerror', (e) => { console.log('PAGE', e.message); process.exitCode = 1; });
-  page.on('console', (m) => { if (/world|WebGL|GL_|THREE|near:/.test(m.text())) console.log(m.text().slice(0, 300)); });
-  await page.addInitScript(() => {
-    localStorage.setItem('display-mode', 'office-hours');
-    window.__many = true;
-    const raf = window.requestAnimationFrame.bind(window);
-    window.__clock = null;
-    window.requestAnimationFrame = (fn) => raf((t) => (window.__clock ? window.__clock(() => fn(t)) : fn(t)));
-  });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 2 });
+  page.setDefaultTimeout(200000);
+  page.on('pageerror', (e) => { wrong += 1; console.log('PAGE', e.message); });
+  page.on('console', (m) => { if (/^world:/.test(m.text())) { wrong += 1; console.log('SAID ' + m.text().slice(0, 300)); } });
+  await page.addInitScript(() => { localStorage.setItem('display-mode', 'office-hours'); window.__many = true; });
   await page.goto(process.env.DEV, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('html[data-world="live"]');
   await page.locator('.walk-enter').click();
   await page.waitForFunction(() => window.__village?.probe().built && window.__near?.().length);
   await page.evaluate(() => window.__village.settled());
-  const has = await page.evaluate(() => {
-    const gl = window.__world.inspect().renderer.getContext();
-    const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-    if (!ext) return false;
-    const spot = (id) => { const f = window.__village.probe().figures.find((q) => q.id === id); return [f.x, f.z]; };
-    window.__put = (x, z, yaw) => window.__walk.debug().run({ from: { x, z, level: 'town', stair: false, pitch: 0 }, yaw, held: [], dt: 0, frames: 0 });
-    window.__side = (id) => { const [x, z] = spot(id); const d = window.__walk.debug(); let best = [0, 0]; for (let deg = 0; deg < 360; deg += 5) { const a = (deg * Math.PI) / 180; let far = 1.5; while (far < 31 && d.room('town', x + Math.sin(a) * far, z + Math.cos(a) * far) >= d.CLEAR) far += 0.25; if (far > best[0]) best = [far, a]; } return [x, z, ...best]; };
-    // one frame, and what the card says it took, milliseconds; null where its clock was disturbed
-    window.__timed = () => new Promise((go) => {
-      let q = null;
-      const sum = [];
-      window.__clock = (fn) => { q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); fn(); gl.endQuery(ext.TIME_ELAPSED_EXT); sum.push(q); };
-      window.__world.wake();
-      requestAnimationFrame(() => {});
-      setTimeout(() => {
-        window.__clock = null;
-        const ask = () => { if (!sum.every((one) => gl.getQueryParameter(one, gl.QUERY_RESULT_AVAILABLE))) { setTimeout(ask, 2); return; } const bad = gl.getParameter(ext.GPU_DISJOINT_EXT); const ms = sum.reduce((s, one) => s + gl.getQueryParameter(one, gl.QUERY_RESULT), 0) / 1e6; for (const one of sum) gl.deleteQuery(one); go(bad ? null : ms); };
-        ask();
-      }, 40);
-    });
-    window.__turns = async (set, a, b, n) => { const gaps = []; const both = [[], []]; for (let i = 0; i < n; i += 1) { const got = []; for (const k of i % 2 ? [1, 0] : [0, 1]) { set(k ? b : a); got[k] = await window.__timed(); } if (got[0] !== null && got[1] !== null) { gaps.push(got[1] - got[0]); both[0].push(got[0]); both[1].push(got[1]); } } return { gaps, both }; };
-    return true;
+  await page.evaluate(() => {
+    const debug = window.__walk.debug();
+    window.__spot = (id) => window.__village.probe().figures.find((q) => q.id === id);
+    window.__side = (id) => { const f = window.__spot(id); let best = [0, 0]; for (let deg = 0; deg < 360; deg += 5) { const a = (deg * Math.PI) / 180; let far = 1.5; while (far < 31 && debug.room('town', f.x + Math.sin(a) * far, f.z + Math.cos(a) * far) >= debug.CLEAR) far += 0.25; if (far > best[0]) best = [far, a]; } return best; };
+    window.__put = (id, a, far, off = 0) => { const f = window.__spot(id); debug.run({ from: { x: f.x + Math.sin(a) * far, z: f.z + Math.cos(a) * far, level: 'town', stair: false, pitch: 0 }, yaw: a + off, held: [], dt: 0, frames: 0 }); };
+    window.__cost = (id, a, far) => {
+      const { renderer, scene, camera } = window.__world.inspect();
+      const gl = renderer.getContext();
+      const f = window.__spot(id);
+      let group = null;
+      scene.traverse((o) => { if (o.name === 'near-cloth') { const e = o.matrixWorld.elements; if (Math.hypot(e[12] - f.x, e[14] - f.z) < 0.3) group = o.parent; } });
+      if (!group) return { error: id + ' is not there whole' };
+      const own = [...group.children];
+      const Big = window.__big ??= new (renderer.getRenderTarget()?.constructor ?? window.__Target)(2880, 2000);
+      const cam = camera.clone();
+      cam.clearViewOffset();
+      Object.assign(cam, { fov: 50, aspect: 1.44 });
+      cam.updateProjectionMatrix();
+      cam.position.set(f.x + Math.sin(a) * far, f.y + 1.6, f.z + Math.cos(a) * far);
+      cam.lookAt(f.x, f.y + 1, f.z);
+      cam.updateMatrixWorld(true);
+      const hid = [];
+      scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !own.includes(o)) { hid.push([o, o.layers.mask]); o.layers.mask = 0; } });
+      const tall = own.find((m) => m.name === 'near-hair').material[0].uniforms.nfTall;
+      const [was, auto, visible] = [tall.value, renderer.autoClear, group.visible];
+      tall.value = 2000;
+      renderer.autoClear = true;
+      group.visible = true;
+      const px = new Uint8Array(4);
+      const block = (n) => { const from = performance.now(); for (let i = 0; i < n; i += 1) { renderer.setRenderTarget(Big); renderer.render(scene, cam); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - from; };
+      const took = [[], []];
+      for (let i = 0; i < 60; i += 1) for (const k of i % 2 ? [1, 0] : [0, 1]) { group.children = k ? own : []; block(2); took[k].push(block(20) / 20); }
+      const level = (all) => { const q = all.sort((p, r) => p - r).slice(0, 15); return { ms: q.reduce((p, r) => p + r, 0) / q.length, wide: q.at(-1) - q[0] }; };
+      const [empty, full] = took.map(level);
+      group.children = own;
+      group.visible = visible;
+      tall.value = was;
+      renderer.autoClear = auto;
+      renderer.setRenderTarget(null);
+      for (const [o, mask] of hid) o.layers.mask = mask;
+      const drawn = own.filter((m) => !/first/.test(m.name)).reduce((n, m) => n + Math.min(m.geometry.index.count, m.geometry.drawRange.count) / 3, 0);
+      const q = window.__near().find((p) => p.id === id);
+      return { ms: full.ms - empty.ms, empty: empty.ms, wide: (100 * Math.max(full.wide, empty.wide)) / full.ms, apart: Math.max(full.wide, empty.wide), drawn, sides: q.sides.join('/') };
+    };
   });
-  if (!has) { console.log('NOT TIMED: this browser gives no clock of the card'); process.exit(2); }
-  const ready = (ids) => page.waitForFunction((list) => { window.__world.wake(); const all = window.__near(); return list.every((id) => all.find((q) => q.id === id).ready); }, ids, { polling: 200 });
-  for (const who of people) {
-    const [x, z, reach, a] = await page.evaluate((id) => window.__side(id), who);
+  // what the town itself draws into, for a picture to time in
+  await page.evaluate(async () => { const { renderer } = window.__world.inspect(); const set = renderer.setRenderTarget.bind(renderer); renderer.setRenderTarget = (t, ...r) => { if (t) window.__Target ??= t.constructor; return set(t, ...r); }; for (let i = 0; i < 600 && !window.__Target; i += 1) { window.__world.wake(); await new Promise((go) => requestAnimationFrame(go)); } renderer.setRenderTarget = set; });
+  const time = async (who, distances) => {
+    const [reach, a] = await page.evaluate((id) => window.__side(id), who);
     const row = [];
-    for (const far of FAR.filter((d) => d <= reach)) {
-      await page.evaluate(([px, pz, yaw, id]) => { for (const q of window.__near()) window.__near.force[q.id] = q.id === id ? 'whole' : 'light'; window.__put(px, pz, yaw); }, [x + Math.sin(a) * far, z + Math.cos(a) * far, a, who]);
-      await ready([who]);
-      await page.waitForTimeout(6000);                                // their pictures come to the size of that distance
-      const { gaps, both } = await page.evaluate(([id, n]) => window.__turns((v) => { window.__near.force[id] = v; }, 'nobody', 'whole', n), [who, PAIRS]);
-      const q = await page.evaluate((id) => { const one = window.__near().find((r) => r.id === id); return [one.sides?.join('/'), (one.bytes / 1e6).toFixed(0) + ' MB']; }, who);
-      row.push([far, middle(gaps)]);
-      console.log(who + ' ' + far + ' m: ' + middle(gaps).toFixed(3) + ' ms (half of them between ' + middle(gaps, 0.25).toFixed(3) + ' and ' + middle(gaps, 0.75).toFixed(3) + ', ' + gaps.length + ' pairs; the frame ' + middle(both[1]).toFixed(1) + '); pictures ' + q.join(', '));
+    for (const far of distances.filter((d) => d <= reach)) {
+      await page.evaluate((id) => { for (const q of window.__near()) window.__near.force[q.id] = q.id === id ? 'whole' : 'light'; }, who);
+      // stands there with their back to them until they are whole with the pictures of that distance, and then looks at them for two seconds
+      await page.waitForFunction(([id, side, d]) => { window.__put(id, side, d, window.__since ? 0 : Math.PI); window.__world.wake(); const q = window.__near().find((p) => p.id === id); const done = q.body === 'whole' && q.sides && q.goal && q.sides.every((s, i) => s <= 2 * q.goal[i] && s >= Math.min(q.goal[i], q.sheets[i].full ?? 2048)); window.__since = done ? window.__since ?? performance.now() : null; return done && q.seen && performance.now() - window.__since > 2000; }, [who, a, far], { polling: 50 }).catch(async (e) => { console.log('NOT THERE ' + await page.evaluate((id) => { const all = window.__near(); const q = all.find((p) => p.id === id); return JSON.stringify({ ...q, others: all.map((p) => [p.id, p.stage, p.coming, p.ready, p.may].join(' ')) }); }, who)); throw e; });
+      await page.evaluate(() => { window.__since = null; });
+      const got = await page.evaluate(([id, side, d]) => window.__cost(id, side, d), [who, a, far]);
+      if (got.error) throw new Error(got.error);
+      row.push({ far, ...got });
+      console.log(who + ' ' + far + ' m: ' + got.ms.toFixed(3) + ' ms, the quickest quarter within ' + got.apart.toFixed(3) + ' ms (' + got.wide.toFixed(1) + ' %); without them ' + got.empty.toFixed(3) + '; ' + Math.round(got.drawn) + ' triangles, pictures ' + got.sides);
     }
-    if (!(row[0]?.[1] > 0.1)) console.log('  NOT TIMED: at 2.2 m the clock gives ' + row[0]?.[1].toFixed(3) + ' ms, where the quiet card gave some tenths (seal.mjs): it is too coarse beside other work');
-    else console.log('  share of 2.2 m: ' + row.map(([d, ms]) => d + ' m ' + (ms / row[0][1]).toFixed(2)).join(', '));
-    await page.evaluate((id) => { window.__near.force[id] = 'light'; }, who);
-  }
-  if (process.env.MANY) {
-    await page.evaluate(() => window.__put(-25.6, 47, 0));
-    const near = await page.evaluate(async () => { let best = [0, 0]; for (let deg = 0; deg < 360; deg += 10) { window.__put(-25.6, 47, (deg * Math.PI) / 180); for (let i = 0; i < 3; i += 1) { window.__world.wake(); await new Promise((go) => requestAnimationFrame(go)); } const n = window.__near().filter((q) => q.seen && q.far < 34).length; if (n > best[0]) best = [n, deg]; } window.__put(-25.6, 47, (best[1] * Math.PI) / 180); for (let i = 0; i < 3; i += 1) { window.__world.wake(); await new Promise((go) => requestAnimationFrame(go)); } return window.__near().filter((q) => q.seen && q.far < 34).sort((p, q) => p.far - q.far).map((q) => [q.id, +q.far.toFixed(1)]); });
-    console.log('in view nearer than 34 m: ' + near.length + ': ' + near.map((q) => q.join(' ')).join(', '));
-    for (const n of [3, 13, 15, 17].filter((k) => k <= near.length)) {
-      const ids = near.slice(0, n).map((q) => q[0]);
-      await page.evaluate((list) => { for (const q of window.__near()) window.__near.force[q.id] = list.includes(q.id) ? 'whole' : 'light'; }, ids);
-      await ready(ids);
-      await page.waitForTimeout(8000);
-      const { gaps, both } = await page.evaluate(([list, k]) => window.__turns((v) => { for (const id of list) window.__near.force[id] = v; }, 'light', 'whole', k), [ids, PAIRS]);
-      const mb = await page.evaluate(() => window.__near().reduce((s, q) => s + q.bytes, 0) / 1e6);
-      console.log('the nearest ' + n + ' whole against light: ' + middle(gaps).toFixed(2) + ' ms (half of them between ' + middle(gaps, 0.25).toFixed(2) + ' and ' + middle(gaps, 0.75).toFixed(2) + '); the frame ' + middle(both[0]).toFixed(1) + ' and ' + middle(both[1]).toFixed(1) + '; all whole bodies here ' + mb.toFixed(0) + ' MB');
-    }
-  }
+    return row;
+  };
+  for (const who of people) { const row = await time(who, FAR); rows.push([who, row]); console.log('  share of 2.2 m: ' + row.map((r) => r.far + ' m ' + (r.ms / row[0].ms).toFixed(3)).join(', ')); }
+  const again = (await time(people[0], [2.2]))[0].ms;
+  const first = rows[0][1][0].ms;
+  const moved = Math.abs(again / first - 1);
+  const wide = rows.flatMap(([who, row]) => row.filter((r) => !(r.ms > 0) || r.wide > WIDE).map((r) => who + ' ' + r.far + ' m'));
+  const bad = wrong || moved > SAME || wide.length || rows.some(([, row]) => row.length < FAR.length);
+  console.log((bad ? 'NOT TIMED: ' : 'TIMED: ') + 'the first again ' + (100 * moved).toFixed(1) + ' % off' + (wide.length ? '; too wide or nothing: ' + wide.join(', ') : '') + (rows.some(([, row]) => row.length < FAR.length) ? '; somebody has no free line of 30 m' : ''));
+  if (!bad) console.log('AFAR, the dearest of them: ' + FAR.map((d, i) => d + ' m ' + Math.max(...rows.map(([, row]) => row[i].ms / row[0].ms)).toFixed(3)).join(', '));
+  process.exitCode = bad ? 2 : 0;
 } finally { await browser.close(); }
