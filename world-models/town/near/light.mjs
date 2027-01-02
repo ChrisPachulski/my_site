@@ -238,10 +238,11 @@ function cords({ doc, data }, to, lying) {
 // (HAIR: its fading ends and edges and the gaps). FAR: as many of the single hairs as the page draws from 14 m, one.js hairShare(), each thicker by its power.
 // REACH: a flat lock has faded to half at seven tenths of its guide, where the single hairs go on to the end and past it.
 const [LETS, FAR, REACH] = [Number(process.env.LETS ?? 0.21), 0.55, Number(process.env.REACH ?? 1.33)];
-function thinned({ doc, data }, to, faces, OLD) {
+function thinned({ doc, data }, to, faces, OLD, clings) {
   const n = doc.hair.locks; const kinds = doc.hair.grown ?? OLD; const ends = rows(data, doc.hair.ends, n, 9, 2); const [side, up, sort, who] = [rows(data, doc.hair.side, n, 2, 1), rows(data, doc.hair.up, n, 2, 1), rows(data, doc.hair.sort, n, 2, 1), rows(data, doc.hair.who, n, 1, 1)];
   const kind = (i) => sort[i * 2 + 1] & 7; const deep = (i) => (sort[i * 2 + 1] >> 3) & 3; const thick = (i) => sort[i * 2] > (kind(i) === 2 ? (deep(i) ? 60 : 85) : 55);
-  const sorts = new Map(); for (let i = 0; i < n; i += 1) { if (kind(i) === 4 || kind(i) === 5) continue; const q = kind(i) * 8 + deep(i); if (!sorts.has(q)) sorts.set(q, []); sorts.get(q).push(i); }      // no lashes, and none on the arms
+  let shorn_ = 0; const sorts = new Map(); for (let i = 0; i < n; i += 1) { if (kind(i) === 4 || kind(i) === 5 || clings([0, 1, 2].map((c) => [0, 1, 2].map((e) => ends[i * 9 + c * 3 + e] * doc.step + doc.start[e])))) { shorn_ += kind(i) < 4 ? 1 : 0; continue; } const q = kind(i) * 8 + deep(i); if (!sorts.has(q)) sorts.set(q, []); sorts.get(q).push(i); }      // no lashes, and none on the arms
+  if (!sorts.size) for (let i = 0; i < n && shorn_ > 0; i += Math.ceil(n / 12)) { if (kind(i) === 4 || kind(i) === 5) continue; const q = kind(i) * 8 + deep(i); if (!sorts.has(q)) sorts.set(q, []); sorts.get(q).push(i); }      // the file has to have some
   const all = Array.from({ length: n }, (_, i) => i).reduce((s, i) => s + (thick(i) ? kinds[kind(i)].flat * 16 : 0) + kinds[kind(i)].hairs * kinds[kind(i)].steps * 2, 0);
   const some = [...sorts.values()].reduce((s, q) => s + q.length, 0); const by = Math.max(1, (some * 4) / faces);
   const key = (i) => { const p = [0, 1, 2].map((e) => Math.floor(ends[i * 9 + e] / 90)); let k = 0; for (let b = 9; b >= 0; b -= 1) for (let e = 0; e < 3; e += 1) k = k * 2 + ((p[e] >> b) & 1); return k; };      // near one another in space, near in the list
@@ -262,7 +263,7 @@ function thinned({ doc, data }, to, faces, OLD) {
   const told_ = left.map(([i]) => [0, 1, 2].flatMap((c) => placed([0, 1, 2].map((e) => (ends[i * 9 + e] + (ends[i * 9 + c * 3 + e] - ends[i * 9 + e]) * reach(i)) * doc.step + doc.start[e]))));
   const round8 = (v) => Math.min(255, Math.round(v / 8) * 8);
   const hair = { locks: left.length, who: to.after(of(who, 1), 1), ends: to.after(told_, 2), side: to.after(of(side, 2, round8), 1), up: to.after(of(up, 2, round8), 1), sort: to.after(left.map(([i, w]) => [w, sort[i * 2 + 1]]), 1), grown: table, ...(doc.hair.dye && { dye: doc.hair.dye }) };
-  return { hair, drawn: left.length * 4, all, by };
+  return { hair, drawn: left.length * 4, all, by, shorn: shorn_ };
 }
 const OLD = [{ flat: 1, hairs: 9, steps: 3, wide: 1.7, long: [0.55, 1.35], fat: 0.12, wave: 0.075, tone: [0.70, 1.0], odd: 0.07 }, { flat: 1, hairs: 11, steps: 3, wide: 1.6, long: [0.60, 1.30], fat: 0.115, wave: 0.060, tone: [0.66, 1.0], odd: 0.07 }, { flat: 1, hairs: 10, steps: 3, wide: 1.7, long: [0.60, 1.40], fat: 0.08, wave: 0.060, tone: [0.72, 1.0], odd: 0.05 }, { flat: 0, hairs: 4, steps: 4, wide: 1.6, long: [0.45, 1.25], fat: 0.10, wave: 0.080, tone: [0.55, 1.0], odd: 0.22 }, { flat: 0, hairs: 2, steps: 3, wide: 1.0, long: [0.70, 1.10], fat: 0.07, wave: 0.0, tone: [0.03, 0.22], odd: 0 }, { flat: 0, hairs: 3, steps: 2, wide: 1.6, long: [0.55, 1.15], fat: 0.055, wave: 0.050, tone: [0.18, 0.62], odd: 0.2 }];      // near-shapes.js GROWN, for the old man's file brings none
 
@@ -297,6 +298,36 @@ function leans(near, small, sheet, wide, high) {                       // sheet:
   });
   return { lean, known };
 }
+// ---- short hair is painted on the skin ----
+// What lies as close to the skin as a brow, a stubble or a cropped nape was a few dark leaves on a bare cheek, seen from two metres. It is laid on the skin's first picture, as thick as the whole body's hairs lie there and in their own dye; longer hair
+// has its own colour under it in the same way, and no skin between its locks. CLING: metres from the skin within which a lock is no outline, and is left out.
+const [CLING, OVER] = [0.0075, 0.014];
+const DYES = [[0.050, 0.034, 0.024], [0.36, 0.30, 0.235], [1.0, 0.93, 0.80]];      // near-shapes.js, for who brings none
+const grey = (v) => { const k = v / 255; return k <= 0.04045 ? k / 12.92 : ((k + 0.055) / 1.055) ** 2.4; };
+const told8 = (v) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)));
+function scalp(skin, hair, high) {
+  const P = hair.attributes.position.array; const [lo, hi] = [[9, 9, 9], [-9, -9, -9]]; for (let i = 0; i < P.length; i += 1) { const e = i % 3; lo[e] = Math.min(lo[e], P[i] - OVER); hi[e] = Math.max(hi[e], P[i] + OVER); }
+  const cells = new Map(); const cell = (p) => p.map((v) => Math.floor(v / OVER)); const spots = [];
+  drawn(skin, BAKE, high, (i, p, n, way) => { if (p.some((v, e) => v < lo[e] || v > hi[e])) return; const k = cell(p).join(); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(spots.length); spots.push([i, p, n, Math.hypot(...cross(...way)) / (BAKE * high)]); });
+  return (p) => { const o = cell(p); let best = null; let far = OVER; for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const s of cells.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) { const d = Math.hypot(...sub(spots[s][1], p)); if (d < far) [far, best] = [d, spots[s]]; } return best && { spot: best[0], area: best[3], far }; };
+}
+function shorn(from, to, skin, hair, high, under, dyes) {
+  const sheet = execFileSync('magick', [from, '-filter', 'box', '-resize', BAKE + 'x' + high + '!', '-depth', '8', 'rgb:-'], { maxBuffer: 1 << 28 }); const much = new Float32Array(BAKE * high); const hue = new Float32Array(BAKE * high * 3);
+  const [P, A, S, fat, F] = [...['position', 'nfAt', 'nfSort', 'nfFat'].map((k) => hair.attributes[k].array), hair.index.array];
+  for (let t = 0; t < F.length; t += 3) {
+    const three = [F[t], F[t + 1], F[t + 2]]; const one = fat[three[0]] > 0; if (one && S[three[0] * 2] > 5.5) continue;      // no lashes, and none on the arms
+    const [p, q, r] = three.map((i) => at3(P, i)); const mid = [0, 1, 2].map((e) => (p[e] + q[e] + r[e]) / 3); const hit = under(mid); if (!hit) continue;
+    const size = one ? 0.5 * fat[three[0]] * Math.max(Math.hypot(...sub(q, p)), Math.hypot(...sub(r, q)), Math.hypot(...sub(p, r))) : 0.5 * Math.hypot(...cross(sub(q, p), sub(r, p))) * LETS; const [a, lane] = [A[three[0] * 2 + 1], S[three[0] * 2 + 1]];
+    const level = Math.floor(lane * 0.5); const tone = one ? lane - 2 * level : 0.6; const open_ = level > 0.5 ? 0.5 : 0.13 + 0.87 * Math.min(1, a / 0.75); const k = (size * (1 - Math.max(0, (hit.far - CLING) / (OVER - CLING)))) / hit.area;
+    much[hit.spot] += k; for (let e = 0; e < 3; e += 1) hue[hit.spot * 3 + e] += k * (0.58 + 0.42 * open_) * (tone < 0.5 ? dyes[0][e] + (dyes[1][e] - dyes[0][e]) * tone * 2 : dyes[1][e] + (dyes[2][e] - dyes[1][e]) * (tone * 2 - 1));
+  }
+  // each spot with those about it: hairs are fewer than spots
+  const out = Buffer.from(sheet); const R = 5; const W = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / 8)); const all = W.reduce((s, v) => s + v, 0);
+  const soft = (from_, wide) => { let now = from_; for (const along of [1, BAKE]) { const next = new Float32Array(now.length); for (let i = 0; i < BAKE * high; i += 1) for (let j = -R; j <= R; j += 1) { const o = i + j * along; if (o >= 0 && o < BAKE * high) for (let e = 0; e < wide; e += 1) next[i * wide + e] += (now[o * wide + e] * W[j + R]) / all; } now = next; } return now; };
+  const [m, h] = [soft(much, 1), soft(hue, 3)];
+  for (let i = 0; i < BAKE * high; i += 1) { if (m[i] < 0.01) continue; const k = 0.92 * (1 - Math.exp(-m[i])); for (let e = 0; e < 3; e += 1) out[i * 3 + e] = told8(grey(sheet[i * 3 + e]) * (1 - k) + (h[i * 3 + e] / m[i]) * k); }
+  execFileSync('magick', ['-size', BAKE + 'x' + high, '-depth', '8', 'rgb:-', to], { input: out });
+}
 function relief(from, to, near, small) {                               // both pictures as files
   const ask = execFileSync('magick', [from, '-format', '%w %h', 'info:']).toString().split(' ').map(Number); const [wide, high] = [BAKE, Math.round((ask[1] * BAKE) / ask[0])]; const [w, h] = [SHEET, Math.round((high * SHEET) / BAKE)];
   const sheet = execFileSync('magick', [from, '-filter', 'box', '-resize', wide + 'x' + high + '!', '-depth', '8', 'rgb:-'], { maxBuffer: 1 << 28 }); const { lean, known } = leans(near, small, sheet, wide, high); const out = Buffer.alloc(w * h * 3); let told_ = 0;
@@ -318,7 +349,10 @@ async function light(who, folder, out, more, locks) {
   const head = { light: true, error: 0, step: STEP, start: START, bones: doc.bones, pose: doc.pose, act: doc.act, meshes: [], ...(doc.eyes && { eyes: doc.eyes }), ...(doc.shadeAt && { shadeAt: doc.shadeAt }) }; const said = [];
   ['cloth', 'skin'].forEach((name, k) => { const faces = Math.round(FACES * SHARE[name]) + (k ? 0 : more); const { I, error } = fewer(parts[name], keep[k], faces); head.meshes.push(meshed(to, name, parts[name], I)); said.push(name + ' ' + I.length / 3 + ' of ' + parts[name].F.length / 3 + ' off ' + (1000 * error).toFixed(1)); });
   const lines = cords(what, to, lying); if (lines) { const { drawn, ...rest } = lines; head.lines = rest; said.push('cords ' + rest.each.length + ' of ' + doc.lines.each.length + ', ' + drawn); }
-  const { hair, drawn, all, by } = thinned(what, to, Math.round(FACES * SHARE.hair * locks), OLD); head.hair = hair; said.push('hair ' + drawn + ' of ' + all + ', one guide for ' + by.toFixed(1));
+  const dir = mkdtempSync(join(tmpdir(), 'light-')); process.once('exit', () => rmSync(dir, { recursive: true, force: true })); execFileSync('avifdec', ['--no-strict', folder + '/' + who + '-skin.avif', dir + '/skin.png'], { stdio: 'ignore' });
+  const sides = execFileSync('magick', [dir + '/skin.png', '-format', '%w %h', 'info:']).toString().split(' ').map(Number); const high = Math.round((sides[1] * BAKE) / sides[0]); const under = scalp(first.skin, whole.hair, high);
+  const clings = (ends) => ends.every((p) => { const q = under(p); return q && q.far < CLING; });
+  const { hair, drawn: drawn_, all, by, shorn: short } = thinned(what, to, Math.round(FACES * SHARE.hair * locks), OLD, clings); head.hair = hair; said.push('hair ' + drawn_ + ' of ' + all + ', one guide for ' + by.toFixed(1) + ', ' + short + ' of ' + doc.hair.locks + ' painted');
   const write_ = (h) => { const text = Buffer.from(JSON.stringify(h)); const pad = Buffer.alloc((4 - (text.length % 4)) % 4, 32); const long = Buffer.alloc(4); long.writeUInt32LE(text.length + pad.length); return Buffer.concat([long, text, pad, to.all()]); };
   const mine = write_(head); const back = shapes(THREE, await read(mine.buffer.slice(mine.byteOffset, mine.byteOffset + mine.length)));
   const mine_ = await read(mine.buffer.slice(mine.byteOffset, mine.byteOffset + mine.length)); const noCords = shapes(THREE, { doc: { ...mine_.doc, lines: undefined }, data: mine_.data });
@@ -326,8 +360,8 @@ async function light(who, folder, out, more, locks) {
   const at = (made_, cords_, hair_) => { const skin = flat(made_.skin); const body = outline([flat(cords_.cloth), skin]); const tied = outline([flat(made_.cloth)], null, body); return { body, tied, hairy: outline([], hair_, tied) }; };
   const [a, b] = [at(whole, made, whole.hair), at(back, noCords, back.hair)]; const off = { body: apart(a.body, b.body), fringe: apart(a.tied, b.tied, [a.body, b.body]), hair: apart(a.hairy, b.hairy, [a.tied, b.tied]) };
   for (const [k, to_] of [['error', 'body'], ['fringe', 'fringe'], ['tress', 'hair']]) head[k] = Number((off[to_].at / 1000).toFixed(4)); const sent = gzipSync(write_(head), { level: 9 }); writeFileSync(out + '/' + who + '.near', sent);
-  const dir = mkdtempSync(join(tmpdir(), 'light-')); let pictures = 0;
-  try { for (const s of ['cloth', 'cloth-n', 'skin', 'skin-n']) { execFileSync('avifdec', ['--no-strict', folder + '/' + who + '-' + s + '.avif', dir + '/a.png'], { stdio: 'ignore' }); const colour = !s.endsWith('-n'); if (!colour && !process.env.NOBAKE) { const k = s.slice(0, -2); relief(dir + '/a.png', dir + '/b.png', first[k], plain(k === 'cloth' ? noCords.cloth : back.skin)); } else execFileSync('magick', [dir + '/a.png', ...(colour ? ['-colorspace', 'RGB'] : []), '-filter', 'box', '-resize', SHEET + 'x', ...(colour ? ['-colorspace', 'sRGB'] : []), '-depth', '8', dir + '/b.png']); execFileSync('avifenc', ['-s', '3', '-q', process.env.Q ?? (colour ? '60' : '45'), '-y', colour ? '444' : '444', ...(colour ? [] : ['--cicp', '1/8/0']), dir + '/b.png', out + '/' + who + '-' + s + '.avif'], { stdio: 'ignore' }); pictures += statSync(out + '/' + who + '-' + s + '.avif').size; } } finally { rmSync(dir, { recursive: true }); }
+  let pictures = 0;
+  try { for (const s of ['cloth', 'cloth-n', 'skin', 'skin-n']) { execFileSync('avifdec', ['--no-strict', folder + '/' + who + '-' + s + '.avif', dir + '/a.png'], { stdio: 'ignore' }); if (s === 'skin') shorn(dir + '/a.png', dir + '/a.png', first.skin, whole.hair, high, under, doc.hair.dye ?? DYES); const colour = !s.endsWith('-n'); if (!colour && !process.env.NOBAKE) { const k = s.slice(0, -2); relief(dir + '/a.png', dir + '/b.png', first[k], plain(k === 'cloth' ? noCords.cloth : back.skin)); } else execFileSync('magick', [dir + '/a.png', ...(colour ? ['-colorspace', 'RGB'] : []), '-filter', 'box', '-resize', SHEET + 'x', ...(colour ? ['-colorspace', 'sRGB'] : []), '-depth', '8', dir + '/b.png']); execFileSync('avifenc', ['-s', '3', '-q', process.env.Q ?? (colour ? '60' : '45'), '-y', colour ? '444' : '444', ...(colour ? [] : ['--cicp', '1/8/0']), dir + '/b.png', out + '/' + who + '-' + s + '.avif'], { stdio: 'ignore' }); pictures += statSync(out + '/' + who + '-' + s + '.avif').size; } } finally { rmSync(dir, { recursive: true }); }
   const pieces = Object.fromEntries([['body', sent], ...['cloth', 'cloth-n', 'skin', 'skin-n'].map((s) => [s, readFileSync(out + '/' + who + '-' + s + '.avif')])]);
   writeFileSync(out + '/' + who + '.light', lightFile({ near: createHash('sha1').update(bytes).digest('hex'), error: head.error, fringe: head.fringe, tress: head.tress, pieces }));
   console.log(who + ': ' + said.join('; ')); console.log(who, 'SENT', sent.length, '+ pictures', pictures, '=', sent.length + pictures, 'bytes; triangles', back.cloth.index.count / 3 + back.skin.index.count / 3 + back.hair.index.count / 3);
