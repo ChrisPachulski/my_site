@@ -193,6 +193,6 @@ export function changing() {
     },
   };
 }
-// What of it happens when: they come in over the plain figure while they lie on it; they grow into their own shape while it sinks into them; their single hairs; and last how their surface leans and its pores.
+// What of it happens when: they come in over the plain figure while they lie on it; as soon as they hide it, it sinks to where they will stand, ahead of them, or it would show through a skirt narrower than its own; they grow into their own shape; their single hairs; and last how their surface leans and its pores.
 const ease = (x) => { const k = part(x); return k * k * (3 - 2 * k); };
-export const stages = (much) => ({ veil: ease(much / 0.35), grow: part((much - 0.25) / 0.65), sunk: ease((much - 0.25) / 0.65), hairs: ease((much - 0.5) / 0.4), fine: ease((much - 0.75) / 0.25) });
+export const stages = (much) => ({ veil: ease(much / 0.35), grow: part((much - 0.4) / 0.5), sunk: ease((much - 0.35) / 0.22), hairs: ease((much - 0.5) / 0.4), fine: ease((much - 0.75) / 0.25) });

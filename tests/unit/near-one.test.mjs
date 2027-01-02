@@ -119,7 +119,7 @@ test('one whose files came late changes slowly wherever the visitor stands, and 
 test('they are laid over the plain figure before they grow, and it is gone into them before it goes', () => {
   assert.deepEqual(stages(0), { veil: 0, grow: 0, sunk: 0, hairs: 0, fine: 0 });
   assert.deepEqual(stages(1), { veil: 1, grow: 1, sunk: 1, hairs: 1, fine: 1 });
-  for (let k = 0; k <= 1; k += 0.01) { const s = stages(k); if (s.veil < 0.8) assert.ok(s.grow < 0.06); if (k > 0.91) assert.ok(s.grow === 1 && s.sunk > 0.999); }
+  for (let k = 0; k <= 1; k += 0.01) { const s = stages(k); if (s.veil < 1) assert.ok(s.grow === 0 && s.sunk === 0); if (s.grow > 0) assert.ok(s.sunk > s.grow); if (k > 0.91) assert.ok(s.grow === 1 && s.sunk === 1); }
 });
 
 test('whether somebody is in the view goes by the whole breadth of them, and a little beyond its edge', () => {
