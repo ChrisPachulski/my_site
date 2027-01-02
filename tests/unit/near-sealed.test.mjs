@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { lightOne } from '../../src/world/village/near-light.js';
 import { PAIRS } from '../../src/world/village/pairs.js';
 import { AFAR, TIME } from '../../src/world/village/one.js';
-import { DEAREST, LIGHT, TAKEN, opened, closed, drawnWith, isSeen, lightMaker, listed, look, sum, tools, untaken, wrong, wrongLight, wrongPair } from '../../world-models/town/near/seal.mjs';
+import { DEAREST, LIGHT, MENDS, TAKEN, opened, closed, drawnWith, isSeen, lightMaker, listed, look, sum, tools, untaken, wrong, wrongLight, wrongPair } from '../../world-models/town/near/seal.mjs';
 
 const folder = new URL('../../public/world/near/', import.meta.url);
 for (const who of readdirSync(folder).filter((f) => f.endsWith('.near')).map((f) => f.slice(0, -5))) {
@@ -56,6 +56,31 @@ test('a light file made by another light.mjs, or by none that is told, is refuse
   const refused = (by) => { writeFileSync(join(dir, 'talk-a.light'), as(by)); return wrongLight('talk-a', pathToFileURL(dir + '/')).some((why) => /not made by the frozen light.mjs/.test(why)); };
   assert.equal(refused(LIGHT), false);
   for (const by of ['0'.repeat(40), 'trial', undefined]) assert.equal(refused(by), true, String(by));
+  rmSync(dir, { recursive: true });
+});
+
+test('whose light file has to be mended is refused without that mend, and nobody else may say it was', async () => {
+  const people = new URL('../../world-models/town/near/people/', import.meta.url);
+  const told = {};
+  for (const who of readdirSync(people)) if (existsSync(new URL(who + '/mend.mjs', people))) told[who] = (await import(new URL(who + '/mend.mjs', people))).what;
+  assert.deepEqual(told, MENDS);
+  const dir = mkdtempSync(join(tmpdir(), 'mend-'));
+  const refused = (who, mended) => {
+    const bytes = readFileSync(new URL(who + '.light', folder));
+    const { pieces, ...rest } = lightOne(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+    delete rest.mended;
+    const text = Buffer.from(JSON.stringify({ ...rest, ...(mended && { mended }), pieces: Object.fromEntries(Object.entries(pieces).map(([k, p]) => [k, p.size])) }));
+    const long = Buffer.alloc(4);
+    long.writeUInt32LE(text.length);
+    writeFileSync(join(dir, who + '.near'), readFileSync(new URL(who + '.near', folder)));
+    writeFileSync(join(dir, who + '.light'), Buffer.concat([long, text, bytes.subarray(4 + bytes.readUInt32LE(0))]));
+    return wrongLight(who, pathToFileURL(dir + '/')).some((why) => /mend/.test(why));
+  };
+  assert.equal(refused('reader', MENDS.reader), false);
+  assert.equal(refused('reader'), true);
+  assert.equal(refused('reader', MENDS.speaker), true);
+  assert.equal(refused('talk-a'), false);
+  assert.equal(refused('talk-a', 'beard'), true);
   rmSync(dir, { recursive: true });
 });
 
