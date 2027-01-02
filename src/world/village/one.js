@@ -1,87 +1,65 @@
 import { PAIRS } from './pairs.js';
 
-// Few people are drawn as they are at arm's reach (near.js): it is dear. Of those in view, whoever stands nearest the middle of it has the first place, and the next two one each as
-// long as all of them together stay under the time there is: three who sit at one table are seen together, from as far off as each of them costs little. Nobody outside the view has one. Whoever has a place keeps it until another is nearer the middle by a good step, a little
-// outside the view too and for LAG seconds after: a turn of the head flips nobody.
-// TIME is the one limit there is: what two or three may take together, and what one alone may (seal.mjs, shoot-cost.mjs). Whoever is drawn alone is drawn whatever they cost.
-export const [TIME, MOST, STEP, LAG] = [1.2, 3, 0.12, 0.5];      // milliseconds; people; radians; seconds
+// A few people are drawn as they are at arm's reach (near.js): it is dear. The nearest have a place, as many as can be drawn within the time there is, whichever way the visitor turns: who stands behind them costs
+// nothing until they look round, and then is there already. Whoever has a place keeps it while the visitor is about: changing somebody is what must not be seen, so nobody nearer than CLOSE is changed in full view, neither
+// way, but while they are out of it. TIME is what all in one view may take together, and what one alone may (seal.mjs, shoot-cost.mjs). Whoever is drawn alone is drawn whatever they cost.
+export const [TIME, MOST] = [1.2, 6];                            // milliseconds; people
+export const CLOSE = 6;                                          // metres
+const AHEAD = 1.5;                                               // who has a place counts as so much nearer: two as far off as each other do not take turns
+const ASIDE = 0.25;                                              // radians beyond the view's edge that are still in view: a head turns fast
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function closest({ time = TIME, most = MOST, step = STEP, lag = LAG, pairs = PAIRS } = {}) {
-  const all = new Map();                                       // who -> where they were when last they asked
-  let held = new Set();
-  const drawn = new Map();                                     // who -> what they cost, while anything of them is drawn: for a moment after their place is gone too
-  const soon = (one, q) => ({ id: one.id, ms: q.cost, far: q.near ?? q.far });
-  const here = (one, q) => ({ id: one.id, ms: q.real ?? q.cost, far: q.far });
-  const sum = (list) => total(list, pairs);
-  const mate = (one, others) => { const id = pairs.find(({ who }) => who.includes(one.id))?.who.find((w) => w !== one.id); return id && [...others].find((q) => q.id === id); };
+// What the dearest view takes, as wide as half to each side, of all ways the visitor may look from where they are. list: { id, ms, far, turn }, turn: which way each is, radians.
+export function dearest(list, half, pairs = PAIRS) {
+  if (half >= Math.PI || list.length < 2) return total(list, pairs);
+  return Math.max(0, ...list.map((edge) => total(list.filter((q) => { const off = wrap(q.turn - edge.turn); return off >= -1e-9 && off <= 2 * half + 2 * Math.atan2(0.3, Math.min(q.far, edge.far)); }), pairs)));
+}
+export const inSight = (q) => Math.abs(wrap(q.turn - q.look)) - Math.atan2(0.3, q.far) < q.half + ASIDE;
+
+export function company({ time = TIME, most = MOST, pairs = PAIRS } = {}) {
+  const all = new Map();                                         // who -> what they last said
+  const held = new Set();
+  const drawn = new Map();                                       // who -> how much of them is
+  const cost = (set) => { const list = [...set].map((one) => ({ id: one.id, ms: all.get(one).cost, far: all.get(one).far, turn: all.get(one).turn })); return list.length ? dearest(list, all.get([...set][0]).half, pairs) : 0; };
+  const mate = (one) => { const id = pairs.find(({ who }) => who.includes(one.id))?.who.find((w) => w !== one.id); return id && [...all.keys()].find((q) => q.id === id); };
   return {
-    // who: anything with wake(), called when their place was given or taken while another asked, or time alone will take it; id: their name, for pairs.js. now: null when they cannot be shown, or
-    // { off, half, far, cost }: radians from the middle of the view to the nearest of them, half the view's width, metres, milliseconds. at: seconds. much: how far they are drawn now, 0 to 1.
-    // now.real: what they cost where they stand, if cost is what they soon will, and now.near how far off they will be then. Gives whether they have a place. One who comes waits until whoever goes has
-    // faded, if all of them together would take longer than there is. And where those who are drawn take longer after all, for a visitor was set down elsewhere or the frames are few, whoever is going
-    // is gone at once, the furthest first: who.cut() must leave nothing of them in this very frame. Two who were measured together (pairs.js) have a place both or neither, once both can be shown.
-    asks(who, now, at, much = 0) {
-      if (much > 0) {
-        const was = drawn.get(who) ?? { soon: { id: who.id, ms: time, far: 0 }, here: { id: who.id, ms: time, far: 0 } };
-        drawn.set(who, now ? { soon: soon(who, now), here: here(who, now), far: now.far } : { ...was, far: Infinity });
-      } else drawn.delete(who);
-      if (!now) all.delete(who);
-      else {
-        const seen = now.off < now.half + (held.has(who) ? 0.50 : 0.25) ? at : all.get(who)?.seen ?? -Infinity;
-        all.set(who, { ...now, seen, out: seen !== at });
-      }
-      const rank = ([one, q]) => q.off + 0.02 * q.far + (q.out ? 9 : 0) - (held.has(one) ? step : 0);
-      const may = (one) => { const q = all.get(one); return !q.out || (held.has(one) && at - q.seen < lag); };
-      const met = new Set();
-      const units = [];                                                // who has a place together, whoever is first of them
-      for (const [one] of [...all].sort((p, q) => rank(p) - rank(q))) {
-        if (met.has(one)) continue;
-        const other = mate(one, all.keys());
-        const both = other && sum([one, other].map((q) => soon(q, all.get(q)))) <= time ? [one, other] : [one];
-        for (const q of both) met.add(q);
-        if (both.some(may)) units.push(both);
-      }
+    // who: anything with wake(), called when their place was given or taken while another asked; id: their name, for pairs.js. now: null when they cannot be shown, or { far, cost, turn, look, half }: metres; milliseconds; which
+    // way they are from the visitor, which way the visitor looks, and half the view's width, in radians. much: how far they are drawn now, 0 to 1. Gives whether they have a place.
+    // One who would only just fit beside the others is not let in. Two who were timed together (pairs.js) have a place both or neither, where both can be shown.
+    asks(who, now, much = 0) {
+      if (now) all.set(who, now); else all.delete(who);
+      if (much > 0) drawn.set(who, much); else drawn.delete(who);
+      const was = new Set(held);
+      const fixed = (one) => { const q = all.get(one); return q.far < CLOSE && inSight(q); };
+      const order = [...all.keys()].map((one) => ({ one, far: all.get(one).far - (held.has(one) ? AHEAD : 0), keeps: held.has(one) && fixed(one) })).sort((p, q) => q.keeps - p.keeps || p.far - q.far);
       const next = new Set();
-      const given = [];
-      for (const both of units) {
-        if (next.size === most) break;
-        // the first has a place whatever they cost; one who would only just fit is not let in, or they would come and go at every step
-        if (next.size && (next.size + both.length > most || sum([...next, ...both].map((q) => soon(q, all.get(q)))) > time * (both.every((q) => held.has(q)) ? 1 : 0.95))) continue;
-        for (const q of both) next.add(q);
-        given.push(both);
+      for (const { one, keeps } of order) {
+        if (next.has(one)) continue;
+        if (keeps) { next.add(one); continue; }                  // they stay as they are, whatever that takes
+        if (!held.has(one) && !drawn.has(one) && fixed(one)) continue;      // and so does who is still the plain one
+        const other = mate(one);
+        const both = other && !next.has(other) && !(fixed(other) && !held.has(other)) ? [one, other] : [one];
+        for (const some of both.length > 1 ? [both, [one]] : [both]) {
+          if (next.size + some.length > most) continue;
+          if (next.size + some.length === 1 || cost([...next, ...some]) <= time * (some.every((q) => held.has(q)) ? 1 : 0.95)) { for (const q of some) next.add(q); break; }
+        }
       }
-      const last = held;
-      const there = [...drawn].filter(([one]) => !next.has(one)).map(([, q]) => q.soon);      // they are going
-      for (const one of next) if (last.has(one)) there.push(soon(one, all.get(one)));
-      for (const both of given) {
-        const come = both.filter((q) => !last.has(q));
-        const theirs = come.map((q) => soon(q, all.get(q)));
-        if (there.length && sum([...there, ...theirs]) > time) for (const q of come) next.delete(q);      // one still fading who would come back goes on fading
-        come.forEach((q, i) => { if (next.has(q) || drawn.has(q)) there.push(theirs[i]); });
-      }
-      held = next;
-      const shown = new Map([...new Set([...drawn.keys(), ...next])].map((one) => [one, drawn.get(one)?.here ?? here(one, all.get(one))]));
-      const going = [...drawn].filter(([q]) => !next.has(q)).sort(([, p], [, q]) => q.far - p.far).map(([q]) => q);
-      for (const one of going) {
-        if (sum([...shown.values()]) <= time) break;
-        for (const q of [one, mate(one, going)]) if (q && shown.delete(q)) { drawn.delete(q); q.cut?.(); }
-      }
-      for (const one of new Set([...last, ...next])) if (one !== who && last.has(one) !== next.has(one)) one.wake();
-      // from this frame on they are drawn: who asks after them in it must count them, or takes their place while they still come
-      if (held.has(who) && !drawn.has(who)) { const q = all.get(who); drawn.set(who, { soon: soon(who, q), here: here(who, q), far: q.far }); }
-      if (held.has(who) && all.get(who).out) who.wake();
+      held.clear();
+      for (const one of next) held.add(one);
+      for (const one of new Set([...was, ...next])) if (one !== who && was.has(one) !== next.has(one)) one.wake();
       return held.has(who);
     },
   };
 }
 
-// What somebody costs at so many metres, in milliseconds, between the three distances it was measured at (shoot-cost.mjs); as dear as the dearest may be where nobody has measured.
-export const MEASURED = [0.6, 0.9, 2.2];
+// What somebody costs at so many metres, in milliseconds, between the distances it was measured at (shoot-cost.mjs); as dear as the dearest may be where nobody has measured. A table may end
+// sooner than the distances do: beyond its last it stays at that.
+export const MEASURED = [0.6, 0.9, 2.2, 5, 9, 14];
 export function costs(table, far) {
   if (!table) return TIME;
   if (far <= MEASURED[0]) return table[0];
-  for (let i = 1; i < 3; i += 1) if (far < MEASURED[i]) return table[i - 1] + ((table[i] - table[i - 1]) * Math.log(far / MEASURED[i - 1])) / Math.log(MEASURED[i] / MEASURED[i - 1]);
-  return table[2];
+  for (let i = 1; i < table.length; i += 1) if (far < MEASURED[i]) return table[i - 1] + ((table[i] - table[i - 1]) * Math.log(far / MEASURED[i - 1])) / Math.log(MEASURED[i] / MEASURED[i - 1]);
+  return table.at(-1);
 }
 
 // The shade of dyed wool is asked at every spot since 1 Jan 2027 (near.js, nfDyed()), and at the corners before: whoever was timed with the old form costs this much more now, in milliseconds, the dearest of those
@@ -193,22 +171,28 @@ export function together(make, { patience = PATIENCE, later = (f, s) => setTimeo
 // all of somebody's clothes once went undrawn.
 export const risen = (now, most) => (most > 0.02 ? Math.min(1.1, now / most) : 0);
 
-// One who comes or goes does it over FADE seconds, dot by dot over the plain figure, for it is in full view. at: seconds, any clock. show(here, at) gives how much of them is drawn,
-// 0 to 1; busy while that is changing.
-export const FADE = 0.3;
-export function comesAndGoes(long = FADE) {
+// How the one takes the place of the other: 0, the plain figure; 1, they themselves. It goes by how far off they are, from BEGIN to DONE metres coming nearer and from KEEP to GONE going away, so it stands still while
+// the visitor does; and never faster than LONG seconds for the whole of it, longer yet close by, where it is only seen at all because a file came late. Out of view there is nobody to see it and it is done at once.
+export const [BEGIN, DONE, KEEP, GONE] = [14, 8.5, 12, 18];
+export const LONG = [[6, 3], [Infinity, 1.6]];                   // nearer than so many metres, so many seconds
+const part = (x) => Math.min(1, Math.max(0, x));
+export function changing() {
   let [much, last] = [0, null];
   return {
     get busy() { return last !== null; },
-    drop() { [much, last] = [0, null]; },                               // let go of while they stood there: who is fetched again comes anew
-    show(here, at) {
-      const to = here ? 1 : 0;
-      if (much === to) { last = null; return much; }
-      const step = last === null ? 0 : Math.min(0.1, Math.max(0, at - last)) / long;      // a frame that took long is not a jump
+    drop() { [much, last] = [0, null]; },                        // let go of while they stood there: who is fetched again comes anew
+    // here: whether they have a place; far: metres; seen: whether they are in the view; at: seconds, any clock
+    show(here, far, seen, at) {
+      const to = here ? Math.max(part((BEGIN - far) / (BEGIN - DONE)), Math.min(much, part((GONE - far) / (GONE - KEEP)))) : 0;
+      if (!seen) { much = here && far < BEGIN ? 1 : to; last = null; return much; }
+      if (Math.abs(much - to) < 1e-6) { much = to; last = null; return much; }
+      const step = last === null ? 0 : Math.min(0.1, Math.max(0, at - last)) / LONG.find(([near]) => far < near)[1];      // a frame that took long is not a jump
       last = at;
-      much = here ? Math.min(1, much + step) : Math.max(0, much - step);
-      if (much === to) last = null;
+      much = much < to ? Math.min(to, much + step) : Math.max(to, much - step);
       return much;
     },
   };
 }
+// What of it happens when: they come in over the plain figure while they lie on it; they grow into their own shape while it sinks into them; their single hairs; and last how their surface leans and its pores.
+const ease = (x) => { const k = part(x); return k * k * (3 - 2 * k); };
+export const stages = (much) => ({ veil: ease(much / 0.35), grow: part((much - 0.25) / 0.65), sunk: ease((much - 0.25) / 0.65), hairs: ease((much - 0.5) / 0.4), fine: ease((much - 0.75) / 0.25) });
