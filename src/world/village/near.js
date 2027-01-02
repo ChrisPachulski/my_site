@@ -1132,7 +1132,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const me = { id: name, shown, wake };
   const sheets_ = [{}, {}, {}, {}];                                   // how small each of their pictures may be, out of their light file (sheets.js)
   const learnt = (i, map, asked) => { if (map.image.width < asked) sheets_[i].full = map.image.width; };      // a file that is no larger is not asked for again and again
-  let shape = 9e6;                                                    // bytes of their shape: about what everybody has, until their own file is open
+  let shape = 7.7e6;                                                  // bytes of their shape: the mean of the eighteen, until their own file is open
   let goal = LEASTS;                                                  // how large each picture should be by the time it is there
   let come = [null, null, null, null];                                // a larger one that is there, and waits until it can be put in unseen
   let growth = null;

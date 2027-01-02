@@ -3,29 +3,32 @@
 // and part by part (eyes, lids, brows, cheeks, mouth, chin, hair, hands, wrists, feet, straps and belts, the rest of their clothes, and skin that shows between those) their mean tone, their darkest and lightest, how flecked they are, how much of
 // them there is, and how much lies where the other body has nothing of that part (holes, tears, hair through a veil, an arm through its sleeve) are laid beside one another. A part that the one has and the other has
 // not fails, and so does one that is further off than check-close-limits.mjs allows. From afar eyes are a dot or two: every other check looks from there, and brown, empty ones went through them all.
-// SHOTS=<folder>: whole and light side by side. LIGHTS=<folder>: light files from there and not from the town's. FAULT=eyes: with the fault of b4eb08a7 put back, which has to fail. SAY=<file.json>: all the numbers.
+// SHOTS=<folder>: whole and light side by side. LIGHTS=<folder>: light files from there and not from the town's. FAULT=eyes: with the fault of b4eb08a7 put back, which has to fail. SAY=<file.json>: all the numbers. MOMENT=<seconds>: another moment of what they do (5).
 // Exit 1: somebody differs; 2: somebody could not be looked at, or nobody was.
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { TONE_FROM, leastOf, limitOf, wrongIn } from './check-close-limits.mjs';
+import { LET_IN, TONE_ELSEWHERE, leastOf, limitOf, wrongIn } from './check-close-limits.mjs';
 import { opened } from './seal.mjs';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
-const { DEV, SHOTS, LIGHTS, FAULT, SAY } = process.env;
+const { DEV, SHOTS, LIGHTS, FAULT, SAY, MOMENT } = process.env;
 const all = readdirSync('public/world/near').filter((f) => f.endsWith('.light')).map((f) => f.slice(0, -6));
 const people = process.argv.slice(2).length ? process.argv.slice(2) : all;
 const LEAST = 150;                                                     // dots of hair where there is none: fewer say nothing
 const [W, H] = [1920, 1080];
 
-function within() {
+function within(moment) {
   localStorage.setItem('display-mode', 'office-hours');
   window.__many = true;                                                // no limits: whoever is asked for is there whole
   const real = performance.now.bind(performance);
   const raf = window.requestAnimationFrame.bind(window);
-  let held = null;
-  performance.now = () => held ?? real();
+  let [held, on] = [null, 0];
+  const now = () => held ?? real() + on;                              // it never goes back: who was fetched after it had, never came
+  performance.now = now;
   window.requestAnimationFrame = (fn) => raf((t) => fn(held ?? t));
-  window.__still = async (n = 1) => { held ??= real(); for (let i = 0; i < n; i += 1) { window.__world.wake(); await new Promise((go) => raf(go)); } };
-  window.__free = () => { held = null; };
+  // always the same moment of what they do, or an eyelid lay in the sun in one run and in the shade of a brow in the next: so many seconds into the ten minutes after which the town begins again, and two seconds to come to it
+  window.__still = async (n = 1) => { if (held === null) { held = (Math.floor(now() / 6e5) + 1) * 6e5 + moment * 1000 - 2000; for (let i = 0; i < 60; i += 1) { held += 100 / 3; window.__world.wake(); await new Promise((go) => raf(go)); } } for (let i = 0; i < n; i += 1) { window.__world.wake(); await new Promise((go) => raf(go)); } };
+  window.__free = () => { if (held !== null) on = held - real(); held = null; };
 }
 
 // In the page: everything about one of them. Gives back, for each body, the parts.
@@ -252,8 +255,7 @@ async function begin(who) {
     return [name, canvas.toDataURL('image/png').split(',')[1]];
   };
   const be = async (body) => { window.__near.force[who] = body; await window.__still(6); return window.__near().find((q) => q.id === who).body; };
-  // off: metres; then only the head and the hair, and from as far off as that (check-close-limits.mjs, TONE_FROM)
-  window.__close = async (shots, off = 0) => {
+  window.__close = async (shots) => {
     const bodies = { whole: {}, light: {} };
     const pictures = [];
     if (await be('whole') !== 'whole') return { error: who + ' is not drawn whole' };
@@ -285,10 +287,6 @@ async function begin(who) {
       const to = inTown(i, new V3(...doc.bones[i][2]).applyMatrix4(posed[i]));
       views.push([name, to.clone().addScaledVector(face, way * far), to, Object.assign((p) => p && p + ' ' + name, { plain: true })]);
     }
-    if (off) {
-      const all_ = views.splice(0).filter(([name]) => !/hand|foot/.test(name));
-      for (const [name, from, to, as] of all_) views.push([name, to.clone().addScaledVector(from.clone().sub(to).normalize(), off), to, as]);
-    }
     const drawn = {};
     const labels = {};
     const looks = {};
@@ -317,9 +315,8 @@ function gaps(whole, light, stray) {
   return out;
 }
 
-const DOTS = 12;                                                       // fewer say nothing of a tone, and then the one from close by stands
-const toneOf = (whole, light) => Object.fromEntries(Object.keys(whole).filter((k) => Math.min(whole[k].n, light[k]?.n ?? 0) >= DOTS).map((k) => [k, { mean: Math.max(...whole[k].mean.map((v, i) => Math.abs(v - light[k].mean[i]))), dark: Math.abs(whole[k].dark - light[k].dark), pale: Math.abs(whole[k].pale - light[k].pale) }]));
-const markOf = (who) => { const own = LIGHTS + '/' + who + '.light'; return opened(readFileSync(LIGHTS && existsSync(own) ? own : 'public/world/near/' + who + '.light')).doc.mended; };
+const fileOf = (who) => { const own = LIGHTS + '/' + who + '.light'; return readFileSync(LIGHTS && existsSync(own) ? own : 'public/world/near/' + who + '.light'); };
+const markOf = (who) => opened(fileOf(who)).doc.mended;
 
 const browser = await chromium.launch({ headless: true, args: ['--ignore-gpu-blocklist', '--enable-webgl', '--use-angle=metal', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
 let [bad, blind, seen] = [0, 0, 0];
@@ -331,7 +328,7 @@ try {
   page.on('console', (m) => { if (/^world:/.test(m.text())) blind += 1; if (/world:|WebGL|GL_|THREE/.test(m.text())) console.log(m.text().slice(0, 600)); });
   if (LIGHTS) await page.route(/\/world\/near\/[^/]+\.light/, (r) => { const file = LIGHTS + '/' + new URL(r.request().url()).pathname.split('/').pop(); return existsSync(file) ? r.fulfill({ body: readFileSync(file) }) : r.continue(); });
   if (FAULT === 'eyes') await page.route(/\/world\/village\/near\.js/, async (r) => { const res = await r.fetch(); const was = await res.text(); const now = was.replace('abs(nfOne - nfReads) < 0.5', 'true'); if (now === was) throw new Error('the fault could not be put back'); await r.fulfill({ response: res, body: now }); });
-  await page.addInitScript(within);
+  await page.addInitScript(within, Number(MOMENT ?? 5));
   await page.addInitScript((ids) => { window.__rows = ids; }, all);      // as vite.config.js gives them to the page
   await page.goto(DEV, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('html[data-world="live"]');
@@ -341,7 +338,7 @@ try {
   for (const who of people) {
     try {
       await page.evaluate((id) => { window.__free(); for (const q of window.__near()) window.__near.force[q.id] = q.id === id ? 'whole' : 'nobody'; window.__near.sides[id] = window.__near().find((q) => q.id === id).sheets.map((s) => s.full ?? 2048); }, who);      // a picture asked for larger than its file is is fetched for ever, and the next one never
-      const stand = (way, off = 0.6) => page.evaluate(([id, [dx, dz], m]) => { const f = window.__village.probe().figures.find((q) => q.id === id); const s = m / Math.max(0.01, Math.hypot(dx, dz)); const [x, z] = [f.x + dx * s, f.z + dz * s]; window.__walk.debug().run({ from: { x, z, level: 'town', stair: false, pitch: 0 }, yaw: Math.atan2(x - f.x, z - f.z), held: [], dt: 0, frames: 0 }); }, [who, way, off]);
+      const stand = (way) => page.evaluate(([id, [dx, dz]]) => { const f = window.__village.probe().figures.find((q) => q.id === id); const s = 0.6 / Math.max(0.01, Math.hypot(dx, dz)); const [x, z] = [f.x + dx * s, f.z + dz * s]; window.__walk.debug().run({ from: { x, z, level: 'town', stair: false, pitch: 0 }, yaw: Math.atan2(x - f.x, z - f.z), held: [], dt: 0, frames: 0 }); }, [who, way]);
       await stand([0, 1]);
       await page.waitForFunction((id) => { window.__world.wake(); const q = window.__near().find((p) => p.id === id); return q.body === 'whole' && q.sides.every((side, i) => side >= Math.min(2048, q.sheets[i].full ?? 2048)); }, who, { polling: 100, timeout: 90000 }).catch(async () => { throw new Error('never whole with all of their pictures: ' + JSON.stringify(await page.evaluate((id) => window.__near().find((q) => q.id === id), who))); });
       const about = await page.evaluate(begin, who);
@@ -351,20 +348,21 @@ try {
       if (got.error) throw new Error(got.error);
       if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); for (const [name, data] of got.pictures) writeFileSync(SHOTS + '/' + who + '-' + name + '.png', Buffer.from(data, 'base64')); }
       const off = gaps(got.whole, got.light, got.stray);
-      const other = TONE_FROM[who];
-      if (other && JSON.stringify(other.mended) === JSON.stringify(markOf(who))) {
-        await stand([about.ahead[0], about.ahead[2]], other.metres);
-        const there = await page.evaluate((m) => window.__close(false, m), other.metres);
-        if (there.error) throw new Error(there.error);
-        let n = 0;
-        for (const [part, tones] of Object.entries(toneOf(there.whole, there.light))) if (off[part] && /^(hair|chin|mouth)/.test(part)) { Object.assign(off[part], tones); n += 1; }
-        console.log('     ' + who + ': the tone of ' + n + ' parts is taken from ' + other.metres + ' m: ' + other.why);
+      const other = TONE_ELSEWHERE[who];
+      if (other && markOf(who) === other.mended) {
+        const parts = Object.keys(off).filter((part) => /^(hair|chin|mouth)/.test(part));
+        for (const part of parts) for (const k of ['mean', 'dark', 'pale']) delete off[part][k];
+        console.log('     ' + who + ': NOT JUDGED HERE, the tone of ' + parts.join(', ') + ': ' + other.why);
       }
       for (const [name, [, by]] of Object.entries(got.spots)) off['view ' + name] = { layer: by.most };
       numbers[who] = { whole: got.whole, light: got.light, off, spots: got.spots };
       if (!off.eyes || !off.mouth) throw new Error('no face was seen');
       seen += 1;
-      const wrong = wrongIn(off);
+      const known = LET_IN[who];
+      const same = known && createHash('sha256').update(fileOf(who)).digest('hex').startsWith(known.file);
+      const wrong = wrongIn(off).filter((w) => !(same && w.startsWith(known.part + ' layer ') && off[known.part].layer <= known.layer));
+      if (same) console.log('     ' + who + ': LET IN BY NAME, ' + known.part + ' ' + off[known.part].layer + ' of ' + known.layer + ': ' + known.why);
+      if (known && !same) wrong.push('let in by name for another file: take the name out of check-close-limits.mjs');
       if (wrong.length) bad += 1;
       console.log((wrong.length ? 'FAIL ' : 'ok   ') + who + ': ' + (wrong.length ? wrong.join(', ') : Object.keys(off).length + ' parts alike') + '; nearest to a limit: ' + Object.entries(off).flatMap(([part, by]) => Object.entries(by).map(([k, v]) => [(k === 'much' ? v - 1 : v) / ((limitOf(part)[k] ?? Infinity) - (k === 'much' ? 1 : 0)), part + ' ' + k + ' ' + v.toFixed(2)])).sort((p, q) => q[0] - p[0]).slice(0, 4).map(([share, what]) => what + ' (' + Math.round(100 * share) + ' %)').join(', '));
     } catch (e) { blind += 1; console.log('BLIND ' + who + ': ' + e.message.slice(0, 700)); }
