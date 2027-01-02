@@ -1,6 +1,6 @@
-// The light version of somebody near, worked out of their own finished file and its pictures, which are not touched: the same outline, folds and colours with a tenth of the corners and a colour at each corner in
-// place of the pictures. By it whoever has a near body is drawn from far off, so that nobody turns into somebody else when a visitor comes nearer.
-//   node world-models/town/near/light.mjs OUT WHO [WHO ...]        FOLDER=public/world/near   FACES=6000   writes OUT/WHO.light.json.gz and says how far the outline is off
+// The far figure of somebody near, worked out of their own finished file and its pictures, which are not touched: a few hundred triangles with a colour at each corner in place of the pictures and a closed cap in place
+// of the hair. It is what the town's file draws of them from over the square, so that nobody turns into somebody else when a visitor comes nearer.
+//   node world-models/town/near/far.mjs OUT WHO [WHO ...]        FOLDER=public/world/near   FACES=450   writes OUT/WHO.json: place (metres), colour (linear, without light), open (how much sky), look, bone, kind, faces, off (metres)
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { DYES, read, shapes } from '../../../src/world/village/near-shapes.js';
 
-const FACES = Number(process.env.FACES ?? 6000);
+const FACES = Number(process.env.FACES ?? 450);
 const HUE = Number(process.env.HUE ?? 0.01);                           // how dear a change of colour is, against the shape
 const EDGE = Number(process.env.EDGE ?? 3);                            // and the free edge of a cloth, against its face
 const SAMPLE = 0.004;                                                  // metres between the spots at which colour is asked
@@ -214,7 +214,7 @@ function netted(full, [nx, ny, nz], lo, cell, level) {
 
 // ---- how far the outline is off, in millimetres: seen level from sixteen sides, how far any spot of the one outline is from the other ----
 function outline(sets) {
-  const SIZE = 1050; const wide = 2.1; const out = [];
+  const SIZE = 525; const wide = 2.1; const out = [];
   for (let k = 0; k < 16; k += 1) {
     const a = (k * Math.PI) / 8; const right = [Math.cos(a), 0, -Math.sin(a)]; const on = new Uint8Array(SIZE * SIZE);
     for (const { P, F } of sets) { const px = P.map((p) => [(dot(p, right) / wide + 0.5) * SIZE, (0.95 - (p[1] - 0.05) / wide) * SIZE]); for (const t of F) { const [p, q, r] = t.map((i) => px[i]); const area = (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]); if (Math.abs(area) < 1e-9) continue; const [y0, y1, x0, x1] = [Math.max(0, Math.floor(Math.min(p[1], q[1], r[1]))), Math.min(SIZE - 1, Math.ceil(Math.max(p[1], q[1], r[1]))), Math.max(0, Math.floor(Math.min(p[0], q[0], r[0]))), Math.min(SIZE - 1, Math.ceil(Math.max(p[0], q[0], r[0])))]; for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) { const u = ((q[0] - x) * (r[1] - y) - (r[0] - x) * (q[1] - y)) / area; const v = ((r[0] - x) * (p[1] - y) - (p[0] - x) * (r[1] - y)) / area; if (u >= 0 && v >= 0 && u + v <= 1) on[y * SIZE + x] = 1; } } }
@@ -224,64 +224,11 @@ function outline(sets) {
 }
 function apart(one, two) {
   const { SIZE, mm } = one; let [far, all] = [0, []]; const spots_ = [];
-  const R = 12; const ring = []; for (let y = -R; y <= R; y += 1) for (let x = -R; x <= R; x += 1) ring.push([Math.hypot(x, y), x, y]); ring.sort((p, q) => p[0] - q[0]);
+  const R = 30; const ring = []; for (let y = -R; y <= R; y += 1) for (let x = -R; x <= R; x += 1) ring.push([Math.hypot(x, y), x, y]); ring.sort((p, q) => p[0] - q[0]);
   one.out.forEach((a, k) => { const b = two.out[k]; for (const [p, q] of [[a, b], [b, a]]) for (let y = R; y < SIZE - R; y += 1) for (let x = R; x < SIZE - R; x += 1) { const i = y * SIZE + x; if (!p[i] || q[i]) continue; if (p[i - 1] && p[i + 1] && p[i - SIZE] && p[i + SIZE]) continue; const hit = ring.find(([, u, v]) => q[i + v * SIZE + u]); const d = (hit ? hit[0] : R) * mm; spots_.push([d, k, y, x, p === a ? 'missing' : 'too much']); far = Math.max(far, d); all.push(d); } });
-  if (process.env.WHERE) { const bins = {}; for (const [d, k, y, x, sort] of spots_) if (d > 5) { const q = sort + ' side ' + k + ' high ' + (Math.round(((0.95 - y / SIZE) * 2.1 + 0.05) * 20) / 20).toFixed(2) + ' across ' + (Math.round((x / SIZE - 0.5) * 2.1 * 20) / 20).toFixed(2); bins[q] = (bins[q] ?? 0) + 1; } console.log(Object.entries(bins).sort((p, q) => q[1] - p[1]).slice(0, 14).map(([q, n]) => '   ' + n + ' ' + q).join('\n')); }
+  if (process.env.WHERE) { const bins = {}; for (const [d, k, y, x, sort] of spots_) if (d > 30) { const q = sort + ' side ' + k + ' high ' + (Math.round(((0.95 - y / SIZE) * 2.1 + 0.05) * 20) / 20).toFixed(2) + ' across ' + (Math.round((x / SIZE - 0.5) * 2.1 * 20) / 20).toFixed(2); bins[q] = (bins[q] ?? 0) + 1; } console.log(Object.entries(bins).sort((p, q) => q[1] - p[1]).slice(0, 14).map(([q, n]) => '   ' + n + ' ' + q).join('\n')); }
   all.sort((p, q) => p - q); let long = 0; for (const a of one.out) for (let i = SIZE; i < a.length - SIZE; i += 1) if (a[i] && !(a[i - 1] && a[i + 1] && a[i - SIZE] && a[i + SIZE])) long += 1;
-  return { most: far, over: (100 * all.filter((d) => d > 5).length) / (2 * long), ten: (100 * all.filter((d) => d > 10).length) / (2 * long) };
-}
-
-// ---- the file: one mesh a person, told as near.js's own are (pack.py walked, grown, square; near-shapes.js reads them) ----
-function told(T) {
-  const beside = new Map(); const key = (a, b) => a * 65536 + b;
-  T.forEach((t, i) => { for (let k = 0; k < 3; k += 1) { const q = key(t[k], t[(k + 1) % 3]); if (!beside.has(q)) beside.set(q, []); beside.get(q).push([i, t[(k + 2) % 3]]); } });
-  const [done, met, order, around, steps, older, sides, open, begins] = [new Uint8Array(T.length), new Map(), [], [], [], [], [], [], new Map()];
-  const meet = (v, three) => { met.set(v, order.length); order.push(v); around.push(three); };
-  const side = (u, v, behind, before, after) => { const k = sides.length; sides.push([u, v, behind, before, after, true]); begins.set(u, k); if (before !== null) sides[before][4] = k; if (after !== null) sides[after][3] = k; open.push(k); return k; };
-  let [first, left] = [0, T.length];
-  while (left) {
-    while (open.length && !sides[open.at(-1)][5]) open.pop();
-    if (!open.length) {
-      while (done[first]) first += 1;
-      done[first] = 1; left -= 1; steps.push(6);
-      for (const v of T[first]) { if (met.has(v)) older.push(order.length - met.get(v)); else { older.push(0); meet(v, Array(3).fill(Math.max(0, order.length - 1))); } }
-      const [a, b, c] = T[first]; const p = side(a, b, c, null, null); const q = side(b, c, a, p, null); side(c, a, b, q, p); continue;
-    }
-    const h = open.pop(); const [u, v, behind, before, after] = sides[h]; const far = (beside.get(key(v, u)) ?? []).find(([i]) => !done[i]);
-    if (!far) { steps.push(0); continue; }
-    const [i, w] = far; done[i] = 1; left -= 1; sides[h][5] = false;
-    const lefts = sides[before][5] && sides[before][0] === w && sides[before][1] === u; const rights = sides[after][5] && sides[after][0] === v && sides[after][1] === w;
-    if (lefts && rights && before !== after) { steps.push(4); sides[before][5] = sides[after][5] = false; const [p, q] = [sides[before][3], sides[after][4]]; sides[p][4] = q; sides[q][3] = p; }
-    else if (lefts) { steps.push(2); sides[before][5] = false; side(w, v, u, sides[before][3], after); }
-    else if (rights) { steps.push(3); sides[after][5] = false; side(u, w, v, before, sides[after][4]); }
-    else {
-      const k = met.has(w) ? begins.get(w) : undefined;
-      if (met.has(w)) { steps.push(5); older.push(order.length - met.get(w)); } else { steps.push(1); meet(w, [met.get(u), met.get(v), met.get(behind)]); }
-      if (k !== undefined && sides[k][5]) { const last = sides[k][3]; side(u, w, v, before, k); side(w, v, u, last, after); } else side(w, v, u, side(u, w, v, before, after), after);
-    }
-  }
-  return { steps, older, order, around };
-}
-const STEP = 0.0004; const START = [-1.3, -0.05, -1.3];                // metres
-const grey = (v) => { const c = Math.min(1, Math.max(0, v)); return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055); };
-const coarse = (v, by) => Math.min(255, Math.round(v / by) * by);
-function closed(doc, parts) {
-  const [V, F] = [[], []];
-  for (const [name, p] of Object.entries(parts)) { const from = V.length; for (const t of p.F) F.push(t.map((i) => i + from)); p.P.forEach((q, i) => V.push({ p: q, v: p.v[i], kind: p.kind[i] + (name === 'skin' ? 10 : 0), who: p.who[i], much: p.much[i], give: p.give?.[i] })); }
-  const { steps, older, order, around } = told(F); const blobs = []; let long = 0; const put = (b) => { const at = long; blobs.push(Buffer.from(b)); long += b.length; return at; };
-  const grown = (rows, wide, from) => { const top = 1 << (8 * wide); const n = rows.length; const c = rows[0].length; const out = new Uint8Array(n * c * wide); rows.forEach((r, i) => { const [a, b, d] = from[i]; for (let k = 0; k < c; k += 1) { let e = i ? r[k] - (rows[a][k] + rows[b][k] - rows[d][k]) : r[k]; e = ((((e + top / 2) % top) + top) % top) - top / 2; const z = e >= 0 ? 2 * e : -2 * e - 1; out[k * n + i] = z & 255; if (wide === 2) out[(c + k) * n + i] = z >> 8; } }); return out; };
-  const same = around.map(([a]) => [a, a, a]); const all = order.map((i) => V[i]); const m = { corners: all.length, faces: steps.filter((s) => s).length, steps: steps.length, olds: older.length };
-  const square = (n) => { const s = Math.abs(n[0]) + Math.abs(n[1]) + Math.abs(n[2]) || 1; let [x, y] = [n[0] / s, n[1] / s]; if (n[2] < 0) [x, y] = [(1 - Math.abs(y)) * (x >= 0 ? 1 : -1), (1 - Math.abs(x)) * (y >= 0 ? 1 : -1)]; return [x, y].map((v) => Math.round((v * 127) / 6) * 6 + 128).map((v) => Math.min(255, Math.max(0, v))); };
-  m.walk = put(steps); m.older = put([...older.map((v) => v & 255), ...older.map((v) => v >> 8)]);
-  const size = {}; const was = (name, b) => { size[name] = gzipSync(b, { level: 9 }).length; return put(b); };
-  m.place = was('place', grown(all.map((c) => c.p.map((v, e) => Math.round((v - START[e]) / STEP))), 2, around));
-  m.paint = was('paint', grown(all.map((c) => [0, 1, 2].map((e) => coarse(grey(c.v[e]), 3))), 1, same));
-  m.lean = was('lean', grown(all.map((c) => square(c.v.slice(4, 7))), 1, same));
-  m.sort = was('sort', grown(all.map((c) => [c.kind, Math.round(Math.min(1, Math.max(0, c.v[3])) * 15) * 2]), 1, same));
-  m.who = was('who', grown(all.map((c) => c.who), 1, same)); m.much = was('much', grown(all.map((c) => { const q = c.much.map((v) => Math.floor(v / 25) * 25); q[c.much.indexOf(Math.max(...c.much))] += 255 - q.reduce((s, v) => s + v, 0); return q; }), 1, same));
-  const gives = all.flatMap((c, i) => (c.give && Math.max(...c.give.map(Math.abs)) > 0.001 ? [[i, c.give]] : []));
-  if (gives.length) { m.gives = gives.length; const rows = (list, wide) => { const c = list[0].length; const out = new Uint8Array(list.length * c * wide); list.forEach((r, i) => { for (let k = 0; k < c; k += 1) { const d = (r[k] - (i ? list[i - 1][k] : 0)) & (wide === 2 ? 65535 : 255); out[k * list.length + i] = d & 255; if (wide === 2) out[(c + k) * list.length + i] = d >> 8; } }); return out; }; m.which = put(rows(gives.map(([i]) => [i]), 2)); m.give = was('give', rows(gives.map(([, g]) => g.map((v) => Math.round(v / 0.0005) + 32768)), 2)); }
-  return { head: { step: STEP, start: START, bones: doc.bones, pose: doc.pose, act: doc.act, mesh: m }, data: Buffer.concat(blobs), size };
+  return { at: all[Math.max(0, all.length - 1 - Math.floor(0.02 * long))] ?? 0, most: far, over: (100 * all.filter((d) => d > 40).length) / (2 * long) };
 }
 
 // ---- one person ----
@@ -308,7 +255,7 @@ async function light(who, folder) {
   const colour = (name, m, three, w) => { const [u, v] = [0, 1].map((e) => three.reduce((s, i, c) => s + (m.UV[i * 2 + e] / 65535) * w[c], 0)); const c = pick(sheet[name], u, v).map((q) => linear[q]); return { c, n: pick(sheet[name + '-n'], u, v) }; };
   const parts = {};
   const straps = { ...cloth, F: cloth.F }; const strapped = Uint8Array.from({ length: cloth.F.length / 3 }, (_, t) => ([0, 1, 2].every((c) => strap(cloth.F[t * 3 + c])) ? 1 : 0));
-  for (const [sort, m, keep_, share] of [['cloth', cloth, keep[0], 0.52], ['lines', cloth, ofLines, 0.10], ['skin', skin, keep[1], 0.25]]) {
+  for (const [sort, m, keep_, share] of [['cloth', cloth, keep[0], 0.60], ['skin', skin, keep[1], 0.27]]) {
     const name = sort === 'skin' ? 'skin' : 'cloth'; if (!keep_.some((v) => v)) continue;
     const one = welded(m, keep_);
     const value = (three, w, p, a) => {
@@ -351,18 +298,17 @@ async function light(who, folder) {
   console.log(who, 'hair', made.hair.index.count / 3, 'triangles, a shell of', net.T.length, 'now', less.F.length);
   // how far off the outline is: with the hair as it is seen from some way off, every strand and lock
   const whole = (m) => ({ P: Array.from({ length: m.n }, (_, i) => at3(m.P, i)), F: Array.from({ length: m.F.length / 3 }, (_, t) => [...m.F.subarray(t * 3, t * 3 + 3)]) });
-  const woven = { ...cloth, F: cloth.F.filter((_, k) => cloth.F[k - (k % 3)] < sent) }; const body = apart(outline([whole(woven), whole(skin)]), outline([parts.cloth, parts.skin])); console.log(who, 'OUTLINE without cords, mm: most', body.most.toFixed(1), 'over 5 mm', body.over.toFixed(2) + ' %, over 10', body.ten.toFixed(2) + ' % of its length');
-  const bare = apart(outline([whole(cloth), whole(skin)]), outline([parts.cloth, parts.lines, parts.skin].filter(Boolean))); console.log(who, 'OUTLINE of cloth and skin off, mm: most', bare.most.toFixed(1), 'over 5 mm', bare.over.toFixed(2) + ' %, over 10', bare.ten.toFixed(2) + ' % of its length');
-  return { doc, parts };
+  const shape = { P: net.X, F: net.T }; const off = apart(outline([whole({ ...cloth, F: cloth.F.filter((_, k) => cloth.F[k - (k % 3)] < sent) }), whole(skin), shape]), outline([parts.cloth, parts.skin, parts.hair]));
+  // a corner's place is said in steps of 6 mm, its colour and look in some forty: from where this is drawn a dot is ten times that
+  const ROUGH = 0.006; const all = Object.entries(parts).flatMap(([kind, p]) => p.P.map((q, i) => ({ q, v: p.v[i], kind, bone: names[p.who[i][p.much[i].indexOf(Math.max(...p.much[i]))]] }))); let from = 0; const faces = Object.values(parts).flatMap((p) => { const t = p.F.map((f) => f.map((i) => i + from)); from += p.P.length; return t; });
+  const told = { who, off: Number((off.at / 1000).toFixed(4)), place: all.map((c) => c.q.map((v) => Number((Math.round(v / ROUGH) * ROUGH).toFixed(3)))), colour: all.map((c) => c.v.slice(0, 3).map((v) => Number(((Math.round(Math.sqrt(Math.max(0, v)) * 42) / 42) ** 2).toFixed(5)))), open: all.map((c) => Number(Math.min(1, Math.max(0, c.v[3])).toFixed(3))), look: all.map((c) => c.v.slice(4, 7).map((v) => Number((Math.round(v * 15) / 15).toFixed(3)))), bone: all.map((c) => c.bone), kind: all.map((c) => c.kind), faces };
+  // as it would lie in the town's file: two bytes a number of a place, one each of a look and a colour and the bone
+  const row = (A, f) => [0, 1, 2].flatMap((e) => A.map((r) => f(r[e]) & 255)); const near = faces.flat();
+  const sent_ = gzipSync(Uint8Array.from([...row(told.place, (v) => Math.round(v / ROUGH)), ...row(told.place, (v) => Math.round(v / ROUGH) >> 8), ...row(told.look, (v) => Math.round(v * 15) * 8), ...row(told.colour, (v) => Math.round(Math.sqrt(v) * 42) * 6), ...told.open.map((v) => Math.round(v * 15) * 16), ...told.bone.map((b) => names.indexOf(b)), ...near.map((v) => v & 255), ...near.map((v) => v >> 8)]), { level: 9 }).length;
+  console.log(who, 'FAR', faces.length, 'triangles', all.length, 'corners, about', sent_, 'bytes; outline 99 % better than', off.at.toFixed(0), 'mm, most', off.most.toFixed(0), 'over 40 on', off.over.toFixed(2), '%'); return told;
 }
 
 const [out, ...people] = process.argv.slice(2);
-if (!people.length) { console.error('light.mjs OUT WHO [WHO ...]'); process.exit(2); }
+if (!people.length) { console.error('far.mjs OUT WHO [WHO ...]'); process.exit(2); }
 mkdirSync(out, { recursive: true });
-for (const who of people) {
-  const from = Date.now(); const { doc, parts } = await light(who, process.env.FOLDER ?? 'public/world/near');
-  writeFileSync(out + '/' + who + '.light.json', JSON.stringify(parts, (k, v) => (ArrayBuffer.isView(v) ? [...v] : typeof v === 'number' ? Number(v.toFixed(5)) : v)));
-  const { head, data, size } = closed(doc, parts); const text = Buffer.from(JSON.stringify(head)); const pad = Buffer.alloc((4 - (text.length % 4)) % 4, 32); const long = Buffer.alloc(4); long.writeUInt32LE(text.length + pad.length);
-  const sent = gzipSync(Buffer.concat([long, text, pad, data]), { level: 9 }); writeFileSync(out + '/' + who + '.light', sent); console.log(who, 'SENT', sent.length, 'bytes,', head.mesh.faces, 'triangles,', head.mesh.corners, 'corners', JSON.stringify(size));
-  console.log(who, ((Date.now() - from) / 1000).toFixed(0) + ' s', doc.shadeAt ?? '');
-}
+for (const who of people) writeFileSync(out + '/' + who + '.json', JSON.stringify(await light(who, process.env.FOLDER ?? 'public/world/near')));
