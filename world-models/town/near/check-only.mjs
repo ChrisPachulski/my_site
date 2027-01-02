@@ -5,6 +5,7 @@
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const count = process.argv.includes('--count');
+const shots = process.argv.find((a) => a.startsWith('--shots='))?.slice(8);      // a folder: a picture of every look with more than a fifth of somebody covered, and who stands within two metres of them
 const asked = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const FAR = [3, 6, 10, 14, 18, 22, 30, 45, 60, 70];
 const STANDS = { 'street-mouth': { at: [-1.6, 78], look: [2, 100] }, 'street-mouth, to the square': { at: [-1.6, 78], look: [0, 45] }, post: { at: [-2.3, 143.6], look: [-4.6, 144.5] }, piazza: { at: [0, 62], look: [0, 30] } };
@@ -115,6 +116,13 @@ try {
       if (!best) { if (stood) hid += 1; else nowhere += 1; continue; }
       looked += 1;
       most = Math.max(most, best.other);
+      if (shots && best.other > 0.2) {
+        const a = (best.side * Math.PI) / 180;
+        await page.evaluate((p) => window.__to(...p), [f.x + Math.sin(a) * far, f.z + Math.cos(a) * far, f.x, f.z]);
+        const beside = await page.evaluate(([x, z, s, c]) => window.__village.probe().figures.map((q) => ({ id: q.id, far: Math.hypot(q.x - x, q.z - z), before: (q.x - x) * s + (q.z - z) * c })).filter((q) => q.far > 0.01 && q.far < 2).sort((p, q) => p.far - q.far).map((q) => q.id + ' ' + q.far.toFixed(2) + ' m off, ' + Math.abs(q.before).toFixed(2) + (q.before > 0 ? ' nearer' : ' farther')), [f.x, f.z, Math.sin(a), Math.cos(a)]);
+        await page.screenshot({ path: shots + '/' + f.id + '-' + far + 'm.png' });
+        console.log(f.id + ' from ' + far + ' m, side ' + best.side + ': ' + (100 * best.other).toFixed(0) + ' % covered; beside them ' + (beside.join(', ') || 'nobody'));
+      }
       if (best.other > 0.5 || best.drawn !== 1) { wrong += 1; console.log('FAIL ' + f.id + ' from ' + far + ' m, side ' + best.side + ': ' + (100 * best.other).toFixed(0) + ' % of their upper half is still somebody without their own body; bodies of their own drawn: ' + best.drawn); }
     }
     console.log((wrong ? 'FAILED' : 'PASSED') + ' check-only: ' + people.length + ' people, ' + looked + ' looks between ' + FAR[0] + ' and ' + FAR.at(-1) + ' m, at most ' + (100 * most).toFixed(0) + ' % of anybody is something else, ' + hid + ' more where they cannot be seen from any of eight sides, ' + nowhere + ' where nobody can stand');

@@ -12,7 +12,7 @@
 //   near.dispose()                           when its town is put away
 /* global __NEAR_PEOPLE__ */
 import { PARTS } from './material.js';
-import { lightBytes, lightOne, wholeBytes, within } from './near-light.js';
+import { lightBytes, lightOne, unstuck, wholeBytes, within } from './near-light.js';
 import { DYES } from './near-shapes.js';
 import { MOST, QUARTER, asDrawn, company, costs, dotAt, entrance, fetching, hairShare, heading, inSight, nextBody, offBy, risen, soonest, stock, together } from './one.js';
 import { gaze } from './reads.js';
@@ -988,20 +988,23 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   };
   const ofWhole = fetching(trying(async (signal, arrived, undo) => {
     shared(ctx).catch(() => {});                                      // beside the files, and with a clock of its own; told when it is waited for
+    me.stage = 'bytes';
     const [body, ...sheets] = await within(wholeBytes(name), signal);
+    me.stage = 'worker';
     arrived();
     began = performance.now();
     const what = await opened(ctx, body);
     const read = performance.now();
+    me.stage = 'card';
     return dressed(signal, undo, what, sheets, false).then((they) => { if (import.meta.env.DEV) (window.__near.took ??= {})[name] = { worker: Math.round(read - began), card: Math.round(performance.now() - read) }; return they; });
-  }), { done: (they) => { coming.delete(me); whole = they; f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => { coming.delete(me); console.warn('world: nobody nearer', e); }, wake });
+  }), { done: (they) => { coming.delete(me); whole = they; f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => { coming.delete(me); unstuck(name); console.warn('world: nobody nearer', e); }, wake });
   const ofLight = fetching(trying(async (signal, arrived, undo) => {
     shared(ctx).catch(() => {});
     const file = await within(lightBytes(name), signal);
     arrived();
     const { pieces: { body, ...sheets }, ...said } = lightOne(await file.arrayBuffer());
     return dressed(signal, undo, { ...await opened(ctx, body), ...said }, ['cloth', 'cloth-n', 'skin', 'skin-n'].map((k) => sheets[k]), true);
-  }), { done: (they) => { light = they; f.mesh.add(they.group); tried(); wake(); }, spare: (they) => they.free(), warn: (e) => { tried(); console.warn('world: ' + name + ' is not there', e); }, wake });
+  }), { done: (they) => { light = they; f.mesh.add(they.group); tried(); wake(); }, spare: (they) => they.free(), warn: (e) => { tried(); unstuck(name + '.light'); console.warn('world: ' + name + ' is not there', e); }, wake });
   ofLight.ask();
   const forgotten = () => {
     coming.delete(me);
@@ -1044,7 +1047,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const force = import.meta.env.DEV ? window.__near.force[name] : null;
       if (light) shown.value = whole && (force ? force === 'whole' : nextBody({ whole: shown.value === 1, here, seen, off: light.off, dot })) ? 1 : 0;
       const now = comes(!!light, seen) ? (shown.value ? whole : light) : null;
-      if (import.meta.env.DEV) told.set(name, { id: name, far, ready: !!whole, light: !!light, body: !now ? 'nobody' : shown.value ? 'whole' : 'light', held: here, seen, dot, off: light?.off, soon: at });
+      if (import.meta.env.DEV) told.set(name, { id: name, far, ready: !!whole, light: !!light, body: !now ? 'nobody' : shown.value ? 'whole' : 'light', held: here, seen, dot, off: light?.off, soon: at, stage: whole ? 'there' : me.stage, coming: coming.has(me), may: mayHave, packed });
       for (const one of [whole, light]) if (one) one.group.visible = ahead && one === now;
       light?.seen?.();
       if (light && (now !== light || (!seen && far > SHADED))) light.rest();

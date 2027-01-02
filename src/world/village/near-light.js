@@ -41,15 +41,27 @@ export function lightFile({ pieces, ...rest }) {
 export const WHOLE = ['.near', '-cloth.avif', '-cloth-n.avif', '-skin.avif', '-skin-n.avif'];
 const kept = new Map();
 function keep(name, make) {
-  if (!kept.has(name)) { const one = make(); kept.set(name, one); one.catch(() => kept.delete(name)); }
-  return kept.get(name);
+  if (!kept.has(name)) {
+    const stop = new AbortController();
+    const one = { stop, came: false, bytes: make(stop.signal) };
+    kept.set(name, one);
+    one.bytes.then(() => { one.came = true; }, () => { if (kept.get(name) === one) kept.delete(name); });
+  }
+  return kept.get(name).bytes;
 }
-const brought = async (path, priority) => {
-  const res = await fetch(import.meta.env.BASE_URL + 'world/near/' + path, { priority });
+// A file that hangs is let go of, and asked for anew by whoever wants it next: who waited for it is told it failed.
+export function unstuck(name) {
+  const one = kept.get(name);
+  if (!one || one.came) return;
+  kept.delete(name);
+  one.stop.abort();
+}
+const brought = async (path, priority, signal) => {
+  const res = await fetch(import.meta.env.BASE_URL + 'world/near/' + path, { priority, signal });
   if (!res.ok) throw new Error('near: ' + path + ' ' + res.status);
   return res.blob();
 };
-export const lightBytes = (name) => keep(name + '.light', () => brought(name + '.light', 'auto'));
-export const wholeBytes = (name) => keep(name, () => Promise.all(WHOLE.map((part) => brought(name + part, 'low'))));
+export const lightBytes = (name) => keep(name + '.light', (signal) => brought(name + '.light', 'auto', signal));
+export const wholeBytes = (name) => keep(name, (signal) => Promise.all(WHOLE.map((part) => brought(name + part, 'low', signal))));
 // given up after so long by whoever waits for it: the file itself goes on coming, and is there for the next try
 export const within = (promise, signal) => new Promise((done, failed) => { promise.then(done, failed); signal.addEventListener('abort', () => failed(signal.reason), { once: true }); });
