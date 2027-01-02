@@ -248,7 +248,7 @@ void main() {
   const bool one = false;
   #endif
   float of = nfSort.x - 2.0; float t = nfAt.y; float level = floor(nfSort.y * 0.5); float tone = one ? nfSort.y - 2.0 * level : 0.45 + 0.4 * fract(nfSort.y * 0.5);
-  if (!one && level < 0.5) tone = 0.72;
+  if (!one && level < 0.5) tone = nfSort.y < 0.0 ? -nfSort.y : 0.72;      // below nothing: said by a light file, which has flat locks alone
   float open_ = !one ? 0.55 * mix(0.20, 1.0, smoothstep(0.1, 0.9, t)) : of > 2.5 ? 0.9 : mix(0.13, 1.0, smoothstep(0.0, 0.75, t));
   if (level > 0.5) open_ = (level < 1.5 ? 0.22 : level < 2.5 ? 0.58 : 0.95) * (one ? 1.0 : 0.62);      // lies so deep in the hair
   vec3 c = mix(mix(nfDye[0], nfDye[1], min(1.0, tone * 2.0)), nfDye[2], max(0.0, tone * 2.0 - 1.0)) * mix(0.58, 1.0, open_);
@@ -701,7 +701,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const dressed = async (signal, undo, what, sheets, light_) => {
     const pictures = await Promise.all(sheets.map((sheet, i) => picture(ctx, sheet, i % 2 === 0, undo)));      // colours first of each two
     signal.throwIfAborted();
-    return Object.assign(await bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, me }), { off: offBy(what.error, what.look) });
+    return Object.assign(await bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, me }), { off: offBy(Math.max(what.error, what.fringe ?? 0, what.tress ?? 0), what.look) });
   };
   const ofWhole = fetching(trying(async (signal, arrived, undo) => {
     shared(ctx).catch(() => {});                                      // beside the files, and with a clock of its own; told when it is waited for

@@ -504,7 +504,7 @@ function grownHair(THREE, { doc, data }) {
   const kind = (k) => sort[k * 2 + 1] & 7;
   const thick = (k) => sort[k * 2] > (kind(k) === 2 ? (deep(k) ? 60 : 85) : 55);      // where hair begins it is thin, and only single
   let [corners, many] = [0, 0];
-  for (let k = 0; k < locks; k += 1) { const s = kinds[kind(k)]; const flats = thick(k) ? s.flat : 0; corners += flats * 15 + s.hairs * (s.steps + 1) * 2; many += flats * 48 + s.hairs * s.steps * 6; }
+  for (let k = 0; k < locks; k += 1) { const s = kinds[kind(k)]; const flats = thick(k) ? s.flat : 0; const [u_, v_] = s.grid ?? [5, 3]; corners += flats * u_ * v_ + s.hairs * (s.steps + 1) * 2; many += flats * (u_ - 1) * (v_ - 1) * 6 + s.hairs * s.steps * 6; }
   const [P, N, D] = [0, 1, 2].map(() => new Float32Array(corners * 3));
   const [A, S] = [0, 1].map(() => new Float32Array(corners * 2));
   const fat = new Float32Array(corners);
@@ -540,15 +540,17 @@ function grownHair(THREE, { doc, data }) {
       const from = at;
       [a, b, c].forEach((v, i) => v.copy(guide[i]).addScaledVector(u, -0.0012 * i));
       const [lane, tone] = [Math.floor(next() * 4) / 4 + 0.01, next()];
-      for (let i = 0; i < 5; i += 1) for (let j = 0; j < 3; j += 1) {
-        const [t, x] = [i / 4, j / 2 - 0.5];
+      // grid, hue: a light file's flat locks (light.mjs) are of fewer corners, and each has the tone of the hairs it stands for
+      const [rows_, across] = how.grid ?? [5, 3];
+      for (let i = 0; i < rows_; i += 1) for (let j = 0; j < across; j += 1) {
+        const [t, x] = [i / (rows_ - 1), j / (across - 1) - 0.5];
         bow(t);
         p.addScaledVector(s, x * wide * 1.15).addScaledVector(u, -Math.abs(x) * wide * 0.45);
         e.copy(u).addScaledVector(s, x * 0.45).addScaledVector(d, 0.2).normalize().toArray(N, at * 3);
-        if (i && j) flat.push(at - 4, at - 3, at - 1, at - 1, at - 3, at);
-        put(x + 0.5, level ? (end ? 0.12 + 0.86 * t : 0.06 + 0.5 * t) : t, lane, tone + 2 * level, 0, who[k]);
+        if (i && j) flat.push(at - across - 1, at - across, at - 1, at - 1, at - across, at);
+        put(x + 0.5, level ? (end ? 0.12 + 0.86 * t : 0.06 + 0.5 * t) : t, lane, how.hue ? -how.hue : tone + 2 * level, 0, who[k]);
       }
-      steps(from, 3);
+      steps(from, across);
     }
     for (let n = 0; n < how.hairs; n += 1) {
       const [x, y, more] = [(next() - 0.5) * wide * how.wide, (next() - 0.5) * wide * 0.7, some(how.long)];
