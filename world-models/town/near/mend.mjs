@@ -1,7 +1,7 @@
 // What was seen on one light body after light.mjs was frozen is mended on that one alone, by what people/WHO/mend.mjs says: the frozen maker's own words are run once more with one place of them changed, and only the piece that is meant is
 // taken from it. All else stays byte for byte what the frozen maker made; the file says itself what was done to it (mended), and has to be compared with the whole one anew (look). Whoever makes one of them anew mends it again: seal.mjs refuses it without.
 //   node world-models/town/near/mend.mjs WHO FOLDER-OF-THE-WHOLE-FILE LIGHT OUT
-// people/WHO/mend.mjs: what, its name; push: corners of the cloth, [their place, how far they go], metres; lit: [their place, which way they look, how much of the sky they have]; or words: [as light.mjs has it, as it is to be] and take: the pieces that are new by it
+// people/WHO/mend.mjs: what, its name; push: corners of the cloth, [their place, how far they go], metres; lit: [their place, which way they look, how much of the sky they have]; or words: [as light.mjs has it, as it is to be], or several of them, and take: the pieces that are new by it
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,11 +20,12 @@ const { what, push, lit, words = [MADE, pushed(push, lit)], take = ['body'] } = 
 const open = (path) => { const b = readFileSync(path); return lightOne(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const bytes = async (pieces) => Object.fromEntries(await Promise.all(Object.entries(pieces).map(async ([k, blob]) => [k, new Uint8Array(await blob.arrayBuffer())])));
 const maker = readFileSync(new URL('light.mjs', import.meta.url), 'utf8');
-if (maker.split(words[0]).length !== 2) throw new Error('light.mjs no longer has one: ' + words[0]);
+const pairs = Array.isArray(words[0]) ? words : [words];
+for (const [was] of pairs) if (maker.split(was).length !== 2) throw new Error('light.mjs no longer has one: ' + was);
 const own = new URL('light-mend-' + process.pid + '.mjs', import.meta.url);
 const dir = mkdtempSync(join(tmpdir(), 'mend-'));
 try {
-  writeFileSync(own, maker.replace(words[0], () => words[1]));
+  writeFileSync(own, pairs.reduce((s, [was, is]) => s.replace(was, () => is), maker));
   // a body that came out too far off is made again with more triangles: the last one counts
   const told = execFileSync('node', [own.pathname, dir, who], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, FOLDER: folder } }).toString();
   console.log(told.trim());

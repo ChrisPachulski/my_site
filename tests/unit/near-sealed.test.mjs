@@ -83,8 +83,8 @@ test('whose light file has to be mended is refused without that mend, and nobody
   assert.equal(refused('reader', MENDS.reader), false);
   assert.equal(refused('reader'), true);
   assert.equal(refused('reader', MENDS.speaker), true);
-  assert.equal(refused('talk-a'), false);
-  assert.equal(refused('talk-a', 'beard'), true);
+  assert.equal(refused('teller'), false);
+  assert.equal(refused('teller', 'beard'), true);
   rmSync(dir, { recursive: true });
 });
 

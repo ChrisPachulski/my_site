@@ -113,7 +113,7 @@ export const drawnOf = (bytes) => sum(bytes.subarray(4 + bytes.readUInt32LE(0)))
 export const LIGHT = '77ce0692ebcfb8b85851a2b80a64ade90c04d3c8';
 export const lightMaker = () => (["FACES","SHEET","LEAN","PLACE","KEEP","WHOLE","FLAGS","LETS","REACH","NOBAKE","Q","NEED"].some((k) => process.env[k]) ? 'trial' : sum(['light.mjs', 'vendor/meshopt_simplifier.js'].map((f) => ofFile(new URL(f, HERE))).join(' ')));
 // whose light file light.mjs alone does not make right: it has to carry the name of what people/WHO/mend.mjs mends on it (mend.mjs)
-export const MENDS = { reader: 'fold on the left arm and left sleeve', speaker: 'fold on the belly', 'seller-b': 'beard' };
+export const MENDS = { reader: 'fold on the left arm and left sleeve', speaker: 'fold on the belly', 'seller-b': 'beard', 'talk-a': 'colour of the head', 'talk-b': 'shape of the staff' };
 export function wrongLight(who, folder) {
   const [light, whole] = ['.light', '.near'].map((end) => new URL(who + end, folder));
   if (!existsSync(whole)) return ['a light file of nobody who is there'];
