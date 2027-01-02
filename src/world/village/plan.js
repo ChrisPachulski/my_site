@@ -162,7 +162,7 @@ export const CAST = [
   // On the fountain's step with a jar, and beside her; on the Workshop's steps with a roll; two pairs talking.
   ...[
     ['talk-a', [3.4, 46.6], [4.5, 45.4]], ['talk-b', [4.5, 45.4], [3.4, 46.6]], ['chat-a', [-9.6, 40.6], [-8.2, 41.3]], ['chat-b', [-8.2, 41.3], [-9.6, 40.6]],
-    ['water', [4.34, 55.85], [2, 53.6]], ['dabble', [3.66, 54.15], [0, 54.15]], ['reader', [-6.2, 32.38], [-4.8, 40]],
+    ['water', [4.34, 55.85], [2, 53.6]], ['dabble', [3.66, 54.15], [0, 54.15]], ['reader', [-6.2, 33.0], [-4.8, 40]],
     // Four in a knot on the open paving, a child among them; two by the way into the street; one at the bakery's loaves, one before the shops across from it.
     ['knot-a', [-3.62, 44.55], [-4.65, 44.4]], ['knot-b', [-4.45, 43.38], [-4.65, 44.4]], ['knot-c', [-5.65, 44.25], [-4.65, 44.4]], ['knot-d', [-4.8, 45.42], [-4.6, 44.4]],
     ['mouth-a', [-4.4, 72.6], [-5.6, 71.7]], ['mouth-b', [-5.6, 71.7], [-4.4, 72.6]], ['customer', [22.7, 70.6], [22.8, 69.3], 0.4], ['shopper', [-23.1, 65.6], [-26, 65.9], 0.3],

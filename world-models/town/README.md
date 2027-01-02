@@ -228,6 +228,8 @@ or two, because each is built as a pose, a skeleton and what is in the hands, an
   It does not see the coarse copies drawn far off.
 - **After it, and after anybody or anything is moved**: `node world-models/town/near/check-inside.mjs`, two minutes, no browser. It says who stands in a stall, a table, a step or one another, by day and after hours, how deep and
   with what. What they sit on, hold or lean on is allowed by name in `near/inside.json`, each with a depth it may not pass. `LOOK=folder` writes pictures; `ONLY=seller-a MOVE=0.3,0,20` asks of another place before it is built.
+- **No bell, seen or heard**, and nothing that could pass for one. `node world-models/town/near/check-bells.mjs` measures every shape in the built files, in seconds, and refuses what is broad at its foot and drawn in above; lanterns with
+  their light in them, lids, chimney caps and the like are allowed by name and size in `near/bells.json`. It runs with the unit tests. It does not see the rooms behind the doors: look there yourself.
 - **Grey hair of somebody near** (`near/people/NAME/person.json`, `"hair"`). `"grey"` does not make grey: it draws that share of the hairs darker. It stays so because everybody signed was
   made with it. Grey at the temples is `"temples"`; `check-person.py` warns when both are there.
 - **Colour.** Most of `WORN` is wool and linen as they came, or dyed once and washed since. A strong colour (`people.CLOTH`) goes on one in ten.

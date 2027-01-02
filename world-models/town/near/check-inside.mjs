@@ -13,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 import * as THREE from 'three';
 import { ConvexHull } from 'three/examples/jsm/math/ConvexHull.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { height } from '../../../src/world/village/ground.js';
 import { plainOf } from './check-figure.mjs';
 
 const V = THREE.Vector3;
@@ -187,7 +188,7 @@ export async function everybody({ root = ROOT, modes = ['day', 'night'], only = 
       if (!it) { out.push({ id: actor.id, mode, missing: true }); continue; }
       const parts = limbs(it); const looks = looksOf(actor, it, parts, wayOf); const room = new THREE.Box3();
       for (const l of looks) for (const [k, p] of parts.entries()) room.union(p.box.clone().applyMatrix4(l.turns[k]));
-      const by = new M4(); if (move && only?.includes(actor.id)) { const [x, z] = actor.at; by.makeTranslation(x + move[0], 0, z + move[1]).multiply(new M4().makeRotationY(((move[2] ?? 0) * Math.PI) / 180)).multiply(new M4().makeTranslation(-x, 0, -z)); for (const l of looks) l.turns = l.turns.map((m) => by.clone().multiply(m)); room.applyMatrix4(by); }
+      const by = new M4(); if (move && only?.includes(actor.id)) { const [x, z] = actor.at; by.makeTranslation(x + move[0], height(x + move[0], z + move[1]) - height(x, z), z + move[1]).multiply(new M4().makeRotationY(((move[2] ?? 0) * Math.PI) / 180)).multiply(new M4().makeTranslation(-x, 0, -z)); for (const l of looks) l.turns = l.turns.map((m) => by.clone().multiply(m)); room.applyMatrix4(by); }
       people.push({ actor, it, parts, looks, room, by });
     }
     const asked = people.filter((p) => !only || only.includes(p.actor.id));
