@@ -1,26 +1,106 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BEGIN, CLOSE, DONE, GONE, KEEP, LONG, MOST, SPOT, TIME, amongFirst, asDrawn, changing, company, costs, dearest, fetching, WHOLE, TINGE, inSight, risen, stages, tinging, together, total } from '../../src/world/village/one.js';
+import { HALF, MOST, SPOT, TIME, arrival, asDrawn, company, costs, dearest, dotAt, fetching, inSight, nextBody, risen, stock, together, total } from '../../src/world/village/one.js';
 
+// the site's own paces, out of walk.js
+const [WALK, JOG] = ['WALK', 'JOG'].map((name) => Number(readFileSync(new URL('../../src/world/walk.js', import.meta.url), 'utf8').match(new RegExp('^const ' + name + ' = ([0-9.]+);', 'm'))[1]));
+const LENS = (60 * Math.PI) / 180;
 const person = (id) => ({ id, woken: 0, wake() { this.woken += 1; } });
-// somebody so many radians from where the visitor looks, in a view half a radian and more to each side
-const at = (turn, far, cost = 0.3, look = 0) => ({ turn, look, half: 0.6, far, cost });
-const settled = (place, all) => { for (const [who, now, much] of all) place.asks(who, now, much); return all.map(([who, now, much]) => place.asks(who, now, much)); };
+// somebody in a view half a radian and more to each side, so many radians round from the north
+const at = (turn, soon, cost = 0.3, fixed = false) => ({ turn, half: 0.6, far: soon * 3, soon, cost, fixed });
+const settled = (place, all) => { for (const [who, now] of all) place.asks(who, now); return all.map(([who, now]) => place.asks(who, now)); };
 
-test('the nearest have a place, as many as can be drawn in one view within the time', () => {
+test('a dot is as many metres as it is on that screen, through that lens', () => {
+  assert.ok(Math.abs(dotAt(14.35, LENS, 1080) - 0.01497) < 1e-4);
+  assert.ok(dotAt(14, LENS, 2160) < dotAt(14, LENS, 1080) / 1.99 && dotAt(14, LENS * 1.1, 1080) > dotAt(14, LENS, 1080));
+});
+
+test('in view the one body never takes the place of the other where more than half a dot lies between them, at any pace and on any screen', () => {
+  let [came, missed] = [0, 0];
+  for (const tall of [720, 1080, 2160]) for (const error of [0.004, 0.007, 0.012]) for (const pace of [1.4, WALK, JOG]) for (const fps of [30, 60]) for (const late of [0, 6]) {
+    let whole = false;
+    for (let i = 0; i < 20 * fps; i += 1) {
+      const t = i / fps;
+      const far = Math.max(1, 60 - pace * t) + (t > 12 ? pace * (t - 12) : 0);
+      const dot = dotAt(far, LENS, tall);
+      const to = nextBody({ whole, here: t >= late, seen: true, error, dot });
+      if (to !== whole) { assert.ok(error <= HALF * dot, [tall, error, pace, far].join()); if (to) came += 1; }
+      if (!late && error > HALF * dot) { if (!to) missed += 1; }
+      whole = to;
+    }
+  }
+  assert.ok(came > 20 && missed === 0, came + ' came, ' + missed + ' frames light where it can be seen');
+});
+
+test('nobody swings at the edge, and out of view it is done at once', () => {
+  const edge = 0.007 / HALF;
+  let [whole, changes] = [false, 0];
+  for (let i = 0; i < 600; i += 1) { const to = nextBody({ whole, here: true, seen: true, error: 0.007, dot: edge * (1.12 + 0.08 * Math.sin(i)) }); if (to !== whole) changes += 1; whole = to; }
+  assert.ok(changes <= 1, String(changes));
+  assert.equal(nextBody({ whole: false, here: true, seen: false, error: 0.007, dot: 0.002 }), true);
+  assert.equal(nextBody({ whole: true, here: false, seen: false, error: 0.007, dot: 0.002 }), false);
+  assert.equal(nextBody({ whole: true, here: false, seen: true, error: 0.007, dot: 0.002 }), true);
+  assert.equal(nextBody({ whole: false, here: true, seen: true, error: 0.007, dot: 0.002 }), false);
+});
+
+test('whoever the visitor is soonest at comes first, by the pace they come at', () => {
+  const [ahead, aside] = [arrival(), arrival()];
+  let [a, b] = [0, 0];
+  for (let t = 0; t <= 2; t += 1 / 60) { const z = 40 - WALK * t; a = ahead(Math.hypot(0, z), t); b = aside(Math.hypot(15, z - 30), t); }
+  assert.ok(Math.abs(a - 22 / WALK) < 0.2 && b > a, a + ' ' + b);
+  const still = arrival();
+  for (let t = 0; t < 2; t += 1 / 60) a = still(6, t);
+  assert.equal(a, 4);
+});
+
+test('the soonest have a place, as many as can be drawn in one view within the time', () => {
   const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(person);
-  assert.deepEqual(settled(company({ pairs: [] }), [[a, at(0, 9)], [b, at(0.2, 10)], [c, at(-0.3, 11)], [d, at(0.1, 12)]]), [true, true, true, false]);      // 0.9 of 1.2; a fourth would only just fit
-  assert.deepEqual(settled(company({ pairs: [] }), [[a, at(0, 9, 0.1)], [b, at(0.2, 10, 0.1)], [c, at(-0.3, 11, 0.1)], [d, at(0.1, 12, 0.1)]]), [true, true, true, true]);
-  for (const cost of [TIME * 0.5, TIME, TIME * 3]) assert.equal(company().asks(a, at(0.1, 9, cost)), true, 'one alone is drawn whatever they cost');
-  const many = Array.from({ length: MOST + 2 }, (_, i) => [person('p' + i), at(0.1 * i, 9 + i * 0.1, 0.01)]);
-  assert.equal(settled(company(), many).filter(Boolean).length, MOST);
+  assert.equal(MOST, 3);
+  assert.deepEqual(settled(company({ pairs: [] }), [[a, at(0, 1, 0.1)], [b, at(0.2, 2, 0.1)], [c, at(-0.3, 3, 0.1)], [d, at(0.1, 4, 0.1)]]), [true, true, true, false]);
+  assert.deepEqual(settled(company({ pairs: [] }), [[a, at(0, 1, 0.5)], [b, at(0.2, 2, 0.5)], [c, at(-0.3, 3, 0.5)]]), [true, true, false]);
+  for (const cost of [TIME * 0.5, TIME, TIME * 3]) assert.equal(company().asks(a, at(0.1, 1, cost)), true, 'one alone is drawn whatever they cost');
 });
 
 test('who stands behind the visitor has a place beside those before them: no one view has both', () => {
   const [a, b, c] = ['a', 'b', 'c'].map(person);
+  assert.deepEqual(settled(company({ pairs: [] }), [[a, at(0, 1, 0.9)], [b, at(Math.PI, 1, 0.9)], [c, at(0.4, 2, 0.9)]]), [true, true, false]);
+});
+
+test('whoever would be seen to change keeps their place, whoever else comes, and who loses one is woken', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map(person);
   const place = company({ pairs: [] });
-  assert.deepEqual(settled(place, [[a, at(0, 7, 0.9)], [b, at(Math.PI, 7, 0.9)], [c, at(0.4, 9, 0.9)]]), [true, true, false]);
-  for (let look = 0; look < 6.4; look += 0.1) assert.deepEqual(settled(place, [[a, at(0, 3, 0.9, look), 1], [b, at(Math.PI, 3, 0.9, look), 1], [c, at(0.4, 9, 0.9, look), 0]]), [true, true, false], 'a turn on the spot changes nobody');
+  assert.deepEqual(settled(place, [[a, at(0, 2, 0.8)]]), [true]);
+  assert.deepEqual(settled(place, [[a, at(0, 2, 0.8, true)], [b, at(0.3, 0.5, 0.8)]]), [true, false]);
+  place.asks(b, null);
+  assert.equal(place.asks(a, at(0, 2, 0.8)), true);
+  assert.equal(place.asks(b, at(0.3, 0.5, 0.8)), true);
+  assert.ok(a.woken > 0);
+  assert.equal(place.asks(c, at(0.1, 0.49, 0.8)), false, 'two as far off as each other do not take turns');
+  assert.equal(place.asks(b, null), false);
+  assert.equal(place.asks(c, at(0.1, 0.49, 0.8)), true);
+});
+
+test('two who were timed together have a place both or neither, where both can be shown', () => {
+  const pairs = [{ who: ['a', 'b'], at: [0.6, 2.2], cost: [1.19, 0.7], spot: true }];
+  const [a, b, c] = ['a', 'b', 'c'].map(person);
+  assert.deepEqual(settled(company({ pairs }), [[a, at(0, 2, 0.5)], [b, at(0.1, 3, 0.5)], [c, at(0.2, 2.5, 0.5)]]), [true, true, false]);
+  assert.deepEqual(settled(company({ pairs }), [[a, at(0, 2, 0.5)], [c, at(0.2, 2.5, 0.5)]]), [true, true]);
+});
+
+test('only so many have their files here, those the visitor is soonest at, and nobody loses them while they are looked at', () => {
+  const first = stock(2);
+  const [a, b, c] = ['a', 'b', 'c'].map(person);
+  assert.equal(first.asks(a, 5), true);
+  assert.equal(first.asks(b, 6), true);
+  assert.equal(first.asks(c, 7), false);
+  assert.equal(first.asks(b, 6, true), true);
+  assert.equal(first.asks(a, 5, true), true);
+  assert.equal(first.asks(c, 4.5), false, 'hardly sooner is not enough');
+  assert.equal(first.asks(c, 2), true);
+  assert.equal(first.asks(b, 6, true), false);
+  assert.equal(first.asks(b, 6, true, true), true);
+  assert.equal(first.asks(a, Infinity), false);
 });
 
 test('the dearest view counts, and not all there are', () => {
@@ -30,126 +110,6 @@ test('the dearest view counts, and not all there are', () => {
   near(dearest([q(3.1, 0.5), q(-3.1, 0.4)], 0.6, []), 0.9);              // round the back, where the angle starts again
   near(dearest([q(0, 0.5), q(1, 0.5), q(2, 0.5)], 0.6, []), 1);
   near(dearest([q(0, 0.5), q(2, 0.5)], Math.PI, []), 1);
-});
-
-test('nobody close by loses their place in full view, and who is there without one gets it where there is room', () => {
-  const [a, b] = ['a', 'b'].map(person);
-  const place = company({ pairs: [] });
-  assert.equal(place.asks(a, at(0, CLOSE - 1), 0), true);                // their files came late
-  assert.deepEqual(settled(place, [[a, at(0, 5, 0.8), 1], [b, at(0.3, 9, 0.3), 1]]), [true, true]);
-  const c = person('c');
-  assert.deepEqual(settled(place, [[b, at(0.3, 5, 0.5), 1], [a, at(0, 1, 1.1), 1], [c, at(0.1, 0.8, 0.5)]]), [true, true, false]);      // both are close: both stay, though it takes longer, and a third nearer than either gets no place
-  place.asks(c, null);
-  assert.deepEqual(settled(place, [[a, at(0, 1, 1.1), 1], [b, at(0.3, 8, 0.5), 1]]), [true, false]);     // further off one may go, slowly
-});
-
-test('who comes waits until whoever goes for it is gone, where all of them together would take too long', () => {
-  const [a, b] = ['a', 'b'].map(person);
-  const place = company({ pairs: [] });
-  assert.equal(place.asks(a, at(0, 10, 0.8), 0), true);
-  assert.equal(place.asks(a, at(0, 10, 0.8), 1), true);
-  assert.equal(place.asks(b, at(0.2, 7, 0.8), 0), false);
-  assert.equal(place.asks(a, at(0, 10, 0.8), 0.6), false);
-  assert.equal(place.asks(b, at(0.2, 7, 0.8), 0), false);
-  const woken = b.woken;
-  assert.equal(place.asks(a, at(0, 10, 0.8), 0), false);
-  assert.ok(b.woken > woken);
-  assert.equal(place.asks(b, at(0.2, 7, 0.8), 0), true);
-});
-
-test('two as far off as each other do not take turns, and whoever loses a place is woken', () => {
-  const [a, b] = ['a', 'b'].map(person);
-  const place = company({ pairs: [] });
-  let first = null;
-  for (let k = 0; k < 40; k += 1) {
-    const got = settled(place, [[a, at(0, 9 + 0.5 * Math.sin(k), 0.8)], [b, at(0.3, 9 + 0.5 * Math.cos(k), 0.8)]]);
-    assert.equal(got.filter(Boolean).length, 1);
-    first ??= got.indexOf(true);
-    assert.equal(got.indexOf(true), first);
-  }
-  place.asks(first ? a : b, at(0, 6.5, 0.8));
-  assert.ok((first ? b : a).woken > 0);
-  assert.equal(place.asks(first ? b : a, null), false);
-});
-
-test('two who were timed together have a place both or neither, where both can be shown', () => {
-  const pairs = [{ who: ['a', 'b'], at: [0.6, 2.2], cost: [1.19, 0.7], spot: true }];
-  const [a, b, c] = ['a', 'b', 'c'].map(person);
-  assert.deepEqual(settled(company({ pairs }), [[a, at(0, 9, 0.5)], [b, at(0.1, 11, 0.5)], [c, at(0.2, 10, 0.5)]]), [true, true, false]);
-  assert.deepEqual(settled(company({ pairs }), [[a, at(0, 9, 0.5)], [c, at(0.2, 10, 0.5)]]), [true, true]);
-});
-
-// A walk with its clock: path(t) gives { far, seen, here }, t in seconds.
-const walked = (path, long, dt = 1 / 60) => { const one = changing(); const out = []; for (let t = 0; t <= long; t += dt) { const { far, seen = true, here = true } = path(t); out.push({ t, far, much: one.show(here, far, seen, t), busy: one.busy }); } return out; };
-
-test('whoever is walked up to has changed long before the visitor is there, a little at a time', () => {
-  for (const pace of [1.4, 5, 9, 18]) {
-    const all = walked((t) => ({ far: Math.max(1, 40 - pace * t) }), 30);
-    assert.equal(all[0].much, 0);
-    all.forEach((q, i) => assert.ok(!i || (q.much >= all[i - 1].much && q.much - all[i - 1].much < 1 / 60 / LONG[1][1] + 1e-9)));
-    assert.ok(all.every(({ far, much }) => far < BEGIN || much === 0));
-    const done = all.find(({ much }) => much === 1);
-    assert.ok(done.far > (pace < 10 ? DONE - 0.2 : 0.99), pace + ' m/s: whole at ' + done.far.toFixed(1) + ' m');
-  }
-});
-
-test('whoever has begun is brought so far that nothing is seen through, also when the visitor stops; only the growing stands still', () => {
-  for (const stop of [25.9, 24, 20, 13, 9.5]) {
-    const still = walked((t) => ({ far: Math.max(stop, 30 - 9 * t) }), 30).slice(-600);
-    assert.ok(still[0].much >= WHOLE && still.every((q) => q.much === still[0].much && !q.busy), stop + ' m: ' + still[0].much);
-    assert.ok(stages(still[0].much).veil === 1 && stages(still[0].much).sunk === 1);
-  }
-  assert.ok(walked((t) => ({ far: Math.max(15, 30 - 9 * t) }), 30).at(-1).much < 0.8);
-});
-
-test('the way back is the same road, and turning round on it never jumps or begins anew', () => {
-  const back = walked((t) => ({ far: t < 10 ? Math.max(5, 30 - 9 * t) : Math.min(GONE + 1, 5 + 9 * (t - 10)) }), 30);
-  assert.ok(back.filter((q) => q.t > 8 && q.far < KEEP).every((q) => q.much === 1));
-  assert.equal(back.at(-1).much, 0);
-  for (const [mid, wide, speed] of [[10, 1, 5], [14, 4, 9], [26, 1, 5], [26, 4, 9], [30, 5, 9], [20, 15, 18]]) {
-    const all = walked((t) => ({ far: mid + wide * Math.sin((speed / wide) * t) }), 60);
-    all.forEach((q, i) => assert.ok(!i || Math.abs(q.much - all[i - 1].much) < 1 / 60 / LONG[1][1] + 1e-9));
-    if (mid === 10 && wide === 1) assert.ok(all.slice(600).every((q) => q.much >= WHOLE), 'nobody begins anew at ten metres');
-    for (let i = 300; i < all.length; i += 1) if (all.slice(i - 300, i).every((q) => q.much === all[i].much)) assert.ok(all[i].much === 0 || all[i].much >= WHOLE);
-  }
-});
-
-test('one whose files came late changes slowly wherever the visitor stands, and at once only where nobody looks', () => {
-  const late = walked((t) => ({ far: 4, here: t > 1 }), 8);
-  const whole = late.find((q) => q.much === 1);
-  assert.ok(whole.t - 1 >= LONG[0][1] - 0.05 && LONG[0][1] > LONG[1][1] && LONG.every(([, s]) => s >= 1.5), String(whole.t));
-  late.forEach((q, i) => assert.ok(!i || q.much - late[i - 1].much < 1 / 60 / LONG[0][1] + 1e-9));
-  const gone = walked((t) => ({ far: 2, seen: t < 1 || t > 2, here: t > 1.5 }), 3);
-  assert.ok(gone.every((q) => q.much === 0 || q.much === 1));
-  assert.equal(gone.at(-1).much, 1);
-  const one = changing();
-  one.show(true, 2, true, 0);
-  assert.ok(one.show(true, 2, true, 5) < 0.07, 'a slow frame is not a jump');
-  one.show(true, 2, false, 6);
-  one.drop();
-  assert.equal(one.show(false, 2, true, 7), 0);
-});
-
-test('the plain figure has the colours of the other before that one begins, and gives them back after', () => {
-  const walk = (path, long) => { const [dye, one] = [tinging(), changing()]; const out = []; let k = 0; for (let t = 0; t < long; t += 1 / 60) { const far = path(t); const c = dye.show(k > 0, far, true, t); k = one.show(true, far, true, t, c === 1); out.push({ far, c, k }); } return out; };
-  for (const path of [(t) => Math.max(1, 50 - 3 * t), (t) => Math.max(1, 60 - 18 * t), () => 4, (t) => 26 + 24 * Math.cos(t / 6), (t) => 26 + 24 * Math.cos(t / 3)]) {
-    const all = walk(path, 40);
-    assert.ok(all.every(({ c, k }) => k === 0 || c === 1));
-    all.forEach((q, i) => assert.ok(!i || Math.abs(q.c - all[i - 1].c) < 1 / 60 / TINGE[2] + 1e-9));
-    assert.ok(all.some(({ k }) => k === 1));
-  }
-  assert.ok(walk((t) => Math.max(1, 60 - 3 * t), 40).every(({ far, c }) => far < TINGE[0] || c === 0));
-});
-
-test('they hide the plain figure before it sinks, and it is gone into them before they grow', () => {
-  assert.deepEqual(stages(0), { veil: 0, sunk: 0, grow: 0, fine: 0 });
-  assert.deepEqual(stages(1), { veil: 1, sunk: 1, grow: 1, fine: 1 });
-  for (let k = 0; k <= 1; k += 0.01) { const s = stages(k); if (s.sunk > 0) assert.equal(s.veil, 1); if (s.grow > 0) assert.equal(s.sunk, 1); }
-});
-
-test('whether somebody is in the view goes by the whole breadth of them, and a little beyond its edge', () => {
-  const q = (turn, far) => inSight({ turn, far, look: 0, half: 0.6 });
-  assert.ok(q(0.8, 9) && !q(1.0, 9) && q(1.2, 0.6) && !q(Math.PI, 2) && q(-0.8, 9));
 });
 
 test('two who were timed together cost that, by the nearer of them, and a third adds his own', () => {
@@ -193,20 +153,15 @@ test('what somebody costs lies between the distances it was measured at', () => 
   assert.equal(costs(undefined, 2), 1.2);
 });
 
-test('only the nearest few are made ready, and one who goes makes room', () => {
-  const first = amongFirst(2);
-  const [a, b, c] = [person(), person(), person()];
-  assert.equal(first.asks(a, 5), true);
-  assert.equal(first.asks(b, 6), true);
-  assert.equal(first.asks(c, 7), false);
-  assert.equal(first.asks(a, Infinity), false);
-  assert.equal(first.asks(c, 7), true);
-});
-
 test('cloth follows an arm part of the way, and stays put for an arm that never moves', () => {
   assert.equal(risen(0.5, 1), 0.5);
   assert.equal(risen(3, 1), 1.1);
   for (const now of [0, 0.001, 1]) assert.equal(risen(now, 0), 0);
+});
+
+test('whether somebody is in the view goes by the whole breadth of them, and a little beyond its edge', () => {
+  const q = (turn, far) => inSight({ turn, far, look: 0, half: 0.6 });
+  assert.ok(q(0.8, 9) && !q(1.0, 9) && q(1.2, 0.6) && !q(Math.PI, 2) && q(-0.8, 9));
 });
 
 // a clock of its own, and loads that are ended by hand

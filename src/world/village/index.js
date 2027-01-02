@@ -715,8 +715,7 @@ async function build(ctx, world) {
   const NEAR = new Set(__NEAR_PEOPLE__);      // public/world/near is the list (vite.config.js)
   const met = { list: null, asked: false, camera: null };
   function near(v) {
-    if (!v) return;
-    if (!met.asked && home.figures.some((f) => NEAR.has(f.id) && Math.hypot(f.mesh.position.x - v.x, f.mesh.position.z - v.z) < 60)) {
+    if (!met.asked && home.figures.some((f) => NEAR.has(f.id))) {
       met.asked = true;
       import('./near.js').then(({ makeNear }) => { if (gone) return; met.list = home.figures.filter((f) => NEAR.has(f.id)).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); world.wake(); }).catch((e) => console.warn('world: nobody nearer', e));
     }
