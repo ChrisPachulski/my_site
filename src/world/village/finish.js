@@ -1297,7 +1297,8 @@ export const SURFACE = `
     k *= mix(cut, crust, rind) * (0.80 + 0.26 * smoothstep(-0.9, 0.5, wn.y)); hgt = -0.0007 * ridge * shows - 0.0005 * crack * (1.0 - rind); vlGloss = mix(-0.22, -0.10, rind); vlThin = 0.10;
   } else if (${is('paper')}) {
     ${'' /* Papyrus: strips laid across strips, tan and dull, browner in patches and where a roll's edges are worn. */}
-    float a = vlN2(u * vec2(11.0, 560.0)); float b = vlN2(u * vec2(560.0, 11.0) + 9.0); float age = 0.65 * vlNoise(q * 7.0) + 0.35 * vlNoise(q * 29.0); float bend_ = vlBend(wn, qx, qy) * fine;
+    float a = vlN2(u * vec2(11.0, 560.0)); float b = vlN2(u * vec2(560.0, 11.0) + 9.0); vec3 lay_ = vec3(0.64 * q.x + 0.48 * q.y - 0.60 * q.z, -0.60 * q.x + 0.80 * q.y, 0.48 * q.x + 0.36 * q.y + 0.80 * q.z); lay_ += 0.022 * sin(lay_.yzx * 41.0 + 1.7 * sin(lay_.zxy * 23.0));      ${'' /* turned out of the paper's own lines and bent, or the stains on a flat sheet are squares */}
+    float age = 0.56 * vlNoise(lay_ * 7.0) + 0.28 * vlNoise(lay_ * 17.0 + 5.0) + 0.16 * vlNoise(lay_ * 43.0); float bend_ = vlBend(wn, qx, qy) * fine;
     k *= mix(vec3(0.66, 0.55, 0.40), vec3(1.08, 1.05, 0.98), smoothstep(0.22, 0.70, age)) * (1.0 + (0.20 * (a - 0.5) + 0.14 * (b - 0.5)) * fine) * (0.90 + 0.20 * vVlSeed.x);
     k *= mix(vec3(1.0), vec3(0.58, 0.46, 0.34), 0.65 * smoothstep(30.0, 170.0, bend_)) * (1.0 - 0.45 * smoothstep(-10.0, -60.0, bend_)); k *= 0.84 + 0.20 * smoothstep(-0.9, 0.5, wn.y);
     if (q.x > 20.0 && q.z > 63.5 && q.z < 75.0) { diffuseColor.rgb *= vec3(1.20, 1.52, 2.30); k = mix(vec3(dot(k, vec3(0.33))), vec3(1.0), 0.45); }      ${'' /* the baker's is flour */}
