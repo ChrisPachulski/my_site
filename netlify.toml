@@ -12,7 +12,7 @@
 # UI build setting only when it specifies that setting -- an absent key
 # overrides nothing. "/" is the repo root; publish resolves relative to base.
 base = "/"
-command = "npm ci && node scripts/prepare-portfolio.mjs && npm run build"
+command = "npm ci && node scripts/prepare-portfolio.mjs && node scripts/fetch-films.mjs && npm run build"
 publish = "dist"
 
 [build.environment]
@@ -22,6 +22,12 @@ NODE_VERSION = "22"
 # content and can be cached for a year without revalidation.
 [[headers]]
 for = "/assets/*"
+  [headers.values]
+  Cache-Control = "public, max-age=31536000, immutable"
+
+# A film's name holds its own hash (scripts/add-film.mjs).
+[[headers]]
+for = "/films/*"
   [headers.values]
   Cache-Control = "public, max-age=31536000, immutable"
 
