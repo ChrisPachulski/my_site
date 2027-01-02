@@ -668,7 +668,7 @@ def scales(M, k):
 def toll(m, p):
     """The toll at the gate: a table under a green cloth with its ledger, dishes of coin, a balance and a tally; its chest, shut by day and open after
     hours on what came in; and the bar, up for now."""
-    from districts.south_street import QUAD, strokes
+    from polish.south import wares
     F = place(3.36, FOOT, 144.75, 270)
     r = p.r
     for k, (z, w) in enumerate(((-0.232, 0.212), (-0.012, 0.222), (0.215, 0.226))):      # the top: three boards, their ends uneven
@@ -707,9 +707,8 @@ def toll(m, p):
     for s in (-1, 1):
         pages = [(s * 0.205 * k / 8, lay_(0.205 * k / 8)) for k in range(9)]
         m.add('stone-paper', geo(prism(pages + [(s * 0.205, 0.8125), (0, 0.8125)], -0.306, -0.014, 'z')).xf(F))
-        Q = F @ shift(s * 0.030 + (-0.150 if s < 0 else 0), 0.8355, -0.285) @ rot('x', 90) @ np.diag([1, -1, 1, 1.0])
-        Q = F @ shift(s * 0.105 - 0.075, 0.8365, -0.290) @ rot('x', -90) @ shift(0, 0, 0)
-        m.add('stone-dark', scatter(QUAD, [Q @ S for S in strokes(9 if s < 0 else 5, 0.145, 0.028, ('ledger', s))]))
+        at = [(n, shift(s * 0.105 - 0.075, 0, 0) @ S) for n, S in wares.words(15 if s < 0 else 8, 0.150, 0.0165, ('ledger', s), 0.40)]
+        wares.write_(m, 'stone-dark', wares.written(F @ shift(0, 0, -0.290), at, lay_, s))
     m.add('stone-cloth-red', geo(tube([(0.0, 0.822, -0.30), (0.004, 0.826, -0.01), (0.012, 0.812, 0.030), (0.020, 0.808, 0.085)], 0.0045, 5)).xf(F))
     # dishes, coins, the balance, weights, ink, a purse, wax tablets, a seal
     for k, (x, z, n) in enumerate(((0.36, 0.13, 16), (0.585, 0.02, 13), (0.40, -0.10, 9))):

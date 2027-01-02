@@ -1274,14 +1274,14 @@ def counting_table():
             by.setdefault(('stone-wax', 'stroke'), []).append(P @ shift(-0.006 + 0.004 * (j % 2), 0.0066, -0.062 + 0.022 * j) @ size(0.080 - 0.018 * ((j * 3) % 4) / 3, 1, 1))
     bar(by, 'stone-bronze', (-0.360, T + 0.0145, 0.245), (-0.302, T + 0.0145, 0.365), 0.0032)
     # the ledger, open, its leaves risen from the spine
+    from polish.south import wares
     P = place(-0.135, T + 0.001, 0.318, -7)
     m.add('stone-leather', geo(block(-0.158, 0.158, 0, 0.006, -0.112, 0.112, bevel=0.002)).xf(P))
     for s in (-1, 1):
         leaf = [(s * 0.150 * t, 0.0105 + 0.022 * math.sin(math.pi * min(1.0, t * 0.90 + 0.02)) ** 0.7 * (1 - 0.45 * t)) for t in (0.0, 0.08, 0.2, 0.4, 0.6, 0.8, 1.0)]
         m.add('stone-paper', geo(prism(leaf + [(s * 0.150, 0.005), (0.0, 0.005)], -0.104, 0.104, 'z')).xf(P))
-        for j in range(8):
-            for q in (0.34, 0.70):
-                by.setdefault(('stone-feather', 'stroke'), []).append(P @ shift(s * 0.150 * q, float(np.interp(q, (0.2, 0.4, 0.6, 0.8), [y for _, y in leaf[2:6]])) + 0.0006, -0.080 + 0.021 * j) @ rot('z', -s * 5) @ size(0.044 - 0.010 * ((j * 5 + int(q * 9)) % 3) / 2, 1, 1))
+        at = [(n, shift(s * 0.078 - 0.062, 0, 0) @ S) for n, S in wares.words(14, 0.124, 0.0135, ('bank', s), 0.40)]
+        wares.write_(m, 'stone-dark', wares.written(P @ shift(0, 0, -0.096), at, lambda x, leaf=leaf: float(np.interp(abs(x), [abs(q) for q, _ in leaf], [y for _, y in leaf])), s))
     m.add('stone-petal-red', geo(block(0.004, 0.010, 0.0125, 0.0225, 0.02, 0.135, bevel=0)).xf(P))
     # ink, a purse with its string drawn, and a lamp
     m.add('stone-glaze-blue', geo(lathe([(0, 0), (0.026, 0), (0.031, 0.008), (0.029, 0.030), (0.017, 0.037), (0.019, 0.043), (0.012, 0.043), (0.011, 0.030), (0, 0.028)], 20)).xf(shift(0.085, T, 0.30)))

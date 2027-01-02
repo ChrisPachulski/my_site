@@ -80,6 +80,18 @@ def words(rows, wide, line, seed, high=0.50):
     return out
 
 
+def written(M, spots, lie, seed=0):
+    """words() set down on a page that is not flat. M: the page's frame, x across it, y up, z toward who reads; lie(x): how high the page is there. A hand
+    does not keep quite to the line."""
+    r, out = tkit.rng(('written', seed)), []
+    for n, S in spots:
+        a, b = S[0, 3], S[0, 3] + S[0, 0]
+        h, k = lie(a), lie(b)
+        over = max(0.0, *[lie(a + (b - a) * t) - h - (k - h) * t for t in (0.25, 0.5, 0.75)])
+        out.append((n, M @ shift(a, h + over + 0.0006, -S[1, 3] + 0.10 * S[1, 1] * r.gauss(0, 1)) @ rot('z', math.degrees(math.atan2(k - h, b - a))) @ rot('x', -90) @ rot('z', 1.2 * r.gauss(0, 1)) @ np.diag([S[0, 0], S[1, 1], 1.0, 1.0])))
+    return out
+
+
 def word(n):
     """A word 1 long and 1 to the head of its small letters: a stem or two a letter, some joined over or under, some rising, some hanging."""
     r, V = tkit.rng(('word', n)), []
