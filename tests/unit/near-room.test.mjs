@@ -8,7 +8,7 @@ import { ROOM } from '../../src/world/village/plan.js';
 const VISITOR = 0.305;                                 // walk.js CLEAR
 const FURTHEST = 0.85;                                 // metres from the middle of them to the visitor's eye: further off than that nobody is near any more, and who is still too dear there has to be built lighter
 // The nearest place from which shoot-cost.mjs has timed them ("far" in what it writes). Another room is another cost: time them again, set-cost.mjs, and then write the new place here.
-const TIMED = { 'talk-a': 0.81 };
+const TIMED = { 'talk-a': 0.81, 'chat-a': 0.74 };
 const nearest = (g, a) => Math.min(...Array.from({ length: 72 }, (_, i) => {
   const t = (i * Math.PI) / 36;
   for (let k = 40; k <= 600; k += 1) if (g.clear(a.at[0] + (Math.sin(t) * k) / 100, a.at[1] + (Math.cos(t) * k) / 100) >= VISITOR) return k / 100;

@@ -148,7 +148,7 @@ export const HIDES = [
 const who = (day, night) => ({ day: { kind: 'roman', figure: day }, night: { kind: 'folk', figure: night } });
 // Who keeps the visitor further off than the others do: the radius they take up on the ground, metres (ground.js, BODY, is everybody else's). For one who fills so much of the view from arm's reach that
 // drawing them takes too long there (world-models/town/near/shoot-cost.mjs). tests/unit/village-people.test.mjs says how far it may go, and that no way between two of them is shut by it.
-export const ROOM = { 'talk-a': 0.5 };
+export const ROOM = { 'talk-a': 0.5, 'chat-a': 0.43 };
 export const CAST = [
   { id: 'companion', at: [-0.95, 34.5], faces: [-0.61, 33.56], pose: 'wait', verb: 'call', keeper: null, day: { kind: 'dog', figure: 'dachshund-1' }, night: { kind: 'wyrmling', figure: 'wyrmling-wait' } },
   // Its two friends, by Office hours: friend is which of companion.js's friends each is. F on either calls the one that answers.
