@@ -47,5 +47,6 @@
     "belt": false
   },
   "hands": {"L":{"like":"loose"},"R":{"like":"loose","finger1":[[0.637,0.568,0.521],[0.7,0.714,-0.007],[0.858,0.51,-0.062]],"finger2":[41.4,31.1,20.9,7.3],"finger3":[50,56,30],"finger4":[58,62,34],"finger5":[62,62,34]}},
-  "wears": {"hair": false, "shoulder": "#9a8e77", "breast": "#9a8e77", "hip": "#9a8e77", "knee": "#9a8e77", "shin": "#9a8e77", "feet": "sandals", "belt": false, "holds": []}
+  "wears": {"hair": false, "shoulder": "#9a8e77", "breast": "#9a8e77", "hip": "#9a8e77", "knee": "#9a8e77", "shin": "#9a8e77", "feet": "sandals", "belt": false, "holds": []},
+ "seen": "c5e21465a99879ecbc70fb2e7246577fddf2e1db"
 }
