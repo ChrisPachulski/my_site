@@ -1,0 +1,111 @@
+{
+  "hangar": {
+    "file": "hangar.mp4",
+    "seconds": 11,
+    "silent": true
+  },
+  "falcon": {
+    "file": "falcon.mp4",
+    "seconds": 94
+  },
+  "tardis": {
+    "file": "tardis.mp4",
+    "seconds": 94
+  },
+  "enterprise": {
+    "file": "enterprise.mp4",
+    "seconds": 94.5
+  },
+  "serenity": {
+    "file": "serenity.mp4",
+    "seconds": 80.2
+  },
+  "endurance": {
+    "file": "endurance.mp4",
+    "seconds": 83.6
+  },
+  "bebop": {
+    "file": "bebop.mp4",
+    "seconds": 78.2
+  },
+  "planetexpress": {
+    "file": "planetexpress.mp4",
+    "seconds": 75.6
+  },
+  "tie": {
+    "file": "tie.mp4",
+    "seconds": 62.5
+  },
+  "milano": {
+    "file": "milano.mp4",
+    "seconds": 85.2
+  },
+  "halo": {
+    "file": "halo.mp4",
+    "seconds": 62.7
+  },
+  "razorcrest": {
+    "file": "razorcrest.mp4",
+    "seconds": 73.3
+  },
+  "rocinante": {
+    "file": "rocinante.mp4",
+    "seconds": 83.4
+  },
+  "irongiant": {
+    "file": "irongiant.mp4",
+    "seconds": 84.9
+  },
+  "kestrel": {
+    "file": "kestrel.mp4",
+    "seconds": 73.9
+  },
+  "ebonhawk": {
+    "file": "ebonhawk.mp4",
+    "seconds": 75
+  },
+  "slave1": {
+    "file": "slave1.mp4",
+    "seconds": 77
+  },
+  "arwing": {
+    "file": "arwing.mp4",
+    "seconds": 53.8
+  },
+  "lancer": {
+    "file": "lancer.mp4",
+    "seconds": 60.3
+  },
+  "invisiblejet": {
+    "file": "invisiblejet.mp4",
+    "seconds": 66.8
+  },
+  "spindle": {
+    "file": "spindle.mp4",
+    "seconds": 78.3
+  },
+  "dodgers": {
+    "file": "dodgers.mp4",
+    "seconds": 82.3
+  },
+  "trident": {
+    "file": "trident.mp4",
+    "seconds": 75.5
+  },
+  "evergreen": {
+    "file": "evergreen.mp4",
+    "seconds": 137.7
+  },
+  "recask-blender": {
+    "file": "recask-blender.mp4",
+    "seconds": 79.1
+  },
+  "care-handbook": {
+    "file": "care-handbook.mp4",
+    "seconds": 96.4
+  },
+  "heron": {
+    "file": "heron.mp4",
+    "seconds": 74.4
+  }
+}

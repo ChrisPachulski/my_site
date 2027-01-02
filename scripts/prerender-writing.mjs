@@ -9,6 +9,7 @@ import { FLAGSHIPS } from '../src/content/flagships.js';
 import { CATALOG, UNLISTED } from '../src/lib/catalog.js';
 import { relatedPosts } from '../src/lib/related.js';
 import { MIN_SECTIONS, isTimed, minutesOf, sectionsOf } from '../src/lib/toc.js';
+import { filmsOf } from '../src/content/films.js';
 import { renderOgCards, splitPivot } from './render-og.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -105,6 +106,18 @@ function keepReadingHtml(post) {
     </aside>`;
 }
 
+// The films Films.jsx shows at the top. Without JavaScript the first has the browser's own controls and the rest are links.
+function filmsHtml(post) {
+  const [first, ...more] = filmsOf(post.slug);
+  if (!first) return '';
+  const row = more.map(f => `<li><a href="${f.src}" class="films-pick"><img src="${f.small}" alt="" width="480" height="270" loading="lazy" decoding="async"><span class="films-pick-title">${escapeHtml(f.title)}</span><span class="films-length mono">${f.length}</span></a></li>`).join('');
+  return `
+      <section class="films${more.length ? ' films--row' : ''}" aria-label="${more.length ? 'Films of herdr-world' : 'Film'}">
+        <div class="films-player"><video src="${first.src}" poster="${first.still}" controls playsinline preload="none" aria-label="${escapeHtml(first.title)}, ${first.length}"></video></div>${row ? `
+        <ol class="films-row">${row}</ol>` : ''}
+      </section>`;
+}
+
 function articleHtml(post, bodyHtml, sections = []) {
   const i = CATALOG.findIndex(p => p.slug === post.slug);
   const prev = i < 0 ? null : CATALOG[i + 1];
@@ -125,7 +138,7 @@ function articleHtml(post, bodyHtml, sections = []) {
         <span class="article-chip mono">${escapeHtml(post.date)}</span>
         <span class="article-chip mono">${escapeHtml(post.read)}</span>
         <span class="article-chip mono">${escapeHtml(post.cats)}</span>
-      </div>
+      </div>${filmsHtml(post)}
     </header>${contentsHtml(sections, isTimed(post))}
     <div class="article-content">${bodyHtml}</div>${keepReadingHtml(post)}
     <footer class="article-foot">

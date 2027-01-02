@@ -61,3 +61,6 @@ playwright-report/
 
 # Local capture notes, excluded from the public repository
 proof-manifests/
+
+# Films: fetched from the "films" release before a build (scripts/fetch-films.mjs)
+public/films/
