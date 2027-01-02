@@ -42,5 +42,6 @@
     "wool": "#998e77",    "belt": false
   },
   "hands": {"L":{"like":"flat","finger2":[0,8,8,3],"finger3":[0,8,8],"finger4":[2,10,8,-2],"finger5":[4,12,10,-6]},"R":{"like":"loose","finger2":[8,14,8],"finger3":[12,18,10],"finger4":[16,22,12],"finger5":[20,26,14]}},
-  "wears": {"hair": true, "shoulder": "#918771", "breast": "#918771", "hip": "#918771", "knee": "#918771", "shin": "skin", "feet": "sandals", "belt": false, "holds": []}
+  "wears": {"hair": true, "shoulder": "#918771", "breast": "#918771", "hip": "#918771", "knee": "#918771", "shin": "skin", "feet": "sandals", "belt": false, "holds": []},
+ "seen": "ca946aa559e3ad5c8b3175bc56a1c1065498d5ea"
 }
