@@ -964,6 +964,8 @@ def cast(layer, only=None):
     if not only or beast in only:
         r, pose, act = getattr(beasts, beast)()
         out[beast] = (r, place(beasts.AT[0], 0, beasts.AT[1], 180), pose, 0.0, {'act': act, 'calm': 0.5})
+    if layer == 'day' and (not only or 'pigeon' in only):
+        out['pigeon'] = (F_.pigeon(), place(-6.6, 0.0, 144.6), {}, 0.0, {})      # the post's doves (south.js); nobody by night, when they are on their ledges
     F_.company(layer, only, out, COMPANY)
     F_.bared(out, only)
     for name, (rig, *_) in out.items():

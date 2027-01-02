@@ -2165,6 +2165,8 @@ export function strider(THREE, bones, rest, foot, { ran = false, robed = false, 
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
 // when a visitor comes within SCARE metres of one, it and those by it go up and settle at another of the actor's roosts, [x, z] each.
+// actor.coats: which coat each has, or the town's mix; about: how far from a roost they go, where there is less room than on the piazza; perch: [x, y, z, yaw] each, for birds that
+// stay where they are (in a cage): they stand and look about.
 // They are nobody to aim at (box), and sight.js never makes a likeness of them.
 // COATS: the seven places of PLUME (world-models/town/forecourt.py): near black, slate, blue-grey, a closed wing's grey, the neck's green and violet, white.
 const COATS = [
@@ -2172,6 +2174,8 @@ const COATS = [
   ['#15161a', '#3b3f49', '#5f6570', '#757b86', '#2f5c4c', '#54395f', '#d8d5cd'],      // a dark one
   ['#2a2b31', '#6d727c', '#a9aeb6', '#d3d4d4', '#5d8573', '#7d6486', '#f0eee8'],      // a pale one
   ['#2b1a14', '#6b4334', '#9c7360', '#c9b09e', '#6d5a48', '#74485a', '#efe6da'],      // a red one
+  ['#8f8c88', '#bdb8b0', '#dcd8cf', '#e9e5dc', '#d3cfc4', '#cfc4c2', '#f6f3ec'],      // a white one, grey in its bars
+  ['#4a3222', '#8d6a4b', '#b8946c', '#d4b893', '#a3835f', '#a07a68', '#f0e6d6'],      // a fawn one
 ];
 const FLOCK_STEPS = [0.006, 0.012, 0.022];
 const SCARE = 2;
@@ -2188,7 +2192,7 @@ function flock(ctx, actor, uniforms, source) {
   const mass = gather(ctx);
   const stops = [];
   for (let k = 0; k < each; k += 1) {
-    const own = COATS[[0, 1, 0, 2, 0, 3, 1, 0, 2, 0, 1, 0][(first + k) % 12]];
+    const own = COATS[actor.coats?.[k] ?? [0, 1, 0, 2, 0, 3, 1, 0, 2, 0, 1, 0][(first + k) % 12]];
     source.traverse((o) => {
       if (!o.isMesh) return;
       const { ramp, finish } = o.geometry.userData;
@@ -2222,14 +2226,15 @@ function flock(ctx, actor, uniforms, source) {
   mesh.add(shades.mesh);
 
   const dice = (() => { let s = 7919 * (first + 1); return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
+  const about = actor.about ?? FLOCK_AT;
   const place = (roost, n) => {                                       // the n-th bird's place about a roost: no two on one spot
     const a = n * 2.39996 + roost * 1.7;
-    const r = 0.45 + 0.42 * Math.sqrt(n);
+    const r = (0.45 + 0.42 * Math.sqrt(n)) * Math.min(1, about / 1.4);
     return [actor.roosts[roost][0] + Math.sin(a) * r, actor.roosts[roost][1] + Math.cos(a) * r];
   };
   const birds = Array.from({ length: each }, (_, k) => {
-    const [x, z] = place(0, first + k);
-    return { n: first + k, roost: 0, x, z, y: 0, yaw: dice() * 6.283, to: null, does: 'stand', until: dice() * 2, step: dice() * 6, dip: 0, bow: 0, head: 0, turn: 0, open: 0, air: null, size: 0.92 + 0.16 * dice() };
+    const [x, fixed, z, yaw] = actor.perch?.[k] ?? [place(0, first + k)[0], null, place(0, first + k)[1], dice() * 6.283];
+    return { n: first + k, roost: 0, x, z, y: 0, fixed, yaw, to: null, does: 'stand', until: dice() * 2, step: dice() * 6, dip: 0, bow: 0, head: 0, turn: 0, open: 0, air: null, size: fixed === null ? 0.92 + 0.16 * dice() : 0.88 };      // a cage is 0.4 m across, and its bird is not to stand in the bars
   });
   const [root, local, m4, q, euler, one, spot] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Euler(), new THREE.Vector3(), new THREE.Vector3()];
   // A bone turned about its joint, laid at where, and this size.
@@ -2237,12 +2242,12 @@ function flock(ctx, actor, uniforms, source) {
 
   function next(b, t) {                                               // what it does now: mostly it pecks its way along
     const r = dice();
-    const [cx, cz] = actor.roosts[b.roost];
-    b.does = r < 0.42 ? 'peck' : r < 0.78 ? 'walk' : 'stand';
+    const [cx, cz] = actor.roosts?.[b.roost] ?? [b.x, b.z];
+    b.does = b.fixed !== null ? 'stand' : r < 0.42 ? 'peck' : r < 0.78 ? 'walk' : 'stand';
     b.until = t + (b.does === 'peck' ? 1.2 + 2.2 * dice() : b.does === 'walk' ? 1.5 + 2.5 * dice() : 0.8 + 2.4 * dice());
     if (b.does === 'walk') {
       const a = dice() * 6.283;
-      const d = FLOCK_AT * Math.sqrt(dice());
+      const d = about * Math.sqrt(dice());
       b.to = [cx + Math.sin(a) * d, cz + Math.cos(a) * d];
     }
   }
@@ -2252,7 +2257,7 @@ function flock(ctx, actor, uniforms, source) {
       alarm.to = (far[Math.floor(dice() * far.length)] ?? [(b.roost + 1) % actor.roosts.length])[0];
     }
     Object.assign(alarm, { at: [b.x, b.z], t });
-    b.roost = alarm.to;
+    b.roost = alarm.to % actor.roosts.length;                       // the alarm is one for every flock there is
     const [x, z] = place(b.roost, b.n);
     const long = Math.hypot(x - b.x, z - b.z);
     b.air = { from: [b.x, b.z], to: [x, z], t, takes: 0.9 + long / 7.5, high: Math.min(5.6, 1.4 + long * 0.17), beat: 5.2 + 0.8 * dice(), out: (dice() - 0.5) * 3.2 };
@@ -2260,7 +2265,7 @@ function flock(ctx, actor, uniforms, source) {
   }
   function one_(b, k, t, dt, eye) {
     const near = eye ? Math.hypot(eye.x - b.x, eye.z - b.z) : 99;
-    if (!b.air && eye && (near < SCARE || (alarm.at && t - alarm.t < 0.9 && t - alarm.t > 0.06 * (b.n % 7) && Math.hypot(alarm.at[0] - b.x, alarm.at[1] - b.z) < 2.6 && near < 7))) flush(b, t, eye);
+    if (b.fixed === null && !b.air && eye && (near < SCARE || (alarm.at && t - alarm.t < 0.9 && t - alarm.t > 0.06 * (b.n % 7) && Math.hypot(alarm.at[0] - b.x, alarm.at[1] - b.z) < 2.6 && near < 7))) flush(b, t, eye);
     const soft = (now, to, s) => now + (to - now) * (1 - Math.exp(-dt / s));
     let tilt = 0;
     let bob = 0;
@@ -2300,7 +2305,7 @@ function flock(ctx, actor, uniforms, source) {
     b.head = soft(b.head, b.does === 'stand' ? b.turn : 0, 0.05);
     const o = k * N;
     const [px, pz] = [b.x - mesh.position.x, b.z - mesh.position.z];
-    const ground = height(b.x, b.z) - mesh.position.y;
+    const ground = (b.fixed ?? height(b.x, b.z)) - mesh.position.y;
     root.compose(spot.set(px, ground + b.y, pz), q.setFromEuler(euler.set(0, b.yaw, 0)), one.setScalar(b.size));
     const put = (name, m) => m.toArray(turns, (o + at[name].i) * 16);
     const body = joint(new THREE.Matrix4(), root, at.body.head, 0.50 * b.bow + tilt, 0, bank, 1, at.body.head);
@@ -2322,7 +2327,7 @@ function flock(ctx, actor, uniforms, source) {
       const leg = at['leg.' + side].head;
       put('leg.' + side, joint(local, root, [leg[0], leg[1] - (b.open ? 0.0 : 0), leg[2]], b.open ? 1.35 * (Math.abs(tilt) > 0.3 ? 0.3 : 1) : b.does === 'walk' ? 0.55 * Math.sin(b.step + (g > 0 ? 0 : Math.PI)) : 0, 0, 0, 1, leg));
     }
-    shades.put(k, px, ground, pz, b.yaw, 0.10 * b.size, 0.165 * b.size, 0.62 * Math.max(0, 1 - b.y / 0.9));
+    shades.put(k, px, ground, pz, b.yaw, 0.10 * b.size, 0.165 * b.size, (b.fixed === null ? 0.62 : 0) * Math.max(0, 1 - b.y / 0.9));
   }
   function update(t, dt, eye) {
     birds.forEach((b, k) => one_(b, k, t, dt, eye));

@@ -872,7 +872,7 @@ def walker(kind):
     return shapes
 
 
-for _k in (0, 2):
+for _k in (0,):
     for _part in ('coat', 'dark', 'wing', 'neck', 'feet', 'bill', 'eyes'):
         SHAPES['walker-%s%d' % (_part, _k)] = functools.partial(lambda k, n: walker(k)[n], _k, _part)
 # white with slate at the wing's ends; white with grey wings; blue-grey, as most are; tan
@@ -1106,9 +1106,6 @@ def birds(m, p):
                     bird(p, 1 if home else kind, G @ place(max(-2.6, min(2.6, x)), 4.4 + 0.95 * j, hx + (0.105 if home else 0.19), (r.uniform(-20, 20) if home else r.uniform(-110, 110)), 0.95 + 0.15 * r.random()), r.choice((0, 0, 0, 1, 1, 2, 3)))
     bird(p, 0, M @ place(-1.52, 4.40, hx + 0.19, -20), 1)
     grain = []
-    for k in range(6):                                                  # south of the arch, clear of whoever goes in
-        x, z = -4.95 + 0.42 * math.sin(2.4 * k), 144.65 + 0.48 * math.cos(2.4 * k) + 0.24 * k
-        walking(p, (2, 0, 2, 0, 2, 0)[k], place(x, -0.012, z, 137 * k), (0, 1, 2, 2, 0, 3)[k], 'day')
     for k in range(34):
         a, d = TAU * r.random(), 0.75 * r.random() ** 0.7
         grain.append(place(-4.95 + d * math.sin(a), -0.020, 145.2 + 1.2 * d * math.cos(a), 360 * r.random()) @ size(0.0062, 0.0040, 0.0042))
@@ -1125,7 +1122,7 @@ def birds(m, p):
     homes = [(place(-6.22, -0.02, 145.42, 20), 1, 0), (place(-6.10, -0.02, 144.90, 70), 0, 1), (place(-6.17, 0.392, 145.24, 130) @ rot('z', 4) @ size(0.94), 1, 0)]
     for n, (H, kind, coat) in enumerate(homes):
         cage(p, H)
-        walking(p, 0, H @ place(0.02, 0.030, -0.01, 80 * n + 20, 0.94), coat)
+        walking(p, 0, H @ place(0.02, 0.030, -0.01, 80 * n + 20, 0.94), coat, 'night')      # by day they are alive: south.js, CAGED
         p.set('straw', 'stone-straw', [H @ place(0.06 * math.sin(2 * k), 0.034, 0.06 * math.cos(2 * k), 100 * k) for k in range(3)])
     sack = market.outward(made('grain-sack')).xf(place(-6.10, -0.02, 146.02, 10))
     m.add('stone-rope', sack)
