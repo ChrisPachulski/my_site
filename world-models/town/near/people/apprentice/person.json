@@ -1,0 +1,104 @@
+{
+ "years": 11,
+ "sex": "male",
+ "muscle": 0.48,
+ "weight": 0.42,
+ "fair": 0.5,
+ "kin": {
+  "caucasian": 0.92,
+  "asian": 0.05,
+  "african": 0.03
+ },
+ "skin": [
+  [
+   "young_caucasian_male",
+   0.6
+  ],
+  [
+   "young_caucasian_female",
+   0.4
+  ]
+ ],
+ "eyes": "#4a3220",
+ "sun": 0.35,
+ "hair": {
+  "style": "short",
+  "colour": "#3b281a",
+  "arms": 0,
+  "brows": 1.1,
+  "tilt": 0.0005,
+  "line": 0.001,
+  "bulk": 1.05,
+  "long": 0.95,
+  "edge": 0.4,
+  "ears": true,
+  "seed": 23
+ },
+ "plain": {
+  "cloth": "#80301f",
+  "hem": 0.12,
+  "sleeve": 0.85
+ },
+ "face": {
+  "mouth-corner-puller": 0.26,
+  "eyebrows-{}-inner-up": -0.1,
+  "eyebrows-{}-extern-up": 0.1,
+  "eye-{}-slit": 0.05
+ },
+ "features": {
+  "cheek/l-cheek-volume-incr": 0.06,
+  "cheek/r-cheek-volume-incr": 0.05,
+  "eyes/l-eye-scale-incr": 0.04,
+  "eyes/r-eye-scale-incr": 0.04,
+  "mouth/mouth-lowerlip-volume-incr": 0.18,
+  "nose/nose-scale-horiz-decr": 0.1,
+  "nose/nose-point-up": 0.1,
+  "head/head-oval": 0.15,
+  "head/head-fat-decr": 0.15,
+  "chin/chin-width-decr": 0.12,
+  "ears/l-ear-wing-incr": 0.25,
+  "ears/r-ear-wing-incr": 0.32,
+  "mouth/mouth-angles-up": 0.15
+ },
+ "clothes": {
+  "tunic": {
+   "half": 0.309,
+   "sleeve": 0.336,
+   "deep": 0.183,
+   "long": 0.875,
+   "slit": 0.071,
+   "neck": 0.0615,
+   "throat": 1.016,
+   "nape": 1.056,
+   "belt": 0.443,
+   "at": 0.747,
+   "lowered": 240
+  },
+  "belt": false,
+  "roll": false,
+  "stripes": false,
+  "wool": "#7e2f22",
+  "apart": true
+ },
+ "hands": {
+  "L": "loose",
+  "R": {
+   "grip": 0.03
+  }
+ },
+ "wears": {
+  "hair": true,
+  "shoulder": "#823324",
+  "breast": "#843325",
+  "hip": "#823324",
+  "knee": "#8f482c",
+  "shin": "skin",
+  "feet": "sandals",
+  "belt": false,
+  "holds": []
+ },
+ "gaze": 1.2,
+ "ring": 0.65,
+ "iris": 0.285,
+ "lid": 0.25
+}
