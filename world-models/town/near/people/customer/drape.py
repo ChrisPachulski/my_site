@@ -14,6 +14,7 @@ import numpy as np                                           # noqa: E402
 from scipy.spatial import cKDTree                            # noqa: E402
 
 OVER, NEAR, ROUNDS = 0.0085, 0.050, 16                       # metres the sleeve lies off her arm; how deep in it cloth is looked for; how often
+ROUND, BEYOND = 0.090, 0.150                                 # metres from her elbow: so far all of it, and from there on none, for over her shoulder the head cloth lies on it and has no room
 
 
 class Soft(cloth.Sheet):
@@ -34,6 +35,8 @@ def loosed(tunic: str, body: str) -> None:
     names, E = [str(n) for n in b['names']], np.unique(np.sort(np.concatenate([t['quads'][:, [i, (i + 1) % 4]] for i in range(4)]), axis=1), axis=0)
     on = b['W'][:13380][:, [names.index(n) for n in ('upperarm.L', 'forearm.L')]].sum(1) > 0.9
     A, N, _, _ = still.acting(body)
+    elbow = b['J'][[str(n) for n in b['jnames']].index('lowerarm01.L')]
+    much = 1 - still.smooth(np.linalg.norm(b['V'][:13380] - elbow, axis=1), ROUND, BEYOND)[on]
     V, F = b['V'][:13380].astype(float), b['F'][(b['F'] < 13380).all(1)]
     R, n = np.zeros_like(V), np.cross(V[F[:, 2]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 1]])
     for k in range(4):
@@ -43,7 +46,7 @@ def loosed(tunic: str, body: str) -> None:
         P, tree = t[key].astype(float), cKDTree(skin)
         for _ in range(ROUNDS):
             far, i = tree.query(P)
-            go = np.where(far < NEAR, np.maximum(OVER - ((P - skin[i]) * out[i]).sum(1), 0), 0)
+            go = np.where(far < NEAR, np.maximum(OVER - ((P - skin[i]) * out[i]).sum(1), 0) * much[i], 0)
             P = P + still.eased(out[i] * go[:, None], E, 1)
         print('LOOSED', key, int((np.linalg.norm(P - t[key], axis=1) > 0.001).sum()), 'corners, at most', np.linalg.norm(P - t[key], axis=1).max().round(4), 'left', int((go > 0.004).sum()))
         t[key] = P
