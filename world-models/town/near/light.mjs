@@ -307,11 +307,12 @@ const grey = (v) => { const k = v / 255; return k <= 0.04045 ? k / 12.92 : ((k +
 const told8 = (v) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)));
 function scalp(skin, hair, high) {
   const P = hair.attributes.position.array; const [lo, hi] = [[9, 9, 9], [-9, -9, -9]]; for (let i = 0; i < P.length; i += 1) { const e = i % 3; lo[e] = Math.min(lo[e], P[i] - OVER); hi[e] = Math.max(hi[e], P[i] + OVER); }
-  const cells = new Map(); const cell = (p) => p.map((v) => Math.floor(v / OVER)); const spots = [];
-  drawn(skin, BAKE, high, (i, p, n, way) => { if (p.some((v, e) => v < lo[e] || v > hi[e])) return; const k = cell(p).join(); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(spots.length); spots.push([i, p, n, Math.hypot(...cross(...way)) / (BAKE * high)]); });
-  return (p) => { const o = cell(p); let best = null; let far = OVER; for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const s of cells.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) { const d = Math.hypot(...sub(spots[s][1], p)); if (d < far) [far, best] = [d, spots[s]]; } return best && { spot: best[0], area: best[3], far }; };
+  const cells = new Map(); const cell = (p) => p.map((v) => Math.floor(v / OVER)); const spots = []; const lid = []; for (let t = 0; t < skin.F.length; t += 3) if (!(skin.sort[skin.F[t] * 2] > 5.5)) lid.push(skin.F[t], skin.F[t + 1], skin.F[t + 2]);      // not the balls of the eyes, which are of the same sheet
+  drawn({ ...skin, F: lid }, BAKE, high, (i, p, n, way) => { if (p.some((v, e) => v < lo[e] || v > hi[e])) return; const k = cell(p).join(); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(spots.length); spots.push([i, p, n, Math.hypot(...cross(...way)) / (BAKE * high)]); });
+  const under = (p) => { const o = cell(p); let best = null; let far = OVER; for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const s of cells.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) { const d = Math.hypot(...sub(spots[s][1], p)); if (d < far) [far, best] = [d, spots[s]]; } return best && { spot: best[0], area: best[3], far }; };
+  return { under, spots };
 }
-function shorn(from, to, skin, hair, high, under, dyes) {
+function shorn(from, to, hair, high, { under, spots }, dyes) {
   const sheet = execFileSync('magick', [from, '-filter', 'box', '-resize', BAKE + 'x' + high + '!', '-depth', '8', 'rgb:-'], { maxBuffer: 1 << 28 }); const much = new Float32Array(BAKE * high); const hue = new Float32Array(BAKE * high * 3);
   const [P, A, S, fat, F] = [...['position', 'nfAt', 'nfSort', 'nfFat'].map((k) => hair.attributes[k].array), hair.index.array];
   for (let t = 0; t < F.length; t += 3) {
@@ -321,11 +322,13 @@ function shorn(from, to, skin, hair, high, under, dyes) {
     const level = Math.floor(lane * 0.5); const tone = one ? lane - 2 * level : 0.6; const open_ = level > 0.5 ? 0.5 : 0.13 + 0.87 * Math.min(1, a / 0.75); const k = (size * (1 - Math.max(0, (hit.far - CLING) / (OVER - CLING)))) / hit.area;
     much[hit.spot] += k; for (let e = 0; e < 3; e += 1) hue[hit.spot * 3 + e] += k * (0.58 + 0.42 * open_) * (tone < 0.5 ? dyes[0][e] + (dyes[1][e] - dyes[0][e]) * tone * 2 : dyes[1][e] + (dyes[2][e] - dyes[1][e]) * (tone * 2 - 1));
   }
-  // each spot with those about it: hairs are fewer than spots
-  const out = Buffer.from(sheet); const R = 5; const W = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / 8)); const all = W.reduce((s, v) => s + v, 0);
-  const soft = (from_, wide) => { let now = from_; for (const along of [1, BAKE]) { const next = new Float32Array(now.length); for (let i = 0; i < BAKE * high; i += 1) for (let j = -R; j <= R; j += 1) { const o = i + j * along; if (o >= 0 && o < BAKE * high) for (let e = 0; e < wide; e += 1) next[i * wide + e] += (now[o * wide + e] * W[j + R]) / all; } now = next; } return now; };
-  const [m, h] = [soft(much, 1), soft(hue, 3)];
-  for (let i = 0; i < BAKE * high; i += 1) { if (m[i] < 0.01) continue; const k = 0.92 * (1 - Math.exp(-m[i])); for (let e = 0; e < 3; e += 1) out[i * 3 + e] = told8(grey(sheet[i * 3 + e]) * (1 - k) + (h[i * 3 + e] / m[i]) * k); }
+  // each spot with those about it, for hairs are fewer than spots; on the sheet what is beside it may be another part of them altogether: only what is near on their skin too
+  const out = Buffer.from(sheet); const R = 5; const where = new Map(spots.map((s) => [s[0], s[1]]));
+  for (const [i, p] of where) {
+    const sum = [0, 0, 0, 0]; let all = 0;
+    for (let y = -R; y <= R; y += 1) for (let x = -R; x <= R; x += 1) { const o = i + y * BAKE + x; const q = where.get(o); if (!q || Math.hypot(...sub(p, q)) > OVER) continue; const w = Math.exp(-(x * x + y * y) / 8); all += w; sum[3] += w * much[o]; for (let e = 0; e < 3; e += 1) sum[e] += w * hue[o * 3 + e]; }
+    const m = sum[3] / all; if (m < 0.01) continue; const k = 0.92 * (1 - Math.exp(-m)); for (let e = 0; e < 3; e += 1) out[i * 3 + e] = told8(grey(sheet[i * 3 + e]) * (1 - k) + (sum[e] / sum[3]) * k);
+  }
   execFileSync('magick', ['-size', BAKE + 'x' + high, '-depth', '8', 'rgb:-', to], { input: out });
 }
 function relief(from, to, near, small) {                               // both pictures as files
@@ -350,8 +353,8 @@ async function light(who, folder, out, more, locks) {
   ['cloth', 'skin'].forEach((name, k) => { const faces = Math.round(FACES * SHARE[name]) + (k ? 0 : more); const { I, error } = fewer(parts[name], keep[k], faces); head.meshes.push(meshed(to, name, parts[name], I)); said.push(name + ' ' + I.length / 3 + ' of ' + parts[name].F.length / 3 + ' off ' + (1000 * error).toFixed(1)); });
   const lines = cords(what, to, lying); if (lines) { const { drawn, ...rest } = lines; head.lines = rest; said.push('cords ' + rest.each.length + ' of ' + doc.lines.each.length + ', ' + drawn); }
   const dir = mkdtempSync(join(tmpdir(), 'light-')); process.once('exit', () => rmSync(dir, { recursive: true, force: true })); execFileSync('avifdec', ['--no-strict', folder + '/' + who + '-skin.avif', dir + '/skin.png'], { stdio: 'ignore' });
-  const sides = execFileSync('magick', [dir + '/skin.png', '-format', '%w %h', 'info:']).toString().split(' ').map(Number); const high = Math.round((sides[1] * BAKE) / sides[0]); const under = scalp(first.skin, whole.hair, high);
-  const clings = (ends) => ends.every((p) => { const q = under(p); return q && q.far < CLING; });
+  const sides = execFileSync('magick', [dir + '/skin.png', '-format', '%w %h', 'info:']).toString().split(' ').map(Number); const high = Math.round((sides[1] * BAKE) / sides[0]); const head_ = scalp(first.skin, whole.hair, high);
+  const clings = (ends) => ends.every((p) => { const q = head_.under(p); return q && q.far < CLING; });
   const { hair, drawn: drawn_, all, by, shorn: short } = thinned(what, to, Math.round(FACES * SHARE.hair * locks), OLD, clings); head.hair = hair; said.push('hair ' + drawn_ + ' of ' + all + ', one guide for ' + by.toFixed(1) + ', ' + short + ' of ' + doc.hair.locks + ' painted');
   const write_ = (h) => { const text = Buffer.from(JSON.stringify(h)); const pad = Buffer.alloc((4 - (text.length % 4)) % 4, 32); const long = Buffer.alloc(4); long.writeUInt32LE(text.length + pad.length); return Buffer.concat([long, text, pad, to.all()]); };
   const mine = write_(head); const back = shapes(THREE, await read(mine.buffer.slice(mine.byteOffset, mine.byteOffset + mine.length)));
@@ -361,7 +364,7 @@ async function light(who, folder, out, more, locks) {
   const [a, b] = [at(whole, made, whole.hair), at(back, noCords, back.hair)]; const off = { body: apart(a.body, b.body), fringe: apart(a.tied, b.tied, [a.body, b.body]), hair: apart(a.hairy, b.hairy, [a.tied, b.tied]) };
   for (const [k, to_] of [['error', 'body'], ['fringe', 'fringe'], ['tress', 'hair']]) head[k] = Number((off[to_].at / 1000).toFixed(4)); const sent = gzipSync(write_(head), { level: 9 }); writeFileSync(out + '/' + who + '.near', sent);
   let pictures = 0;
-  try { for (const s of ['cloth', 'cloth-n', 'skin', 'skin-n']) { execFileSync('avifdec', ['--no-strict', folder + '/' + who + '-' + s + '.avif', dir + '/a.png'], { stdio: 'ignore' }); if (s === 'skin') shorn(dir + '/a.png', dir + '/a.png', first.skin, whole.hair, high, under, doc.hair.dye ?? DYES); const colour = !s.endsWith('-n'); if (!colour && !process.env.NOBAKE) { const k = s.slice(0, -2); relief(dir + '/a.png', dir + '/b.png', first[k], plain(k === 'cloth' ? noCords.cloth : back.skin)); } else execFileSync('magick', [dir + '/a.png', ...(colour ? ['-colorspace', 'RGB'] : []), '-filter', 'box', '-resize', SHEET + 'x', ...(colour ? ['-colorspace', 'sRGB'] : []), '-depth', '8', dir + '/b.png']); execFileSync('avifenc', ['-s', '3', '-q', process.env.Q ?? (colour ? '60' : '45'), '-y', colour ? '444' : '444', ...(colour ? [] : ['--cicp', '1/8/0']), dir + '/b.png', out + '/' + who + '-' + s + '.avif'], { stdio: 'ignore' }); pictures += statSync(out + '/' + who + '-' + s + '.avif').size; } } finally { rmSync(dir, { recursive: true }); }
+  try { for (const s of ['cloth', 'cloth-n', 'skin', 'skin-n']) { execFileSync('avifdec', ['--no-strict', folder + '/' + who + '-' + s + '.avif', dir + '/a.png'], { stdio: 'ignore' }); if (s === 'skin') shorn(dir + '/a.png', dir + '/a.png', whole.hair, high, head_, doc.hair.dye ?? DYES); const colour = !s.endsWith('-n'); if (!colour && !process.env.NOBAKE) { const k = s.slice(0, -2); relief(dir + '/a.png', dir + '/b.png', first[k], plain(k === 'cloth' ? noCords.cloth : back.skin)); } else execFileSync('magick', [dir + '/a.png', ...(colour ? ['-colorspace', 'RGB'] : []), '-filter', 'box', '-resize', SHEET + 'x', ...(colour ? ['-colorspace', 'sRGB'] : []), '-depth', '8', dir + '/b.png']); execFileSync('avifenc', ['-s', '3', '-q', process.env.Q ?? (colour ? '60' : '45'), '-y', colour ? '444' : '444', ...(colour ? [] : ['--cicp', '1/8/0']), dir + '/b.png', out + '/' + who + '-' + s + '.avif'], { stdio: 'ignore' }); pictures += statSync(out + '/' + who + '-' + s + '.avif').size; } } finally { rmSync(dir, { recursive: true }); }
   const pieces = Object.fromEntries([['body', sent], ...['cloth', 'cloth-n', 'skin', 'skin-n'].map((s) => [s, readFileSync(out + '/' + who + '-' + s + '.avif')])]);
   writeFileSync(out + '/' + who + '.light', lightFile({ near: createHash('sha1').update(bytes).digest('hex'), error: head.error, fringe: head.fringe, tress: head.tress, pieces }));
   console.log(who + ': ' + said.join('; ')); console.log(who, 'SENT', sent.length, '+ pictures', pictures, '=', sent.length + pictures, 'bytes; triangles', back.cloth.index.count / 3 + back.skin.index.count / 3 + back.hair.index.count / 3);

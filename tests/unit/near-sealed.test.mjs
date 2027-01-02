@@ -37,6 +37,9 @@ test('a light file that is missing, broken, of another whole file or too far off
   const far = Buffer.from(light);
   far.write('0.0', at); far.write('9', at + 3);
   assert.match(put(whole, far)[0], /off the whole one/);
+  const other = Buffer.from(light);
+  other[other.length - 1] ^= 1;
+  assert.match(put(whole, other)[0], /another light body was compared/);
   assert.deepEqual(wrongLight('nobody', there), ['a light file of nobody who is there']);
   rmSync(dir, { recursive: true });
 });
