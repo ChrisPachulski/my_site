@@ -646,8 +646,7 @@ async function bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, 
   };
   const thinned = (far) => {
     tall.value = renderer.getDrawingBufferSize(size).y;
-    if (light_) return;                                             // its hairs are as many and as thick as they are to be
-    const part = hairShare(far);
+    const part = light_ ? what.hairs ?? 1 : hairShare(far);
     const { flat, all } = geometry.hair.userData;
     geometry.hair.setDrawRange(0, flat + Math.floor(((all - flat) * part) / 36) * 36);
     more.value = part ** -0.6;
@@ -712,8 +711,8 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
     shared(ctx).catch(() => {});
     const file = await brought('world/near/' + name + '.light', signal);
     arrived();
-    const what = await lightOne(await file.arrayBuffer());
-    return dressed(signal, undo, { doc: what.doc, geometry: shaped(THREE, what.parts), error: what.error, far: what.far }, ['cloth', 'cloth-n', 'skin', 'skin-n'].map((k) => what.sheets[k]), true);
+    const { pieces: { body, ...sheets }, ...said } = lightOne(await file.arrayBuffer());
+    return dressed(signal, undo, { ...await opened(ctx, body), ...said }, ['cloth', 'cloth-n', 'skin', 'skin-n'].map((k) => sheets[k]), true);
   }), { done: (they) => { light = they; turnsOf.push(me); f.mesh.add(they.group); wake(); }, spare: (they) => they.free(), warn: (e) => { late = true; console.warn('world: nobody lighter', e); }, wake });
   const forgotten = () => {
     coming.delete(me);

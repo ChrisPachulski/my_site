@@ -597,7 +597,8 @@ function grownHair(THREE, { doc, data }) {
   return h;
 }
 
-export function shapes(THREE, { doc, data }) {
+// doc.light: the light version (world-models/town/near/light.mjs), which is as it is sent. bare: without the corners that are only made here, for the scripts.
+export function shapes(THREE, { doc, data }, bare_ = doc.light) {
   const out = {};
   for (const m of doc.meshes) {
     const g = new THREE.BufferGeometry();
@@ -616,7 +617,7 @@ export function shapes(THREE, { doc, data }) {
       rows(data, m.give, m.gives, 3, 2).forEach((v, i) => { far[which[(i / 3) | 0] * 3 + (i % 3)] = (v - 32768) * 0.0005; });
       g.setAttribute('nfGive', new THREE.BufferAttribute(far, 3));
     }
-    out[m.name] = besides(THREE, m.name === 'skin' ? rounded(THREE, g) : spun(THREE, g, { doc, data }));      // thin things with sharp edges, his belt and his hems, are only crumpled by it
+    out[m.name] = besides(THREE, m.name === 'skin' ? (bare_ ? g : rounded(THREE, g)) : spun(THREE, g, { doc, data }));      // thin things with sharp edges, his belt and his hems, are only crumpled by it
   }
   out.hair = grownHair(THREE, { doc, data });
   for (const g of [out.cloth, out.skin]) g.userData.spots = bare(g);
