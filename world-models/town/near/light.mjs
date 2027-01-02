@@ -181,21 +181,23 @@ const placed = (p) => p.map((v, e) => Math.round((v - START[e]) / STEP));
 
 // ---- fewer triangles over the corners there are ----
 // What hangs together and is no larger than a leaf, a buckle or a sandal's strap is made fewer by itself, each to within SMALL of its shape: among all the rest the leaves of a wreath were the first to go.
-const [TINY, SMALL] = [0.20, 0.004];
+const [TINY, SMALL, ROUND_] = [0.20, 0.004, 0.0004];
 function smallApart(m, F) {
   const spot = new Map(); const up = Int32Array.from({ length: m.n }, (_, i) => i); const top = (i) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
   for (const i of F) { const k = at3(m.P, i).map((v) => Math.round(v * 5000)).join(); if (spot.has(k)) up[top(i)] = top(spot.get(k)); else spot.set(k, i); }
   for (let t = 0; t < F.length; t += 3) { up[top(F[t + 1])] = top(F[t]); up[top(F[t + 2])] = top(F[t]); }
   const box = new Map(); for (const i of F) { const k = top(i); const p = at3(m.P, i); const b = box.get(k); if (!b) box.set(k, [[...p], [...p]]); else for (let e = 0; e < 3; e += 1) { b[0][e] = Math.min(b[0][e], p[e]); b[1][e] = Math.max(b[1][e], p[e]); } }
   const tiny = (t) => { const b = box.get(top(F[t])); return Math.hypot(...sub(b[1], b[0])) < TINY; }; const [big, few] = [[], []]; for (let t = 0; t < F.length; t += 3) (tiny(t) ? few : big).push(F[t], F[t + 1], F[t + 2]);
-  const small = few.length ? MeshoptSimplifier.simplify(new Uint32Array(few), Float32Array.from(m.P), 3, 0, SMALL, ['ErrorAbsolute'])[0] : new Uint32Array(0);
-  return [new Uint32Array(big), small];
+  // but the balls of the eyes to within ROUND_: four millimetres off, a ball lay half under its lids
+  const [balls, rest] = [[], []]; for (let t = 0; t < few.length; t += 3) (m.sort[few[t] * 2] > 5.5 ? balls : rest).push(few[t], few[t + 1], few[t + 2]);
+  const made = (F_, most) => (F_.length ? [...MeshoptSimplifier.simplify(new Uint32Array(F_), Float32Array.from(m.P), 3, 0, most, ['ErrorAbsolute'])[0]] : []);
+  return [new Uint32Array(big), new Uint32Array([...made(rest, SMALL), ...made(balls, ROUND_)])];
 }
-function fewer(m, keep, faces) {
+function fewer(m, keep, faces, stay = null) {
   const [F, small] = smallApart(m, new Uint32Array([...keep].flatMap((v, t) => (v ? [m.F[t * 3], m.F[t * 3 + 1], m.F[t * 3 + 2]] : [])))); faces = Math.max(faces / 2, faces - small.length / 3);
   const more = new Float32Array(m.n * 5); for (let i = 0; i < m.n; i += 1) more.set([m.N[i * 3], m.N[i * 3 + 1], m.N[i * 3 + 2], (m.UV[i * 2] / 65535) * 2.88, (m.UV[i * 2 + 1] / 65535) * 2.78], i * 5);
   const X = Float32Array.from(m.P); const given = process.env.KEEP ? MeshoptSimplifier.simplifyWithAttributes : MeshoptSimplifier.simplifyWithUpdate;
-  const [had, error] = given(F, X, 3, more, 5, [LEAN, LEAN, LEAN, PLACE, PLACE], null, Math.min(F.length, Math.round(faces) * 3), 1, ['ErrorAbsolute', ...(process.env.WHOLE ? [] : ['Prune']), ...(process.env.FLAGS?.split(',') ?? [])]);
+  const [had, error] = given(F, X, 3, more, 5, [LEAN, LEAN, LEAN, PLACE, PLACE], stay, Math.min(F.length, Math.round(faces) * 3), 1, ['ErrorAbsolute', ...(process.env.WHOLE ? [] : ['Prune']), ...(process.env.FLAGS?.split(',') ?? [])]);
   const I = Uint32Array.from([...(typeof had === 'number' ? F.slice(0, had) : had), ...small]);
   if (!process.env.KEEP) {                                             // the corners that are left are moved a little, to where the surface they stand for is met best
     m.P = Float64Array.from(X); m.N = Float32Array.from(m.N); m.UV = Uint16Array.from(m.UV);
@@ -342,6 +344,15 @@ function relief(from, to, near, small) {                               // both p
   execFileSync('magick', ['-size', w + 'x' + h, '-depth', '8', 'rgb:-', to], { input: out }); return told_ / (w * h);
 }
 
+// ---- the eyes ----
+// The corners of the lids' edges stay where they are: all that are within LID of the ball. With the rounder ball (ROUND_) as much is seen of an eye as on the whole one, or nearly; before, half of it lay under the lids (check-close.mjs).
+const LID = 0.0015;
+function lids(m) {
+  const ball = []; for (let i = 0; i < m.n; i += 1) if (m.sort[i * 2] > 5.5) ball.push(at3(m.P, i)); const kept = new Uint8Array(m.n); if (!ball.length) return kept;
+  for (let i = 0; i < m.n; i += 1) { if (m.sort[i * 2] > 5.5) continue; const p = at3(m.P, i); if (ball.some((q) => Math.abs(q[0] - p[0]) < LID && Math.hypot(...sub(q, p)) < LID)) kept[i] = 1; }
+  return kept;
+}
+
 // ---- one person ----
 async function light(who, folder, out, more, locks) {
   const bytes = readFileSync(folder + '/' + who + '.near'); const what = await read(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)); const { doc } = what;
@@ -350,7 +361,7 @@ async function light(who, folder, out, more, locks) {
   const near = new Map(); const nk = (p) => p.map((v) => Math.floor(v / 0.006)).join(); for (const p of spotsOn(parts.cloth, keep[0], (three, w, q) => q)) { const k = nk(p); if (!near.has(k)) near.set(k, []); near.get(k).push(p); }
   const lying = (p) => { const o = p.map((v) => Math.floor(v / 0.006)); for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const q of near.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) if (Math.hypot(...sub(q, p)) < 0.006) return true; return false; };
   const head = { light: true, error: 0, step: STEP, start: START, bones: doc.bones, pose: doc.pose, act: doc.act, meshes: [], ...(doc.eyes && { eyes: doc.eyes }), ...(doc.shadeAt && { shadeAt: doc.shadeAt }) }; const said = [];
-  ['cloth', 'skin'].forEach((name, k) => { const faces = Math.round(FACES * SHARE[name]) + (k ? 0 : more); const { I, error } = fewer(parts[name], keep[k], faces); head.meshes.push(meshed(to, name, parts[name], I)); said.push(name + ' ' + I.length / 3 + ' of ' + parts[name].F.length / 3 + ' off ' + (1000 * error).toFixed(1)); });
+  ['cloth', 'skin'].forEach((name, k) => { const faces = Math.round(FACES * SHARE[name]) + (k ? 0 : more); const { I, error } = fewer(parts[name], keep[k], faces, k ? lids(parts.skin) : null); head.meshes.push(meshed(to, name, parts[name], I)); said.push(name + ' ' + I.length / 3 + ' of ' + parts[name].F.length / 3 + ' off ' + (1000 * error).toFixed(1)); });
   const lines = cords(what, to, lying); if (lines) { const { drawn, ...rest } = lines; head.lines = rest; said.push('cords ' + rest.each.length + ' of ' + doc.lines.each.length + ', ' + drawn); }
   const dir = mkdtempSync(join(tmpdir(), 'light-')); process.once('exit', () => rmSync(dir, { recursive: true, force: true })); execFileSync('avifdec', ['--no-strict', folder + '/' + who + '-skin.avif', dir + '/skin.png'], { stdio: 'ignore' });
   const sides = execFileSync('magick', [dir + '/skin.png', '-format', '%w %h', 'info:']).toString().split(' ').map(Number); const high = Math.round((sides[1] * BAKE) / sides[0]); const head_ = scalp(first.skin, whole.hair, high);
