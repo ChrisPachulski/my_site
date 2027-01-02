@@ -520,12 +520,12 @@ IRON_GREY = [('#2c2b2a', '#26252e'), ('#85827c', '#6a6874')]           # player-
 PLUMB = {'client-n': 'brown'}                                        # whose cloak was draped on one who bends over a table: on another it is turned to hang as it did (figures.js, lent())
 
 
-def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, skin=None, hair=None, build=None, mien=None, years=None, bent=False, hem=None, low=None, clean=False, beard=None):
+def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, skin=None, hair=None, build=None, mien=None, years=None, bent=False, hem=None, low=None, clean=False, beard=None, palm=None):
     """size: the head's, against the body it is on. limbs: whose arms, hands and feet, where the body lent has none of its own. holds: who has the same thing in the same
     hand, and lends that too: it is in the file once. skin, hair: of heads.SKINS and heads.HAIRS, or a ramp of its own, instead of what that head has.
     build: (how broad, how deep, how far the belly stands out in metres, how thick the limbs, and for a child the neck) against the body lent
     (figures.js, built()).
-    palm (districts/east_cast.py): the left hand is the lent body's right one, in a mirror.
+    palm: 1 (districts/east_cast.py), the left hand is the lent body's right one, in a mirror; 'R' (districts/south_people.py), the right hand is its left one.
     mien: (how broad, how high, how deep, how much broader at the jaw) the head against the one lent; years: how old its face is drawn, 0 to 1.
     bent: who leans far over from the waist: the belt and the blouse's edge stay with the hips, and the blouse bends above them (figures.js, girded()).
     hem: (where the skirt or cloak lent ends, where it ends here, how much higher that is a metre to the left, and for a cloak where the tunic under it ends), metres at 1.72 m (figures.js, hemmed()).
@@ -547,6 +547,8 @@ def like(p, body, head, dye=None, less=(), size=1.0, limbs=None, holds=None, ski
         p.like['beard'] = beard
     if clean:
         p.like['clean'] = True
+    if palm:
+        p.like['palm'] = palm
     if hem:
         p.like['hem'] = list(hem)
     if low:

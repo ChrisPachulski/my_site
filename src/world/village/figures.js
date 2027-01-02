@@ -922,7 +922,7 @@ function lent({ THREE }, source, bones, joined) {
     const euler = (held, side) => bentBy(THREE, held?.['upperarm.' + side]);
     const held_ = role === 'body' && Object.fromEntries(['L', 'R'].map((side) => ['upperarm.' + side, euler(s.userData.pose, side)]));
     const twins = role === 'body' && tunic ? ['L', 'R'].filter((side) => { const on = euler(pose, side); const same = euler(s.userData.pose, side).angleTo(on); const { x, y, z, w } = euler(s.userData.pose, side === 'L' ? 'R' : 'L'); return same > 0.6 && new THREE.Quaternion(x, -y, -z, w).angleTo(on) < same - 0.2; }) : [];
-    const palm = role === 'body' && like.palm;                         // the lender's left hand is closed round something: its right one, in a mirror, instead
+    const palm = role === 'body' && like.palm && (like.palm === 'R' ? 'R' : 'L');      // this hand of the lender's is closed round something, or open where a fist is wanted: its other one, in a mirror, instead
     const reach = (side) => { const [a, b] = ['upperarm.', 'forearm.'].map((n) => theirs.find((q) => q.name === n + side).at); return v.toArray().reduce((n, x, k) => n + (x - a[k]) * (b[k] - a[k]), 0) / a.reduce((n, x, k) => n + (b[k] - x) ** 2, 0); };      // how far down the upper arm the spot in v is
     const laidOn = (o, under = false, legs = false) => {
       if (!o.isMesh) return;
@@ -942,7 +942,7 @@ function lent({ THREE }, source, bones, joined) {
         if (/^(shin|foot)/.test(name) && role === 'body' && like.less.includes('feet') && (own_ || middle === '#cfc2b0' || finish === 'hide')) return false;      // and its boots
         if (/^(upperarm|forearm|hand)/.test(name) && role === 'limbs' && like.less.includes('feet') && !like.less.includes('arms')) return false;
         if (/^tail/.test(name) && like.less.includes('tail')) return false;
-        if (palm && name === 'hand.L') return false;
+        if (palm && name === 'hand.' + palm) return false;
         if ((name === 'head' || /^tail/.test(name) || (name === 'pelvis' && finish === 'skin')) !== top || !own.has(name)) return false;      // the tail is the head's
         if (role === 'body' && like.less.includes('arms') && (own_ || middle === '#cfc2b0') && /^(upperarm|forearm|hand)/.test(name)) return false;      // who has wings has them of its own
         if (role === 'limbs' && !(/^(upperarm|forearm|hand|shin|foot)/.test(name) && (JSON.stringify(ramp) === bare || (finish === 'hide' && /^foot/.test(name))))) return false;
@@ -962,7 +962,7 @@ function lent({ THREE }, source, bones, joined) {
         const add = (list) => { for (const i of list) { if (!kept.has(i)) kept.set(i, kept.size); at.push(kept.get(i)); } };
         const { name } = theirs[partOf(o, three[0])]; const side = hangs && /arm/.test(name) && name.at(-1);
         if (!twins.includes(side)) add(three);
-        if ((palm && name === 'hand.R') || (side && twins.includes(side === 'L' ? 'R' : 'L'))) add([three[0], three[2], three[1]].map((i) => i + MIRROR));
+        if ((palm && name === (palm === 'L' ? 'hand.R' : 'hand.L')) || (side && twins.includes(side === 'L' ? 'R' : 'L'))) add([three[0], three[2], three[1]].map((i) => i + MIRROR));
       }
       if (washed && !legs) laidOn(o, under, true);
       if (!at.length) return;

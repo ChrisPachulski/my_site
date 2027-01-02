@@ -682,14 +682,21 @@ def mother_night():
     return p
 
 
-def proclaim(p, h):
-    """On the block: the left hand has the roll, a finger of the right is on its line; then the head goes back, the hand to the mouth, and he calls it."""
+MOUTH_D = (-0.0235, 0.028, 0.085)                                   # a man's, of heads.py's line between the lips
+
+
+def proclaim(p, h, mouth, palm=(-0.105, -0.042, 0.006)):
+    """On the block: the left hand has the roll, the tips of the right one's fingers are on its line; then the head goes back, the open hand beside the mouth, and he calls it.
+    mouth: its right corner, off the head's joint; palm: the middle of the palm, off that corner; metres at 1.72 m."""
     at_ease(p, 13)
     p.pose.update({'spine': (-4, 0, 0), 'chest': (-3, 0, 0), 'head': (13, 9, 0), 'thigh.L': (-10, 0, 3), 'shin.L': (8, 0, 0)})
     aim = [((0, -1, 0), (0.93, 0.18, -0.12), 0.9), ((1, 0, 0), (0.05, -0.45, -0.88), 0.5)]
     y = p.lift
-    both_ends(p, 'R', (((0.115 * h, 1.130 * h + y, 0.392 * h), (0.004, -0.170, 0.031), aim), dict(elbow=(-0.22 * h, 1.04 * h + y, 0.20 * h))), (((-0.090 * h, 1.560 * h + y, 0.150 * h), (0.0, -0.110, 0.0), [((0, -1, 0), (0.25, 0.75, 0.55), 0.8), ((1, 0, 0), (0.75, 0.0, -0.65), 0.7)]), dict(elbow=(-0.36 * h, 1.36 * h + y, 0.14 * h))))
     p.act['head'] = (-15, 0, 0)
+    at = (P_.turns(p.rig, {**p.pose, **p.act})['head'] @ np.array([*(np.array(p.J['head']) + np.array(mouth) * h), 1.0]))[:3] + [0, y, 0]
+    beside = at + np.array(palm) * h
+    call = [((0, -1, 0), (0.28, 0.96, 0.02), 0.7), ((1, 0, 0), (0.42, -0.10, 0.90), 0.7)]     # fingers up, the palm forward and a little to the mouth, the thumb behind the jaw
+    both_ends(p, 'R', (((0.115 * h, 1.130 * h + y, 0.392 * h), (0.0, -0.172, 0.006), aim), dict(elbow=(-0.22 * h, 1.04 * h + y, 0.20 * h))), ((beside, (0.0, -0.065, 0.004), call), dict(elbow=(-0.34 * h, 1.27 * h + y, 0.20 * h))))
     rests(p, 'L', (0.255 * h, 1.18 * h + y, 0.33 * h), GRIP, [((0, 0, 1), (-1, 0, 0.05), 1.0), ((0, -1, 0), (0.0, 0.25, 0.9), 0.5)], elbow=(0.32 * h, 1.06 * h + y, 0.02))
 
 
@@ -714,8 +721,9 @@ def roll(p):
 
 def crier_day():
     p = Person('crier-d', h=1.74, bulk=1.02, lift=0.30)
-    proclaim(p, p.s)
-    P_.person(p, ('human', dict(skin='a', hair='auburn', cut='curls', beard='short', years=42, iris='green', nose=1.1, smile=0.9)), {'L': 'grip', 'R': 'point'}, 'tunic', 'cream', girth=1.02, sash='red', shoe='boot', belly=0.3)
+    proclaim(p, p.s, MOUTH_D)
+    p.act.update({'upperarm.R': (-51.4, -14.4, -17.0), 'forearm.R': (-139.5, 31.6, -0.4), 'hand.R': (13.9, 46.6, 5.9)})      # looked for on the one who is drawn in full when a visitor is near: his shoulders are lower, and both have one pose
+    P_.person(p, ('human', dict(skin='a', hair='auburn', cut='curls', beard='short', years=42, iris='green', nose=1.1, smile=0.9)), {'L': 'grip', 'R': 'flat'}, 'tunic', 'cream', girth=1.02, sash='red', shoe='boot', belly=0.3)
     mantle(p, 'teal')
     roll(p)
     return p
@@ -723,8 +731,8 @@ def crier_day():
 
 def crier_night():
     p = Person('crier-n', h=1.40, bulk=1.06, lift=0.30)
-    proclaim(p, p.s)
-    folk(p, FROG_SKIN, frog(), {'L': 'grip', 'R': 'point'}, 'tunic', 'cream', girth=0.96, belly=1.0, sash='red', cape='violet', head_size=1.42, sleeves=0.80, hem=0.44, hood=False, shoe='boot', foot=('web',))
+    proclaim(p, p.s, (-0.066 * 1.42, 0.048 * 1.42, 0.070 * 1.42), (-0.100, -0.097, 0.030))      # of frog()'s lip, before its widest place; his eye is so near it that the hand is lower
+    folk(p, FROG_SKIN, frog(), {'L': 'grip', 'R': 'flat'}, 'tunic', 'cream', girth=0.96, belly=1.0, sash='red', cape='violet', head_size=1.42, sleeves=0.80, hem=0.44, hood=False, shoe='boot', foot=('web',))
     roll(p)
     return p
 
@@ -932,8 +940,8 @@ COMPANY = {
     'night': {
         'buyer-n': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-n', 1.52, 1.06, F_.choosing, dict(body='crier-n', head='toll-n', dye={'cream': 'teal', 'violet': 'madder'}))),
         'carrier-n': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-n', 1.30, 0.96, jarred, dict(body='mother-n', head='mother-n', dye={'red': 'linen', 'blue': 'plum'}, less=('ochre', '#6e7078'), size=0.92))),
-        'hooper-n': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-n', 0.98, 1.06, bowling, dict(body='crier-n', head='mother-n', dye={'cream': 'madder', 'red': 'ochre', 'violet': 'olive'}, size=1.02), lit=True)),
-        'chaser-n': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-n', 0.90, 1.06, flying, dict(body='crier-n', head='gardener-n', dye={'cream': 'ochre'}, size=1.05))),
+        'hooper-n': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-n', 0.98, 1.06, bowling, dict(body='crier-n', head='mother-n', dye={'cream': 'madder', 'red': 'ochre', 'violet': 'olive'}, size=1.02, palm='R'), lit=True)),
+        'chaser-n': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-n', 0.90, 1.06, flying, dict(body='crier-n', head='gardener-n', dye={'cream': 'ochre'}, size=1.05, palm='R'))),
         'carter-n': (*CARTER, (CARTER[0], 118.0), somebody('carter-n', 1.52, 1.10, mending, dict(body='toll-n', head='post-n', dye={'green': 'plum'}), 0.44 - 0.845 * 1.52 / 1.72, layer='night', stool=0.44, feet=((9, 6), (-9, -6)))),
         'sheller-n': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-n', 1.50, 1.12, F_.shelling, dict(body='toll-n', head='crier-n', dye={'green': 'woad'}), 0.44 - 0.845 * 1.50 / 1.72, feet=((9, 6), (-9, -6)))),
     },
