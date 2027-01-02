@@ -3,10 +3,12 @@
 //   FIND=1   who is named nowhere and has a hand on something at either end: for whoever adds to the list
 // The town's built files, without a browser: each of the plan's people as the site puts them together (check-figure.mjs), their bones taken from the pose to the other end of what they do as figures.js does it,
 // each angle by itself, and back. Who holds what is named in holds.json:
-//   { id: [{ of: 'day' | 'night' or neither, hand: 'L' | 'R', thing: a word of its name, how: 'round' | 'on', own: 'hand.R' if it is carried by that bone of theirs, long: [least, most] metres from end to end of it, most: millimetres if it is not MOST, why }] }
+//   { id: [{ of: 'day' | 'night' or neither, hand: 'L' | 'R', thing: a word of its name, how: 'round' | 'on', own: 'hand.R' if it is carried by that bone of theirs, long: [least, most] metres from end to end of it, most: millimetres if it is not MOST, and then allowed: the reason, why }] }
 // round: a closed fist about a pole, a staff, a roll: how far the middle of the fist is from the middle of the pole, for a fist that hangs under it touches it too, and holds nothing. on: how far the nearest of the hand is from the thing.
 // "here" is the worst of it; "page" the same with the breath and the sway that the page gives everybody besides: for that there is no limit, it is only said.
-// A plain figure's hand is asked. Whoever is drawn near has another, turned and raised by "hands" in person.json: look at it at both ends. Exit 1: somebody lets go; 2: nobody was asked.
+// A plain figure's hand is asked. Whoever is drawn near has another, turned and raised by "hands" in person.json: look at it at both ends.
+// The files leave out the faces nobody sees, so a few millimetres of "on" prove little: look at a picture too (LOOK=folder ONLY=... check-inside.mjs). It becomes a unit test in the commit that carries the town built with the boy's and
+// the laundress's new arms; before that it fails, by what the files still have. Exit 1: somebody lets go; 2: nobody was asked.
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -131,6 +133,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const found = await holding({ root: given ? pathToFileURL(resolve(given) + '/') : undefined, modes: process.env.MODE ? [process.env.MODE] : undefined, only: process.env.ONLY?.split(',') ?? null, kept: existsSync(KEPT) ? JSON.parse(readFileSync(KEPT)) : {}, find: !!process.env.FIND, say: (s) => console.error(s) });
   for (const h of found.filter((q) => q.find)) console.log('not named  ' + h.id + ' ' + h.mode + ' ' + h.hand + ' ' + h.how + ' ' + (h.own ? 'their own on ' + h.own : h.thing + ' (' + h.what + ')') + ': ' + h.find.map(mm).join(' and ') + ' at the two ends');
   const asked = found.filter((h) => !h.find); const bad = asked.filter((h) => h.missing || h.mm > (h.most ?? MOST)).sort((x, y) => (y.mm ?? 1e9) - (x.mm ?? 1e9));
+  for (const h of asked.filter((q) => q.allowed && !bad.includes(q))) if (!process.env.ALL) console.log('allowed ' + h.id + ' ' + h.mode + ' ' + h.hand + ' ' + h.thing + ': ' + mm(h.mm) + ', ' + h.allowed);
   for (const h of process.env.ALL ? asked : bad) console.log((bad.includes(h) ? 'FAILED ' : 'ok     ') + h.id + ' ' + h.mode + (h.missing ? ' is in no file' : ' ' + h.hand + ' ' + h.how + ' ' + h.thing + (h.what ? ' [' + h.what + ', ' + h.size.toFixed(2) + ' m]' : '') + ': here ' + mm(h.mm) + (h.when === undefined ? '' : ' at ' + h.when.toFixed(2) + ' of the way, ' + mm(h.first) + ' as they stand') + (h.page == null ? '' : ', page ' + mm(h.page)) + ' (' + h.why + ')'));
   if (!found.asked && !process.env.FIND) { console.error('check-hold: nobody was asked'); process.exit(2); }
   console.log((bad.length ? 'FAILED' : 'PASSED') + ' check-hold: ' + bad.length + ' of ' + found.asked + ' hands are not on what they hold, ' + found.people + ' people');

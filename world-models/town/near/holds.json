@@ -18,26 +18,30 @@
   {"hand":"L","how":"on","thing":"marble","why":"a palm flat on the basin's rim"}
  ],
  "reader": [
-  {"of":"day","hand":"R","how":"round","thing":"roll","own":"hand.L","long":[0.2,0.5],"why":"a roll open between two fists"},
+  {"of":"day","hand":"R","how":"round","thing":"roll","own":"hand.L","long":[0.2,0.5],"why":"a roll open between two fists","most":21,"allowed":"the one drawn near is made or signed on this pose"},
   {"of":"day","hand":"L","how":"round","thing":"roll","own":"hand.L","long":[0.2,0.5],"why":"a roll open between two fists"}
  ],
  "knot-c": [
   {"hand":"L","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast"},
-  {"hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast"}
+  {"of":"day","hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast","most":22,"allowed":"the one drawn near is made or signed on this pose"},
+  {"of":"night","hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast","most":14,"allowed":"day and night share the pose, and the near one is made on it; looked at in a picture, it reads as held"}
  ],
  "listen-c": [
   {"hand":"L","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast"},
-  {"hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast"}
+  {"of":"day","hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast","most":12,"allowed":"the one drawn near is made or signed on this pose"},
+  {"of":"night","hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast","most":14,"allowed":"day and night share the pose, and the near one is made on it; looked at in a picture, it reads as held"}
  ],
  "listen-a": [
   {"of":"night","hand":"L","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast"},
-  {"of":"night","hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast"}
+  {"of":"night","hand":"R","how":"on","thing":"loaf","own":"chest","long":[0.08,0.2],"why":"a loaf held to the breast","most":8,"allowed":"the pose is the one the woman with the loaf has by day, and the near one is made on that; looked at in a picture, it reads as held"}
  ],
  "hearer": [
-  {"hand":"R","how":"on","thing":"stick","own":"pelvis","long":[0.6,1],"why":"both hands on the head of a stick"}
+  {"of":"day","hand":"R","how":"on","thing":"stick","own":"pelvis","long":[0.6,1],"why":"both hands on the head of a stick"},
+  {"of":"night","hand":"R","how":"on","thing":"stick","own":"pelvis","long":[0.6,1],"why":"both hands on the head of a stick","most":12,"allowed":"day and night share the pose, and the near one is made on it; looked at in a picture, it reads as held"}
  ],
  "seller-c": [
-  {"hand":"L","how":"on","thing":"bowl","own":"hand.R","long":[0.15,0.3],"why":"a bowl held out in both hands"},
+  {"of":"day","hand":"L","how":"on","thing":"bowl","own":"hand.R","long":[0.15,0.3],"why":"a bowl held out in both hands","most":10,"allowed":"the one drawn near is made or signed on this pose"},
+  {"of":"night","hand":"L","how":"on","thing":"bowl","own":"hand.R","long":[0.15,0.3],"why":"a bowl held out in both hands"},
   {"hand":"R","how":"on","thing":"bowl","own":"hand.R","long":[0.15,0.3],"why":"a bowl held out in both hands"}
  ],
  "water-drawer": [
@@ -45,8 +49,8 @@
   {"hand":"R","how":"on","thing":"jar","own":"hand.L","why":"a hand on each of the handles of the jar","long":[0.05,0.9]}
  ],
  "laundress": [
-  {"hand":"L","how":"on","thing":"","why":"both hands up at a corner of the sheet on the line"},
-  {"hand":"R","how":"on","thing":"","why":"both hands up at a corner of the sheet on the line"}
+  {"hand":"L","how":"on","thing":"cloth-blue","why":"a hand at each upper corner of the towel on the line"},
+  {"hand":"R","how":"on","thing":"cloth-blue","why":"a hand at each upper corner of the towel on the line"}
  ],
  "player-a": [
   {"of":"day","hand":"L","how":"on","thing":"glaze-honey","why":"a hand round his cup"}
@@ -78,7 +82,8 @@
   {"hand":"R","how":"round","thing":"line","own":"kite","why":"a fist round the kite's line"}
  ],
  "pipe-joiner": [
-  {"hand":"L","how":"on","thing":"","why":"a hand on the pipe"}
+  {"of":"day","hand":"L","how":"on","thing":"","why":"a hand on the pipe"},
+  {"of":"night","hand":"L","how":"on","thing":"","why":"a hand on the pipe","most":8,"allowed":"day and night share the pose; looked at in a picture, the paw lies over the pipe"}
  ],
  "crier": [
   {"hand":"L","how":"round","thing":"roll","own":"hand.L","long":[0.15,0.6],"why":"a fist round the roll"}
