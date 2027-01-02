@@ -339,6 +339,6 @@ async function light(who, folder, out, more, locks) {
 const [out, ...people] = process.argv.slice(2);
 if (!people.length) { console.error('light.mjs OUT WHO [WHO ...]'); process.exit(2); }
 await MeshoptSimplifier.ready; mkdirSync(out, { recursive: true });
-const NEED = Number(process.env.NEED ?? 7);
+const NEED = Number(process.env.NEED ?? 5);
 // Whose body and cloth are more than that off, millimetres, or hair more than 8, which is a quarter of a dot from 30 m, is made again with more triangles there.
 for (const who of people) for (let [more, locks, go] = [0, 1, 0]; go < 4; go += 1) { process.exitCode = 0; const off = await light(who, process.env.FOLDER ?? 'public/world/near', out, more, locks); if (off.body.at <= NEED && off.hair.at <= 8) break; if (off.body.at > NEED) more += 1500; if (off.hair.at > 8) locks += 0.3; }
