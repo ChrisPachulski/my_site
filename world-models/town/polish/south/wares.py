@@ -159,11 +159,15 @@ def cards(m):
     # the slate: a name a line and how it stood three weeks running, up, level or down, in chalk
     S = F @ place(1.18, 0.0, -0.18, -14) @ rot('x', -9)
     m.add('stone-wood-worn', geo(join(*[walls.bar([(s * 0.30 - 0.024, -0.019), (s * 0.30 + 0.024, -0.019), (s * 0.30 + 0.024, 0.012), (s * 0.30 + 0.017, 0.021), (s * 0.30 - 0.017, 0.021), (s * 0.30 - 0.024, 0.012)], [0, 0.4, 0.8, 1.32], 'y', 0.003, s) for s in (-1, 1)], *[block(-0.30, 0.30, y, y + 0.046, -0.018, 0.018, bevel=0.005) for y in (0.34, 1.225)], tube([(0, 1.16, -0.02), (0, 0.0, -0.42)], [0.014, 0.018], 8), move(turn(tkit.to_bm(torus(0.030, 0.005, 12, 4)), 'x', 0), 0, 1.30, 0))).xf(S))
-    m.add('stone-paint-black', geo(block(-0.28, 0.28, 0.38, 1.23, -0.012, 0.006, bevel=0)).xf(S))
+    edge = [(-0.28, 0.38), (-0.11, 0.38), (-0.085, 0.392), (-0.05, 0.384), (-0.02, 0.38), (0.28, 0.38), (0.28, 1.168), (0.262, 1.176), (0.247, 1.203), (0.216, 1.212), (0.200, 1.23), (-0.14, 1.23), (-0.155, 1.221), (-0.185, 1.219), (-0.20, 1.23), (-0.28, 1.23)]      # its corner and its rim chipped
+    m.add('stone-slate', geo(prism(edge, -0.012, 0.006, 'z')).xf(S))
+    rubbed = tkit.rng('rubbed')
     chalk, mark = {}, geo(block(-0.5, 0.5, -0.5, 0.5, 0, 1, bevel=0))
 
     def line(x0, y0, x1, y1, mat='stone-paper', w=0.0062):
         L = math.hypot(x1 - x0, y1 - y0)
+        if L < 0.06 and rubbed.random() < (0.45 if x0 < -0.16 and 0.55 < y0 < 0.80 else 0.10):      # a sleeve has been over it
+            return
         chalk.setdefault(mat, []).append(S @ shift((x0 + x1) / 2, (y0 + y1) / 2, 0.0058) @ rot('z', math.degrees(math.atan2(y1 - y0, x1 - x0))) @ np.diag([L, w * r.uniform(0.75, 1.2), 0.0010, 1.0]))
     line(-0.25, 1.172, 0.25, 1.176, w=0.004)
     line(0.005, 1.20, 0.0, 0.41, w=0.0035)

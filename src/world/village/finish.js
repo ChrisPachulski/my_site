@@ -876,10 +876,14 @@ export const SURFACE = `
     k *= mix(vec3(0.66, 0.66, 0.70), vec3(1.08, 1.06, 1.06), seed);
     float face = vlMap(vlMapB, VL_ROCK, u / 1.3 + seed * 3.0, ux / 1.3, uy / 1.3); vlRise += 0.006 * vlLast;
     k *= 1.0 + 0.75 * face;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss, 0.42 * smoothstep(0.52, 0.72, vlF2(q.xz * 0.8 + q.y * 0.5)));
+    bool board_ = up < 1.4 && abs(q.x) < 4.3 && q.z > 101.0 && q.z < 105.0;
+    if (board_) {      ${'' /* the card seller's slate, written on and wiped: chalk rubbed into it in sweeps of a hand */}
+      float wiped_ = vlF2(vec2(along * 2.1 + up * 1.3, up * 5.0 - along * 1.7) + 7.0) + 0.16 * (vlN2(vec2(along * 9.0 + up * 6.0, up * 46.0 - along * 30.0)) - 0.5); k *= 0.62;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.41, 0.39), 0.05 + 0.24 * smoothstep(0.40, 0.72, wiped_));
+    } else diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss, 0.42 * smoothstep(0.52, 0.72, vlF2(q.xz * 0.8 + q.y * 0.5)));
     vlGloss = -0.30 * seed;
     #ifndef VL_DAY
-    k *= mix(4.4, 1.25, smoothstep(-0.1, 0.45, dot(wn, vlSunDir)));      ${'' /* the aurora's sheen, on the slopes the moon does not reach */}
+    k *= board_ ? 1.3 : mix(4.4, 1.25, smoothstep(-0.1, 0.45, dot(wn, vlSunDir)));      ${'' /* the aurora's sheen, on the slopes the moon does not reach */}
     #endif
   } else if (${is('wood')}) {
     ${'' /* The grain runs along the board: which way that is, the bake says; across it, whichever of the other two the face shows. */}
