@@ -158,10 +158,27 @@ const bytes4 = (A, i) => [...A.subarray(i * 4, i * 4 + 4)];
 const placed = (p) => p.map((v, e) => Math.round((v - START[e]) / STEP));
 
 // ---- fewer triangles over the corners there are ----
+// What hangs together and is no larger than a leaf, a buckle or a sandal's strap is made fewer by itself, each to within SMALL of its shape: among all the rest the leaves of a wreath were the first to go.
+const [TINY, SMALL] = [0.20, 0.004];
+function smallApart(m, F) {
+  const spot = new Map(); const up = Int32Array.from({ length: m.n }, (_, i) => i); const top = (i) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+  for (const i of F) { const k = at3(m.P, i).map((v) => Math.round(v * 5000)).join(); if (spot.has(k)) up[top(i)] = top(spot.get(k)); else spot.set(k, i); }
+  for (let t = 0; t < F.length; t += 3) { up[top(F[t + 1])] = top(F[t]); up[top(F[t + 2])] = top(F[t]); }
+  const box = new Map(); for (const i of F) { const k = top(i); const p = at3(m.P, i); const b = box.get(k); if (!b) box.set(k, [[...p], [...p]]); else for (let e = 0; e < 3; e += 1) { b[0][e] = Math.min(b[0][e], p[e]); b[1][e] = Math.max(b[1][e], p[e]); } }
+  const tiny = (t) => { const b = box.get(top(F[t])); return Math.hypot(...sub(b[1], b[0])) < TINY; }; const [big, few] = [[], []]; for (let t = 0; t < F.length; t += 3) (tiny(t) ? few : big).push(F[t], F[t + 1], F[t + 2]);
+  const small = few.length ? MeshoptSimplifier.simplify(new Uint32Array(few), Float32Array.from(m.P), 3, 0, SMALL, ['ErrorAbsolute'])[0] : new Uint32Array(0);
+  return [new Uint32Array(big), small];
+}
 function fewer(m, keep, faces) {
-  const F = new Uint32Array([...keep].flatMap((v, t) => (v ? [m.F[t * 3], m.F[t * 3 + 1], m.F[t * 3 + 2]] : [])));
+  const [F, small] = smallApart(m, new Uint32Array([...keep].flatMap((v, t) => (v ? [m.F[t * 3], m.F[t * 3 + 1], m.F[t * 3 + 2]] : [])))); faces = Math.max(faces / 2, faces - small.length / 3);
   const more = new Float32Array(m.n * 5); for (let i = 0; i < m.n; i += 1) more.set([m.N[i * 3], m.N[i * 3 + 1], m.N[i * 3 + 2], (m.UV[i * 2] / 65535) * 2.88, (m.UV[i * 2 + 1] / 65535) * 2.78], i * 5);
-  const [I, error] = MeshoptSimplifier.simplifyWithAttributes(F, Float32Array.from(m.P), 3, more, 5, [LEAN, LEAN, LEAN, PLACE, PLACE], null, Math.min(F.length, faces * 3), 1, ['ErrorAbsolute', 'Prune', ...(process.env.FLAGS?.split(',') ?? [])]);
+  const X = Float32Array.from(m.P); const given = process.env.KEEP ? MeshoptSimplifier.simplifyWithAttributes : MeshoptSimplifier.simplifyWithUpdate;
+  const [had, error] = given(F, X, 3, more, 5, [LEAN, LEAN, LEAN, PLACE, PLACE], null, Math.min(F.length, Math.round(faces) * 3), 1, ['ErrorAbsolute', ...(process.env.WHOLE ? [] : ['Prune']), ...(process.env.FLAGS?.split(',') ?? [])]);
+  const I = Uint32Array.from([...(typeof had === 'number' ? F.slice(0, had) : had), ...small]);
+  if (!process.env.KEEP) {                                             // the corners that are left are moved a little, to where the surface they stand for is met best
+    m.P = Float64Array.from(X); m.N = Float32Array.from(m.N); m.UV = Uint16Array.from(m.UV);
+    for (let i = 0; i < m.n; i += 1) { m.N.set(unit([...more.subarray(i * 5, i * 5 + 3)]), i * 3); m.UV.set([more[i * 5 + 3] / 2.88, more[i * 5 + 4] / 2.78].map((v) => Math.min(65535, Math.max(0, Math.round(v * 65535)))), i * 2); }
+  }
   return { I, error };
 }
 function meshed(to, name, m, I) {
@@ -177,21 +194,21 @@ function meshed(to, name, m, I) {
   return q;
 }
 
-// ---- cords: a hem's trim lies on its cloth and is no outline, and goes; of a fringe every second is left, twice as thick, flat and in four points ----
+// ---- cords: a hem's trim lies on its cloth and is no outline, and goes; a fringe is left, each of it flat and in three or four points ----
 function cords({ doc, data }, to, lying) {
   const L = doc.lines; if (!L) return null;
   const row = (at, n, wide) => rows(data, at, L.points, n, wide); const [P, fat, who, much, sort, give] = [row(L.place, 3, 2), row(L.fat, 1, 1), row(L.who, 4, 1), row(L.much, 4, 1), row(L.sort, 2, 1), row(L.give, 3, 2)];
-  const [each, points] = [[], []]; let at = 0; let free = 0;
+  const [each, points] = [[], []]; let at = 0;
   for (const [n, , kind, u0, u1] of L.each) {
     const at_ = (i) => [0, 1, 2].map((e) => P[i * 3 + e] * doc.step + doc.start[e]); const mine = Array.from({ length: n }, (_, i) => at + i); at += n;
     if (mine.filter((i) => lying(at_(i))).length > 0.6 * n) continue;
-    free += 1; const long = mine.slice(1).reduce((s, i) => s + Math.hypot(...sub(at_(i), at_(i - 1))), 0); const by = long < 0.25 ? 2 : 1; if (by === 2 && free % 2) continue;
-    const many = Math.min(n, long < 0.25 ? 4 : Math.max(4, Math.round(long / 0.06))); const pick = Array.from({ length: many }, (_, k) => mine[Math.round((k * (n - 1)) / (many - 1))]);
-    each.push([many, 2, kind, u0, u1]); for (const i of pick) points.push([i, by]);
+    const long = mine.slice(1).reduce((s, i) => s + Math.hypot(...sub(at_(i), at_(i - 1))), 0); 
+    const many = Math.min(n, long < 0.06 ? 3 : Math.max(4, Math.round(long / 0.04))); const pick = Array.from({ length: many }, (_, k) => mine[Math.round((k * (n - 1)) / (many - 1))]);
+    each.push([many, 2, kind, u0, u1]); for (const i of pick) points.push(i);
   }
   if (!each.length) return null;
-  const of = (f) => points.map(f); const row3 = (A, n) => of(([i]) => [...A.subarray(i * n, i * n + n)]);
-  return { points: points.length, across: L.across, each, place: to.after(of(([i]) => placed([0, 1, 2].map((e) => P[i * 3 + e] * doc.step + doc.start[e]))), 2), fat: to.after(of(([i, by]) => [Math.min(255, Math.round(fat[i] * by * 1.3))]), 1), who: to.after(row3(who, 4), 1), much: to.after(row3(much, 4), 1), sort: to.after(row3(sort, 2), 1), give: to.after(row3(give, 3), 2), drawn: each.reduce((s, [n]) => s + (n - 1) * 4, 0) };
+  const of = (f) => points.map(f); const row3 = (A, n) => of((i) => [...A.subarray(i * n, i * n + n)]);
+  return { points: points.length, across: L.across, each, place: to.after(of((i) => placed([0, 1, 2].map((e) => P[i * 3 + e] * doc.step + doc.start[e]))), 2), fat: to.after(of((i) => [Math.min(255, Math.round(fat[i] * 1.3))]), 1), who: to.after(row3(who, 4), 1), much: to.after(row3(much, 4), 1), sort: to.after(row3(sort, 2), 1), give: to.after(row3(give, 3), 2), drawn: each.reduce((s, [n]) => s + (n - 1) * 4, 0) };
 }
 
 // ---- the hair: of every so many guides one is left with one flat lock, which lets through as much as what it stands for ----
@@ -223,11 +240,53 @@ function thinned({ doc, data }, to, faces, OLD) {
 }
 const OLD = [{ flat: 1, hairs: 9, steps: 3, wide: 1.7, long: [0.55, 1.35], fat: 0.12, wave: 0.075, tone: [0.70, 1.0], odd: 0.07 }, { flat: 1, hairs: 11, steps: 3, wide: 1.6, long: [0.60, 1.30], fat: 0.115, wave: 0.060, tone: [0.66, 1.0], odd: 0.07 }, { flat: 1, hairs: 10, steps: 3, wide: 1.7, long: [0.60, 1.40], fat: 0.08, wave: 0.060, tone: [0.72, 1.0], odd: 0.05 }, { flat: 0, hairs: 4, steps: 4, wide: 1.6, long: [0.45, 1.25], fat: 0.10, wave: 0.080, tone: [0.55, 1.0], odd: 0.22 }, { flat: 0, hairs: 2, steps: 3, wide: 1.0, long: [0.70, 1.10], fat: 0.07, wave: 0.0, tone: [0.03, 0.22], odd: 0 }, { flat: 0, hairs: 3, steps: 2, wide: 1.6, long: [0.55, 1.15], fat: 0.055, wave: 0.050, tone: [0.18, 0.62], odd: 0.2 }];      // near-shapes.js GROWN, for the old man's file brings none
 
+// ---- what the corners no longer say about which way the surface looks is told by the second picture ----
+// The whole body's folds are in its corners more than in its picture. With fewer corners they were lost: a mantle's sunny side was even, and paler. So each spot of the picture is asked which way the whole body looks there,
+// picture and all, and is given the lean that brings the light body's own corners to that, by the same words as near.js LEAN has it.
+const BAKE = 1024;
+function frames({ P, UV, F }, t) {                                     // along and down the sheet on the surface
+  const [a, b, c] = [F[t], F[t + 1], F[t + 2]]; const [e, f] = [sub(at3(P, b), at3(P, a)), sub(at3(P, c), at3(P, a))]; const s = [b, c].map((i) => [0, 1].map((k) => (UV[i * 2 + k] - UV[a * 2 + k]) / 65535)); const n = cross(e, f); const l = dot(n, n); if (l < 1e-18) return null;
+  const [p, q] = [cross(f, n), cross(n, e)]; const t_ = [0, 1].map((k) => p.map((v, i) => (v * s[0][k] + q[i] * s[1][k]) / l)); return Math.max(dot(t_[0], t_[0]), dot(t_[1], t_[1])) > 0 ? t_ : null;
+}
+const onTo = (v, n) => { const k = dot(v, n); return v.map((x, i) => x - n[i] * k); };
+function square3([u, v], n) { const [t, d] = [onTo(u, n), onTo(v, n)]; const k = 1 / Math.sqrt(Math.max(dot(t, t), dot(d, d)) || 1); return [t.map((x) => x * k), d.map((x) => x * k)]; }
+function drawn(m, wide, high, spot) {
+  for (let t = 0; t < m.F.length; t += 3) {
+    const way = frames(m, t); if (!way) continue; const three = [m.F[t], m.F[t + 1], m.F[t + 2]]; const q = three.map((i) => [(m.UV[i * 2] / 65535) * wide - 0.5, (m.UV[i * 2 + 1] / 65535) * high - 0.5]);
+    const area = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]); if (Math.abs(area) < 1e-9) continue; const [xs, ys] = [q.map((p) => p[0]), q.map((p) => p[1])];
+    for (let y = Math.max(0, Math.ceil(Math.min(...ys))); y <= Math.min(high - 1, Math.max(...ys)); y += 1) for (let x = Math.max(0, Math.ceil(Math.min(...xs))); x <= Math.min(wide - 1, Math.max(...xs)); x += 1) {
+      const u = ((q[1][0] - x) * (q[2][1] - y) - (q[2][0] - x) * (q[1][1] - y)) / area; const v = ((q[2][0] - x) * (q[0][1] - y) - (q[0][0] - x) * (q[2][1] - y)) / area; const w = [u, v, 1 - u - v]; if (w.some((k) => k < -1e-6)) continue;
+      const of = (A) => [0, 1, 2].map((e) => w.reduce((s, k, i) => s + k * A[three[i] * 3 + e], 0)); spot(y * wide + x, of(m.P), unit(of(m.N)), way);
+    }
+  }
+}
+function leans(near, small, sheet, wide, high) {                       // sheet: the whole body's second picture, three bytes a spot
+  const n = wide * high; const [place, look, way, far] = [new Float32Array(n * 3), new Float32Array(n * 3), new Array(n), new Float32Array(n).fill(0.03)]; const lean = new Float32Array(n * 2); const known = new Uint8Array(n);
+  drawn(small, wide, high, (i, P, N, W) => { place.set(P, i * 3); look.set(N, i * 3); way[i] = W; });
+  drawn(near, wide, high, (i, P, N, W) => {
+    if (!way[i]) return; const d = Math.hypot(...sub(P, at3(place, i))); if (d >= far[i]) return; far[i] = d;      // two things on one spot of the sheet: the one that is meant is the nearer
+    const g = [0, 1].map((k) => Math.min(0.9, Math.max(-0.9, (sheet[i * 3 + k] / 255) * 2 - 1))); const [t, e] = square3(W, N); const whole = unit(N.map((v, k) => t[k] * g[0] + e[k] * g[1] + v * Math.sqrt(Math.max(0.05, 1 - g[0] * g[0] - g[1] * g[1]))));
+    const mine = at3(look, i); const up = Math.max(0.2, dot(whole, mine)); const [a, b] = square3(way[i], mine); const [aa, ab, bb, wa, wb] = [dot(a, a), dot(a, b), dot(b, b), dot(whole, a) / up, dot(whole, b) / up]; const det = aa * bb - ab * ab; if (det < 0.02) return;
+    const s = [(wa * bb - wb * ab) / det, (wb * aa - wa * ab) / det]; const k = 1 / Math.sqrt(1 + s[0] * s[0] + s[1] * s[1]); lean[i * 2] = s[0] * k; lean[i * 2 + 1] = s[1] * k; known[i] = 1;
+  });
+  return { lean, known };
+}
+function relief(from, to, near, small) {                               // both pictures as files
+  const ask = execFileSync('magick', [from, '-format', '%w %h', 'info:']).toString().split(' ').map(Number); const [wide, high] = [BAKE, Math.round((ask[1] * BAKE) / ask[0])]; const [w, h] = [SHEET, Math.round((high * SHEET) / BAKE)];
+  const sheet = execFileSync('magick', [from, '-filter', 'box', '-resize', wide + 'x' + high + '!', '-depth', '8', 'rgb:-'], { maxBuffer: 1 << 28 }); const { lean, known } = leans(near, small, sheet, wide, high); const out = Buffer.alloc(w * h * 3); let told_ = 0;
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) {
+    const sum = [0, 0, 0, 0, 0, 0]; let all = 0; const [x0, x1, y0, y1] = [Math.floor((x * wide) / w), Math.ceil(((x + 1) * wide) / w), Math.floor((y * high) / h), Math.min(high, Math.ceil(((y + 1) * high) / h))];
+    for (let j = y0; j < y1; j += 1) for (let i = x0; i < x1; i += 1) { const k = j * wide + i; all += 1; for (let e = 0; e < 3; e += 1) sum[e] += sheet[k * 3 + e]; if (known[k]) { sum[3] += 1; sum[4] += lean[k * 2]; sum[5] += lean[k * 2 + 1]; } }
+    const o = (y * w + x) * 3; for (let e = 0; e < 2; e += 1) out[o + e] = sum[3] ? Math.min(255, Math.max(0, Math.round((sum[4 + e] / sum[3] + 1) * 127.5))) : Math.round(sum[e] / all); out[o + 2] = Math.round(sum[2] / all); if (sum[3]) told_ += 1;
+  }
+  execFileSync('magick', ['-size', w + 'x' + h, '-depth', '8', 'rgb:-', to], { input: out }); return told_ / (w * h);
+}
+
 // ---- one person ----
 async function light(who, folder, out) {
   const bytes = readFileSync(folder + '/' + who + '.near'); const what = await read(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)); const { doc } = what;
   const bare = { doc: { ...doc, lines: undefined }, data: what.data }; const made = shapes(THREE, bare, true); const whole = shapes(THREE, what);
-  const parts = { cloth: plain(made.cloth), skin: plain(made.skin) }; const keep = seen([parts.cloth, parts.skin]); const to = teller();
+  const parts = { cloth: plain(made.cloth), skin: plain(made.skin) }; const first = { cloth: { ...parts.cloth }, skin: plain(whole.skin) }; const keep = seen([parts.cloth, parts.skin]); const to = teller();
   const near = new Map(); const nk = (p) => p.map((v) => Math.floor(v / 0.006)).join(); for (const p of spotsOn(parts.cloth, keep[0], (three, w, q) => q)) { const k = nk(p); if (!near.has(k)) near.set(k, []); near.get(k).push(p); }
   const lying = (p) => { const o = p.map((v) => Math.floor(v / 0.006)); for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const q of near.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) if (Math.hypot(...sub(q, p)) < 0.006) return true; return false; };
   const head = { light: true, error: 0, step: STEP, start: START, bones: doc.bones, pose: doc.pose, act: doc.act, meshes: [], ...(doc.eyes && { eyes: doc.eyes }), ...(doc.shadeAt && { shadeAt: doc.shadeAt }) }; const said = [];
@@ -236,11 +295,12 @@ async function light(who, folder, out) {
   const { hair, drawn, all, by } = thinned(what, to, Math.round(FACES * SHARE.hair), OLD); head.hair = hair; said.push('hair ' + drawn + ' of ' + all + ', one guide for ' + by.toFixed(1));
   const write_ = (h) => { const text = Buffer.from(JSON.stringify(h)); const pad = Buffer.alloc((4 - (text.length % 4)) % 4, 32); const long = Buffer.alloc(4); long.writeUInt32LE(text.length + pad.length); return Buffer.concat([long, text, pad, to.all()]); };
   const mine = write_(head); const back = shapes(THREE, await read(mine.buffer.slice(mine.byteOffset, mine.byteOffset + mine.length)));
+  const mine_ = await read(mine.buffer.slice(mine.byteOffset, mine.byteOffset + mine.length)); const noCords = shapes(THREE, { doc: { ...mine_.doc, lines: undefined }, data: mine_.data });
   const flat = (g) => ({ P: Array.from({ length: g.attributes.position.count }, (_, i) => at3(g.attributes.position.array, i)), F: Array.from({ length: g.index.count / 3 }, (_, t) => [...g.index.array.subarray(t * 3, t * 3 + 3)]) });
-  const body = apart(outline([flat(made.cloth), flat(made.skin)]), outline([flat(back.cloth), flat(back.skin)])); const full = apart(outline([flat(whole.cloth), flat(whole.skin)]), outline([flat(back.cloth), flat(back.skin)]));
+  const body = apart(outline([flat(made.cloth), flat(made.skin)]), outline([flat(noCords.cloth), flat(back.skin)])); const full = apart(outline([flat(whole.cloth), flat(whole.skin)]), outline([flat(back.cloth), flat(back.skin)]));
   head.error = Number((full.at / 1000).toFixed(4)); const sent = gzipSync(write_(head), { level: 9 }); writeFileSync(out + '/' + who + '.near', sent);
   const dir = mkdtempSync(join(tmpdir(), 'light-')); let pictures = 0;
-  try { for (const s of ['cloth', 'cloth-n', 'skin', 'skin-n']) { execFileSync('avifdec', ['--no-strict', folder + '/' + who + '-' + s + '.avif', dir + '/a.png'], { stdio: 'ignore' }); const colour = !s.endsWith('-n'); execFileSync('magick', [dir + '/a.png', ...(colour ? ['-colorspace', 'RGB'] : []), '-filter', 'box', '-resize', SHEET + 'x', ...(colour ? ['-colorspace', 'sRGB'] : []), '-depth', '8', dir + '/b.png']); execFileSync('avifenc', ['-s', '0', '-q', process.env.Q ?? (colour ? '60' : '45'), '-y', colour ? '444' : '444', ...(colour ? [] : ['--cicp', '1/8/0']), dir + '/b.png', out + '/' + who + '-' + s + '.avif'], { stdio: 'ignore' }); pictures += statSync(out + '/' + who + '-' + s + '.avif').size; } } finally { rmSync(dir, { recursive: true }); }
+  try { for (const s of ['cloth', 'cloth-n', 'skin', 'skin-n']) { execFileSync('avifdec', ['--no-strict', folder + '/' + who + '-' + s + '.avif', dir + '/a.png'], { stdio: 'ignore' }); const colour = !s.endsWith('-n'); if (!colour && !process.env.NOBAKE) { const k = s.slice(0, -2); relief(dir + '/a.png', dir + '/b.png', first[k], plain(k === 'cloth' ? noCords.cloth : back.skin)); } else execFileSync('magick', [dir + '/a.png', ...(colour ? ['-colorspace', 'RGB'] : []), '-filter', 'box', '-resize', SHEET + 'x', ...(colour ? ['-colorspace', 'sRGB'] : []), '-depth', '8', dir + '/b.png']); execFileSync('avifenc', ['-s', '3', '-q', process.env.Q ?? (colour ? '60' : '45'), '-y', colour ? '444' : '444', ...(colour ? [] : ['--cicp', '1/8/0']), dir + '/b.png', out + '/' + who + '-' + s + '.avif'], { stdio: 'ignore' }); pictures += statSync(out + '/' + who + '-' + s + '.avif').size; } } finally { rmSync(dir, { recursive: true }); }
   console.log(who + ': ' + said.join('; ')); console.log(who, 'SENT', sent.length, '+ pictures', pictures, '=', sent.length + pictures, 'bytes; triangles', back.cloth.index.count / 3 + back.skin.index.count / 3 + back.hair.index.count / 3);
   console.log(who, 'OUTLINE body and cloth, mm: most', body.most.toFixed(1), 'over 5 on', body.over.toFixed(2), '%, over 10 on', body.ten.toFixed(2), '%; with cords most', full.most.toFixed(1), 'over 5 on', full.over.toFixed(2), '%, over 10 on', full.ten.toFixed(2), '%; error in the file', head.error * 1000, 'mm');
 }
