@@ -1,31 +1,25 @@
-// The light version of somebody near, worked out of their own finished file and its pictures, which are not touched: the same outline, folds and colours with a tenth of the corners and a colour at each corner in
-// place of the pictures. By it whoever has a near body is drawn from far off, so that nobody turns into somebody else when a visitor comes nearer.
-//   node world-models/town/near/light.mjs OUT WHO [WHO ...]        FOLDER=public/world/near   FACES=6000   writes OUT/WHO.light.json.gz and says how far the outline is off
+// The light version of somebody near, worked out of their own finished file and its pictures, which are not touched: fewer triangles over corners they have already, fewer and thicker hairs, smaller pictures.
+// It is written as a near file is (pack.py) and read by the same words (near-shapes.js), so it is drawn by the same light. By it whoever has a near body is drawn from far off: nobody turns into somebody else.
+//   node world-models/town/near/light.mjs OUT WHO [WHO ...]      FOLDER=public/world/near  FACES=6000  SHEET=256    writes OUT/WHO.near and OUT/WHO-cloth.avif ...; WHERE=1 says where the outline is off
+// The reducer is meshoptimizer's (Arseny Kapoulkine, MIT; vendor/), which weighs which way a corner looks and its place on the sheet as well as the shape.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import * as THREE from 'three';
-import { DYES, read, shapes } from '../../../src/world/village/near-shapes.js';
+import { read, rows, shapes } from '../../../src/world/village/near-shapes.js';
+import { MeshoptSimplifier } from './vendor/meshopt_simplifier.js';
 
 const FACES = Number(process.env.FACES ?? 6000);
-const HUE = Number(process.env.HUE ?? 0.01);                           // how dear a change of colour is, against the shape
-const EDGE = Number(process.env.EDGE ?? 3);                            // and the free edge of a cloth, against its face
-const SAMPLE = 0.004;                                                  // metres between the spots at which colour is asked
-const CELL = 0.005;                                                    // of the grid the hair's outline is found in, metres
-const linear = Float32Array.from({ length: 256 }, (_, i) => { const v = i / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+const SHARE = { cloth: 0.52, skin: 0.28, hair: 0.20 };                 // of those triangles; cords come on top of the cloth's
+const SHEET = Number(process.env.SHEET ?? 256);                        // pixels across the smaller pictures
+const SAMPLE = 0.004;                                                  // metres between the spots at which the surface is asked
+const STEP = 0.0004;                                                   // what a corner's place is told in, metres
+const START = [-1.3, -0.05, -1.3];
+const [LEAN, PLACE] = [Number(process.env.LEAN ?? 0.02), Number(process.env.PLACE ?? 0.3)];      // what a whole turn away and a metre on the sheet weigh, against metres of shape
 
 // ---- what they are ----
-function painted(path) {
-  const dir = mkdtempSync(join(tmpdir(), 'light-'));
-  try {
-    let png = path;
-    if (path.endsWith('.avif')) { png = join(dir, 'a.png'); execFileSync('avifdec', ['--no-strict', path, png], { stdio: 'ignore' }); }
-    const [w, h] = execFileSync('magick', ['identify', '-format', '%w %h', png]).toString().split(' ').map(Number);
-    return { w, h, data: execFileSync('magick', [png, '-depth', '8', 'rgb:-'], { maxBuffer: 1 << 28 }) };
-  } finally { rmSync(dir, { recursive: true }); }
-}
 const at3 = (A, i) => [A[i * 3], A[i * 3 + 1], A[i * 3 + 2]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -73,70 +67,7 @@ function seen(sets) {
   return keep;
 }
 
-// ---- one surface out of corners that lie at one spot ----
-function welded({ P, F, n }, keep) {
-  const spots = new Map(); const of = new Int32Array(n); const from = [];
-  for (let i = 0; i < n; i += 1) { const key = Math.round(P[i * 3] * 5000) + ',' + Math.round(P[i * 3 + 1] * 5000) + ',' + Math.round(P[i * 3 + 2] * 5000); if (!spots.has(key)) { spots.set(key, from.length); from.push(i); } of[i] = spots.get(key); }
-  // and what lies beside something that is seen, two triangles wide
-  let on = Uint8Array.from(keep);
-  for (let go = 0; go < 2; go += 1) { const near = new Uint8Array(from.length); for (let t = 0; t < on.length; t += 1) if (on[t]) for (let c = 0; c < 3; c += 1) near[of[F[t * 3 + c]]] = 1; if (go) break; on = on.map((v, t) => (v || [0, 1, 2].filter((c) => near[of[F[t * 3 + c]]]).length > 1 ? 1 : 0)); }
-  const T = []; const met = new Set(); for (let t = 0; t < on.length; t += 1) { if (!on[t]) continue; const three = [0, 1, 2].map((c) => of[F[t * 3 + c]]); if (new Set(three).size < 3) continue; const key = [...three].sort((a, b) => a - b).join(); if (met.has(key)) continue; met.add(key); T.push(three); }
-  return { X: from.map((i) => at3(P, i)), from, T };
-}
 
-// ---- fewer corners: the side whose going moves the surface least goes first (Garland and Heckbert's quadrics), an edge of cloth and a change of colour held as they are ----
-function fewer({ X, T, from }, paint, faces, thin = false) {          // thin: cords, whose surface is next to nothing: every triangle counts as much as another
-  const n = X.length;
-  const Q = Array.from({ length: n }, () => new Float64Array(10));
-  const add = (q, [a, b, c], d, w) => { [a * a, a * b, a * c, a * d, b * b, b * c, b * d, c * c, c * d, d * d].forEach((v, i) => { q[i] += w * v; }); };
-  const of = Array.from({ length: n }, () => new Set());
-  const sides = new Map();
-  const alive = new Uint8Array(T.length).fill(1);
-  T.forEach((t, k) => {
-    const [a, b, c] = t.map((i) => X[i]); const m = cross(sub(b, a), sub(c, a)); const area = thin ? 1e-5 : Math.hypot(...m) / 2; const u = unit(m);
-    for (const i of t) { add(Q[i], u, -dot(u, a), area); of[i].add(k); }
-    for (let e = 0; e < 3; e += 1) { const key = [t[e], t[(e + 1) % 3]].sort((p, q) => p - q).join(); if (!sides.has(key)) sides.set(key, []); sides.get(key).push([k, u]); }
-  });
-  for (const [key, list] of sides) if (list.length === 1) { const [i, j] = key.split(',').map(Number); const e = sub(X[j], X[i]); const u = unit(cross(e, list[0][1])); const w = EDGE * dot(e, e); for (const k of [i, j]) add(Q[k], u, -dot(u, X[i]), w); }
-  const cost = (q, [x, y, z]) => q[0] * x * x + 2 * q[1] * x * y + 2 * q[2] * x * z + 2 * q[3] * x + q[4] * y * y + 2 * q[5] * y * z + 2 * q[6] * y + q[7] * z * z + 2 * q[8] * z + q[9];
-  const C = from.map((i) => paint(i)); const own = from.map((i) => i); const stamp = new Int32Array(n); const gone = new Uint8Array(n);
-  const heap = []; const less = (a, b) => a[0] < b[0];
-  const push = (h) => { heap.push(h); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (!less(heap[i], heap[p])) break; [heap[i], heap[p]] = [heap[p], heap[i]]; i = p; } };
-  const pop = () => { const top = heap[0]; const last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { let m = i; for (const c of [2 * i + 1, 2 * i + 2]) if (c < heap.length && less(heap[c], heap[m])) m = c; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } } return top; };
-  const ask = (i, j) => {
-    const q = Q[i].map((v, k) => v + Q[j][k]);
-    const spots = [X[i], X[j], X[i].map((v, c) => (v + X[j][c]) / 2)];
-    const [a, b, c, d, e, f, g, h, l] = [q[0], q[1], q[2], q[1], q[4], q[5], q[2], q[5], q[7]]; const det = a * (e * l - f * h) - b * (d * l - f * g) + c * (d * h - e * g);
-    if (Math.abs(det) > 1e-16) { const r = [-q[3], -q[6], -q[8]]; const s = [(r[0] * (e * l - f * h) - b * (r[1] * l - f * r[2]) + c * (r[1] * h - e * r[2])) / det, (a * (r[1] * l - f * r[2]) - r[0] * (d * l - f * g) + c * (d * r[2] - r[1] * g)) / det, (a * (e * r[2] - r[1] * h) - b * (d * r[2] - r[1] * g) + r[0] * (d * h - e * g)) / det]; if (Math.hypot(...sub(s, spots[2])) < 1.2 * Math.hypot(...sub(X[i], X[j]))) spots.push(s); }
-    let best = [Infinity, null]; for (const s of spots) { const v = cost(q, s); if (v < best[0]) best = [v, s]; }
-    const long = sub(X[i], X[j]); const l2 = dot(long, long); const hue = C[i].reduce((s, v, k) => s + (v - C[j][k]) ** 2, 0);
-    push([Math.max(0, best[0]) + HUE * l2 * hue + 2e-7 * l2, i, j, stamp[i], stamp[j], best[1]]);
-  };
-  for (const key of sides.keys()) { const [i, j] = key.split(',').map(Number); ask(i, j); }
-  let many = T.length;
-  while (many > faces && heap.length) {
-    const [, i, j, si, sj, spot] = pop();
-    if (gone[i] || gone[j] || stamp[i] !== si || stamp[j] !== sj) continue;
-    const round = (v) => { const s = new Set(); for (const k of of[v]) for (const c of T[k]) if (c !== v) s.add(c); return s; };
-    const [ri, rj] = [round(i), round(j)]; const both = [...ri].filter((v) => rj.has(v)); const shared = [...of[i]].filter((k) => of[j].has(k));
-    if (both.length > shared.length) continue;                         // it would fold two sheets into one
-    let bad = false;
-    for (const [v, other] of [[i, j], [j, i]]) for (const k of of[v]) { if (T[k].includes(other)) continue; const was = T[k].map((c) => X[c]); const now = T[k].map((c) => (c === v ? spot : X[c])); const [a, b] = [was, now].map(([p, q, r]) => cross(sub(q, p), sub(r, p))); if (dot(a, b) < 0.25 * Math.hypot(...a) * Math.hypot(...b)) { bad = true; break; } }
-    if (bad) continue;
-    const t = (() => { const e = sub(X[j], X[i]); return Math.min(1, Math.max(0, dot(sub(spot, X[i]), e) / (dot(e, e) || 1))); })();
-    if (t > 0.5) own[i] = own[j];
-    C[i] = C[i].map((v, k) => v * (1 - t) + C[j][k] * t); X[i] = spot; Q[i] = Q[i].map((v, k) => v + Q[j][k]); gone[j] = 1; stamp[i] += 1;
-    for (const k of shared) { alive[k] = 0; many -= 1; for (const c of T[k]) of[c].delete(k); }
-    for (const k of of[j]) { T[k] = T[k].map((c) => (c === j ? i : c)); of[i].add(k); }
-    of[j].clear();
-    for (const v of round(i)) { stamp[v] += 0; ask(i, v); }
-  }
-  const at = new Map(); const P = []; const mine = []; const F = [];
-  T.forEach((t, k) => { if (!alive[k]) return; F.push(t.map((i) => { if (!at.has(i)) { at.set(i, P.length); P.push(X[i]); mine.push(own[i]); } return at.get(i); })); });
-  return { P, F, own: mine };
-}
-
-// ---- what each corner is given: of all the spots of the full surface that lie nearest a triangle, the best colour, opening and lean at its three corners ----
 function spotsOn(m, keep, of) {
   const out = [];
   for (let t = 0; t < m.F.length; t += 3) {
@@ -161,58 +92,7 @@ function nearest(P, a, b, c) {                                        // the spo
   }
   const q = [0, 1, 2].map((e) => a[e] * w[0] + b[e] * w[1] + c[e] * w[2]); return [w, Math.hypot(...sub(P, q))];
 }
-function given({ P, F }, spots, own) {
-  const BOX = 0.03; const grid = new Map(); const key = (x, y, z) => (x + 200) * 1e6 + (y + 200) * 1e3 + z + 200;
-  F.forEach((t, k) => { const [lo, hi] = [Math.min, Math.max].map((f) => [0, 1, 2].map((e) => Math.floor(f(...t.map((i) => P[i][e])) / BOX))); for (let x = lo[0]; x <= hi[0]; x += 1) for (let y = lo[1]; y <= hi[1]; y += 1) for (let z = lo[2]; z <= hi[2]; z += 1) { const q = key(x, y, z); if (!grid.has(q)) grid.set(q, []); grid.get(q).push(k); } });
-  const faceN = F.map((t) => unit(cross(sub(P[t[1]], P[t[0]]), sub(P[t[2]], P[t[0]]))));
-  const wide = spots[0].v.length; const rows = []; let worst = [];
-  for (const s of spots) {
-    const c = s.p.map((v) => Math.floor(v / BOX)); let best = [Infinity]; const met = new Set();
-    for (let r = 0; r < 2 && best[0] === Infinity; r += 1) for (let x = -r; x <= r; x += 1) for (let y = -r; y <= r; y += 1) for (let z = -r; z <= r; z += 1) for (const k of grid.get(key(c[0] + x, c[1] + y, c[2] + z)) ?? []) { if (met.has(k)) continue; met.add(k); const [w, d] = nearest(s.p, ...F[k].map((i) => P[i])); const d_ = d + 0.01 * (1 - dot(faceN[k], s.n)); if (d_ < best[0]) best = [d_, k, w, d]; }
-    if (best[1] === undefined) continue; rows.push([best[1], best[2], s]); worst.push(best[3]);
-  }
-  const A = P.map(() => new Float64Array(wide)); const M = new Float64Array(P.length);
-  for (const [k, w, s] of rows) F[k].forEach((i, c) => { M[i] += w[c] * s.a; for (let e = 0; e < wide; e += 1) A[i][e] += w[c] * s.a * s.v[e]; });
-  const back = P.map((_, i) => { const [v] = [own(i)]; return v; });
-  A.forEach((a, i) => { if (M[i] > 1e-9) for (let e = 0; e < wide; e += 1) a[e] /= M[i]; else A[i] = Float64Array.from(back[i]); });
-  for (let go = 0; go < 12; go += 1) {                                 // and nearer to the best, a few steps
-    const D = P.map(() => new Float64Array(wide)); const W = new Float64Array(P.length);
-    for (const [k, w, s] of rows) { const t = F[k]; for (let e = 0; e < wide; e += 1) { const off = s.v[e] - (A[t[0]][e] * w[0] + A[t[1]][e] * w[1] + A[t[2]][e] * w[2]); for (let c = 0; c < 3; c += 1) D[t[c]][e] += w[c] * s.a * off; } for (let c = 0; c < 3; c += 1) W[t[c]] += w[c] * s.a; }
-    D.forEach((d, i) => { if (W[i] > 1e-9) for (let e = 0; e < wide; e += 1) A[i][e] += (0.9 * d[e]) / W[i]; });
-  }
-  worst = Float64Array.from(worst).sort(); return { A, off: [worst[Math.floor(worst.length * 0.5)], worst[Math.floor(worst.length * 0.99)], worst.at(-1)] };
-}
 
-// ---- the hair: what it fills, as a shell ----
-function shell(h, doc, faces) {
-  const { position: P, nfAt: at, nfSort: sort, nfWho: who, normal: N } = h.attributes; const dyes = doc.hair.dye ?? DYES; const { flat } = h.userData; const index = h.index.array;
-  const spots = [];
-  for (let t = 0; t < index.length; t += 3) {
-    const three = [0, 1, 2].map((c) => index[t + c]); const one = t >= flat; const i = three[0]; const of = one ? Math.round(sort.array[i * 2]) - 2 : 0;
-    const [a, b, c] = three.map((k) => at3(P.array, k)); const area = Math.hypot(...cross(sub(b, a), sub(c, a))) / 2;
-    const level = Math.floor(sort.array[i * 2 + 1] / 2); const tone = one ? sort.array[i * 2 + 1] - 2 * level : level ? 0.45 + 0.4 * ((sort.array[i * 2 + 1] / 2) % 1) : 0.72; const along = at.array[i * 2 + 1];
-    const ss = (p, q, x) => { const k = Math.min(1, Math.max(0, (x - p) / (q - p))); return k * k * (3 - 2 * k); };
-    let open = !one ? 0.55 * (0.2 + 0.8 * ss(0.1, 0.9, along)) : of > 2.5 ? 0.9 : 0.13 + 0.87 * ss(0, 0.75, along); if (level) open = [0, 0.22, 0.58, 0.95][level] * (one ? 1 : 0.62);
-    const c_ = dyes[0].map((_, e) => { const k = tone * 2; const m = dyes[0][e] + (dyes[1][e] - dyes[0][e]) * Math.min(1, k); return (m + (dyes[2][e] - m) * Math.max(0, k - 1)) * (0.58 + 0.42 * open); });
-    spots.push({ p: [0, 1, 2].map((e) => (a[e] + b[e] + c[e]) / 3), n: unit([0, 1, 2].map((e) => N.array[i * 3 + e])), a: one ? Math.hypot(...sub(c, a)) * h.attributes.nfFat.array[i] * 0.7 / 2 : area * 0.35, of, one, v: [...c_, open], bone: who.array[i * 4] });
-  }
-  return spots;
-}
-// A shell round where a grid of cells is filled: each cell the surface goes through gives one corner (surface nets).
-function netted(full, [nx, ny, nz], lo, cell, level) {
-  const at = (x, y, z) => full[(x * ny + y) * nz + z]; const P = []; const of = new Map(); const F = [];
-  for (let x = 0; x < nx - 1; x += 1) for (let y = 0; y < ny - 1; y += 1) for (let z = 0; z < nz - 1; z += 1) {
-    const v = []; for (let k = 0; k < 8; k += 1) v.push(at(x + (k & 1), y + ((k >> 1) & 1), z + (k >> 2)) - level); const ins = v.filter((q) => q > 0).length; if (!ins || ins === 8) continue;
-    const s = [0, 0, 0]; let m = 0; for (let a = 0; a < 8; a += 1) for (const b of [1, 2, 4]) { if (a & b) continue; const [p, q] = [v[a], v[a | b]]; if (p > 0 === q > 0) continue; const t = p / (p - q); s[0] += (a & 1) + (b === 1 ? t : 0); s[1] += ((a >> 1) & 1) + (b === 2 ? t : 0); s[2] += (a >> 2) + (b === 4 ? t : 0); m += 1; }
-    of.set((x * ny + y) * nz + z, P.length); P.push([lo[0] + (x + s[0] / m) * cell, lo[1] + (y + s[1] / m) * cell, lo[2] + (z + s[2] / m) * cell]);
-  }
-  const quad = (a, b, c, d, turn) => { const q = [a, b, c, d].map((k) => of.get(k)); if (q.some((k) => k === undefined)) return; F.push(...(turn ? [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] : [[q[0], q[2], q[1]], [q[0], q[3], q[2]]])); };
-  const id = (x, y, z) => (x * ny + y) * nz + z;
-  for (let x = 1; x < nx - 1; x += 1) for (let y = 1; y < ny - 1; y += 1) for (let z = 1; z < nz - 1; z += 1) { const a = at(x, y, z) > level; if (a !== at(x + 1, y, z) > level) quad(id(x, y - 1, z - 1), id(x, y, z - 1), id(x, y, z), id(x, y - 1, z), a); if (a !== at(x, y + 1, z) > level) quad(id(x - 1, y, z - 1), id(x - 1, y, z), id(x, y, z), id(x, y, z - 1), a); if (a !== at(x, y, z + 1) > level) quad(id(x - 1, y - 1, z), id(x, y - 1, z), id(x, y, z), id(x - 1, y, z), a); }
-  return { X: P, T: F };
-}
-
-// ---- how far the outline is off, in millimetres: seen level from sixteen sides, how far any spot of the one outline is from the other ----
 function outline(sets) {
   const SIZE = 1050; const wide = 2.1; const out = [];
   for (let k = 0; k < 16; k += 1) {
@@ -228,10 +108,11 @@ function apart(one, two) {
   one.out.forEach((a, k) => { const b = two.out[k]; for (const [p, q] of [[a, b], [b, a]]) for (let y = R; y < SIZE - R; y += 1) for (let x = R; x < SIZE - R; x += 1) { const i = y * SIZE + x; if (!p[i] || q[i]) continue; if (p[i - 1] && p[i + 1] && p[i - SIZE] && p[i + SIZE]) continue; const hit = ring.find(([, u, v]) => q[i + v * SIZE + u]); const d = (hit ? hit[0] : R) * mm; spots_.push([d, k, y, x, p === a ? 'missing' : 'too much']); far = Math.max(far, d); all.push(d); } });
   if (process.env.WHERE) { const bins = {}; for (const [d, k, y, x, sort] of spots_) if (d > 5) { const q = sort + ' side ' + k + ' high ' + (Math.round(((0.95 - y / SIZE) * 2.1 + 0.05) * 20) / 20).toFixed(2) + ' across ' + (Math.round((x / SIZE - 0.5) * 2.1 * 20) / 20).toFixed(2); bins[q] = (bins[q] ?? 0) + 1; } console.log(Object.entries(bins).sort((p, q) => q[1] - p[1]).slice(0, 14).map(([q, n]) => '   ' + n + ' ' + q).join('\n')); }
   all.sort((p, q) => p - q); let long = 0; for (const a of one.out) for (let i = SIZE; i < a.length - SIZE; i += 1) if (a[i] && !(a[i - 1] && a[i + 1] && a[i - SIZE] && a[i + SIZE])) long += 1;
-  return { most: far, over: (100 * all.filter((d) => d > 5).length) / (2 * long), ten: (100 * all.filter((d) => d > 10).length) / (2 * long) };
+  all.sort((p, q) => p - q); return { at: all[Math.max(0, all.length - 1 - Math.floor(0.002 * long))] ?? 0, most: far, over: (100 * all.filter((d) => d > 5).length) / (2 * long), ten: (100 * all.filter((d) => d > 10).length) / (2 * long) };
 }
 
-// ---- the file: one mesh a person, told as near.js's own are (pack.py walked, grown, square; near-shapes.js reads them) ----
+
+// ---- the file: as pack.py tells it ----
 function told(T) {
   const beside = new Map(); const key = (a, b) => a * 65536 + b;
   T.forEach((t, i) => { for (let k = 0; k < 3; k += 1) { const q = key(t[k], t[(k + 1) % 3]); if (!beside.has(q)) beside.set(q, []); beside.get(q).push([i, t[(k + 2) % 3]]); } });
@@ -262,107 +143,109 @@ function told(T) {
   }
   return { steps, older, order, around };
 }
-const STEP = 0.0004; const START = [-1.3, -0.05, -1.3];                // metres
-const grey = (v) => { const c = Math.min(1, Math.max(0, v)); return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055); };
-const coarse = (v, by) => Math.min(255, Math.round(v / by) * by);
-function closed(doc, parts) {
-  const [V, F] = [[], []];
-  for (const [name, p] of Object.entries(parts)) { const from = V.length; for (const t of p.F) F.push(t.map((i) => i + from)); p.P.forEach((q, i) => V.push({ p: q, v: p.v[i], kind: p.kind[i] + (name === 'skin' ? 10 : 0), who: p.who[i], much: p.much[i], give: p.give?.[i] })); }
-  const { steps, older, order, around } = told(F); const blobs = []; let long = 0; const put = (b) => { const at = long; blobs.push(Buffer.from(b)); long += b.length; return at; };
-  const grown = (rows, wide, from) => { const top = 1 << (8 * wide); const n = rows.length; const c = rows[0].length; const out = new Uint8Array(n * c * wide); rows.forEach((r, i) => { const [a, b, d] = from[i]; for (let k = 0; k < c; k += 1) { let e = i ? r[k] - (rows[a][k] + rows[b][k] - rows[d][k]) : r[k]; e = ((((e + top / 2) % top) + top) % top) - top / 2; const z = e >= 0 ? 2 * e : -2 * e - 1; out[k * n + i] = z & 255; if (wide === 2) out[(c + k) * n + i] = z >> 8; } }); return out; };
-  const same = around.map(([a]) => [a, a, a]); const all = order.map((i) => V[i]); const m = { corners: all.length, faces: steps.filter((s) => s).length, steps: steps.length, olds: older.length };
-  const square = (n) => { const s = Math.abs(n[0]) + Math.abs(n[1]) + Math.abs(n[2]) || 1; let [x, y] = [n[0] / s, n[1] / s]; if (n[2] < 0) [x, y] = [(1 - Math.abs(y)) * (x >= 0 ? 1 : -1), (1 - Math.abs(x)) * (y >= 0 ? 1 : -1)]; return [x, y].map((v) => Math.round((v * 127) / 6) * 6 + 128).map((v) => Math.min(255, Math.max(0, v))); };
-  m.walk = put(steps); m.older = put([...older.map((v) => v & 255), ...older.map((v) => v >> 8)]);
-  const size = {}; const was = (name, b) => { size[name] = gzipSync(b, { level: 9 }).length; return put(b); };
-  m.place = was('place', grown(all.map((c) => c.p.map((v, e) => Math.round((v - START[e]) / STEP))), 2, around));
-  m.paint = was('paint', grown(all.map((c) => [0, 1, 2].map((e) => coarse(grey(c.v[e]), 3))), 1, same));
-  m.lean = was('lean', grown(all.map((c) => square(c.v.slice(4, 7))), 1, same));
-  m.sort = was('sort', grown(all.map((c) => [c.kind, Math.round(Math.min(1, Math.max(0, c.v[3])) * 15) * 2]), 1, same));
-  m.who = was('who', grown(all.map((c) => c.who), 1, same)); m.much = was('much', grown(all.map((c) => { const q = c.much.map((v) => Math.floor(v / 25) * 25); q[c.much.indexOf(Math.max(...c.much))] += 255 - q.reduce((s, v) => s + v, 0); return q; }), 1, same));
-  const gives = all.flatMap((c, i) => (c.give && Math.max(...c.give.map(Math.abs)) > 0.001 ? [[i, c.give]] : []));
-  if (gives.length) { m.gives = gives.length; const rows = (list, wide) => { const c = list[0].length; const out = new Uint8Array(list.length * c * wide); list.forEach((r, i) => { for (let k = 0; k < c; k += 1) { const d = (r[k] - (i ? list[i - 1][k] : 0)) & (wide === 2 ? 65535 : 255); out[k * list.length + i] = d & 255; if (wide === 2) out[(c + k) * list.length + i] = d >> 8; } }); return out; }; m.which = put(rows(gives.map(([i]) => [i]), 2)); m.give = was('give', rows(gives.map(([, g]) => g.map((v) => Math.round(v / 0.0005) + 32768)), 2)); }
-  return { head: { step: STEP, start: START, bones: doc.bones, pose: doc.pose, act: doc.act, mesh: m }, data: Buffer.concat(blobs), size };
+
+function teller() {
+  const blobs = []; let long = 0;
+  const put = (b) => { const at = long; blobs.push(Buffer.from(b)); long += b.length; return at; };
+  // each what it differs by from what its neighbours lead one to expect
+  const grown = (list, wide, from) => { const top = 1 << (8 * wide); const [n, c] = [list.length, list[0].length]; const out = new Uint8Array(n * c * wide); list.forEach((r, i) => { const [a, b, d] = from[i]; for (let k = 0; k < c; k += 1) { let e = i ? r[k] - (list[a][k] + list[b][k] - list[d][k]) : r[k]; e = ((((e + top / 2) % top) + top) % top) - top / 2; const z = e >= 0 ? 2 * e : -2 * e - 1; out[k * n + i] = z & 255; if (wide === 2) out[(c + k) * n + i] = z >> 8; } }); return out; };
+  // or from the one before it
+  const after = (list, wide) => { const [n, c] = [list.length, list[0].length]; const out = new Uint8Array(n * c * wide); list.forEach((r, i) => { for (let k = 0; k < c; k += 1) { const d = (r[k] - (i ? list[i - 1][k] : 0)) & (wide === 2 ? 65535 : 255); out[k * n + i] = d & 255; if (wide === 2) out[(c + k) * n + i] = d >> 8; } }); return out; };
+  return { put, grown: (...a) => put(grown(...a)), after: (...a) => put(after(...a)), all: () => Buffer.concat(blobs) };
+}
+const square = (n) => { const s = Math.abs(n[0]) + Math.abs(n[1]) + Math.abs(n[2]) || 1; let [x, y] = [n[0] / s, n[1] / s]; if (n[2] < 0) [x, y] = [(1 - Math.abs(y)) * (x >= 0 ? 1 : -1), (1 - Math.abs(x)) * (y >= 0 ? 1 : -1)]; return [x, y].map((v) => Math.min(255, Math.max(0, Math.round((v * 127) / 4) * 4 + 128))); };
+const bytes4 = (A, i) => [...A.subarray(i * 4, i * 4 + 4)];
+const placed = (p) => p.map((v, e) => Math.round((v - START[e]) / STEP));
+
+// ---- fewer triangles over the corners there are ----
+function fewer(m, keep, faces) {
+  const F = new Uint32Array([...keep].flatMap((v, t) => (v ? [m.F[t * 3], m.F[t * 3 + 1], m.F[t * 3 + 2]] : [])));
+  const more = new Float32Array(m.n * 5); for (let i = 0; i < m.n; i += 1) more.set([m.N[i * 3], m.N[i * 3 + 1], m.N[i * 3 + 2], (m.UV[i * 2] / 65535) * 2.88, (m.UV[i * 2 + 1] / 65535) * 2.78], i * 5);
+  const [I, error] = MeshoptSimplifier.simplifyWithAttributes(F, Float32Array.from(m.P), 3, more, 5, [LEAN, LEAN, LEAN, PLACE, PLACE], null, Math.min(F.length, faces * 3), 1, ['ErrorAbsolute', 'Prune', ...(process.env.FLAGS?.split(',') ?? [])]);
+  return { I, error };
+}
+function meshed(to, name, m, I) {
+  const T = []; for (let t = 0; t < I.length; t += 3) T.push([I[t], I[t + 1], I[t + 2]]);
+  const { steps, older, order, around } = told(T); const same = around.map(([a]) => [a, a, a]); const of = (f) => order.map(f);
+  const q = { name, corners: order.length, faces: T.length, steps: steps.length, olds: older.length, walk: to.put(steps), older: to.put([...older.map((v) => v & 255), ...older.map((v) => v >> 8)]) };
+  q.place = to.grown(of((i) => placed(at3(m.P, i))), 2, around);
+  q.spot = to.grown(of((i) => [0, 1].map((e) => Math.round((m.UV[i * 2 + e] * 8191) / 65535))), 2, around);
+  q.lean = to.grown(of((i) => square(at3(m.N, i))), 1, same);
+  q.who = to.grown(of((i) => bytes4(m.who, i)), 1, same); q.much = to.grown(of((i) => bytes4(m.much, i)), 1, same);
+  q.sort = to.grown(of((i) => [Math.round(m.sort[i * 2]), Math.round(m.sort[i * 2 + 1] * 31)]), 1, same);
+  if (m.give) { const some = order.flatMap((i, k) => (Math.hypot(...at3(m.give, i)) > 0.001 ? [[k, at3(m.give, i)]] : [])); if (some.length) { q.gives = some.length; q.which = to.after(some.map(([k]) => [k]), 2); q.give = to.after(some.map(([, g]) => g.map((v) => Math.round(v / 0.0005) + 32768)), 2); } }
+  return q;
 }
 
-// ---- one person ----
-async function light(who, folder) {
-  const bytes = readFileSync(folder + '/' + who + '.near'); const what = await read(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)); const { doc } = what; const made = shapes(THREE, what);
-  const sheet = Object.fromEntries(['cloth', 'cloth-n', 'skin', 'skin-n'].map((s) => [s, painted([folder + '/' + who + '-' + s + '.avif', folder + '/../sheets/' + s + '.png'].find((f) => existsSync(f)))]));
-  const pick = ({ w, h, data }, u, v) => { const i = (Math.min(h - 1, Math.max(0, Math.floor(v * h))) * w + Math.min(w - 1, Math.max(0, Math.floor(u * w)))) * 3; return [data[i], data[i + 1], data[i + 2]]; };
-  const [cloth, skin] = [plain(made.cloth), plain(made.skin)]; const hair = shell(made.hair, doc); const names = doc.bones.map(([b]) => b);
-  const keep = seen([cloth, skin]);
-  // sent as lines and spun into cords by the page: seams, hems, fringes. They are made fewer by themselves, or the first thing to go is a fringe
-  const sent = doc.meshes.find((q) => q.name === 'cloth').corners; 
-  const most = (M, i) => { let k = 0; for (let c = 1; c < 4; c += 1) if (M.much[i * 4 + c] > M.much[i * 4 + k]) k = c; return names[M.who[i * 4 + k]]; };
-  // straps of leather on foot and shin are painted on the skin there
-  const skins = new Map(); const sk = (p) => p.map((v) => Math.floor(v / 0.01)).join(); for (let i = 0; i < skin.n; i += 1) { if (skin.P[i * 3 + 1] > 0.6) continue; const k = sk(at3(skin.P, i)); if (!skins.has(k)) skins.set(k, []); skins.get(k).push(at3(skin.P, i)); }
-  const lies = (p) => { const o = p.map((v) => Math.floor(v / 0.01)); for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const q of skins.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) if (Math.hypot(...sub(q, p)) < 0.0095) return true; return false; };
-  const strap = (i) => lies(at3(cloth.P, i)) && Math.round(cloth.sort[i * 2]) >= 3 && /foot|shin/.test(most(cloth, i)) && cloth.P[i * 3 + 1] > 0.028;
-  const leather = (t) => [0, 1, 2].every((c) => { const i = cloth.F[t * 3 + c]; return Math.round(cloth.sort[i * 2]) >= 3 && /foot|shin/.test(most(cloth, i)) && cloth.P[i * 3 + 1] > 0.028; });
-  // a seam or a hem's trim lies on its cloth and is no outline; a fringe hangs free, and so does a strap that is tied in a bow
-  const woven_ = keep[0].map((v, t) => (v && cloth.F[t * 3] < sent && !leather(t) ? 1 : 0)); const near_ = new Map(); const nk_ = (p) => p.map((v) => Math.floor(v / 0.006)).join(); for (const p of spotsOn(cloth, woven_, (three, w, q) => q)) { const k = nk_(p); if (!near_.has(k)) near_.set(k, []); near_.get(k).push(p); }
-  const free = (p) => { const o = p.map((v) => Math.floor(v / 0.006)); for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const q of near_.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) if (Math.hypot(...sub(q, p)) < 0.006) return false; return true; };
-  const middle = (t) => [0, 1, 2].map((e) => (cloth.P[cloth.F[t * 3] * 3 + e] + cloth.P[cloth.F[t * 3 + 1] * 3 + e] + cloth.P[cloth.F[t * 3 + 2] * 3 + e]) / 3);
-  const ofLines = keep[0].map((v, t) => (v && (cloth.F[t * 3] >= sent ? free(middle(t)) : leather(t) && ![0, 1, 2].every((c) => strap(cloth.F[t * 3 + c]))) ? 1 : 0));
-  keep[0] = woven_;
-  const colour = (name, m, three, w) => { const [u, v] = [0, 1].map((e) => three.reduce((s, i, c) => s + (m.UV[i * 2 + e] / 65535) * w[c], 0)); const c = pick(sheet[name], u, v).map((q) => linear[q]); return { c, n: pick(sheet[name + '-n'], u, v) }; };
-  const parts = {};
-  const straps = { ...cloth, F: cloth.F }; const strapped = Uint8Array.from({ length: cloth.F.length / 3 }, (_, t) => ([0, 1, 2].every((c) => strap(cloth.F[t * 3 + c])) ? 1 : 0));
-  for (const [sort, m, keep_, share] of [['cloth', cloth, keep[0], 0.52], ['lines', cloth, ofLines, 0.10], ['skin', skin, keep[1], 0.25]]) {
-    const name = sort === 'skin' ? 'skin' : 'cloth'; if (!keep_.some((v) => v)) continue;
-    const one = welded(m, keep_);
-    const value = (three, w, p, a) => {
-      const kind = Math.round(m.sort[three[0] * 2]); const { c, n } = colour(name, m, three, w); const wool = name === 'cloth' && kind < 2.5; const open = wool ? n[2] / 255 : three.reduce((s, i, k) => s + m.sort[i * 2 + 1] * w[k], 0);
-      const lean = unit([0, 1, 2].map((e) => three.reduce((s, i, k) => s + m.N[i * 3 + e] * w[k], 0)));
-      return { p, n: lean, a, v: [...c, open, ...lean, n[2] / 255], kind };
-    };
-    const spots = spotsOn(m, keep_, value);
-    if (name === 'skin') {                                             // brows, stubble and lashes are too thin for a shell: they darken the skin they stand on
-      const R = 0.004; const box = new Map(); const key = (p) => p.map((v) => Math.floor(v / R)).join(); for (const h of hair) { const k = key(h.p); if (!box.has(k)) box.set(k, []); box.get(k).push(h); }
-      const S_ = 0.007; const lea = new Map(); const at_ = (p) => p.map((v) => Math.floor(v / S_)).join(); if (strapped.some((v) => v)) for (const h of spotsOn(straps, strapped, (three, w, p, a) => ({ p, a, c: colour('cloth', cloth, three, w).c }))) { const k = at_(h.p); if (!lea.has(k)) lea.set(k, []); lea.get(k).push(h); }
-      if (lea.size) for (const s of spots) { const o = s.p.map((v) => Math.floor(v / S_)); let best = [S_]; for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const h of lea.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) { const d = sub(h.p, s.p); const up = dot(d, s.n); const l = Math.sqrt(Math.max(0, dot(d, d) - up * up)) * 2.2 + Math.abs(up) * 0.4; if (up > -0.002 && l < best[0]) best = [l, h.c]; } if (best[1]) for (let e = 0; e < 3; e += 1) s.v[e] = best[1][e]; }
-      for (const s of spots) { let [sum, c] = [0, [0, 0, 0]]; const o = s.p.map((v) => Math.floor(v / R)); for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const h of box.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) { if (h.of === 5) continue; sum += h.a; for (let e = 0; e < 3; e += 1) c[e] += h.a * h.v[e]; } const much = 1 - Math.exp(-sum / (4 * R * R)); if (sum > 0) for (let e = 0; e < 3; e += 1) s.v[e] = s.v[e] * (1 - much) + (c[e] / sum) * much; }
-    }
-    const near = new Map(); const nk = (p) => p.map((v) => Math.floor(v / 0.006)).join(); for (const s of spots) { const k = nk(s.p); if (!near.has(k)) near.set(k, []); near.get(k).push(s); }
-    const paint = (i) => { const p = at3(m.P, i); const o = p.map((v) => Math.floor(v / 0.006)); let best = [Infinity, null]; for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const s of near.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) { const d = sub(s.p, p); const l = dot(d, d); if (l < best[0]) best = [l, s]; } return (best[1]?.v.slice(0, 3) ?? colour(name, m, [i, i, i], [1, 0, 0]).c).map((v) => Math.sqrt(v)); };
-    const less = fewer(one, paint, Math.round(FACES * share), sort === 'lines');
-    const g = given(less, spots, (i) => { const k = less.own[i]; return value([k, k, k], [1, 0, 0], at3(m.P, k), 1).v; });
-    parts[sort] = { ...less, v: g.A, kind: less.own.map((i) => m.sort[i * 2]), who: less.own.map((i) => [...m.who.subarray(i * 4, i * 4 + 4)]), much: less.own.map((i) => [...m.much.subarray(i * 4, i * 4 + 4)]), give: m.give ? less.own.map((i) => [...m.give.subarray(i * 3, i * 3 + 3)]) : null };
-    console.log(who, sort, m.F.length / 3, 'triangles,', one.T.length, 'seen, now', less.F.length, 'with', less.P.length, 'corners; surface off, mm: half', (1000 * g.off[0]).toFixed(1), '99 of 100', (1000 * g.off[1]).toFixed(1), 'most', (1000 * g.off[2]).toFixed(1));
+// ---- cords: a hem's trim lies on its cloth and is no outline, and goes; of a fringe every second is left, twice as thick, flat and in four points ----
+function cords({ doc, data }, to, lying) {
+  const L = doc.lines; if (!L) return null;
+  const row = (at, n, wide) => rows(data, at, L.points, n, wide); const [P, fat, who, much, sort, give] = [row(L.place, 3, 2), row(L.fat, 1, 1), row(L.who, 4, 1), row(L.much, 4, 1), row(L.sort, 2, 1), row(L.give, 3, 2)];
+  const [each, points] = [[], []]; let at = 0; let free = 0;
+  for (const [n, , kind, u0, u1] of L.each) {
+    const at_ = (i) => [0, 1, 2].map((e) => P[i * 3 + e] * doc.step + doc.start[e]); const mine = Array.from({ length: n }, (_, i) => at + i); at += n;
+    if (mine.filter((i) => lying(at_(i))).length > 0.6 * n) continue;
+    free += 1; const long = mine.slice(1).reduce((s, i) => s + Math.hypot(...sub(at_(i), at_(i - 1))), 0); const by = long < 0.25 ? 2 : 1; if (by === 2 && free % 2) continue;
+    const many = Math.min(n, long < 0.25 ? 4 : Math.max(4, Math.round(long / 0.06))); const pick = Array.from({ length: many }, (_, k) => mine[Math.round((k * (n - 1)) / (many - 1))]);
+    each.push([many, 2, kind, u0, u1]); for (const i of pick) points.push([i, by]);
   }
-  // the shell
-  const heads = hair.filter((h) => h.of < 2.5); const lo = [0, 1, 2].map((e) => Math.min(...[heads.reduce((m, h) => Math.min(m, h.p[e]), 9)]) - 4 * CELL); const hi = [0, 1, 2].map((e) => heads.reduce((m, h) => Math.max(m, h.p[e]), -9) + 4 * CELL); const size = [0, 1, 2].map((e) => Math.ceil((hi[e] - lo[e]) / CELL) + 1);
-  let full = new Float32Array(size[0] * size[1] * size[2]);
-  const spread = (p, a) => { const g = p.map((v, e) => (v - lo[e]) / CELL); const i = g.map(Math.floor); for (let k = 0; k < 8; k += 1) { const q = [i[0] + (k & 1), i[1] + ((k >> 1) & 1), i[2] + (k >> 2)]; const w = [0, 1, 2].reduce((s, e) => s * (1 - Math.abs(g[e] - q[e])), 1); full[(q[0] * size[1] + q[1]) * size[2] + q[2]] += a * w; } };
-  for (const h of heads) spread(h.p, h.a / (CELL * CELL));
-  const raw = Float32Array.from(full);
-  full = full.map((v) => 1 - Math.exp(-3 * v));
-  const blur = (F) => { let G = F; for (const st of [size[1] * size[2], size[2], 1]) { const H = new Float32Array(G.length); for (let i = st; i < G.length - st; i += 1) H[i] = 0.5 * G[i] + 0.25 * (G[i - st] + G[i + st]); G = H; } return G; };
-  full = blur(full);
-  const net = netted(full, size, lo, CELL, Number(process.env.LEVEL ?? 0.5));
-  const own = net.X.map(() => 0); const less = fewer({ X: net.X, T: net.T, from: own }, () => [0, 0, 0], Math.round(FACES * 0.13));
-  const box = new Map(); const key = (p) => p.map((v) => Math.floor(v / 0.008)).join(); for (const h of heads) { const k = key(h.p); if (!box.has(k)) box.set(k, []); box.get(k).push(h); }
-  const N = less.P.map(() => [0, 0, 0]); for (const t of less.F) { const m = cross(sub(less.P[t[1]], less.P[t[0]]), sub(less.P[t[2]], less.P[t[0]])); for (const i of t) for (let e = 0; e < 3; e += 1) N[i][e] += m[e]; }
-  const mean = heads.reduce((s, h) => s.map((v, e) => v + h.a * h.v[e]), [0, 0, 0, 0]).map((v) => v / heads.reduce((s, h) => s + h.a, 0)); const headBone = doc.bones.findIndex(([b]) => b === 'head');
-  const face = parts.skin; const bare_ = (p) => { let best = [Infinity, null]; face.P.forEach((q, i) => { const d = sub(q, p); const l = dot(d, d); if (l < best[0]) best = [l, i]; }); return face.v[best[1]]; }; const THIN = Number(process.env.THIN ?? 0.22);
-  const v = less.P.map((p, i) => { const o = p.map((q) => Math.floor(q / 0.008)); const n = unit(N[i]); let [m, s] = [0, [0, 0, 0, 0]]; const bone = {}; for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const h of box.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) { const d = sub(h.p, p); const w = h.a * Math.exp(-dot(d, d) / (2 * 0.006 ** 2) + 60 * dot(d, n)); m += w; for (let e = 0; e < 4; e += 1) s[e] += w * h.v[e]; bone[h.bone] = (bone[h.bone] ?? 0) + w; } const sheer = m > 0 ? s.map((q) => q / m) : mean; let sum = 0; for (let deep = 0; deep < 5; deep += 1) { const q = p.map((w, e) => w - n[e] * deep * CELL); const g = q.map((w, e) => Math.round((w - lo[e]) / CELL)); sum += raw[(g[0] * size[1] + g[1]) * size[2] + g[2]] ?? 0; } const much = 1 - Math.exp(-THIN * sum); const under = bare_(p); for (let e = 0; e < 3; e += 1) sheer[e] = sheer[e] * much + under[e] * (1 - much);
-    return { v: [...sheer, ...n, 0], bone: Number(Object.entries(bone).sort((a, b) => b[1] - a[1])[0]?.[0] ?? headBone) }; });
-  parts.hair = { P: less.P, F: less.F, v: v.map((q) => q.v), kind: less.P.map(() => 8), who: v.map((q) => [q.bone, 0, 0, 0]), much: v.map(() => [255, 0, 0, 0]), give: null };
-  console.log(who, 'hair', made.hair.index.count / 3, 'triangles, a shell of', net.T.length, 'now', less.F.length);
-  // how far off the outline is: with the hair as it is seen from some way off, every strand and lock
-  const whole = (m) => ({ P: Array.from({ length: m.n }, (_, i) => at3(m.P, i)), F: Array.from({ length: m.F.length / 3 }, (_, t) => [...m.F.subarray(t * 3, t * 3 + 3)]) });
-  const woven = { ...cloth, F: cloth.F.filter((_, k) => cloth.F[k - (k % 3)] < sent) }; const body = apart(outline([whole(woven), whole(skin)]), outline([parts.cloth, parts.skin])); console.log(who, 'OUTLINE without cords, mm: most', body.most.toFixed(1), 'over 5 mm', body.over.toFixed(2) + ' %, over 10', body.ten.toFixed(2) + ' % of its length');
-  const bare = apart(outline([whole(cloth), whole(skin)]), outline([parts.cloth, parts.lines, parts.skin].filter(Boolean))); console.log(who, 'OUTLINE of cloth and skin off, mm: most', bare.most.toFixed(1), 'over 5 mm', bare.over.toFixed(2) + ' %, over 10', bare.ten.toFixed(2) + ' % of its length');
-  return { doc, parts };
+  if (!each.length) return null;
+  const of = (f) => points.map(f); const row3 = (A, n) => of(([i]) => [...A.subarray(i * n, i * n + n)]);
+  return { points: points.length, across: L.across, each, place: to.after(of(([i]) => placed([0, 1, 2].map((e) => P[i * 3 + e] * doc.step + doc.start[e]))), 2), fat: to.after(of(([i, by]) => [Math.min(255, Math.round(fat[i] * by * 1.3))]), 1), who: to.after(row3(who, 4), 1), much: to.after(row3(much, 4), 1), sort: to.after(row3(sort, 2), 1), give: to.after(row3(give, 3), 2), drawn: each.reduce((s, [n]) => s + (n - 1) * 4, 0) };
+}
+
+// ---- the hair: of every so many guides one is left with one flat lock, which lets through as much as what it stands for ----
+// A single hair made as thick as thirty is a white straw: a flat lock is drawn as many hairs side by side with gaps between them. LETS: how much of its breadth it covers, over its whole length, as near.js draws it
+// (HAIR: its fading ends and edges and the gaps). FAR: as many of the single hairs as the page draws from 14 m, one.js hairShare(), each thicker by its power.
+const [LETS, FAR] = [Number(process.env.LETS ?? 0.21), 0.55];
+function thinned({ doc, data }, to, faces, OLD) {
+  const n = doc.hair.locks; const kinds = doc.hair.grown ?? OLD; const ends = rows(data, doc.hair.ends, n, 9, 2); const [side, up, sort, who] = [rows(data, doc.hair.side, n, 2, 1), rows(data, doc.hair.up, n, 2, 1), rows(data, doc.hair.sort, n, 2, 1), rows(data, doc.hair.who, n, 1, 1)];
+  const kind = (i) => sort[i * 2 + 1] & 7; const deep = (i) => (sort[i * 2 + 1] >> 3) & 3; const thick = (i) => sort[i * 2] > (kind(i) === 2 ? (deep(i) ? 60 : 85) : 55);
+  const sorts = new Map(); for (let i = 0; i < n; i += 1) { if (kind(i) === 4 || kind(i) === 5) continue; const q = kind(i) * 8 + deep(i); if (!sorts.has(q)) sorts.set(q, []); sorts.get(q).push(i); }      // no lashes, and none on the arms
+  const all = Array.from({ length: n }, (_, i) => i).reduce((s, i) => s + (thick(i) ? kinds[kind(i)].flat * 16 : 0) + kinds[kind(i)].hairs * kinds[kind(i)].steps * 2, 0);
+  const some = [...sorts.values()].reduce((s, q) => s + q.length, 0); const by = Math.max(1, (some * 4) / faces);
+  const key = (i) => { const p = [0, 1, 2].map((e) => Math.floor(ends[i * 9 + e] / 90)); let k = 0; for (let b = 9; b >= 0; b -= 1) for (let e = 0; e < 3; e += 1) k = k * 2 + ((p[e] >> b) & 1); return k; };      // near one another in space, near in the list
+  const left = []; const table = kinds.map((s) => ({ ...s, flat: 1, hairs: 0, grid: [3, 2] }));
+  for (const list of sorts.values()) {
+    const k = kind(list[0]); const sorted = [...list].sort((a, b) => key(a) - key(b)); const s = kinds[k]; const go = Math.min(by, Math.max(1, list.length / 6));
+    for (let q = 0; q < sorted.length; q += go) {
+      const these = sorted.slice(Math.floor(q), Math.floor(q + go) || 1); if (!these.length) continue; const mid = these[these.length >> 1];
+      const broad = these.reduce((m, i) => m + (thick(i) ? s.flat * sort[i * 2] : 0) + (s.hairs * s.fat * 10 * FAR) / (1.15 * LETS), 0);      // in tenths of a millimetre
+      left.push([mid, Math.min(255, Math.max(90, Math.round(broad)))]);
+    }
+    if (!deep(list[0])) { const [lo, hi] = s.tone; table[k].hue = Number(Math.min(1.9, Math.max(0.02, ((lo + hi) / 2) * (1 - (s.odd ?? 0)) + 0.3 * (s.odd ?? 0))).toFixed(3)); }
+  }
+  const of = (A, w, f = (v) => v) => left.map(([i]) => [...A.subarray(i * w, i * w + w)].map(f));
+  const told_ = left.map(([i]) => [0, 1, 2].flatMap((c) => placed([0, 1, 2].map((e) => ends[i * 9 + c * 3 + e] * doc.step + doc.start[e]))));
+  const round8 = (v) => Math.min(255, Math.round(v / 8) * 8);
+  const hair = { locks: left.length, who: to.after(of(who, 1), 1), ends: to.after(told_, 2), side: to.after(of(side, 2, round8), 1), up: to.after(of(up, 2, round8), 1), sort: to.after(left.map(([i, w]) => [w, sort[i * 2 + 1]]), 1), grown: table, ...(doc.hair.dye && { dye: doc.hair.dye }) };
+  return { hair, drawn: left.length * 4, all, by };
+}
+const OLD = [{ flat: 1, hairs: 9, steps: 3, wide: 1.7, long: [0.55, 1.35], fat: 0.12, wave: 0.075, tone: [0.70, 1.0], odd: 0.07 }, { flat: 1, hairs: 11, steps: 3, wide: 1.6, long: [0.60, 1.30], fat: 0.115, wave: 0.060, tone: [0.66, 1.0], odd: 0.07 }, { flat: 1, hairs: 10, steps: 3, wide: 1.7, long: [0.60, 1.40], fat: 0.08, wave: 0.060, tone: [0.72, 1.0], odd: 0.05 }, { flat: 0, hairs: 4, steps: 4, wide: 1.6, long: [0.45, 1.25], fat: 0.10, wave: 0.080, tone: [0.55, 1.0], odd: 0.22 }, { flat: 0, hairs: 2, steps: 3, wide: 1.0, long: [0.70, 1.10], fat: 0.07, wave: 0.0, tone: [0.03, 0.22], odd: 0 }, { flat: 0, hairs: 3, steps: 2, wide: 1.6, long: [0.55, 1.15], fat: 0.055, wave: 0.050, tone: [0.18, 0.62], odd: 0.2 }];      // near-shapes.js GROWN, for the old man's file brings none
+
+// ---- one person ----
+async function light(who, folder, out) {
+  const bytes = readFileSync(folder + '/' + who + '.near'); const what = await read(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length)); const { doc } = what;
+  const bare = { doc: { ...doc, lines: undefined }, data: what.data }; const made = shapes(THREE, bare, true); const whole = shapes(THREE, what);
+  const parts = { cloth: plain(made.cloth), skin: plain(made.skin) }; const keep = seen([parts.cloth, parts.skin]); const to = teller();
+  const near = new Map(); const nk = (p) => p.map((v) => Math.floor(v / 0.006)).join(); for (const p of spotsOn(parts.cloth, keep[0], (three, w, q) => q)) { const k = nk(p); if (!near.has(k)) near.set(k, []); near.get(k).push(p); }
+  const lying = (p) => { const o = p.map((v) => Math.floor(v / 0.006)); for (let x = -1; x < 2; x += 1) for (let y = -1; y < 2; y += 1) for (let z = -1; z < 2; z += 1) for (const q of near.get([o[0] + x, o[1] + y, o[2] + z].join()) ?? []) if (Math.hypot(...sub(q, p)) < 0.006) return true; return false; };
+  const head = { light: true, error: 0, step: STEP, start: START, bones: doc.bones, pose: doc.pose, act: doc.act, meshes: [], ...(doc.eyes && { eyes: doc.eyes }), ...(doc.shadeAt && { shadeAt: doc.shadeAt }) }; const said = [];
+  ['cloth', 'skin'].forEach((name, k) => { const faces = Math.round(FACES * SHARE[name]); const { I, error } = fewer(parts[name], keep[k], faces); head.meshes.push(meshed(to, name, parts[name], I)); said.push(name + ' ' + I.length / 3 + ' of ' + parts[name].F.length / 3 + ' off ' + (1000 * error).toFixed(1)); });
+  const lines = cords(what, to, lying); if (lines) { const { drawn, ...rest } = lines; head.lines = rest; said.push('cords ' + rest.each.length + ' of ' + doc.lines.each.length + ', ' + drawn); }
+  const { hair, drawn, all, by } = thinned(what, to, Math.round(FACES * SHARE.hair), OLD); head.hair = hair; said.push('hair ' + drawn + ' of ' + all + ', one guide for ' + by.toFixed(1));
+  const write_ = (h) => { const text = Buffer.from(JSON.stringify(h)); const pad = Buffer.alloc((4 - (text.length % 4)) % 4, 32); const long = Buffer.alloc(4); long.writeUInt32LE(text.length + pad.length); return Buffer.concat([long, text, pad, to.all()]); };
+  const mine = write_(head); const back = shapes(THREE, await read(mine.buffer.slice(mine.byteOffset, mine.byteOffset + mine.length)));
+  const flat = (g) => ({ P: Array.from({ length: g.attributes.position.count }, (_, i) => at3(g.attributes.position.array, i)), F: Array.from({ length: g.index.count / 3 }, (_, t) => [...g.index.array.subarray(t * 3, t * 3 + 3)]) });
+  const body = apart(outline([flat(made.cloth), flat(made.skin)]), outline([flat(back.cloth), flat(back.skin)])); const full = apart(outline([flat(whole.cloth), flat(whole.skin)]), outline([flat(back.cloth), flat(back.skin)]));
+  head.error = Number((full.at / 1000).toFixed(4)); const sent = gzipSync(write_(head), { level: 9 }); writeFileSync(out + '/' + who + '.near', sent);
+  const dir = mkdtempSync(join(tmpdir(), 'light-')); let pictures = 0;
+  try { for (const s of ['cloth', 'cloth-n', 'skin', 'skin-n']) { execFileSync('avifdec', ['--no-strict', folder + '/' + who + '-' + s + '.avif', dir + '/a.png'], { stdio: 'ignore' }); const colour = !s.endsWith('-n'); execFileSync('magick', [dir + '/a.png', ...(colour ? ['-colorspace', 'RGB'] : []), '-filter', 'box', '-resize', SHEET + 'x', ...(colour ? ['-colorspace', 'sRGB'] : []), '-depth', '8', dir + '/b.png']); execFileSync('avifenc', ['-s', '0', '-q', process.env.Q ?? (colour ? '60' : '45'), '-y', colour ? '444' : '444', ...(colour ? [] : ['--cicp', '1/8/0']), dir + '/b.png', out + '/' + who + '-' + s + '.avif'], { stdio: 'ignore' }); pictures += statSync(out + '/' + who + '-' + s + '.avif').size; } } finally { rmSync(dir, { recursive: true }); }
+  console.log(who + ': ' + said.join('; ')); console.log(who, 'SENT', sent.length, '+ pictures', pictures, '=', sent.length + pictures, 'bytes; triangles', back.cloth.index.count / 3 + back.skin.index.count / 3 + back.hair.index.count / 3);
+  console.log(who, 'OUTLINE body and cloth, mm: most', body.most.toFixed(1), 'over 5 on', body.over.toFixed(2), '%, over 10 on', body.ten.toFixed(2), '%; with cords most', full.most.toFixed(1), 'over 5 on', full.over.toFixed(2), '%, over 10 on', full.ten.toFixed(2), '%; error in the file', head.error * 1000, 'mm');
 }
 
 const [out, ...people] = process.argv.slice(2);
 if (!people.length) { console.error('light.mjs OUT WHO [WHO ...]'); process.exit(2); }
-mkdirSync(out, { recursive: true });
-for (const who of people) {
-  const from = Date.now(); const { doc, parts } = await light(who, process.env.FOLDER ?? 'public/world/near');
-  writeFileSync(out + '/' + who + '.light.json', JSON.stringify(parts, (k, v) => (ArrayBuffer.isView(v) ? [...v] : typeof v === 'number' ? Number(v.toFixed(5)) : v)));
-  const { head, data, size } = closed(doc, parts); const text = Buffer.from(JSON.stringify(head)); const pad = Buffer.alloc((4 - (text.length % 4)) % 4, 32); const long = Buffer.alloc(4); long.writeUInt32LE(text.length + pad.length);
-  const sent = gzipSync(Buffer.concat([long, text, pad, data]), { level: 9 }); writeFileSync(out + '/' + who + '.light', sent); console.log(who, 'SENT', sent.length, 'bytes,', head.mesh.faces, 'triangles,', head.mesh.corners, 'corners', JSON.stringify(size));
-  console.log(who, ((Date.now() - from) / 1000).toFixed(0) + ' s', doc.shadeAt ?? '');
-}
+await MeshoptSimplifier.ready; mkdirSync(out, { recursive: true });
+for (const who of people) await light(who, process.env.FOLDER ?? 'public/world/near', out);
