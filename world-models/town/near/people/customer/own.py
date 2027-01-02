@@ -22,7 +22,7 @@ carried = like.carried
 carried.basket = straw.basket
 pieces = like.pieces
 # her dyes in the place of the other's: head cloth, where the sun has bleached it, its stitches, its worn edge, girdle, its tufts, rods
-DYES = {'#74413a': '#98746a', '#936056': '#b18f85', '#b09a80': '#cbb9a2', '#a07468': '#b99a8f', '#a3946f': '#5e6241', '#ab9c77': '#6f724c', '#9a7146': '#a98548'}
+DYES = {'#74413a': '#a58176', '#936056': '#b18f85', '#b09a80': '#cbb9a2', '#a07468': '#b99a8f', '#a3946f': '#5e6241', '#ab9c77': '#6f724c', '#9a7146': '#a98548'}
 like.rgb = lambda h: rgb(DYES.get(h, h))
 
 
@@ -88,7 +88,7 @@ def skin(R, N, W, names, J, here):
     out = np.max([0.9 * ball((0.016, eye[1] + 0.042, eye[2] + 0.02), 0.030, 0.018, 0.05), ball((0.046, eye[1] - 0.020, eye[2] - 0.002), 0.017, 0.012, 0.03), ball((0.0, nose[1] + 0.016, nose[2] - 0.006), 0.007, 0.024, 0.03), 0.8 * ball((0.0, chin[1] + 0.018, mouth[2]), 0.016, 0.012, 0.03)], axis=0)
     lies_in = np.maximum(0.7 * ball((0.022, eye[1] + 0.008, eye[2]), 0.016, 0.006, 0.03), 0.5 * ball((0.048, mouth[1] + 0.006, mouth[2] - 0.03), 0.014, 0.020, 0.04))
     tint = np.tile([0.88, 1.00, 1.02], (n, 1)) * (1 + 0.03 * cloud + 0.02 * fine)[:, None]
-    tint *= (1 + 0.06 * head + 0.32 * out - 0.08 * lies_in)[:, None] * (1 + out[:, None] * [0.03, 0.02, -0.03])
+    tint *= (1 + 0.18 * head + 0.32 * out - 0.08 * lies_in)[:, None] * (1 + out[:, None] * [0.03, 0.02, -0.03])
     lip = np.exp(-((x / 0.018) ** 2 + ((y - mouth[1] + 0.0065) / 0.0040) ** 2) ** 2) * smooth(z, eye[2] + 0.010, eye[2] + 0.020) * head
     gloss = 0.05 * head + 0.19 * out + 0.20 * lip
     # her years
