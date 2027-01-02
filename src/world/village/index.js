@@ -512,13 +512,14 @@ async function build(ctx, world) {
   const NEAR = new Set(day ? __NEAR_PEOPLE__ : []);                   // public/world/near is the list (vite.config.js)
   const met = { list: [], camera: null };
   const figures = [];
-  async function people(s, cast, scene, own_) {
+  async function people(s, cast, scene) {
     for (const actor of cast) {
       const roams = actor.verb === 'call';                              // the companion and its friends go anywhere: lit as the district they are in is
       const own = roams ? { ...s.uniforms, ...Object.fromEntries(ROAMS.map((k) => [k, { value: s.uniforms[k].value }])) } : s.uniforms;
-      const f = await makeFigure(ctx, actor, own, scene?.getObjectByName('fig-' + actor[mode].figure) ?? standin(THREE, 'town-' + mode, mode).getObjectByName('fig-' + actor[mode].figure), s === home ? pace : slice, s === home && !roams);
+      const near = s === home && NEAR.has(actor.id);
+      const f = await makeFigure(ctx, actor, own, scene?.getObjectByName('fig-' + actor[mode].figure) ?? standin(THREE, 'town-' + mode, mode).getObjectByName('fig-' + actor[mode].figure), s === home ? pace : slice, near);
       f.mesh.renderOrder = -11;
-      f.near = s === home && NEAR.has(f.id);
+      f.near = near;
       f.update(0, 0, null, roams ? world.pet.at : null);
       f.lit = roams ? own : null;
       figures.push(f);
@@ -527,13 +528,12 @@ async function build(ctx, world) {
       const alone = roams && await throng(ctx, own, [f], pace);         // drawn by itself, for the light it has of its own, but as the others are: a program for one took the card a quarter of a second
       if (alone) s.people.push(Object.assign(alone, { name: 'village-roamer' }));
       if (alone) f.drawn = alone;
-      if (!roams && !f.near && f.box.h) for (const { geometry, paint: as, dyed } of f.likeness()) own_.pile('solid', 'cast').add({ geometry }, f.mesh.matrixWorld.clone().identity(), as, { kind: KIND.away, who: f, dyed });
       await pace();
     }
     const together = await throng(ctx, s.uniforms, s.figures, s === home ? pace : slice);
     if (together) s.people.push(together);
   }
-  await people(home, CAST, scenes['town-' + mode], heaps);                // of coarse bodies, all but the companion: nobody is nearer than the square until the door is open
+  await people(home, CAST, scenes['town-' + mode]);                       // everybody in their own body at once: a coarse one until the town stood was seen to change
   early(Object.assign(new THREE.Group(), { children: [...home.people] }));      // lent, not moved
   const bodies = nearer ? nearer.then(({ makeNear }) => { met.list = home.figures.filter((f) => f.near).map((f) => makeNear(ctx, f, home.uniforms, f.id, world.wake)); return Promise.all(met.list.map((one) => one.there)); }).catch((e) => console.warn('world: nobody has a body of their own', e)) : null;
   const roamers = figures.filter((f) => f.lit);
@@ -586,27 +586,6 @@ async function build(ctx, world) {
   const landed = [];
   // Its own slices: what is built while the visitor walks gives every frame its turn.
   const slice = pacing(() => new Promise((go) => setTimeout(go, 0)), undefined, SLICE_MS);
-  // The people on the square get their own bodies once the town stands (makeFigure(), rough), all in one step, each in the pose they are in.
-  let filling = null;
-  const filled = () => (filling ??= fill().catch((e) => console.warn('world: the people kept their coarse bodies', e)));
-  async function fill() {
-    const calm = () => (world.at ? slice() : pace());                  // at the page's idle times while nobody walks
-    const own = new Map();
-    for (const f of home.figures) {
-      if (gone) return;
-      if (f.fill && !f.near) own.set(f, await f.fill(calm));
-    }
-    if (gone || !own.size) return;
-    const mesh = await throng(ctx, home.uniforms, home.figures.map((f) => (own.has(f) ? Object.create(f, { geometry: { value: own.get(f).geometry } }) : f)), calm);
-    if (gone) return;
-    const was = group.getObjectByName('village-throng');
-    for (const [f, body] of own) f.take(body);
-    group.add(mesh);
-    group.remove(was);
-    was.geometry.dispose();
-    was.material.dispose();
-    world.wake();
-  }
   async function land(d) {
     if (gone || landed.includes(d.id)) return;
     const parts = await Promise.all([d.id + '-shell', d.id + '-' + mode].map(async (name) => {
@@ -640,7 +619,7 @@ async function build(ctx, world) {
     const shine = s.own.map((l) => ({ ...l }));
     together(s.own);
     for (const [x, z] of d.nodes) light('node', 'node-' + d.id, world3.set(x, height(x, z) + 0.5, z), undefined, s.own);
-    await people(s, d.cast, parts[1], own);
+    await people(s, d.cast, parts[1]);
     await stand(s, own, slice);
     await slice();
     const all = [...stages, s];
@@ -673,7 +652,6 @@ async function build(ctx, world) {
   // The rest of the town, the nearest first; then every district's shadows again, now that its neighbours stand.
   let begun = false;                                                  // the shader all houses share is made, and their own may be
   const rest = () => (landing ??= (async () => {
-    await filled();
     if (day && !fur) fur = await import('./fur.js').then(({ makeFur }) => makeFur(ctx, roamers.map((f) => ({ f, drawn: f.drawn })))).catch((e) => void console.warn('world: no fur', e));      // a trial
     world.wake();
     await indoors.ahead();
@@ -803,7 +781,6 @@ async function build(ctx, world) {
     const round = Math.hypot(eye.x, eye.z) > 15.5 && world.at?.out !== false;      // past the rotunda's wall, on any side of it; the back of a bay is as far out, and indoors
     const out = eye.z > DOOR.to - 0.3 || round;
     if (walking) rest();
-    else filled();
     for (const o of hushed) o.visible = true;
     hushed.length = 0;
     if (walking && begun) indoors.pause(camera, covered());

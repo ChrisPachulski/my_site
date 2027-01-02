@@ -1,5 +1,5 @@
-// Everybody of the built town is put together as the page does it, without a page: by both registers, in every district, and on the square by their coarse bodies first and their own after. One who throws
-// here leaves the visitor without a town (index.js, people()), and neither build-village-models.mjs --check nor check-plain.mjs sees a coarse body. MODELS=folder takes other files than public/world/village's.
+// Everybody of the built town is put together as the page does it, without a page: by both registers, in every district. One who throws
+// here leaves the visitor without a town (index.js, people()), and build-village-models.mjs --check does not see it. MODELS=folder takes other files than public/world/village's.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -41,9 +41,8 @@ for (const mode of ['day', 'night']) for (const [file, cast] of [['town', CAST],
       if (!source) continue;                                         // a stand-in's (index.js, standin()); that every figure is there is asked by --check
       const roams = actor.verb === 'call';
       try {
-        const f = await makeFigure(ctx, actor, uniforms, source, async () => {}, file === 'town' && !roams);
+        const f = await makeFigure(ctx, actor, uniforms, source);
         f.update(0, 0, null, roams ? pets : null);
-        if (f.fill) f.take(await f.fill(async () => {}));
         made += 1;
       } catch (e) { wrong.push(actor.id + ' (' + actor[mode].figure + '): ' + e.message + ' ' + (e.stack.split('\n')[1] ?? '').trim()); }
     }
@@ -75,8 +74,39 @@ test('whoever has a body of their own is never drawn as the town\'s plain figure
     mesh.onBeforeRender(null, null, camera);
     assert.ok(!mesh.userData.drawn.includes(own.id));
   }
-  assert.throws(() => own.likeness(), /a body of their own/);
-  assert.match(readFileSync(new URL('../../src/world/village/index.js', import.meta.url), 'utf8'), /!f\.near && f\.box\.h\) for \(const \{[^}]*\} of f\.likeness\(\)\)/);
+});
+
+// Four lookers saw a man change his face and his arm in one picture, fifteen metres off (2 Jan 2027): a still likeness stood for him from there on, and he had five bodies, each coarser than the one before.
+test('everybody else is the same body from arm\'s length to the far end of the town: never fewer corners, never a likeness, never gone', async () => {
+  for (const mode of ['day', 'night']) for (const [file, cast] of [['town', CAST], ...DISTRICTS.map((d) => [d.id, d.cast])]) {
+    const scene = await town(file + '-' + mode);
+    const ctx = { THREE, mode, rig };
+    const uniforms = light();
+    const all = [];
+    for (const actor of cast.filter((a) => a[mode] && a.verb !== 'call' && scene.getObjectByName('fig-' + a[mode].figure))) all.push(await makeFigure(ctx, actor, uniforms, scene.getObjectByName('fig-' + actor[mode].figure)));
+    const people = all.filter((f) => f.turns);
+    const mesh = await throng(ctx, uniforms, people);
+    const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 500);
+    for (const f of people) {
+      assert.equal(f.likeness ?? f.far, undefined, f.id);
+      const seen = new Set();
+      for (const far of [1, 2.9, 3.1, 4.9, 5.1, 8.6, 8.9, 14.9, 15.1, 19, 21, 24.9, 25.1, 33, 54, 56, 61, 90, 150]) {
+        const eye = new THREE.Vector3().copy(f.mesh.position).add({ x: 0, y: 1.6, z: far });
+        f.update(0, 0, eye, null);
+        if (f.box.h) f.show(eye, false);
+        f.mesh.updateMatrixWorld(true);
+        camera.position.copy(eye);
+        camera.lookAt(f.mesh.position.x, f.mesh.position.y + 0.8, f.mesh.position.z);
+        camera.updateMatrixWorld(true);
+        mesh.onBeforeRender(null, null, camera);
+        const n = mesh.userData.drawn.indexOf(f.id);
+        seen.add(n < 0 ? 'nobody' : mesh._multiDrawStarts[n] + ' ' + mesh._multiDrawCounts[n]);
+      }
+      assert.equal(seen.size, 1, mode + ', ' + f.id + ': ' + [...seen].join(' | '));
+      assert.ok(!seen.has('nobody'), f.id);
+    }
+    assert.ok(people.length > 5);
+  }
 });
 
 test('whoever has a whole body has a light one made of that very body: else the plain figure would be drawn', () => {
