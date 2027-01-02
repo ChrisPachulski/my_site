@@ -119,7 +119,7 @@ test('everybody else is the same body from arm\'s length to the far end of the t
     }
     assert.ok(people.length > 5);
   }
-  assert.ok(fewer < 0.25 * whole, 'the last step leaves ' + (fewer / whole).toFixed(2));
+  assert.ok(fewer < 0.4 * whole, 'the last step leaves ' + (fewer / whole).toFixed(2));
 });
 
 test('whoever has a whole body has a light one made of that very body: else the plain figure would be drawn', () => {

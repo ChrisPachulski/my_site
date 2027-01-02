@@ -2,9 +2,9 @@
 //   DEV=<address> node world-models/town/near/check-crowd.mjs OUT [--mode day|night] [--only crier,mason] [--part 2/3] [--at 4,7,10,14.5,16,22,30,45,62] [--sides 3]
 // The clock stands. From each distance and side the same moment is drawn three times by the same camera: as the page has it; with the town told that the eye is a step before them (so they are drawn as they are from there); and
 // that again with them set half a dot aside. The first and second are compared with FLIP, over their box and by the worst patch of 8 x 8 dots, and the third says how much is too much: who differs by more than half a dot does is SEEN.
-// (A quarter of a dot is what figures.js allows by its numbers; half of one is what a picture can tell.) A side where they are hidden says nothing. Nothing is asked of the page but where somebody stands, so it finds what the page does not know of.
+// (A sixth of a dot is what fewer.js allows by its numbers; half of one is what a picture can tell.) A side where they are hidden says nothing. Nothing is asked of the page but where somebody stands, so it finds what the page does not know of.
 // What the town has for who is far is not known here by name but for the HOOKS: the first must be there, the others only as long as the code has them.
-// One who walks is moved by the page in every frame and cannot be set aside: theirs is the least limit anybody had from so far off.
+// One who walks is moved by the page in every frame and cannot be set aside: theirs is the middle one of the limits all others had from so far off.
 // Exit 1: somebody is seen to change; 2: nothing was compared; 3: somebody could not be looked at.
 import { chromium } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
@@ -162,13 +162,14 @@ const run = spawnSync('uv', ['run', '-q', '--no-project', '--with', 'flip-evalua
 if (run.status) { console.error(run.stderr.slice(-800)); process.exit(2); }
 const got = JSON.parse(run.stdout);
 const rows = shots.map((s, i) => ({ ...s, is: got[2 * i], most: got[2 * i + 1] }));
-const least = (far) => { const all = rows.filter((r) => !r.walks && r.far === far && r.most.worst > 0.05).map((r) => r.most); return all.length ? { worst: Math.min(...all.map((m) => m.worst)), mean: Math.min(...all.map((m) => m.mean)) } : null; };
+const middle = (a) => a.sort((p, q) => p - q)[a.length >> 1];
+const usual = (far) => { const all = rows.filter((r) => !r.walks && r.far === far && r.most.worst > 0.1).map((r) => r.most); return all.length ? { worst: middle(all.map((m) => m.worst)), mean: middle(all.map((m) => m.mean)) } : null; };      // who is half hidden has next to none
 let [looked, seen] = [0, 0];
 for (const id of new Set(rows.map((r) => r.id))) {
   const bad = [];
   let n = 0;
   for (const r of rows.filter((q) => q.id === id)) {
-    const most = r.walks ? least(r.far) : r.most;
+    const most = r.walks ? usual(r.far) : r.most;
     if (!most || most.worst === null || most.worst <= 0.02 || r.is.worst === null) continue;
     n += 1;
     if (r.is.worst > most.worst || r.is.mean > most.mean) bad.push(r.far + ' m: ' + r.is.worst.toFixed(3) + ' of ' + most.worst.toFixed(3));

@@ -1,15 +1,15 @@
-// Whoever of the town has no body of their own (near.js) is drawn from one body at every distance, and with fewer triangles of it only from so far off that nobody can tell: where what the fewer are off it is under a quarter of a dot
-// of the very screen it is seen on (one.js, QUARTER and dotAt(), the rule the light bodies go by). The corners stay those of the whole body, each where it is and with its bone and its colour; a step is another list of triangles over them.
+// Whoever of the town has no body of their own (near.js) is drawn from one body at every distance, and with fewer triangles of it only from so far off that nobody can tell: where what the fewer are off it is under a sixth of a dot
+// of the very screen it is seen on (dotAt() of one.js). The corners stay those of the whole body, each where it is and with its bone and its colour; a step is another list of triangles over them.
 // It is made in the page, when the town stands, by Arseny Kapoulkine's meshoptimizer (vendor/, MIT): five milliseconds a step and person. Until then, and whoever it fails for, they are drawn whole.
 //
 //   stepsOf(M, { position, normal, color, vlPart, vlAux, index })   a figure's attributes, as figures.js makes them: [{ list, off }], the finest first; off: metres at worst off the whole one, as the reducer says
 //   stepAt(offs, dot)                                               which of them may be drawn where a dot is so many metres: 0 for the whole one, 1 for the first step ...
-import { QUARTER } from './one.js';
+export const STEPS = [0.003, 0.006, 0.012];                           // metres. On a picture 1800 dots high they are seen from nowhere beyond 28, 56 and 113 m; on one of 900, half as far
+const [LEANS, TINTS] = [0.5, 0.5];                                     // what a whole turn away and a whole colour away weigh, against metres of shape: with a fiftieth and a tenth the legs and aprons were lit otherwise, and that does not get less with the distance
 
-export const STEPS = [0.003, 0.006, 0.012];                           // metres. On a picture 1800 dots high they are seen from nowhere beyond 19, 38 and 75 m; on one of 900, half as far
-const [LEANS, TINTS] = [0.02, 0.1];                                    // what a whole turn away and a whole colour away weigh, against metres of shape
+const SHARE = 1 / 6;                                                   // of a dot. At a quarter, the rule of the light bodies, three of eight were told from themselves at 46 and 57 m (world-models/town/near/check-crowd.mjs), and at a sixth none
 
-export const stepAt = (offs, dot) => { let n = 0; while (n < offs.length && offs[n] <= QUARTER * dot) n += 1; return n; };
+export const stepAt = (offs, dot) => { let n = 0; while (n < offs.length && offs[n] <= SHARE * dot) n += 1; return n; };
 
 export function stepsOf(M, { position, normal, color, vlPart, vlAux, index }) {
   const many = position.count;
@@ -36,6 +36,51 @@ export function stepsOf(M, { position, normal, color, vlPart, vlAux, index }) {
   const weights = [LEANS, LEANS, LEANS, TINTS, TINTS, TINTS];
   return STEPS.map((most) => {
     const [list, off] = M.simplifyWithAttributes(whole, P, 3, A, 6, weights, kept, 3, most, ['ErrorAbsolute']);
-    return { list, off: Math.max(off, most) };
+    return { list: inOrder(list, many), off: Math.max(off, most) };
   }).filter(({ list }) => list.length && list.length < whole.length);
+}
+
+// The same triangles one after another as they share corners, for a card keeps the last it worked out (SIZE of them) and works out every other anew: 17 in a hundred fewer than as the reducer leaves them.
+// Sander, Nehab and Barczak, Fast Triangle Reordering for Vertex Locality and Reduced Overdraw, 2007.
+const SIZE = 20;
+export function inOrder(list, many) {
+  const live = new Uint32Array(many);                                 // how many triangles of a corner are still to come
+  for (const v of list) live[v] += 1;
+  const from = new Uint32Array(many + 1);
+  for (let v = 0; v < many; v += 1) from[v + 1] = from[v] + live[v];
+  const at = from.slice();
+  const of = new Uint32Array(list.length);
+  for (let i = 0; i < list.length; i += 1) { of[at[list[i]]] = Math.floor(i / 3); at[list[i]] += 1; }
+  const done = new Uint8Array(list.length / 3);
+  const when = new Uint32Array(many);
+  const out = new Uint32Array(list.length);
+  const back = [];                                                    // corners met, to go on from where the way ends
+  let [n, now, next] = [0, SIZE + 1, 0];
+  for (let fan = list[0]; fan >= 0;) {
+    const beside = [];
+    for (let k = from[fan]; k < from[fan + 1]; k += 1) {
+      const t = of[k];
+      if (done[t]) continue;
+      done[t] = 1;
+      for (let c = 0; c < 3; c += 1) {
+        const v = list[t * 3 + c];
+        out[n] = v;
+        n += 1;
+        back.push(v);
+        beside.push(v);
+        live[v] -= 1;
+        if (now - when[v] > SIZE) { when[v] = now; now += 1; }
+      }
+    }
+    fan = -1;
+    let best = -1;
+    for (const v of beside) {
+      if (!live[v]) continue;
+      const old = now - when[v] + 2 * live[v] <= SIZE ? now - when[v] : 0;      // the one that leaves soonest, if its triangles still find it there
+      if (old > best) [best, fan] = [old, v];
+    }
+    while (fan < 0 && back.length) { const v = back.pop(); if (live[v]) fan = v; }
+    while (fan < 0 && next < many) { if (live[next]) fan = next; next += 1; }
+  }
+  return out;
 }

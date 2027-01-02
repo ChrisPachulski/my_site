@@ -13,7 +13,7 @@
 import { gather, painter, rows } from './batch.js';
 import { PARTS, villageMaterial } from './material.js';
 import { height, makeGround } from './ground.js';
-import { stepAt, stepsOf } from './fewer.js';
+import { inOrder, stepAt, stepsOf } from './fewer.js';
 import { glances } from './reads.js';
 
 const TURN = 1.15;                                                    // how far a head turns to a visitor, radians
@@ -969,7 +969,7 @@ function dyed(geometry, ramps) {
 // Everybody of a district in one draw. They stand in one geometry, and what sets one apart from the next (how its parts are turned, where it stands,
 // its face) is a row of a small picture the shader reads, written anew for whoever is in the frame. Their own meshes stay in the scene undrawn, their material not visible: whether one is seen,
 // and at which level, is asked of those as it always was, and what hangs on them (a shade, a glow) is drawn with them. userData.drawn: the ids in the last frame. breathe: awaited between one figure and the next, for whoever builds in slices.
-const ROOM = 1.25;                                                     // room in the index for everybody with fewer triangles (fewer.js), as a share of them whole: 0.6, 0.35 and 0.2
+const ROOM = 1.8;                                                      // room in the index for everybody with fewer triangles (fewer.js), as a share of them whole: 0.75, 0.55 and 0.35
 const dotAt = (far, lens, tall = 2160) => (Math.max(0.05, far - 0.35) * 2) / (lens * tall);      // metres to a dot, as one.js has it, by the camera's own lens
 const LAMP = 0.46;                                                    // how strong the light somebody carries is on themselves
 export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
@@ -1042,6 +1042,10 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     for (const [i, f] of all.entries()) {
       const steps = stepsOf(M, { ...f.geometry.attributes, index: f.geometry.index });
       await slice();
+      const own = inOrder(f.geometry.index.array, f.geometry.attributes.position.count);      // the whole of them too, where it lay: the same picture, and the card works out a sixth less
+      for (let k = 0; k < own.length; k += 1) index[first[i] + k] = own[k] + from[i];
+      geometry.index.addUpdateRange(first[i], own.length);
+      geometry.index.needsUpdate = true;
       for (const { list, off } of steps) {
         if (to + list.length > index.length) break;
         for (let k = 0; k < list.length; k += 1) index[to + k] = list[k] + from[i];
