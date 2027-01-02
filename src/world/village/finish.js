@@ -381,8 +381,9 @@ export const SURFACE = `
       float hair_ = vlN2(u * vec2(97.0, 11.0) + 3.0); float thin_ = cloud + 0.16 * (trowel - 0.5);
       float lime_ = max(clamp(0.10 + 0.34 * smoothstep(0.46, 0.72, thin_) + 0.42 * (hair_ - 0.5) * fine, 0.0, 0.72), 0.66 * smoothstep(0.80, 0.94, vlN2(u * 71.0) + 0.80 * (thin_ - 0.5)) * mid);
       ${'' /* And it comes off stone and plaster in small flakes with an edge to them, few on the wall and many along the foot, where the wet gets behind it. */}
-      float flake_ = 0.58 * vlN2(u * vec2(31.0, 27.0) + 11.0) + 0.42 * vlN2(u * vec2(79.0, 71.0)) + 0.30 * (thin_ - 0.5) + 0.26 * exp(-max(up, 0.0) / 0.16);
-      float off_ = smoothstep(0.745, 0.757 + 2.0 * px, flake_) * mid; lime_ = max(lime_, 0.90 * off_); hgt -= 0.0008 * off_;
+      lime_ *= mix(0.22, 1.0, smoothstep(0.03, 0.12, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))));      ${'' /* on black a veil of lime is grey dirt: it was brushed on thicker */}
+      float flake_ = 0.58 * vlN2(u * vec2(31.0, 27.0) + 11.0) + 0.42 * vlN2(u * vec2(79.0, 71.0)) + 0.30 * (thin_ - 0.5) + 0.20 * exp(-max(up - 0.15, 0.0) / 0.16);
+      float off_ = smoothstep(0.800, 0.812 + 2.0 * px, flake_) * mid; lime_ = max(lime_, 0.90 * off_); hgt -= 0.0008 * off_;
       diffuseColor.rgb = mix(diffuseColor.rgb, vlStucco * vec3(0.86, 0.80, 0.70), lime_); k *= 1.0 + 0.16 * (hair_ - 0.5) * fine;
     }
     if (${is('infill')} && side) {
@@ -429,7 +430,7 @@ export const SURFACE = `
     if (!${is('infill')} && side) {
       ${'' /* Where the coat has let go. It does so in plates that crack off along straight lines, first the finish and then, further in, the */}
       ${'' /* rough coat under it: so the edge is worked out by the plate (a cell of a broken grid) and not by the spot. */}
-      float foot_ = -0.6 * smoothstep(0.06, 0.20, px) + 0.35 * (1.0 - smoothstep(0.0, 1.1, up)) + 0.17 * fract(house_ * 0.37 + 0.6) * max(1.0 - abs(up - 3.95 + 1.6 * fract(house_ * 0.71)) / 0.9, 0.0) + 0.27 * fract(house_ * 0.61 + 0.35) * smoothstep(6.0, 7.6, up) - 0.078;
+      float foot_ = -0.6 * smoothstep(0.06, 0.20, px) + (${is('fresco')} ? 0.0 : 0.35) * (1.0 - smoothstep(0.0, 1.1, up)) + 0.17 * fract(house_ * 0.37 + 0.6) * max(1.0 - abs(up - 3.95 + 1.6 * fract(house_ * 0.71)) / 0.9, 0.0) + 0.27 * fract(house_ * 0.61 + 0.35) * smoothstep(6.0, 7.6, up) - 0.078;
       float rough = vlF2(u * vec2(0.46, 0.66) + own_ + 41.0) + 0.13 * (vlN2(u * 5.0) - 0.5) + foot_;
       if (rough > 0.55) {
         vec2 c = u * vec2(4.1, 5.0) + 1.10 * (vec2(vlN2(u * 2.7), vlN2(u * 2.7 + 19.0)) - 0.5) + 0.34 * (vec2(vlN2(u * 11.0), vlN2(u * 11.0 + 19.0)) - 0.5); vec2 i = floor(c); vec2 f = fract(c);
