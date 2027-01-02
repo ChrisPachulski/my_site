@@ -251,7 +251,7 @@ varying vec2 vNf;
 varying vec3 vNfFace;
 #endif
 #ifdef NF_GAZE
-uniform vec3 nfEyes[2]; uniform vec3 nfGaze[3]; uniform vec3 nfEyeAt;
+uniform vec3 nfEyes[2]; uniform vec3 nfGaze[3]; uniform vec3 nfEyeAt; uniform float nfReads;
 // The balls stay as they are, and the lids' shade with them: what goes is where on the sheet's round each corner reads.
 vec2 nfSeen(vec3 p) {
   bool left = distance(p, nfEyes[0]) < distance(p, nfEyes[1]); vec3 e = normalize(p - (left ? nfEyes[0] : nfEyes[1])); vec3 d = vec3(dot(e, nfGaze[0]), dot(e, nfGaze[1]), dot(e, nfGaze[2])); vec2 s = vec2(left ? d.x : -d.x, -d.y);
@@ -304,7 +304,11 @@ void main() {
   vec4 w = m * vec4(at, 1.0); w /= w.w;      // the bones' shares are whole bytes and may come to 254: so far from the town's middle that is a hand's breadth
   vec4 mv = viewMatrix * w; vNf = nfAt;
   #ifdef NF_GAZE
+  #ifdef NF_MANY
+  if (nfSort.x > 5.5 && abs(nfOne - nfReads) < 0.5) vNf = nfSeen(position);      // of all in the batch only the one who reads
+  #else
   if (nfSort.x > 5.5) vNf = nfSeen(position);
+  #endif
   #endif
   #if !defined(NF_FIRST)
   #ifdef NF_HAIR
@@ -897,7 +901,7 @@ function manyOf(ctx, uniforms, common, [first, , face]) {
   const tall = { value: 1000 };
   const light = { ...uniforms, ...sun.light, nfBook: { value: book }, nfFiner: { value: Math.log2(2048 / first.width) } };
   const own = (colour, lean, fine) => ({ nfStreaks: { value: common.broad }, nfNap: { value: common.fluff }, nfColour: { value: colour }, nfLean: { value: lean }, nfFine: { value: fine }, nfTwill: { value: common.twill }, nfSheet: { value: new THREE.Vector2(2.88, 2.78) }, nfShade: { value: deep } });
-  const eyes = { nfEyes: { value: [0, 1].map(() => new THREE.Vector3()) }, nfGaze: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, nfEyeAt: { value: new THREE.Vector3() } };      // of the one among them who reads
+  const eyes = { nfEyes: { value: [0, 1].map(() => new THREE.Vector3()) }, nfGaze: { value: [0, 1, 2].map(() => new THREE.Vector3()) }, nfEyeAt: { value: new THREE.Vector3() }, nfReads: { value: -9 } };      // of the one among them who reads
   const parts = { cloth: own(sheets[0], sheets[1], common.tabby), skin: { ...own(sheets[2], sheets[3], common.pores), ...eyes }, hair: { ...own(null, null, common.hairs), nfTall: tall } };
   const group = new THREE.Group();
   group.name = 'village-near-many';
@@ -1004,8 +1008,8 @@ async function joined(ctx, f, uniforms, what, pictures, { signal, undo, me }) {
   group.add(Object.assign(new THREE.Object3D(), { name: 'light-cloth' }));      // that they have one, for whoever looks for it (check-village.mjs, check-only.mjs)
   us.rows[row] = { f, group };
   const { eyed, reads } = readsAs(THREE, doc.eyes, f);
-  if (doc.eyes) { us.reader = me; for (const k of Object.keys(us.eyes)) us.eyes[k].value = eyed[k].value; }
-  let free = () => { free = () => {}; if (us.reader === me) us.reader = null; f.mesh.remove(group); rest(); us.gone(row); };
+  if (doc.eyes) { us.reader = me; for (const k of Object.keys(eyed)) us.eyes[k].value = eyed[k].value; us.eyes.nfReads.value = row; }
+  let free = () => { free = () => {}; if (us.reader === me) [us.reader, us.eyes.nfReads.value] = [null, -9]; f.mesh.remove(group); rest(); us.gone(row); };
   let kept = false;                                                   // their own shade is in its place
   const rest = () => { if (!kept) return; turnsOf.splice(turnsOf.indexOf(me), 1); kept = false; };
   undo.push(() => free());
