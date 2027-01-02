@@ -46,7 +46,7 @@ try {
     }, who);
     const fulls = await page.evaluate((id) => window.__near().find((q) => q.id === id).sheets.map((s) => s.full ?? 2048), who);
     const sized = (asked_) => { const sides = asked_.map((side, i) => Math.min(side, fulls[i])); return sizedTo(sides); };
-    const sizedTo = (sides) => page.evaluate((s) => { window.__near.sides[s[0]] = s[1]; }, [who, sides]).then(() => page.waitForFunction(([id, want]) => { window.__world.wake(); return window.__near().find((q) => q.id === id).sides?.join() === want; }, [who, sides.join()], { polling: 50 }));
+    const sizedTo = (sides) => page.evaluate((s) => { window.__to(1.5);      /* larger pictures go to whoever the visitor is soonest at */ window.__near.sides[s[0]] = s[1]; }, [who, sides]).then(() => page.waitForFunction(([id, want]) => { window.__world.wake(); return window.__near().find((q) => q.id === id).sides?.join() === want; }, [who, sides.join()], { polling: 50 }));
     await page.waitForFunction((id) => { window.__world.wake(); return window.__near().find((q) => q.id === id).body === 'whole'; }, who, { polling: 100 });
     await sized([2048, 2048, 2048, 2048]);
     await page.evaluate(() => window.__still(3));

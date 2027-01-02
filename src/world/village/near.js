@@ -773,8 +773,8 @@ async function bodied(ctx, f, uniforms, what, pictures, light_, { signal, undo, 
     return one.target;
   };
   const casts = light_ ? group.children.slice(0, 2) : group.children.slice(3, 5);      // cloth and skin
-  const shade = (anew = true) => {
-    anew ||= !kept || stirred() > STIR;
+  const shade = (anew = true, slack = STIR) => {
+    anew ||= !kept || stirred() > slack;
     if (anew) settle();
     heart.fromArray(skull.at).applyMatrix4(m.fromArray(turns, head * 16)).applyMatrix4(f.mesh.matrixWorld);
     ball.value.set(heart.x, heart.y, heart.z, skull.r - 0.004);      // less the breadth of a hair: from nine metres it is drawn three millimetres wide
@@ -1020,8 +1020,8 @@ async function joined(ctx, f, uniforms, what, pictures, { signal, undo, me }) {
   const [m, w, shadeM, heart] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Vector3()];
   const put = (where, ...values) => us.data.set(values, (row * BOOK + where) * 4);
   (doc.hair.dye ?? DYES).forEach((v, i) => put(OF_DYE + i, ...v));
-  const shade = (anew = true) => {
-    anew ||= !kept || stirred() > STIR;
+  const shade = (anew = true, slack = STIR) => {
+    anew ||= !kept || stirred() > slack;
     if (anew) settle();
     const stands = f.mesh.matrixWorld;
     for (let i = 0; i < PARTS; i += 1) w.multiplyMatrices(stands, m.fromArray(turns, i * 16)).toArray(us.data, (row * BOOK + i * 4) * 4);
@@ -1180,7 +1180,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       now.reads?.(t);
       now.thinned(far);
       f.mesh.updateWorldMatrix(true, true);
-      now.shade(theirTurn(me));
+      now.shade(theirTurn(me), Math.min(STIR, dot / 2));              // and no edge of it lags by more than half a dot where that is less
     },
     // The town they stood in is put away: their places go to whoever stands in the next one, or nobody there would ever be drawn close again.
     dispose() {
