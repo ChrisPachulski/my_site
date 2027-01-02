@@ -67,6 +67,32 @@ function lumps({ attributes: { position, vlPart } }) {
   return [...by].map(([k, { lo, hi }]) => [k * 16, ...lo.map((v, j) => (v + hi[j]) / 2), (Math.hypot(...hi.map((v, j) => v - lo[j])) / 2) * ROOM]);
 }
 
+// The triangles of a body whose corners are brought together by COARSE, for its shade: each corner goes with the first of its bone in the same cell.
+const COARSE = 0.024;                                                 // metres, under a spot
+export function roughly({ index, attributes: { position, vlPart } }) {
+  const first = new Map();
+  const to = new Uint32Array(position.count);
+  for (let i = 0; i < to.length; i += 1) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)].map((v) => Math.floor(v / COARSE) + 512);
+    const key = ((vlPart.getX(i) * 1024 + x) * 1024 + y) * 1024 + z;
+    if (!first.has(key)) first.set(key, i);
+    to[i] = first.get(key);
+  }
+  const out = [];
+  const had = new Set();
+  for (let t = 0; t < index.count; t += 3) {
+    const [a, b, c] = [to[index.getX(t)], to[index.getX(t + 1)], to[index.getX(t + 2)]];
+    if (a === b || b === c || c === a) continue;
+    const low = Math.min(a, b, c);
+    const high = Math.max(a, b, c);
+    const key = (low * 65536 + high) * 65536 + (a + b + c - low - high);      // whichever way round: it is drawn from both sides
+    if (to.length < 65536 && had.has(key)) continue;
+    had.add(key);
+    out.push(a, b, c);
+  }
+  return out;
+}
+
 // PARTS: how many bones a figure may have (material.js, which reads this file and is not read by it).
 export function makeFolk({ THREE, renderer }, toSun, PARTS) {
   const slant = new THREE.Vector2(toSun.x / toSun.y, toSun.z / toSun.y);
