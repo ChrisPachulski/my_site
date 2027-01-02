@@ -541,10 +541,10 @@ def sums(p):
     seated(p, ((9, 6), (-9, -6)), (14, 0, 0))
     p.pose.update({'chest': (9, 0, 0), 'head': (8, 14, 0)})
     p.act['head'] = (9, 4, 0)
-    aim = [((0, -1, 0), (0.22, -0.46, 0.86), 0.8)]
-    rests(p, 'R', (-0.095, 0.862, 0.570), (-PINCH[0], PINCH[1], PINCH[2]), aim)
+    aim = [((0, -1, 0), (0.22, -0.58, 0.78), 0.8), ((1, 0, 0), (0.75, -0.6, 0.0), 0.5)]      # from over the table's edge, the wrist up: the sleeve and the heel of the hand are clear of the top
+    rests(p, 'R', (-0.095, 0.880, 0.570), (-PINCH[0], PINCH[1], PINCH[2]), aim, elbow=(-0.27, 0.945, 0.32))
     aim = [((0, -1, 0), (0.05, -0.62, 0.78), 0.8), ((-1, 0, 0), (-0.75, -0.6, 0.0), 0.4)]
-    both_ends(p, 'L', (((0.385, 0.848, 0.625), COIN[p.rig.name], aim), {}), (((0.282, 0.846, 0.665), COIN[p.rig.name], aim), {}))
+    both_ends(p, 'L', (((0.385, 0.914, 0.625), COIN[p.rig.name], aim), {}), (((0.282, 0.890, 0.665), COIN[p.rig.name], aim), {}))
 
 
 def piles(p):
@@ -682,14 +682,23 @@ def mother_night():
     return p
 
 
-def proclaim(p, h):
-    """On the block: the left hand has the roll, a finger of the right is on its line; then the head goes back, the hand to the mouth, and he calls it."""
+MOUTH_D = (-0.0235, 0.028, 0.085)                                   # a man's, of heads.py's line between the lips
+
+
+def proclaim(p, h, mouth, palm=(-0.105, -0.130, 0.055)):
+    """On the block: the left hand has the roll, the tips of the right one's fingers are on its line; then the head goes back, the open hand beside the mouth, and he calls it.
+    mouth: its right corner, off the head's joint; palm: the middle of the palm, off that corner; metres at 1.72 m."""
     at_ease(p, 13)
+    p.sewn = 0.3                                                     # the cloth over his shoulders is laid for an arm already on its way up (figures.js); more, and it came through his mantle behind while the arm is down
     p.pose.update({'spine': (-4, 0, 0), 'chest': (-3, 0, 0), 'head': (13, 9, 0), 'thigh.L': (-10, 0, 3), 'shin.L': (8, 0, 0)})
     aim = [((0, -1, 0), (0.93, 0.18, -0.12), 0.9), ((1, 0, 0), (0.05, -0.45, -0.88), 0.5)]
     y = p.lift
-    both_ends(p, 'R', (((0.115 * h, 1.130 * h + y, 0.392 * h), (0.004, -0.170, 0.031), aim), dict(elbow=(-0.22 * h, 1.04 * h + y, 0.20 * h))), (((-0.090 * h, 1.560 * h + y, 0.150 * h), (0.0, -0.110, 0.0), [((0, -1, 0), (0.25, 0.75, 0.55), 0.8), ((1, 0, 0), (0.75, 0.0, -0.65), 0.7)]), dict(elbow=(-0.36 * h, 1.36 * h + y, 0.14 * h))))
     p.act['head'] = (-15, 0, 0)
+    # between the head thrown back and the level one he looks at a visitor with (figures.js): one place of the hand serves both
+    at = (P_.turns(p.rig, {**p.pose, **p.act, 'head': (-2, 0, 0)})['head'] @ np.array([*(np.array(p.J['head']) + np.array(mouth) * h), 1.0]))[:3] + [0, y, 0]
+    beside = at + np.array(palm) * h
+    call = [((0, -1, 0), (0.10, 0.80, 0.60), 0.7), ((1, 0, 0), (0.72, -0.48, 0.52), 0.7)]      # fingers up and forward, the palm open to the mouth and forward; the elbow low before him: held out to the side it turned the upper arm by a quarter about itself, and the cloth over the shoulder with it
+    both_ends(p, 'R', (((0.115 * h, 1.130 * h + y, 0.392 * h), (0.0, -0.172, 0.006), aim), dict(elbow=(-0.22 * h, 1.04 * h + y, 0.20 * h))), ((beside, (0.0, -0.065, 0.004), call), dict(elbow=(-0.34 * h, 1.16 * h + y, 0.24 * h))))
     rests(p, 'L', (0.255 * h, 1.18 * h + y, 0.33 * h), GRIP, [((0, 0, 1), (-1, 0, 0.05), 1.0), ((0, -1, 0), (0.0, 0.25, 0.9), 0.5)], elbow=(0.32 * h, 1.06 * h + y, 0.02))
 
 
@@ -714,8 +723,9 @@ def roll(p):
 
 def crier_day():
     p = Person('crier-d', h=1.74, bulk=1.02, lift=0.30)
-    proclaim(p, p.s)
-    P_.person(p, ('human', dict(skin='a', hair='auburn', cut='curls', beard='short', years=42, iris='green', nose=1.1, smile=0.9)), {'L': 'grip', 'R': 'point'}, 'tunic', 'cream', girth=1.02, sash='red', shoe='boot', belly=0.3)
+    proclaim(p, p.s, MOUTH_D)
+    p.act.update({'upperarm.R': (-42.6, -31.3, -4.5), 'forearm.R': (-142.7, 84.3, 3.0), 'hand.R': (28.6, 35.3, -28.4)})      # looked for on the one drawn in full when a visitor is near, whose shoulders are lower: both have one pose
+    P_.person(p, ('human', dict(skin='a', hair='auburn', cut='curls', beard='short', years=42, iris='green', nose=1.1, smile=0.9)), {'L': 'grip', 'R': 'flat'}, 'tunic', 'cream', girth=1.02, sash='red', shoe='boot', belly=0.3)
     mantle(p, 'teal')
     roll(p)
     return p
@@ -723,8 +733,9 @@ def crier_day():
 
 def crier_night():
     p = Person('crier-n', h=1.40, bulk=1.06, lift=0.30)
-    proclaim(p, p.s)
-    folk(p, FROG_SKIN, frog(), {'L': 'grip', 'R': 'point'}, 'tunic', 'cream', girth=0.96, belly=1.0, sash='red', cape='violet', head_size=1.42, sleeves=0.80, hem=0.44, hood=False, shoe='boot', foot=('web',))
+    proclaim(p, p.s, (-0.066 * 1.42, 0.048 * 1.42, 0.070 * 1.42), (-0.100, -0.100, 0.060))      # of frog()'s lip, before its widest place; his eye is so near it that the hand is lower
+    p.sewn = 0.55                                                                               # his shoulder is lower under so wide a neck, and the cloth before it lay in a heap
+    folk(p, FROG_SKIN, frog(), {'L': 'grip', 'R': 'flat'}, 'tunic', 'cream', girth=0.96, belly=1.0, sash='red', cape='violet', head_size=1.42, sleeves=0.80, hem=0.44, hood=False, shoe='boot', foot=('web',))
     roll(p)
     return p
 
@@ -932,8 +943,8 @@ COMPANY = {
     'night': {
         'buyer-n': (-3.72, 105.42, (-3.62, 104.1), somebody('buyer-n', 1.52, 1.06, F_.choosing, dict(body='crier-n', head='toll-n', dye={'cream': 'teal', 'violet': 'madder'}))),
         'carrier-n': (-1.2, 117.25, (-1.2, 118.0), somebody('carrier-n', 1.30, 0.96, jarred, dict(body='mother-n', head='mother-n', dye={'red': 'linen', 'blue': 'plum'}, less=('ochre', '#6e7078'), size=0.92))),
-        'hooper-n': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-n', 0.98, 1.06, bowling, dict(body='crier-n', head='mother-n', dye={'cream': 'madder', 'red': 'ochre', 'violet': 'olive'}, size=1.02), lit=True)),
-        'chaser-n': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-n', 0.90, 1.06, flying, dict(body='crier-n', head='gardener-n', dye={'cream': 'ochre'}, size=1.05))),
+        'hooper-n': (-1.2, 116.4, (-1.2, 118.0), somebody('hooper-n', 0.98, 1.06, bowling, dict(body='crier-n', head='mother-n', dye={'cream': 'madder', 'red': 'ochre', 'violet': 'olive'}, size=1.02, palm='R'), lit=True)),
+        'chaser-n': (-1.2, 118.2, (-1.2, 119.0), somebody('chaser-n', 0.90, 1.06, flying, dict(body='crier-n', head='gardener-n', dye={'cream': 'ochre'}, size=1.05, palm='R'))),
         'carter-n': (*CARTER, (CARTER[0], 118.0), somebody('carter-n', 1.52, 1.10, mending, dict(body='toll-n', head='post-n', dye={'green': 'plum'}), 0.44 - 0.845 * 1.52 / 1.72, layer='night', stool=0.44, feet=((9, 6), (-9, -6)))),
         'sheller-n': (-3.74, 107.02, (0.0, 106.2), somebody('sheller-n', 1.50, 1.12, F_.shelling, dict(body='toll-n', head='crier-n', dye={'green': 'woad'}), 0.44 - 0.845 * 1.50 / 1.72, feet=((9, 6), (-9, -6)))),
     },
@@ -954,7 +965,7 @@ def cast(layer, only=None):
         for who, make in MADE[layer].items():
             if not only or {'postmaster': 'post'}.get(who, who) + '-' + layer[0] in only:
                 p = make()
-                out[p.rig.name] = (p.rig, fronted(who), p.pose, p.lift, {'act': p.act})
+                out[p.rig.name] = (p.rig, fronted(who), p.pose, p.lift, {'act': p.act, **({'sewn': p.sewn} if hasattr(p, 'sewn') else {})})
         if not only or 'sleeper-' + layer[0] in only:
             rig = cat_asleep() if layer == 'day' else drake_asleep()
             out[rig.name] = (rig, fronted('sleeper'), {'tail2': (0, 0, 0)}, BENCH, {'act': {}, 'calm': 0})
@@ -964,6 +975,8 @@ def cast(layer, only=None):
     if not only or beast in only:
         r, pose, act = getattr(beasts, beast)()
         out[beast] = (r, place(beasts.AT[0], 0, beasts.AT[1], 180), pose, 0.0, {'act': act, 'calm': 0.5})
+    if layer == 'day' and (not only or 'pigeon' in only):
+        out['pigeon'] = (F_.pigeon(), place(-6.6, 0.0, 144.6), {}, 0.0, {})      # the post's doves (south.js); nobody by night, when they are on their ledges
     F_.company(layer, only, out, COMPANY)
     F_.bared(out, only)
     for name, (rig, *_) in out.items():

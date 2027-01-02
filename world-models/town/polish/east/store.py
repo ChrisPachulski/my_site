@@ -66,51 +66,49 @@ def masks(m, spots):
 
 @cache
 def garment(cut):
-    """A costume on its hanger, hung from y = 0, its front to +z: {'cloth':, 'trim':, 'sash':}. 0 a tunic to the knee, short in the sleeve;
-    1 a robe to the ground, its sleeves wide; 2 a cloak that falls from the shoulders in deep pleats."""
+    """A costume on its hanger, hung from y = 0, its front to +z: {'cloth':, 'trim':, 'sash':}. 0 a tunic to the knee, short in the sleeve; 1 a robe to the ground."""
     r = tkit.rng(('garment', cut))
-    p = [6 * r.random() for _ in range(4)]
-    fall, belt, n = (0.98, 0.50, 28), (1.34, 0.46, 30), (1.24, None, 30)
-    fall, belt, n = (fall, belt, n)[cut]
-    vs = [0.0, 0.04, 0.14, 0.28, 0.42, 0.46, 0.50, 0.64, 0.82, 0.925, 0.955, 1.0]
+    p = [6 * r.random() for _ in range(6)]
+    fall, belt, n = ((0.98, 0.50, 40), (1.34, 0.46, 40))[cut]
+    vs = [0.0, 0.035, 0.09, 0.25, 0.455, 0.50, 0.72, 0.925, 0.955, 1.0]
     rows = []
-    for v in vs:
-        wide = np.interp(v, (0, 0.03, 0.09, 0.18, 0.45, 0.50, 0.56, 1.0), ((0.070, 0.13, 0.205, 0.200, 0.165, 0.158, 0.172, 0.235), (0.070, 0.14, 0.215, 0.205, 0.160, 0.150, 0.175, 0.275), (0.075, 0.16, 0.225, 0.235, 0.245, 0.250, 0.255, 0.300))[cut])
-        deep = np.interp(v, (0, 0.03, 0.18, 0.48, 0.56, 1.0), (0.050, 0.058, 0.080, 0.066, 0.082, 0.120))
-        fold = np.interp(v, (0, 0.10, 0.30, 0.47, 0.60, 1.0), (0.0, 0.05, 0.16, 0.13, 0.26, 0.42)) * (1.25 if cut == 2 else 1.0)
+    for v in vs:                                                         # no wider at its hem than at the shoulder, and flat: cloth with nobody in it. Wide and round below it was a bell
+        wide = np.interp(v, (0, 0.035, 0.09, 0.25, 0.455, 0.50, 0.72, 1.0), (0.065, 0.125, 0.192, 0.192, 0.176, 0.176, 0.184, 0.190))
+        deep = np.interp(v, (0, 0.035, 0.09, 0.47, 1.0), (0.040, 0.042, 0.036, 0.036, 0.050))
+        fold = np.interp(v, (0, 0.035, 0.09, 0.25, 0.47, 0.72, 1.0), (0.0, 0.003, 0.010, 0.019, 0.015, 0.024, 0.027))
         row = []
         for j in range(n):
             a = TAU * j / n
-            f = 1 + fold * (0.62 * math.sin((9 + cut) * a + p[0] + 0.7 * v) + 0.38 * math.sin(5 * a + p[1] - 1.2 * v))
             s, c = math.sin(a), math.cos(a)
-            drop = 0.020 * math.sin(3 * a + p[2]) * v - (0.045 * max(0.0, c) ** 3 if v == 0 else 0)
-            row.append((wide * math.copysign(abs(s) ** 0.8, s) * (1 + 0.12 * (f - 1)), -0.035 - fall * v + drop - 0.030 * abs(s) * (v < 0.05), deep * c * f + 0.012 * math.sin(4 * v + p[3])))
+            x = 0.55 * math.asin(max(-1.0, min(1.0, s))) * 2 / math.pi + 0.45 * s      # the corners lie nearly even along the front and the back
+            side, edge = math.copysign(1.0, c), abs(c) ** 0.5
+            crease = math.sin(13.5 * x + 1.5 * math.sin(2.3 * x + p[0]) + p[1 + (c < 0)] + 0.25 * v)      # four or five folds, no two as wide, each running from the shoulder down
+            hem = 0.014 * math.sin(4 * x + p[3]) * v
+            row.append((wide * x + 0.010 * math.sin(3 * v + p[4]) * v, -0.035 - fall * v + hem - 0.040 * abs(x) * (v < 0.05) - (0.045 * max(0.0, c) ** 3 if v == 0 else 0), side * deep * edge + fold * crease * edge + 0.008 * math.sin(4 * v + p[5]) * v))
         rows.append(row)
     front = lambda j: abs((j + 0.5) / n - round((j + 0.5) / n))          # noqa: E731  # 0 at the middle of the breast
     label = []
     for i in range(len(vs) - 1):
         for j in range(n):
             key = 'cloth'
-            if vs[i] >= 0.925 and i < len(vs) - 2 or i == 0:
+            if vs[i] == 0.925 or i == 0:
                 key = 'trim'
-            if cut == 0 and 0.055 < front(j) < 0.085 or cut == 2 and front(j) < 0.025:
+            if cut == 0 and 0.055 < front(j) < 0.085:
                 key = 'trim'
-            if belt and 4 <= i <= 5:
+            if i == 4:
                 key = 'sash'
             label.append(key)
     out = {k: [g] for k, g in yards.stuffs(yards.quads(np.array(rows), True), label).items()}
-    if cut < 2:                                                          # sleeves: from under the shoulder, out and down, open at the cuff
-        for s in (-1, 1):
-            q = ((0.0, 0.070, 0.0), (0.10, 0.076, 0.3), (0.72, 0.092, 1.0), (0.86, 0.096, 1.0), (1.0, 0.098, 1.0)) if cut == 0 else ((0.0, 0.072, 0.0), (0.12, 0.078, 0.3), (0.45, 0.095, 0.8), (0.86, 0.135, 1.0), (0.93, 0.142, 1.0), (1.0, 0.146, 1.0))
-            long, away = (0.30, 0.19) if cut == 0 else (0.62, 0.20)
-            sl = []
-            for t, rad, f in q:
-                cx, cy = s * (0.150 + away * math.sin(min(1.0, 1.25 * t) * 1.5)), -0.135 - long * t ** 1.15
-                sl.append([(cx + rad * 0.62 * math.sin(b) * (1 + 0.16 * f * math.sin(5 * b + p[1])), cy - 0.05 * f * s * math.sin(b) * (cut == 0), rad * math.cos(b) * (1 + 0.16 * f * math.sin(6 * b + p[2]))) for b in (TAU * j / 11 for j in range(11))])
-            lab = ['trim' if i == len(q) - 2 else 'cloth' for i in range(len(q) - 1) for _ in range(11)]
-            for k, g in yards.stuffs(yards.quads(np.array(sl), True), lab).items():
-                out.setdefault(k, []).append(g)
-    return {k: square.skins(g) if len(g) > 1 else g[0] for k, g in out.items()}
+    for s in (-1, 1):                                                    # sleeves: empty, so they fall straight down beside it from the shoulder, folded flat
+        long, half = (0.30, 0.060) if cut == 0 else (0.56, 0.074)
+        sl = []
+        for t, w in ((0.0, 0.80), (0.16, 1.0), (0.50, 0.94), (0.88, 0.98), (0.94, 0.99), (1.0, 1.0)):
+            cx, cy = s * (0.158 + 0.052 * math.sin(min(1.0, 2.2 * t) * 1.5) - 0.012 * t), -0.118 - long * t
+            sl.append([(cx + half * w * math.sin(b), cy - 0.018 * s * math.sin(b) * (1 - t) + 0.010 * math.sin(2 * b + p[3]) * t, 0.019 * math.copysign(abs(math.cos(b)) ** 0.7, math.cos(b)) + 0.011 * min(1.0, 2 * t) * math.sin(2.6 * math.sin(b) + p[1] + s)) for b in (TAU * j / 14 for j in range(14))])
+        lab = ['trim' if i == 4 else 'cloth' for i in range(5) for _ in range(14)]
+        for k, g in yards.stuffs(yards.quads(np.array(sl), True), lab).items():
+            out.setdefault(k, []).append(g)
+    return {k: kit.fine(square.skins(g) if len(g) > 1 else g[0]) for k, g in out.items()}
 
 
 @cache
@@ -128,7 +126,7 @@ def sash_end():
 def costume(m, M, cut, cloth, trim, sash, hung=True):
     yards.set_down(m, garment(cut % 2), {'cloth': cloth, 'trim': trim, 'sash': sash or trim}, M)
     if cut < 2:
-        lay(m, sash, made('sash-end', sash_end), [M @ shift(0.03, (-0.51, -0.68)[cut], 0.075)])
+        lay(m, sash, made('sash-end', sash_end), [M @ shift(0.03, (-0.51, -0.68)[cut], 0.054)])
     if hung:
         lay(m, 'stone-wood-worn', made('hanger', hanger), [M])
 
@@ -398,7 +396,7 @@ def chest(m, C):
     walls_ = [block(-w, w, y0, y1, s * d - 0.018, s * d + 0.018, bevel=0.005) for y0, y1 in ((0.03, 0.172), (0.176, 0.318), (0.322, h)) for s in (-1, 1)] + [block(s * w - 0.018, s * w + 0.018, y0, y1, -d, d, bevel=0.005) for y0, y1 in ((0.03, 0.172), (0.176, 0.318), (0.322, h)) for s in (-1, 1)]
     m.add('stone-timber', geo(join(*walls_, block(-w, w, 0.03, 0.07, -d, d, bevel=0))).xf(C))
     m.add('stone-timber-dark', geo(join(*[block(sx * w - 0.045, sx * w + 0.045, 0, 0.05, sz * d - 0.045, sz * d + 0.045, bevel=0.010) for sx in (-1, 1) for sz in (-1, 1)])).xf(C))
-    L = C @ shift(0, h, -d - 0.01) @ rot('x', -104)
+    L = C @ shift(0, h, -d - 0.01) @ rot('x', -95)                     # nearly upright: further back it cut through the long robes
     arc = [(d + (d + 0.02) * math.cos(a), 0.02 + 0.15 * math.sin(a)) for a in np.linspace(0, math.pi, 11)]
     inner = [(d + (d - 0.02) * math.cos(a), 0.02 + 0.115 * math.sin(a)) for a in np.linspace(math.pi, 0, 11)]
     m.add('stone-timber', geo(prism(arc + inner, -w - 0.015, w + 0.015, 'x')).xf(L))
@@ -447,8 +445,8 @@ def costumes(m, S):
     m.add('stone-timber', geo(join(lathe([(0, 0), (0.17, 0), (0.175, 0.02), (0.15, 0.035), (0.04, 0.055), (0.024, 0.08), (0.020, 1.52), (0.032, 1.54), (0.050, 1.58), (0.055, 1.63), (0.035, 1.68), (0, 1.69)], 24))).xf(T))
     R = T @ shift(0, 1.52, 0) @ size(0.88, 1.0, 0.88)
     costume(m, R, 1, 'stone-cloth-violet', 'stone-gold', 'stone-gold', False)
-    m.add('stone-gold', geo(loft([[(a * math.sin(t), y_ - 0.028 * max(0, math.cos(t)), b * math.cos(t)) for t in (TAU * j / 28 for j in range(28))] for a, b, y_ in ((0.066, 0.052, -0.012), (0.090, 0.072, -0.030), (0.170, 0.098, -0.078), (0.178, 0.104, -0.094), (0.166, 0.092, -0.092))], caps=False)).xf(R))
-    lay(m, 'stone-paint-blue', made('gem', lambda: geo(ball(1, (0, 0, 0), 2, (1, 1.2, 0.6)))), [R @ shift(0.135 * math.sin(t), -0.060 - 0.028 * max(0, math.cos(t)), 0.094 * math.cos(t)) @ rot('y', math.degrees(t)) @ size(0.012) for t in np.linspace(-1.3, 1.3, 7)])
+    m.add('stone-gold', geo(loft([[(a * math.sin(t), y_ - 0.028 * max(0, math.cos(t)), b * math.cos(t)) for t in (TAU * j / 28 for j in range(28))] for a, b, y_ in ((0.066, 0.050, -0.012), (0.096, 0.062, -0.024), (0.148, 0.066, -0.050), (0.154, 0.064, -0.058), (0.146, 0.056, -0.058))], caps=False)).xf(R))
+    lay(m, 'stone-paint-blue', made('gem', lambda: geo(ball(1, (0, 0, 0), 2, (1, 1.2, 0.6)))), [R @ shift(0.120 * math.sin(t), -0.036 - 0.028 * max(0, math.cos(t)), 0.066 * math.cos(t)) @ rot('y', math.degrees(t)) @ size(0.012) for t in np.linspace(-1.3, 1.3, 7)])
 
 
 def store(m, B):
@@ -457,7 +455,7 @@ def store(m, B):
     shelves(m, S)
     on_shelves(m, S)
     costumes(m, S)
-    chest(m, S @ place(4.20, 0.02, 1.27, 3))
+    chest(m, S @ place(4.20, 0.02, 1.39, 3))
     workplace(m, S)
     thunder(m, S @ place(2.02, 0.02, 1.02, 20))
     wings(m, S @ shift(4.42, 2.45, 0.42) @ rot('x', 8))

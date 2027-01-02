@@ -827,7 +827,7 @@ function lent({ THREE }, source, bones, joined) {
     const euler = (held, side) => bentBy(THREE, held?.['upperarm.' + side]);
     const held_ = role === 'body' && Object.fromEntries(['L', 'R'].map((side) => ['upperarm.' + side, euler(s.userData.pose, side)]));
     const twins = role === 'body' && tunic ? ['L', 'R'].filter((side) => { const on = euler(pose, side); const same = euler(s.userData.pose, side).angleTo(on); const { x, y, z, w } = euler(s.userData.pose, side === 'L' ? 'R' : 'L'); return same > 0.6 && new THREE.Quaternion(x, -y, -z, w).angleTo(on) < same - 0.2; }) : [];
-    const palm = role === 'body' && like.palm;                         // the lender's left hand is closed round something: its right one, in a mirror, instead
+    const palm = role === 'body' && like.palm && (like.palm === 'R' ? 'R' : 'L');      // this hand of the lender's is closed round something, or open where a fist is wanted: its other one, in a mirror, instead
     const reach = (side) => { const [a, b] = ['upperarm.', 'forearm.'].map((n) => theirs.find((q) => q.name === n + side).at); return v.toArray().reduce((n, x, k) => n + (x - a[k]) * (b[k] - a[k]), 0) / a.reduce((n, x, k) => n + (b[k] - x) ** 2, 0); };      // how far down the upper arm the spot in v is
     const laidOn = (o, under = false, legs = false) => {
       if (!o.isMesh) return;
@@ -847,7 +847,7 @@ function lent({ THREE }, source, bones, joined) {
         if (/^(shin|foot)/.test(name) && role === 'body' && like.less.includes('feet') && (own_ || middle === '#cfc2b0' || finish === 'hide')) return false;      // and its boots
         if (/^(upperarm|forearm|hand)/.test(name) && role === 'limbs' && like.less.includes('feet') && !like.less.includes('arms')) return false;
         if (/^tail/.test(name) && like.less.includes('tail')) return false;
-        if (palm && name === 'hand.L') return false;
+        if (palm && name === 'hand.' + palm) return false;
         if ((name === 'head' || /^tail/.test(name) || (name === 'pelvis' && finish === 'skin')) !== top || !own.has(name)) return false;      // the tail is the head's
         if (role === 'body' && like.less.includes('arms') && (own_ || middle === '#cfc2b0') && /^(upperarm|forearm|hand)/.test(name)) return false;      // who has wings has them of its own
         if (role === 'limbs' && !(/^(upperarm|forearm|hand|shin|foot)/.test(name) && (JSON.stringify(ramp) === bare || (finish === 'hide' && /^foot/.test(name))))) return false;
@@ -867,7 +867,7 @@ function lent({ THREE }, source, bones, joined) {
         const add = (list) => { for (const i of list) { if (!kept.has(i)) kept.set(i, kept.size); at.push(kept.get(i)); } };
         const { name } = theirs[partOf(o, three[0])]; const side = hangs && /arm/.test(name) && name.at(-1);
         if (!twins.includes(side)) add(three);
-        if ((palm && name === 'hand.R') || (side && twins.includes(side === 'L' ? 'R' : 'L'))) add([three[0], three[2], three[1]].map((i) => i + MIRROR));
+        if ((palm && name === (palm === 'L' ? 'hand.R' : 'hand.L')) || (side && twins.includes(side === 'L' ? 'R' : 'L'))) add([three[0], three[2], three[1]].map((i) => i + MIRROR));
       }
       if (washed && !legs) laidOn(o, under, true);
       if (!at.length) return;
@@ -1086,7 +1086,7 @@ export async function throng(ctx, uniforms, figures, breathe = async () => {}) {
     await breathe();
   }
   rough.setIndex(new THREE.BufferAttribute(Uint32Array.from(few), 1));
-  mesh.userData.folk = [{ light: false, shapes: () => [rough], who: all.map((f, i) => (f.actor.roosts ? null : { f, turns: f.turns, runs: () => [shades[i]] })) }];      // a flock has a spot under each bird (flock())
+  mesh.userData.folk = [{ light: false, shapes: () => [rough], who: all.map((f, i) => (f.actor.flock ? null : { f, turns: f.turns, runs: () => [shades[i]] })) }];      // a flock has a spot under each bird (flock())
   mesh.onBeforeRender = (renderer, scene, camera) => {
     eye.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const seen = [];
@@ -1168,7 +1168,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const who = actor[mode];
   if (who.kind === 'nobody') return nobody(THREE, actor);
   if (who.kind === 'birds') return flock(ctx, actor, uniforms, source);
-  const { pose: held, lift = 0, act = {}, poses = null, calm = 1 } = source.userData;      // calm: how much of its head it gives a visitor
+  const { pose: held, lift = 0, act = {}, poses = null, calm = 1, sewn: half = 0 } = source.userData;      // calm: how much of its head it gives a visitor; sewn: how far on the way to the act its shoulders are sewn, for who lifts an arm high: sewn at the one end the cloth lay in a heap at the other
+  const sewn = half ? { ...held, ...Object.fromEntries(Object.entries(act).filter(([name]) => /^(upper|fore)arm/.test(name)).map(([name, to]) => [name, to.map((a, i) => (held[name]?.[i] ?? 0) + (a - (held[name]?.[i] ?? 0)) * half)])) } : held;
   const bones = [...source.userData.bones];
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
@@ -1319,7 +1320,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     });
     const joined = new Set();
     const loan = like && !twin ? lent(ctx, source, bones, joined) : null;
-    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, held, false, joined), ...(loan?.parts ?? []), ...(actor.path && !robed && loan ? ['L', 'R'].flatMap((side) => thigh(loan.parts, side) ?? []) : [])].map((p) => (ran && !robed && !rough ? finer(p) : p))) {
+    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, sewn, false, joined), ...(loan?.parts ?? []), ...(actor.path && !robed && loan ? ['L', 'R'].flatMap((side) => thigh(loan.parts, side) ?? []) : [])].map((p) => (ran && !robed && !rough ? finer(p) : p))) {
       const [kind, rough, light = 0] = WEAR[finish];
       mass.add({ geometry: { attributes: { position, normal, color: { ...color, getZ: () => 128 / 255, getW: (i) => bone(i) / 255 } }, index } }, source.matrixWorld.clone().identity(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
       ramps.push({ at: { count: position.count, getZ: color.getZ }, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
@@ -1359,7 +1360,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const slings = rest.has('chest') && rest.has('forearm.R') && bones.length + EXTRA <= PARTS ? JOINTS.map(({ name, of, first, share }) => {
     const i = bones.findIndex(([b]) => b === name); const at = new THREE.Vector3(...bones[i][2]); const to = (joints.length + first) * 16;
     share.forEach((w, k) => { turns[to + k * 16 + 15] = 1; });
-    return { name, i: i * 16, of: bones.findIndex(([b]) => b === of) * 16, to, share, held: new THREE.Matrix4().makeRotationFromQuaternion(bentBy(THREE, rest.get(name).base).invert()).setPosition(at).multiply(new THREE.Matrix4().makeTranslation(at.negate())).elements };
+    return { name, i: i * 16, of: bones.findIndex(([b]) => b === of) * 16, to, share, held: new THREE.Matrix4().makeRotationFromQuaternion(bentBy(THREE, sewn[name]).invert()).setPosition(at).multiply(new THREE.Matrix4().makeTranslation(at.negate())).elements };
   }) : [];
   // A dachshund lies in a body of its own (dachshunds.py): of the two what is not wanted goes to a point, and takes no more drawing than its corners.
   const laid = bones.findIndex(([name]) => name === 'laid');
@@ -1421,9 +1422,14 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const v = new THREE.Vector3();
   let top = 0;
   let foot = Infinity;                                                 // one on a bale or a rail has its own some way up
-  { const { position, vlPart } = geometry.attributes; for (let i = 0; i < position.count; i += 1) { const { y } = v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)); top = Math.max(top, y); foot = Math.min(foot, y); } }
+  const skull = bones.findIndex(([name]) => name === 'head');
+  const crown = new THREE.Box3();                                      // the head as it is held, which the sign of a post keeps off (index.js, postSign())
+  { const { position, vlPart } = geometry.attributes; for (let i = 0; i < position.count; i += 1) { const { y } = v.fromBufferAttribute(position, i).applyMatrix4(skin.fromArray(turns, vlPart.getX(i) * 16)); top = Math.max(top, y); foot = Math.min(foot, y); if (vlPart.getX(i) === skull) crown.expandByPoint(v); } }
   let headY = v.setFromMatrixPosition(rest.get('head')?.o.matrixWorld ?? root.matrixWorld).y;
   const beastly = who.kind in BEAST;
+  // Its middle, and half its breadth and its height; no more than a head's own, for who has a basket or antlers on it.
+  const head = crown.isEmpty() ? null : { at: crown.getCenter(new THREE.Vector3()), rx: Math.min(0.2, Math.max(crown.max.x - crown.min.x, crown.max.z - crown.min.z) / 2), ry: Math.min(0.2, (crown.max.y - crown.min.y) / 2) };
+  if (head) head.at.y = Math.max(crown.min.y + head.ry, Math.min(head.at.y, headY + 0.13));
   const box = { h: top, r: beastly ? 0.24 : actor.pose === 'sit' ? 0.31 : 0.27 };
   geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, top * 0.5, 0), top * 0.5 + 0.9);
   await breathe();
@@ -1763,7 +1769,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     box.h = top = kin.top;
     span.y = top;
   }
-  return { id: actor.id, actor, mesh, turns, nap, geometry, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, around, show, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, attends: () => look.on, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (touches_ && !mine_) all.spots.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
+  return { id: actor.id, actor, mesh, head, turns, nap, geometry, adopt, fg: mesh.material.userData.fg, lamp: mode === 'night' ? shine?.lamp : null, box: way ? { h: 0, r: -0.12 } : box, around, show, update, touch: actor.touch ? () => { given.asked = true; } : null, gave: () => given.times, attends: () => look.on, dispose: () => { root.clear(); steps?.dispose(); shine?.dispose(); if (touches_ && !mine_) all.spots.dispose(); } };      // one who walks is nobody to aim at, and has no likeness: it would stand where they are not
 }
 
 // A path of [x, z] each and back to the first, its corners rounded: every spot of it is the middle of what lies ROUND metres either side.
@@ -2022,6 +2028,8 @@ export function strider(THREE, bones, rest, foot, { ran = false, robed = false, 
 
 // Pigeons: actor.flock[1] of them, one bird of the file written out as often, each on its own bones in one mesh. They stand, walk, peck and look about;
 // when a visitor comes within SCARE metres of one, it and those by it go up and settle at another of the actor's roosts, [x, z] each.
+// actor.coats: which coat each has, or the town's mix; about: how far from a roost they go, where there is less room than on the piazza; perch: [x, y, z, yaw] each, for birds that
+// stay where they are (in a cage): they stand and look about.
 // They are nobody to aim at (box).
 // COATS: the seven places of PLUME (world-models/town/forecourt.py): near black, slate, blue-grey, a closed wing's grey, the neck's green and violet, white.
 const COATS = [
@@ -2029,6 +2037,8 @@ const COATS = [
   ['#15161a', '#3b3f49', '#5f6570', '#757b86', '#2f5c4c', '#54395f', '#d8d5cd'],      // a dark one
   ['#2a2b31', '#6d727c', '#a9aeb6', '#d3d4d4', '#5d8573', '#7d6486', '#f0eee8'],      // a pale one
   ['#2b1a14', '#6b4334', '#9c7360', '#c9b09e', '#6d5a48', '#74485a', '#efe6da'],      // a red one
+  ['#8f8c88', '#bdb8b0', '#dcd8cf', '#e9e5dc', '#d3cfc4', '#cfc4c2', '#f6f3ec'],      // a white one, grey in its bars
+  ['#4a3222', '#8d6a4b', '#b8946c', '#d4b893', '#a3835f', '#a07a68', '#f0e6d6'],      // a fawn one
 ];
 const SCARE = 2;
 const FLOCK_AT = 1.9;                                                 // how far from a roost's middle they walk
@@ -2044,7 +2054,7 @@ function flock(ctx, actor, uniforms, source) {
   const mass = gather(ctx);
   const stops = [];
   for (let k = 0; k < each; k += 1) {
-    const own = COATS[[0, 1, 0, 2, 0, 3, 1, 0, 2, 0, 1, 0][(first + k) % 12]];
+    const own = COATS[actor.coats?.[k] ?? [0, 1, 0, 2, 0, 3, 1, 0, 2, 0, 1, 0][(first + k) % 12]];
     source.traverse((o) => {
       if (!o.isMesh) return;
       const { ramp, finish } = o.geometry.userData;
@@ -2077,14 +2087,15 @@ function flock(ctx, actor, uniforms, source) {
   mesh.add(shades.mesh);
 
   const dice = (() => { let s = 7919 * (first + 1); return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
+  const about = actor.about ?? FLOCK_AT;
   const place = (roost, n) => {                                       // the n-th bird's place about a roost: no two on one spot
     const a = n * 2.39996 + roost * 1.7;
-    const r = 0.45 + 0.42 * Math.sqrt(n);
+    const r = (0.45 + 0.42 * Math.sqrt(n)) * Math.min(1, about / 1.4);
     return [actor.roosts[roost][0] + Math.sin(a) * r, actor.roosts[roost][1] + Math.cos(a) * r];
   };
   const birds = Array.from({ length: each }, (_, k) => {
-    const [x, z] = place(0, first + k);
-    return { n: first + k, roost: 0, x, z, y: 0, yaw: dice() * 6.283, to: null, does: 'stand', until: dice() * 2, step: dice() * 6, dip: 0, bow: 0, head: 0, turn: 0, open: 0, air: null, size: 0.92 + 0.16 * dice() };
+    const [x, fixed, z, yaw] = actor.perch?.[k] ?? [place(0, first + k)[0], null, place(0, first + k)[1], dice() * 6.283];
+    return { n: first + k, roost: 0, x, z, y: 0, fixed, yaw, to: null, does: 'stand', until: dice() * 2, step: dice() * 6, dip: 0, bow: 0, head: 0, turn: 0, open: 0, air: null, size: fixed === null ? 0.92 + 0.16 * dice() : 0.88 };      // a cage is 0.4 m across, and its bird is not to stand in the bars
   });
   const [root, local, m4, q, euler, one, spot] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Euler(), new THREE.Vector3(), new THREE.Vector3()];
   // A bone turned about its joint, laid at where, and this size.
@@ -2092,12 +2103,12 @@ function flock(ctx, actor, uniforms, source) {
 
   function next(b, t) {                                               // what it does now: mostly it pecks its way along
     const r = dice();
-    const [cx, cz] = actor.roosts[b.roost];
-    b.does = r < 0.42 ? 'peck' : r < 0.78 ? 'walk' : 'stand';
+    const [cx, cz] = actor.roosts?.[b.roost] ?? [b.x, b.z];
+    b.does = b.fixed !== null ? 'stand' : r < 0.42 ? 'peck' : r < 0.78 ? 'walk' : 'stand';
     b.until = t + (b.does === 'peck' ? 1.2 + 2.2 * dice() : b.does === 'walk' ? 1.5 + 2.5 * dice() : 0.8 + 2.4 * dice());
     if (b.does === 'walk') {
       const a = dice() * 6.283;
-      const d = FLOCK_AT * Math.sqrt(dice());
+      const d = about * Math.sqrt(dice());
       b.to = [cx + Math.sin(a) * d, cz + Math.cos(a) * d];
     }
   }
@@ -2107,7 +2118,7 @@ function flock(ctx, actor, uniforms, source) {
       alarm.to = (far[Math.floor(dice() * far.length)] ?? [(b.roost + 1) % actor.roosts.length])[0];
     }
     Object.assign(alarm, { at: [b.x, b.z], t });
-    b.roost = alarm.to;
+    b.roost = alarm.to % actor.roosts.length;                       // the alarm is one for every flock there is
     const [x, z] = place(b.roost, b.n);
     const long = Math.hypot(x - b.x, z - b.z);
     b.air = { from: [b.x, b.z], to: [x, z], t, takes: 0.9 + long / 7.5, high: Math.min(5.6, 1.4 + long * 0.17), beat: 5.2 + 0.8 * dice(), out: (dice() - 0.5) * 3.2 };
@@ -2115,7 +2126,7 @@ function flock(ctx, actor, uniforms, source) {
   }
   function one_(b, k, t, dt, eye) {
     const near = eye ? Math.hypot(eye.x - b.x, eye.z - b.z) : 99;
-    if (!b.air && eye && (near < SCARE || (alarm.at && t - alarm.t < 0.9 && t - alarm.t > 0.06 * (b.n % 7) && Math.hypot(alarm.at[0] - b.x, alarm.at[1] - b.z) < 2.6 && near < 7))) flush(b, t, eye);
+    if (b.fixed === null && !b.air && eye && (near < SCARE || (alarm.at && t - alarm.t < 0.9 && t - alarm.t > 0.06 * (b.n % 7) && Math.hypot(alarm.at[0] - b.x, alarm.at[1] - b.z) < 2.6 && near < 7))) flush(b, t, eye);
     const soft = (now, to, s) => now + (to - now) * (1 - Math.exp(-dt / s));
     let tilt = 0;
     let bob = 0;
@@ -2155,7 +2166,7 @@ function flock(ctx, actor, uniforms, source) {
     b.head = soft(b.head, b.does === 'stand' ? b.turn : 0, 0.05);
     const o = k * N;
     const [px, pz] = [b.x - mesh.position.x, b.z - mesh.position.z];
-    const ground = height(b.x, b.z) - mesh.position.y;
+    const ground = (b.fixed ?? height(b.x, b.z)) - mesh.position.y;
     root.compose(spot.set(px, ground + b.y, pz), q.setFromEuler(euler.set(0, b.yaw, 0)), one.setScalar(b.size));
     const put = (name, m) => m.toArray(turns, (o + at[name].i) * 16);
     const body = joint(new THREE.Matrix4(), root, at.body.head, 0.50 * b.bow + tilt, 0, bank, 1, at.body.head);
@@ -2177,7 +2188,7 @@ function flock(ctx, actor, uniforms, source) {
       const leg = at['leg.' + side].head;
       put('leg.' + side, joint(local, root, [leg[0], leg[1] - (b.open ? 0.0 : 0), leg[2]], b.open ? 1.35 * (Math.abs(tilt) > 0.3 ? 0.3 : 1) : b.does === 'walk' ? 0.55 * Math.sin(b.step + (g > 0 ? 0 : Math.PI)) : 0, 0, 0, 1, leg));
     }
-    shades.put(k, px, ground, pz, b.yaw, 0.10 * b.size, 0.165 * b.size, 0.62 * Math.max(0, 1 - b.y / 0.9));
+    shades.put(k, px, ground, pz, b.yaw, 0.10 * b.size, 0.165 * b.size, (b.fixed === null ? 0.62 : 0) * Math.max(0, 1 - b.y / 0.9));
   }
   function update(t, dt, eye) {
     birds.forEach((b, k) => one_(b, k, t, dt, eye));

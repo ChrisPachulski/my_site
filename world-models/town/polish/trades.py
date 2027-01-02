@@ -511,6 +511,38 @@ def anvil():
     return join(body, step, loft(horn)), bright, hole
 
 
+# The pole over the bellows, from its tip: how far along it is, and how thick there. A hand of 140 mm goes round 36 mm and not round 52, so it is worn so far
+# where the boy has it (219 mm from the tip, at both ends of the pull) and where the mouse has it after hours (101 mm).
+POLE = ((2.93, 1.244, -0.4), (1.5, 1.5, -0.4))
+WORN = (0.045, 0.295)
+HOLD, WHOLE, TAPER = 0.018, 0.026, 0.080
+
+
+def pole(sides=14):
+    """The pole, and the worn part of it, darker: the two share their edge, which is no straight line but goes in and out over the taper."""
+    a, b = (np.array(p) for p in POLE)
+    long = float(np.linalg.norm(b - a))
+    d = (b - a) / long
+    n = np.cross(d, [0.0, 0.0, 1.0])
+    e = np.cross(d, n)
+    first, last = WORN
+    steps = [(0.0, 0.019), (0.006, 0.025), (0.018, WHOLE), (0.032, 0.022), (first, HOLD), ((first + last) / 2, HOLD * 0.985)]
+    steps += [(last + TAPER * t, HOLD + (WHOLE - HOLD) * t * t * (3 - 2 * t)) for t in (0, 0.2, 0.4, 0.6, 0.8, 1.0)] + [(long, WHOLE)]
+    V = np.array([a + d * s + r * (n * math.cos(TAU * k / sides) + e * math.sin(TAU * k / sides)) for s, r in steps for k in range(sides)])
+    faces = {'stone-wood-worn': [], 'stone-wood-handled': []}
+    for i, ((s, _), (t, _)) in enumerate(zip(steps, steps[1:])):
+        for k in range(sides):
+            reach = last + TAPER * (0.45 + 0.55 * rough(4.0 * math.cos(TAU * k / sides), 4.0 * math.sin(TAU * k / sides)))      # how far up the dark goes on this side of it
+            faces['stone-wood-handled' if (s + t) / 2 < reach else 'stone-wood-worn'].append([i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k])
+    faces['stone-wood-handled'].append(list(range(sides))[::-1])
+    faces['stone-wood-worn'].append([len(V) - sides + k for k in range(sides)])
+    out = {}
+    for mat, some in faces.items():
+        used, at = np.unique(np.concatenate(some), return_inverse=True)
+        out[mat] = tkit.Geo(V[used], at.astype(np.int64), np.array([len(f) for f in some], dtype=np.int64))
+    return out
+
+
 def bellows(m):
     """Two boards and a skin of leather in folds between them, its nose in the hearth's side and its handle under the pole."""
     n = 10
@@ -536,7 +568,8 @@ def bellows(m):
         p = at(2.72, 0, h)
         bar(by, 'stone-timber', p, (p[0] + 0.24, p[1] + 0.035, p[2]), 0.024)
     chain(by, (2.55, 1.306, -0.4), at(2.55, 0, 1.0), sag=0.0)
-    bar(by, 'stone-wood-worn', (1.5, 1.5, -0.4), (2.93, 1.244, -0.4), 0.026)
+    for mat, part in pole().items():
+        m.add(mat, part)
     by.setdefault(('stone-iron', 'eye'), []).extend([shift(1.64, 1.478, -0.4) @ rot('z', 80) @ size(0.034), shift(2.55, 1.311, -0.4) @ rot('z', 80) @ size(0.031)])
     lay(m, 'shell', by)
     # what it lies on, and what the pole hangs from
@@ -725,6 +758,8 @@ def forge():
         by.setdefault(('lit-ember' if k % 3 else 'stone-soot', 'coal-' + 'abc'[k % 3]), []).append(place(-0.22 + 0.05 * k, 0.030 + 0.030 * (1 - abs(k - 4) / 4), -0.02 - 0.03 * (k % 4), 70 * k, 0.016 + 0.004 * (k % 3)))
     bellows(m)
     m.anchor('bellows', 2.9, 0, 0.1, 270)
+    from polish import folk, market
+    market.stood_on(m, place(2.9, 0, 0.1, 270), 0.48, folk.MOUSE_BOX - 0.004, 0.36, 'bellows')      # by night a mouse has the bellows
     # the anvil on its stump
     A = shift(0.3, 0, 1.5)
     trunk = []
@@ -1274,14 +1309,14 @@ def counting_table():
             by.setdefault(('stone-wax', 'stroke'), []).append(P @ shift(-0.006 + 0.004 * (j % 2), 0.0066, -0.062 + 0.022 * j) @ size(0.080 - 0.018 * ((j * 3) % 4) / 3, 1, 1))
     bar(by, 'stone-bronze', (-0.360, T + 0.0145, 0.245), (-0.302, T + 0.0145, 0.365), 0.0032)
     # the ledger, open, its leaves risen from the spine
+    from polish.south import wares
     P = place(-0.135, T + 0.001, 0.318, -7)
     m.add('stone-leather', geo(block(-0.158, 0.158, 0, 0.006, -0.112, 0.112, bevel=0.002)).xf(P))
     for s in (-1, 1):
         leaf = [(s * 0.150 * t, 0.0105 + 0.022 * math.sin(math.pi * min(1.0, t * 0.90 + 0.02)) ** 0.7 * (1 - 0.45 * t)) for t in (0.0, 0.08, 0.2, 0.4, 0.6, 0.8, 1.0)]
         m.add('stone-paper', geo(prism(leaf + [(s * 0.150, 0.005), (0.0, 0.005)], -0.104, 0.104, 'z')).xf(P))
-        for j in range(8):
-            for q in (0.34, 0.70):
-                by.setdefault(('stone-feather', 'stroke'), []).append(P @ shift(s * 0.150 * q, float(np.interp(q, (0.2, 0.4, 0.6, 0.8), [y for _, y in leaf[2:6]])) + 0.0006, -0.080 + 0.021 * j) @ rot('z', -s * 5) @ size(0.044 - 0.010 * ((j * 5 + int(q * 9)) % 3) / 2, 1, 1))
+        at = [(n, shift(s * 0.078 - 0.062, 0, 0) @ S) for n, S in wares.words(14, 0.124, 0.0135, ('bank', s), 0.40)]
+        wares.write_(m, 'stone-dark', wares.written(P @ shift(0, 0, -0.096), at, lambda x, leaf=leaf: float(np.interp(abs(x), [abs(q) for q, _ in leaf], [y for _, y in leaf])), s))
     m.add('stone-petal-red', geo(block(0.004, 0.010, 0.0125, 0.0225, 0.02, 0.135, bevel=0)).xf(P))
     # ink, a purse with its string drawn, and a lamp
     m.add('stone-glaze-blue', geo(lathe([(0, 0), (0.026, 0), (0.031, 0.008), (0.029, 0.030), (0.017, 0.037), (0.019, 0.043), (0.012, 0.043), (0.011, 0.030), (0, 0.028)], 20)).xf(shift(0.085, T, 0.30)))

@@ -709,6 +709,7 @@ async function build(ctx, world) {
     folk.update(families());
     const f = figures.find((q) => q.id === world.line);
     const s = !f && things.find((q) => q.id === world.line);
+    if (f || s) board.near(dt, figures.filter((q) => q.head && Math.hypot(q.mesh.position.x - v.x, q.mesh.position.z - v.z) < KEEPS_OFF + 0.6 && !indoors.walled({ x: v.x, y: height(v.x, v.z) + 1.6, z: v.z }, { x: q.mesh.position.x, y: q.mesh.position.y + q.head.at.y, z: q.mesh.position.z })));
     if (f) board.show({ x: f.mesh.position.x, z: f.mesh.position.z, top: f.mesh.position.y + f.box.h + 0.12, side: 0 }, postOf(f.id));
     else board.show(s ? { x: s.at[0], z: s.at[1], top: s.foot + (s.sign?.top ?? s.y[1]), side: s.sign?.side ?? 0 } : null, s && (indoors.sign(s.id) ?? postOf(s.kind ?? s.id)));
   }
@@ -1299,7 +1300,8 @@ function blind({ THREE }) {
 // The sign of what the centre of the view is on: the title of the post it opens, set as the broadside in the room
 // sets one (stations/writing.js), the words before its colon large, their pivot word in italics, the rest under them.
 // It keeps one size on screen, whatever the distance, so it reads from wherever its thing can be asked; and it
-// stands over the thing, or beside it, and whole inside the view (posts.js placeSign()).
+// stands over the thing, or beside it, and whole inside the view, and on nobody's head who is near (posts.js placeSign()).
+const KEEPS_OFF = 4;                                                  // metres; and some more, or a step at just that distance would send it to and fro
 function postSign({ THREE, rig, palette }) {
   const W = 2.2;
   const H = 1.0;                                                      // the most a title takes: its card is as tall as its words, from the foot of this up
@@ -1354,25 +1356,53 @@ function postSign({ THREE, rig, palette }) {
   let shown = null;
   const foot = new THREE.Vector3();
   let side = 0;
+  // The heads near by: their figures, a list made with every step of the town. How it went round them the last time, where that was, and what it has still to go
+  // since it changed its way: it glides there, and with the view and the thing it moves as one.
+  let heads = [];
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const went = { way: null, x: 0, y: 0, by: 0 };
+  const rest = [0, 0];
+  const crown = new THREE.Vector3();
+  const UP = new THREE.Vector3(0, 1, 0);
+  const seen = (camera) => heads.flatMap(({ id, head, mesh: { position, rotation } }) => {
+    crown.copy(head.at).applyAxisAngle(UP, rotation.y).add(position).applyMatrix4(camera.matrixWorldInverse);
+    const d = -crown.z;
+    return d > 0.3 ? [{ id, x: crown.x / d, y: crown.y / d, rx: head.rx / d, ry: head.ry / d, off: Math.hypot(crown.x, d) > KEEPS_OFF }] : [];
+  });
   // Placed as it is drawn, by the camera it is drawn with: the lens widens with the screen's shape and at a run.
   mesh.onBeforeRender = (renderer, scene, camera) => {
     const p = mesh.position.copy(foot).applyMatrix4(camera.matrixWorldInverse);
     const far = Math.max(0.6, -p.z);
     const lens = camera.projectionMatrix.elements;
-    const at = placeSign([p.x / far, p.y / far + 0.1 * SPAN], side / far, [W * SPAN, tall * SPAN], [1 / lens[0], 1 / lens[5]]);
+    const at = placeSign([p.x / far, p.y / far + 0.1 * SPAN], side / far, [W * SPAN, tall * SPAN], [1 / lens[0], 1 / lens[5]], seen(camera), went.way);
+    if (went.way !== null && at.way !== went.way) { rest[0] += went.x - at.x; rest[1] += went.y - at.y; }
+    const k = still.matches ? 0 : Math.exp(-went.by / 0.12);
+    rest[0] *= k;
+    rest[1] *= k;
+    Object.assign(went, { way: at.way, x: at.x, y: at.y, by: 0 });
+    at.x += rest[0];
+    at.y += rest[1];
     p.set(at.x * far, at.y * far, -far).applyMatrix4(camera.matrixWorld);
     mesh.quaternion.copy(camera.quaternion);                          // square to the view, so a sign to one side does not lean
     mesh.scale.setScalar(SPAN * at.k * far);
     mesh.updateMatrixWorld(true);
     mesh.userData.tall = tall;                                        // for scripts/check-village.mjs
   };
+  const anew = () => { went.way = null; rest.fill(0); };
   return {
     mesh,
+    // Who is near, and that so much time has gone by.
+    near(dt, who) {
+      heads = who;
+      went.by += dt;
+    },
     // over: { x, z, top, side } of what is asked, and its post.
     show(over, post) {
+      if (!mesh.visible) anew();
       mesh.visible = !!over;
       if (!over) return;
       if (post !== shown) {
+        anew();
         shown = post;
         rig.redraw(mesh.material.map, face(post));
       }

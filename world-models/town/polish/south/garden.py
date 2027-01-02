@@ -278,13 +278,13 @@ def view(kind):
     for x, y, q, way in ((0.86, 0.93, 0.20, 1), (0.30, 0.53, 0.15, -1)) if kind == 0 else ((0.42, 0.98, 0.19, -1), (1.38, 0.47, 0.17, 1)):
         body, wing, breast = bird(x, y, q, way)
         add('stone-paint-cream' if way > 0 else 'stone-paint-blue', body, 0.0060)
-        add('stone-paint-blue' if way > 0 else 'stone-paint-black', wing, 0.0066)
+        add('stone-paint-blue' if way > 0 else 'stone-fresco-black', wing, 0.0066)
         add('stone-petal-red' if way < 0 else 'stone-petal-gold', breast, 0.0068)
     fence = [[(0.0, y - 0.011), (1.8, y - 0.011), (1.8, y + 0.011), (0.0, y + 0.011)] for y in (0.045, 0.215)]
     for k in range(9):
         x = 0.2 * k
         fence += line([(x, 0.055), (x + 0.2, 0.205)], 0.011) + line([(x, 0.205), (x + 0.2, 0.055)], 0.011)
-    add('stone-paint-cream', fence, 0.0072)
+    add('stone-fresco-cream', fence, 0.0072)
     return {mat: merge(gs) for mat, gs in put.items()}
 
 
@@ -294,7 +294,7 @@ def still(kind):
     put = {}
     add = lambda mat, shapes, z: put.setdefault(mat, []).append(flat(shapes, Z + z))      # noqa: E731
     w, h = 0.30, 0.22
-    add('stone-paint-black', [[(-w, -h), (w, -h), (w, h), (-w, h)]], 0.0012)
+    add('stone-fresco-black', [[(-w, -h), (w, -h), (w, h), (-w, h)]], 0.0012)
     add('stone-paint-cream', [o for q in (0.012,) for o in ([(-w - q, -h - q), (w + q, -h - q), (w + q, -h), (-w - q, -h)], [(-w - q, h), (w + q, h), (w + q, h + q), (-w - q, h + q)], [(-w - q, -h), (-w, -h), (-w, h), (-w - q, h)], [(w, -h), (w + q, -h), (w + q, h), (w, h)])], 0.0016)
     add('stone-wood-worn', [[(-w, -h), (w, -h), (w, -h + 0.075), (-w, -h + 0.075)]], 0.0018)
     if kind == 0:
@@ -374,10 +374,10 @@ def painted(m):
                 halves[1 - first].append(G @ shift(x + 1.8, P0, 0))
                 for o in ((x - 0.05, x + 3.65, P0 - 0.03, P0), (x - 0.05, x + 3.65, P1, P1 + 0.03), (x - 0.05, x, P0, P1), (x + 3.6, x + 3.65, P0, P1)):
                     cream.append(slip(*o, 0, Z + 0.004).xf(G))
-    m.add('stone-paint-black', foot)
+    m.add('stone-fresco-black', foot)
     m.add('stone-dado', red)
     m.add('stone-petal-gold', ochre)
-    m.add('stone-paint-cream', cream)
+    m.add('stone-fresco-cream', cream)
     m.add('stone-fish', sky)
     for k in (0, 1):
         for mat, g in view(k).items():

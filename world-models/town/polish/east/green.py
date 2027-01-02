@@ -10,7 +10,7 @@ import sculpt
 import tkit
 from polish import square
 from polish.east import kit
-from tkit import TAU, ball, geo, join, lathe, place, rot, shift, tube
+from tkit import TAU, geo, join, lathe, place, rot, shift, tube
 
 lay, size, made = kit.lay, kit.size, kit.made
 UP = np.array([0, 1.0, 0])
@@ -34,11 +34,17 @@ def crown(kind):
 
 @cache
 def wood(kind):
-    """Its stems, and a dark middle that no light comes through."""
-    r = tkit.rng(('bush-wood', kind))
-    stems = [tube([(0.04 * math.sin(k), -0.06, 0.04 * math.cos(k)), (0.10 * math.sin(k + 0.4), 0.18, 0.10 * math.cos(k + 0.4)), ((0.20 + 0.08 * r.random()) * math.sin(k), 0.46, (0.20 + 0.08 * r.random()) * math.cos(k))], [0.019, 0.013, 0.005], 5, caps=False) for k in range(6)]
-    mid = flora.rough(ball(1.0, (0, 0, 0), 2), 0.22, 3.0, kind) or ball(1.0, (0, 0, 0), 2)
-    return geo(join(*stems)), geo(mid)
+    """Its stems, from one crown, crooked and each forked twice. A visitor sees them between the leaves: a solid middle behind leaves as thin as these was a dark boulder in a bush."""
+    r, out = tkit.rng(('bush-wood', kind)), []
+    for k in range(7):
+        a, lean = TAU * (k + 0.4 * r.random()) / 7, 0.24 + 0.26 * r.random()
+        d = np.array([math.sin(a), 0, math.cos(a)])
+        mid, tip = d * lean * 0.45 + 0.30 * UP, d * lean + (0.66 - 0.25 * lean) * UP
+        out.append(tube([tuple(d * 0.04 - 0.06 * UP), tuple(d * lean * 0.18 + [0.015 * r.gauss(0, 1), 0.15, 0.015 * r.gauss(0, 1)]), tuple(mid), tuple(tip)], [0.019, 0.014, 0.010, 0.004], 4, caps=False))
+        for t in (0.35, 0.75):
+            b, at = a + r.choice((-1, 1)) * (0.7 + 0.6 * r.random()), mid + (tip - mid) * (t - 0.35)
+            out.append(tube([tuple(at), tuple(at + [0.14 * math.sin(b), 0.17 + 0.09 * r.random(), 0.14 * math.cos(b)])], [0.008, 0.003], 3, caps=False))
+    return geo(join(*out))
 
 
 @cache
@@ -66,9 +72,7 @@ def bushes(m, at):
     stalk = made('bush-stalk', lathe, [(0.13, -0.1), (0.09, 0.3), (0.11, 0.66)], 9)
     r = tkit.rng('bush-caps')
     for kind, Ms in sets.items():
-        stems, mid = wood(kind)
-        lay(m, 'stone-bark', stems, Ms)
-        lay(m, 'stone-leaf-box', mid, [M @ shift(0, (0.34, 0.34, 0.46)[kind], 0) @ size(*((0.30, 0.25, 0.30), (0.20, 0.22, 0.20), (0.24, 0.20, 0.24))[kind]) for M in Ms])
+        lay(m, 'stone-bark', wood(kind), Ms)
         m.add(('stone-sprig-box', 'stone-needle-rosemary', 'stone-sprig-box')[kind], tkit.scatter(crown(0), Ms if len(Ms) > 1 else Ms * 2))
         petal, q = (('stone-petal-white', 0.026), ('stone-petal-violet', 0.019), ('stone-petal-gold', 0.025))[kind]
         spots = [M @ H @ size(q) for M in Ms for H in heads(kind)]

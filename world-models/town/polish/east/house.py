@@ -111,7 +111,7 @@ def side(m):
     """The long low wall south of the store: a painted panel with a mask, and a barred window onto the room's dark, a bench under it."""
     store.bench(m, WEST @ shift(17.15, 0, 0.32))
     kit.footed(m, [(X0 - 0.32, 17.15, 0.12, 0.44, 0)])
-    odeon.field(m, WEST, 13.72, 15.44, 0.98, 2.44, 'stone-paint-black', 'mask')
+    odeon.field(m, WEST, 13.72, 15.44, 0.98, 2.44, 'stone-fresco-black', 'mask')
     w, y0, y1, u = 0.86, 1.42, 2.34, 17.15
     m.add('stone-travertine', [geo(block(*q, bevel=0.012)).xf(WEST) for q in ((u - w / 2 - 0.12, u + w / 2 + 0.12, y0 - 0.12, y0, -0.02, 0.14), (u - w / 2 - 0.10, u + w / 2 + 0.10, y1, y1 + 0.13, -0.02, 0.09), *[(u + s * (w / 2 + 0.05) - 0.05, u + s * (w / 2 + 0.05) + 0.05, y0, y1, -0.02, 0.06) for s in (-1, 1)])])
     m.add('lit-window', geo(block(u - w / 2, u + w / 2, y0, y1, -0.02, 0.010, bevel=0)).xf(WEST))

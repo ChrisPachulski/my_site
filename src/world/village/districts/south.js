@@ -4,6 +4,8 @@ import { CROSSING } from '../plan.js';
 
 // Where the children run with their hoop: up the street and down it, both ways between the stones of its crossing (CROSSING).
 const ROUND = [[0.7, 102.6], [0.72, 116], [0.72, 120], [0.95, 134], [1.5, 134.2], [1.5, 121.4], [0.84, 119.6], [0.84, 116.4], [1.4, 114.6], [1.4, 102.4]];
+// The birds in the cages by the post: x, the cage's floor (the town's ground is at -0.45), z and which way, radians.
+const CAGED = [[-6.21, -0.436, 145.41, 0.7], [-6.11, -0.436, 144.91, 2.97], [-6.16, -0.029, 145.24, 5.9]];
 const HOUSES = [
   { id: 'domus', at: [-12.3, 110.5], half: [8, 8.5], top: [10.6, 7.5] },
   { id: 'insula-west', at: [-11.3, 128.5], half: [7, 7.5], top: [10.6, 7.5] },
@@ -90,6 +92,8 @@ export const south = {
     { id: 'carrier', at: [-1.2, 117.25], faces: [-1.2, 118], pose: 'walk', robe: true, verb: null, keeper: null, pace: 0.85, from: 4, free: ['L'], path: [[2.95, 105.6], [2.95, 138.4], [2.6, 138.4], [2.6, 105.6]], ...who('carrier') },
     { id: 'hooper', at: [-1.2, 116.4], faces: [-1.2, 118], pose: 'walk', verb: null, keeper: null, pace: 2.1, robe: 'night', from: 6, free: ['L'], path: ROUND, ...who('hooper') },
     { id: 'chaser', at: [-1.2, 118.2], faces: [-1.2, 119], pose: 'walk', verb: null, keeper: null, pace: 2.1, robe: 'night', from: 3.2, behind: 2.8, path: ROUND, ...who('chaser') },
+    // The post's doves by Office hours, the piazza's pigeon in white, fawn and slate: six about the grain, and three in their cages (gate.py birds(), whose places these are). at is in the dovecote's own footprint.
+    ...[['doves-1', { flock: [0, 3], coats: [4, 5, 1] }], ['doves-2', { flock: [3, 3], coats: [0, 4, 4] }], ['doves-caged', { flock: [0, 3], coats: [1, 4, 5], perch: CAGED }]].map(([id, more]) => ({ id, at: [-6.6, 144.6], faces: [-5.6, 144.6], pose: 'flock', verb: null, keeper: null, about: 0.95, roosts: [[-4.5, 144.4], [-14, 138], [-16.25, 146], [-22.5, 133.5]], ...more, day: { kind: 'birds', figure: 'pigeon' }, night: { kind: 'nobody', figure: 'beetle' } })),
   ],
   things: [
     { id: 'card-tray', at: [-3.62, 104.1], half: [0.45, 0.85], y: [0.6, 1.25] },

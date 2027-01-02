@@ -1081,7 +1081,8 @@ What the centre of the view is on is a ray through the whole room: it is asked w
 
 **People and things.** Aim at one of the cast within 7 m ("Ask"), or at a thing ("Read": the tables, the forge, the oven, the stalls, the
 library, the fountain, the benches, the braziers and the rest of `THINGS`; a few can be read from further off, the eagle and the dragon on the roof from across the piazza).
-A sign shows the title of its post, whole inside the view, over the thing or beside it. F or a click opens that post in the
+A sign shows the title of its post, whole inside the view, over the thing or beside it, and never on the head of anybody within 4 m: it goes over or beside that, or under it as the last way,
+keeps the way it took till that leads nowhere, and glides when it takes another (`placeSign()`; `tests/unit/village-signs.test.mjs`). F or a click opens that post in the
 page's own reader, at its own address; Escape closes it and gives the visitor back the spot they stood on and the way they looked. `POSTS` is the one place that says which opens what, and
 every slug in it is in the catalogue. Opening a keeper's post counts them as met.
 

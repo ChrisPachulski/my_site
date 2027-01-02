@@ -323,7 +323,7 @@ test('a sign is whole inside the view wherever its thing is, and where it was pu
       assert.ok(Math.abs(s.x) + (0.535 * s.k) / 2 <= half[0] && s.y >= -half[1] && s.y + tall * s.k <= half[1], aspect + ': ' + [x, y, side]);
     }
   }
-  assert.deepEqual(placeSign([0.1, 0.05], 0.3, [0.535, 0.1], [1.026, lens]), { x: 0.4, y: 0.05, k: 1 });
+  assert.deepEqual(placeSign([0.1, 0.05], 0.3, [0.535, 0.1], [1.026, lens]), { x: 0.4, y: 0.05, k: 1, way: 'own' });
 });
 
 test('everything that can be asked can be stood before', () => {

@@ -25,7 +25,7 @@ const PACE = 0.12;                                                    // metres 
 const THROUGH = /leaf|sprig|frond|needle|blade|petal|splash|fire|blaze|spray|wisp|ash$|crown|^lit-(ember|water)/;      // leaves, flowers, fire and water: a sleeve may go through them
 
 // A mesh of several things, a stool and the table it stands at, as one list a thing: faces that share a corner are of one.
-function pieces(at) {
+export function pieces(at) {
   const up = []; const top = (i) => { let k = i; while (up[k] !== k) { up[k] = up[up[k]]; k = up[k]; } return k; }; const seen = new Map();
   for (let n = 0; n < at.length; n += 9) { const f = up.push(up.length) - 1; for (const k of [0, 3, 6]) { const key = [0, 1, 2].map((c) => Math.round(at[n + k + c] * 2000)).join(); if (seen.has(key)) up[top(f)] = top(seen.get(key)); else seen.set(key, f); } }
   const by = new Map(); up.forEach((_, f) => { const t = top(f); if (!by.has(t)) by.set(t, []); const l = by.get(t); for (let c = 0; c < 9; c += 1) l.push(at[f * 9 + c]); });

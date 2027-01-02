@@ -379,7 +379,15 @@ export const SURFACE = `
     if (${is('fresco')} && side) {
       ${'' /* Paint brushed on the wall (world-models/town/polish/fresco.py): the lime comes through between the hairs of the brush, more where the rain and the sun reach it, and it has rubbed off in specks. */}
       float hair_ = vlN2(u * vec2(97.0, 11.0) + 3.0); float thin_ = cloud + 0.16 * (trowel - 0.5);
-      float lime_ = max(clamp(0.10 + 0.34 * smoothstep(0.46, 0.72, thin_) + 0.42 * (hair_ - 0.5) * fine, 0.0, 0.72), 0.66 * smoothstep(0.80, 0.94, vlN2(u * 71.0) + 0.80 * (thin_ - 0.5)) * mid);
+      float lime_ = max(clamp(0.10 + 0.34 * smoothstep(0.46, 0.72, thin_) + 0.42 * (hair_ - 0.5) * fine, 0.0, 0.72), 0.50 * smoothstep(0.90, 1.00, vlN2(u * 71.0) + 0.80 * (thin_ - 0.5)) * mid);
+      ${'' /* And it is lost from stone and plaster in few patches, large and small, joined, with a broken edge: along the foot, where the wet gets behind it, and where a */}
+      ${'' /* crack has let it in; whole between them. The stage's columns stand on its floor (odeon.py, SH), the garden's painted foot on a kerb. */}
+      lime_ *= mix(0.22, 1.0, smoothstep(0.03, 0.12, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))));      ${'' /* on black a veil of lime is grey dirt: it was brushed on thicker */}
+      float base_ = up - (q.x > 29.5 && q.z < 31.3 ? (up > 0.60 ? 0.88 : -0.28) : q.x > 5.0 && q.z > 118.0 && q.z < 138.0 ? 0.30 : 0.10);
+      float torn_ = 0.58 * vlN2(u * vec2(2.3, 3.1) + 31.0) + 0.27 * vlN2(u * vec2(7.9, 9.1) + 13.0) + 0.10 * vlN2(u * 23.0) + 0.05 * vlN2(u * 67.0);
+      torn_ += 0.15 * exp(-max(base_, 0.0) / 0.13) - 0.05 * smoothstep(0.2, 0.9, base_); float crack_ = abs(vlF2(u * vec2(1.1, 0.8) + 0.10 * vlN2(u * 7.0) + 61.0) - 0.5); torn_ += 0.07 * (1.0 - smoothstep(0.0, 0.05, crack_));
+      if (q.x > 29.5 && q.z < 31.3 && up < 0.60) torn_ -= 0.30 * smoothstep(0.03, 0.15, base_);      ${'' /* round the faces in the stage's niches it is whole */}
+      float off_ = smoothstep(0.700, 0.706 + 1.5 * px, torn_) * wide; lime_ = max(lime_, 0.92 * off_); hgt -= 0.0010 * off_; k *= 1.0 - 0.25 * smoothstep(0.685, 0.700, torn_) * (1.0 - off_) * mid;
       diffuseColor.rgb = mix(diffuseColor.rgb, vlStucco * vec3(0.86, 0.80, 0.70), lime_); k *= 1.0 + 0.16 * (hair_ - 0.5) * fine;
     }
     if (${is('infill')} && side) {
@@ -426,7 +434,7 @@ export const SURFACE = `
     if (!${is('infill')} && side) {
       ${'' /* Where the coat has let go. It does so in plates that crack off along straight lines, first the finish and then, further in, the */}
       ${'' /* rough coat under it: so the edge is worked out by the plate (a cell of a broken grid) and not by the spot. */}
-      float foot_ = -0.6 * smoothstep(0.06, 0.20, px) + 0.35 * (1.0 - smoothstep(0.0, 1.1, up)) + 0.17 * fract(house_ * 0.37 + 0.6) * max(1.0 - abs(up - 3.95 + 1.6 * fract(house_ * 0.71)) / 0.9, 0.0) + 0.27 * fract(house_ * 0.61 + 0.35) * smoothstep(6.0, 7.6, up) - 0.078;
+      float foot_ = -0.6 * smoothstep(0.06, 0.20, px) + (${is('fresco')} ? 0.0 : 0.35) * (1.0 - smoothstep(0.0, 1.1, up)) + 0.17 * fract(house_ * 0.37 + 0.6) * max(1.0 - abs(up - 3.95 + 1.6 * fract(house_ * 0.71)) / 0.9, 0.0) + 0.27 * fract(house_ * 0.61 + 0.35) * smoothstep(6.0, 7.6, up) - 0.078;
       float rough = vlF2(u * vec2(0.46, 0.66) + own_ + 41.0) + 0.13 * (vlN2(u * 5.0) - 0.5) + foot_;
       if (rough > 0.55) {
         vec2 c = u * vec2(4.1, 5.0) + 1.10 * (vec2(vlN2(u * 2.7), vlN2(u * 2.7 + 19.0)) - 0.5) + 0.34 * (vec2(vlN2(u * 11.0), vlN2(u * 11.0 + 19.0)) - 0.5); vec2 i = floor(c); vec2 f = fract(c);
@@ -869,10 +877,14 @@ export const SURFACE = `
     k *= mix(vec3(0.66, 0.66, 0.70), vec3(1.08, 1.06, 1.06), seed);
     float face = vlMap(vlMapB, VL_ROCK, u / 1.3 + seed * 3.0, ux / 1.3, uy / 1.3); vlRise += 0.006 * vlLast;
     k *= 1.0 + 0.75 * face;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss, 0.42 * smoothstep(0.52, 0.72, vlF2(q.xz * 0.8 + q.y * 0.5)));
+    bool board_ = up < 1.4 && abs(q.x) < 4.3 && q.z > 101.0 && q.z < 105.0;
+    if (board_) {      ${'' /* the card seller's slate, written on and wiped: chalk rubbed into it in sweeps of a hand */}
+      float wiped_ = vlF2(vec2(along * 2.1 + up * 1.3, up * 5.0 - along * 1.7) + 7.0) + 0.16 * (vlN2(vec2(along * 9.0 + up * 6.0, up * 46.0 - along * 30.0)) - 0.5); k *= 0.62;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.41, 0.39), 0.05 + 0.24 * smoothstep(0.40, 0.72, wiped_));
+    } else diffuseColor.rgb = mix(diffuseColor.rgb, vlMoss, 0.42 * smoothstep(0.52, 0.72, vlF2(q.xz * 0.8 + q.y * 0.5)));
     vlGloss = -0.30 * seed;
     #ifndef VL_DAY
-    k *= mix(4.4, 1.25, smoothstep(-0.1, 0.45, dot(wn, vlSunDir)));      ${'' /* the aurora's sheen, on the slopes the moon does not reach */}
+    k *= board_ ? 1.3 : mix(4.4, 1.25, smoothstep(-0.1, 0.45, dot(wn, vlSunDir)));      ${'' /* the aurora's sheen, on the slopes the moon does not reach */}
     #endif
   } else if (${is('wood')}) {
     ${'' /* The grain runs along the board: which way that is, the bake says; across it, whichever of the other two the face shows. */}
@@ -911,6 +923,7 @@ export const SURFACE = `
     float net = min(abs(vlN2(w * vec2(10.5, 2.6)) - 0.5), abs(vlN2(w * vec2(8.3, 4.9) + 17.0) - 0.5) + 0.05);
     float rift = (1.0 - smoothstep(0.0, 0.15 + 2.0 * px, net)) * wide * (0.45 + 0.75 * vlN2(u * 4.1 + 3.0)); float flake = vlN2(floor(w * vec2(7.5, 3.0)) + 5.0);
     k *= (0.92 + 1.0 * ridge) * mix(vec3(0.88, 0.95, 1.00), vec3(1.18, 1.06, 1.00), 0.6 * vlF2(u * 1.7) + 0.4 * flake) * (1.0 - 0.62 * rift) * (0.86 + 0.28 * vlN2(u * vec2(29.0, 17.0))) * (1.0 + 0.20 * smoothstep(0.06, 0.16, net) * mid);
+    if (up < 2.3 && abs(abs(q.x) - 38.9) < 2.7 && abs(q.z - (q.x > 0.0 ? 40.5 : 65.4)) < 2.7) k = k * vec3(1.90, 1.45, 1.12) * (1.0 + 0.35 * rift);      ${'' /* the smith's logs and the taverns': dry bark is brown, where a tree's in the weather is grey, and under their roofs it was black */}
     hgt = -0.020 * rift + 0.004 * flake;
     dirt = 0.4;
   } else if (${is('gnarl')}) {
@@ -1294,7 +1307,8 @@ export const SURFACE = `
     k *= mix(cut, crust, rind) * (0.80 + 0.26 * smoothstep(-0.9, 0.5, wn.y)); hgt = -0.0007 * ridge * shows - 0.0005 * crack * (1.0 - rind); vlGloss = mix(-0.22, -0.10, rind); vlThin = 0.10;
   } else if (${is('paper')}) {
     ${'' /* Papyrus: strips laid across strips, tan and dull, browner in patches and where a roll's edges are worn. */}
-    float a = vlN2(u * vec2(11.0, 560.0)); float b = vlN2(u * vec2(560.0, 11.0) + 9.0); float age = 0.65 * vlNoise(q * 7.0) + 0.35 * vlNoise(q * 29.0); float bend_ = vlBend(wn, qx, qy) * fine;
+    float a = vlN2(u * vec2(11.0, 560.0)); float b = vlN2(u * vec2(560.0, 11.0) + 9.0); vec3 lay_ = vec3(0.64 * q.x + 0.48 * q.y - 0.60 * q.z, -0.60 * q.x + 0.80 * q.y, 0.48 * q.x + 0.36 * q.y + 0.80 * q.z); lay_ += 0.022 * sin(lay_.yzx * 41.0 + 1.7 * sin(lay_.zxy * 23.0));      ${'' /* turned out of the paper's own lines and bent, or the stains on a flat sheet are squares */}
+    float age = 0.56 * vlNoise(lay_ * 7.0) + 0.28 * vlNoise(lay_ * 17.0 + 5.0) + 0.16 * vlNoise(lay_ * 43.0); float bend_ = vlBend(wn, qx, qy) * fine;
     k *= mix(vec3(0.66, 0.55, 0.40), vec3(1.08, 1.05, 0.98), smoothstep(0.22, 0.70, age)) * (1.0 + (0.20 * (a - 0.5) + 0.14 * (b - 0.5)) * fine) * (0.90 + 0.20 * vVlSeed.x);
     k *= mix(vec3(1.0), vec3(0.58, 0.46, 0.34), 0.65 * smoothstep(30.0, 170.0, bend_)) * (1.0 - 0.45 * smoothstep(-10.0, -60.0, bend_)); k *= 0.84 + 0.20 * smoothstep(-0.9, 0.5, wn.y);
     if (q.x > 20.0 && q.z > 63.5 && q.z < 75.0) { diffuseColor.rgb *= vec3(1.20, 1.52, 2.30); k = mix(vec3(dot(k, vec3(0.33))), vec3(1.0), 0.45); }      ${'' /* the baker's is flour */}
@@ -1351,7 +1365,7 @@ export const SURFACE = `
       vlGloss = mix(-0.06, -0.20, rubbed) + 0.2 * grime; hgt = -0.0016 * seam;
       vlPaint *= (1.0 - 0.6 * seam * wide) * (0.90 + 0.2 * broad);
     } else {
-      k *= mix(vec3(0.62, 0.86, 0.80), vec3(1.14, 1.04, 0.92), smoothstep(0.34, 0.62, patina));
+      k *= mix(vVlOwn.z > 0.0 && vVlOwn.z < 0.045 ? vec3(0.84, 0.76, 0.66) : vec3(0.62, 0.86, 0.80), vec3(1.14, 1.04, 0.92), smoothstep(0.34, 0.62, patina));
       k *= 0.84 + 0.32 * vlNoise(q * vec3(12.0, 2.5, 12.0));
       if (vVlOwn.z > 0.0 && vVlOwn.z < 0.045) {                          ${'' /* a coin: a beaded rim, a head on it, and no two struck true */}
         vec2 at = vVlOwn.xy / vVlOwn.z; float r = length(at); vec2 h_ = at - 0.10 * (vec2(vVlSeed.x, fract(vVlSeed.x * 7.3)) - 0.5);
@@ -1363,6 +1377,7 @@ export const SURFACE = `
       hgt = 0.002 * vlN2(u * 24.0) * fine;
       ${'' /* What is round it shows in the metal, in the metal's own colour: clear where it is rubbed, green and dull in the hollows. */}
       float bend_ = vlBend(wn, qx, qy) * fine; float hollow_ = clamp(smoothstep(-6.0, -45.0, bend_) + 0.32 * smoothstep(0.62, 0.30, patina) * (0.45 + 0.9 * vlN2(u * 41.0)), 0.0, 1.0); float rubbed = clamp(smoothstep(20.0, 120.0, bend_) + 0.85 * smoothstep(0.32, 0.66, patina), 0.0, 1.0);
+      if (vVlOwn.z > 0.0 && vVlOwn.z < 0.045) { hollow_ *= 0.25; rubbed = max(rubbed, 0.55); }      ${'' /* money is handled: no verdigris on it */}
       vlMetal = diffuseColor.rgb * mix(1.1, 2.5, rubbed) * (1.0 - 0.7 * hollow_) + 0.004; vlMirror = 1.0; vlCast = true; vlShine = 0.75 * rubbed * (1.0 - 0.6 * hollow_);
       vlRipple = (vec3(vlNoise(q * 31.0), vlNoise(q * 31.0 + 7.0), vlNoise(q * 31.0 + 19.0)) - 0.5) * mix(0.05, 0.22, hollow_) * mid;
       k = mix(k * 0.72, k * vec3(0.52, 0.86, 0.74), hollow_); vlGloss = mix(vlGloss - 0.10 * rubbed, 0.24, hollow_);

@@ -309,8 +309,25 @@ def awning(m, M, u, w, y, out=2.2, drop=0.75, layer='day', mat='stone-cloth-viol
 
 # -- signs
 
+def no_bell(outline):
+    """Refuses a board that widens from its head or its waist to a broad foot: what is painted on it is gone from across the square, and the outline that is left, under a bracket, is a bell."""
+    P = np.array(outline, dtype=float)
+    low, tall = P[:, 1].min(), np.ptp(P[:, 1])
+
+    def across(t):
+        y, at = low + t * tall, []
+        for a, b in zip(P, np.roll(P, -1, axis=0)):
+            if (a[1] - y) * (b[1] - y) < 0:
+                at.append(a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]))
+        return (max(at) - min(at), (max(at) + min(at)) / 2) if at else (0.0, 0.0)
+    (foot, a), (waist, b) = max(across(t) for t in np.linspace(0.03, 0.25, 9)), min(across(t) for t in np.linspace(0.35, 0.80, 16))
+    if foot >= 0.6 * np.ptp(P[:, 0]) and foot >= 1.3 * waist and abs(a - b) < 0.15 * foot:      # a cheese with a wedge out of one side is none
+        raise SystemExit('a sign with the outline of a bell: %.2f m at its foot, %.2f above' % (foot, waist))
+
+
 def rim(outline, wide=0.020, deep=0.050, grow=0.0):
     """A moulding round a board's edge: outline in x, y, the moulding standing out of both faces."""
+    no_bell(outline)
     d, w = deep / 2, wide
     section = [(-d, -w * 0.40), (-d * 0.45, w * 0.55), (d * 0.45, w * 0.55), (d, -w * 0.40), (d * 0.60, -w * 0.80), (-d * 0.60, -w * 0.80)]
     cx, cy = np.mean(np.array(outline), axis=0)
@@ -379,7 +396,7 @@ def hanging_sign(kind='amphora', which=0):
     W = rot('y', {'hammer': -32, 'coin': -32, 'loaf': 30}.get(kind, 0))      # the arm swings on its plate: those across the square are turned to show their faces to it
     sign_arm(m, W)
     link = proto('link', lambda: torus(0.016, 0.0052, 6, 3, 1.7))
-    head = {'amphora': (0.235, 0.245)[which], 'hammer': 0.255, 'coin': 0.238, 'loaf': 0.215}[kind]
+    head = {'amphora': (0.235, 0.245)[which], 'hammer': 0.25, 'coin': 0.238, 'loaf': 0.215}[kind]
     n = 4
     lay(m, 'stone-iron', link, [W @ shift(0, -0.054 - (0.44 - head - 0.060) * k / (n - 1), z) @ rot('y', 90 * (k % 2)) for z in (0.32, 0.78) for k in range(n)])
     lean = {'amphora': 2.0 - 5 * which, 'hammer': -2.0, 'coin': 3.0, 'loaf': -3.0}[kind]
@@ -406,18 +423,16 @@ def hanging_sign(kind='amphora', which=0):
         lay(m, 'stone-gold', proud(geo(lathe([(0.088, -0.070), (0.100, -0.056), (0.1075, 0.000), (0.098, 0.012)], 14)).xf(sized(1, 1, 0.44))), [G @ f for f in faces])
         lay(m, 'stone-gold', proto('stud', lambda: kit.boss(0.012, 0.012, n=8)), [G @ shift(x * 0.84, v * 0.84, f * 0.019) @ rot('y', 0 if f > 0 else 180) for x, v in o[1:-1:2] for f in (-1, 1)])
         straps(0.245)
-    elif kind == 'hammer':                                              # a hammer across tongs, over a shoe; the board is an anvil's shape
-        o = [(-0.30, 0.26), (-0.29, 0.10), (-0.17, 0.06), (-0.12, -0.02), (-0.13, -0.12), (-0.24, -0.20), (-0.24, -0.28), (0.24, -0.28), (0.24, -0.20), (0.13, -0.12), (0.12, -0.02), (0.18, 0.07), (0.34, 0.17), (0.35, 0.26)]
-        o = [(x * 1.0, v * 1.02) for x, v in o]
-        put('stone-paint-cream', prism(o, -0.019, 0.019, 'z', 0.0))
-        put('stone-iron', rim(o, 0.020, 0.050))
+    elif kind == 'hammer':                                              # a hammer across tongs, pale on a dark square board: an anvil's outline with a shoe under it was a bell from across the square
+        o = [(-0.31, -0.20), (-0.26, -0.25), (0.26, -0.25), (0.31, -0.20), (0.31, 0.20), (0.26, 0.25), (-0.26, 0.25), (-0.31, 0.20)]
+        put('stone-timber-dark', prism(o, -0.019, 0.019, 'z', 0.0))
+        put('stone-copper', rim(o, 0.022, 0.052))
         for f in (-1, 1):
-            T = shift(0, 0.015, f * 0.024) @ rot('z', 32 * f)
-            put('stone-wood-red', geo(loft([[(x * w, v, z * d) for x, z in ((-1, -1), (1, -1), (1, 1), (0.5, 1.5), (-0.5, 1.5), (-1, 1))] for v, w, d in ((-0.27, 0.016, 0.010), (-0.18, 0.019, 0.011), (0.0, 0.014, 0.010), (0.17, 0.014, 0.010))])).xf(T))
-            put('stone-gold', geo(join(block(-0.105, 0.060, 0.10, 0.185, -0.020, 0.034, bevel=0.012), prism([(0.055, 0.112), (0.125, 0.135), (0.125, 0.150), (0.055, 0.175)], -0.016, 0.028, 'z', 0.004), block(-0.125, -0.098, 0.092, 0.193, -0.022, 0.037, bevel=0.010))).xf(T))
-            put('stone-iron', join(*[tube([(s * 0.120, -0.245, f * 0.026), (s * 0.080, -0.10, f * 0.030), (0.0, 0.055, f * 0.030), (-s * 0.050, 0.120, f * 0.030), (-s * 0.022, 0.205, f * 0.030)], 0.0105, 6) for s in (-1, 1)], kit.boss(0.018, 0.012, (0, 0.055, f * 0.036), 'z' if f > 0 else '-z', 8)))
-        put('stone-iron', move(join(tkit.to_bm(torus(0.050, 0.011, 12, 4, 1.1)), tube([(0, 0.060, 0), (0, 0.105, 0)], 0.006, 5)), 0, -0.392, 0))
-        straps(0.255)
+            T = shift(0, 0.018, f * 0.024) @ rot('z', 42 * f)
+            put('stone-wood-worn', geo(loft([[(x * w, v, z * d) for x, z in ((-1, -1), (1, -1), (1, 1), (0.5, 1.5), (-0.5, 1.5), (-1, 1))] for v, w, d in ((-0.27, 0.021, 0.010), (-0.18, 0.024, 0.011), (0.0, 0.018, 0.010), (0.15, 0.018, 0.010))])).xf(T))
+            put('stone-gold', geo(join(block(-0.110, 0.065, 0.085, 0.180, -0.020, 0.034, bevel=0.012), prism([(0.060, 0.098), (0.135, 0.122), (0.135, 0.140), (0.060, 0.168)], -0.016, 0.028, 'z', 0.004), block(-0.130, -0.103, 0.077, 0.188, -0.022, 0.037, bevel=0.010))).xf(T))
+            put('stone-paint-cream', geo(join(*[tube([(s * 0.060, -0.285, 0.026), (s * 0.042, -0.12, 0.030), (0.0, 0.040, 0.030), (-s * 0.052, 0.115, 0.030), (-s * 0.020, 0.215, 0.030)], 0.0135, 6) for s in (-1, 1)], kit.boss(0.022, 0.012, (0, 0.040, 0.036), 'z', 8))).xf(shift(0, 0.018, 0) @ rot('y', 0 if f > 0 else 180) @ rot('z', -42)))
+        straps(0.25)
     elif kind == 'coin':                                                # three coins, one over the next, on a round board, and a purse of small ones hung below
         o = circle(0.285, 0.285)
         put('stone-paint-red', prism(o, -0.018, 0.018, 'z', 0.0))
