@@ -22,6 +22,15 @@ export function nextBody({ whole, here, seen, off, dot }) {
   if (seen && off > QUARTER * dot) return whole;
   return here && off > (QUARTER * dot) / (whole ? BEHIND : AHEAD);
 }
+// Somebody whose files were not there when the town was first seen does not pop up before anybody's eyes: they come in only while nobody looks. Gives, each time it is asked, whether they are drawn.
+export function entrance() {
+  let [missed, came] = [false, false];
+  return (there, seen) => {
+    if (!there) { [missed, came] = [missed || seen, false]; return false; }
+    came ||= !missed || !seen;
+    return came;
+  };
+}
 // In how many seconds the visitor is there, at the pace they come nearer now; one who stands still or goes away is taken to come at a stroll, so that then the nearest are first.
 export function arrival() {
   let [far, at, speed] = [null, 0, 0];

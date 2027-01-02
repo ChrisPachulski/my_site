@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { MOST, QUARTER, SPOT, TIME, arrival, asDrawn, company, costs, dearest, dotAt, fetching, inSight, nextBody, offBy, risen, stock, together, total } from '../../src/world/village/one.js';
+import { MOST, QUARTER, SPOT, TIME, arrival, asDrawn, company, costs, dearest, dotAt, entrance, fetching, inSight, nextBody, offBy, risen, stock, together, total } from '../../src/world/village/one.js';
 
 // the site's own paces, out of walk.js
 const [WALK, JOG] = ['WALK', 'JOG'].map((name) => Number(readFileSync(new URL('../../src/world/walk.js', import.meta.url), 'utf8').match(new RegExp('^const ' + name + ' = ([0-9.]+);', 'm'))[1]));
@@ -48,6 +48,20 @@ test('the outline and the look both count, the worse of them, and what is not kn
     assert.equal(offBy(a, b), Infinity);
     for (let d = 0.5; d < 400; d += 0.5) assert.equal(nextBody({ whole: false, here: true, seen: true, off: offBy(a, b), dot: dotAt(d, LENS, 1080) }), false);
   }
+});
+
+test('who was missing when the town was seen comes in only while nobody looks, and then stays; who was there from the start is there at once', () => {
+  const late = entrance();
+  for (const [there, seen, want] of [[false, true, false], [false, false, false], [true, true, false], [true, true, false], [true, false, true], [true, true, true], [true, true, true]]) assert.equal(late(there, seen), want);
+  const there = entrance();
+  assert.equal(there(true, true), true);
+  const unseen = entrance();                                           // missing, and nobody had looked there yet
+  assert.equal(unseen(false, false), false);
+  assert.equal(unseen(true, true), true);
+  const again = entrance();
+  again(true, true);
+  assert.equal(again(false, true), false);
+  assert.equal(again(true, true), false, 'gone in view, they do not come back in view');
 });
 
 test('nobody swings at the edge', () => {

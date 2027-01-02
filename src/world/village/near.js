@@ -13,7 +13,7 @@
 import { PARTS } from './material.js';
 import { lightOne } from './near-light.js';
 import { DYES } from './near-shapes.js';
-import { MOST, QUARTER, arrival, asDrawn, company, costs, dotAt, fetching, hairShare, inSight, nextBody, offBy, risen, stock, together } from './one.js';
+import { MOST, QUARTER, PATIENCE, arrival, asDrawn, company, costs, dotAt, entrance, fetching, hairShare, inSight, nextBody, offBy, risen, stock, together } from './one.js';
 import { gaze } from './reads.js';
 
 const FETCH = 90;                                                     // metres off at which the whole one is asked for: a visitor walks nine metres a second, and eighteen after a little (walk.js)
@@ -688,10 +688,11 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
   const { THREE, renderer } = ctx;
   let [whole, light] = [null, null];                                  // their two bodies, once each is there
   let tried = null;
-  const there = new Promise((done) => { tried = done; });             // their light body is, or could not be had at the first try
+  const there = new Promise((done) => { tried = done; setTimeout(done, PATIENCE * 1000); });      // their light body is, or could not be had at the first try, or takes longer than anybody waits for at a door
   const shown = { value: 0 };                                         // 1 while it is the whole one
   const me = { id: name, shown, wake };
   const soon = arrival();
+  const comes = entrance();
   const size = new THREE.Vector2();
 
   const trying = (make) => async (signal, arrived) => {
@@ -749,8 +750,8 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const here = place.asks(me, may ? { ...sight, soon: at, cost: costs(whole.cost, far), fixed } : null);
       const force = import.meta.env.DEV ? window.__near.force[name] : null;
       if (light) shown.value = whole && (force ? force === 'whole' : nextBody({ whole: shown.value === 1, here, seen, off: light.off, dot })) ? 1 : 0;
-      if (import.meta.env.DEV) told.set(name, { id: name, far, ready: !!whole, light: !!light, body: shown.value ? 'whole' : light ? 'light' : 'nobody', held: here, seen, dot, off: light?.off, soon: at });
-      const now = shown.value ? whole : light;
+      const now = comes(!!light, seen) ? (shown.value ? whole : light) : null;
+      if (import.meta.env.DEV) told.set(name, { id: name, far, ready: !!whole, light: !!light, body: !now ? 'nobody' : shown.value ? 'whole' : 'light', held: here, seen, dot, off: light?.off, soon: at });
       for (const one of [whole, light]) if (one) one.group.visible = ahead && one === now;
       if (light && (now !== light || (!seen && far > SHADED))) light.rest();
       if (!now?.group.visible || !camera) return;
