@@ -1217,7 +1217,8 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const who = actor[mode];
   if (who.kind === 'nobody') return nobody(THREE, actor);
   if (who.kind === 'birds') return flock(ctx, actor, uniforms, source);
-  const { pose: held, lift = 0, act = {}, poses = null, calm = 1 } = source.userData;      // calm: how much of its head it gives a visitor
+  const { pose: held, lift = 0, act = {}, poses = null, calm = 1, sewn: half = 0 } = source.userData;      // calm: how much of its head it gives a visitor; sewn: how far on the way to the act its shoulders are sewn, for who lifts an arm high: sewn at the one end the cloth lay in a heap at the other
+  const sewn = half ? { ...held, ...Object.fromEntries(Object.entries(act).filter(([name]) => /^(upper|fore)arm/.test(name)).map(([name, to]) => [name, to.map((a, i) => (held[name]?.[i] ?? 0) + (a - (held[name]?.[i] ?? 0)) * half)])) } : held;
   const bones = [...source.userData.bones];
   if (bones.length > PARTS) throw new Error('village: ' + who.figure + ' has ' + bones.length + ' bones, the material turns ' + PARTS);
 
@@ -1370,7 +1371,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
     });
     const joined = new Set();
     const loan = like && !twin ? lent(ctx, source, bones, joined) : null;
-    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, held, false, joined), ...(loan?.parts ?? []), ...(actor.path && !robed && loan ? ['L', 'R'].flatMap((side) => thigh(loan.parts, side) ?? []) : [])].map((p) => (ran && !robed && !rough ? finer(p) : p))) {
+    for (const { finish, ramp, color, position, normal, index, bone } of [...tailored(ctx, own, bones, sewn, false, joined), ...(loan?.parts ?? []), ...(actor.path && !robed && loan ? ['L', 'R'].flatMap((side) => thigh(loan.parts, side) ?? []) : [])].map((p) => (ran && !robed && !rough ? finer(p) : p))) {
       const [kind, rough, light = 0] = WEAR[finish];
       mass.add({ geometry: { attributes: { position, normal, color: { ...color, getZ: () => 128 / 255, getW: (i) => bone(i) / 255 } }, index } }, source.matrixWorld.clone().identity(), { color: { r: 1, g: 1, b: 1 }, rough: Math.round(rough * 255), light, finish: kind });
       ramps.push({ at: { count: position.count, getZ: color.getZ }, stops: ramp.map((c) => rig.color(c[mode === 'day' ? 0 : 1])) });
@@ -1415,7 +1416,7 @@ export async function makeFigure(ctx, actor, uniforms, source, breathe = async (
   const slings = rest.has('chest') && rest.has('forearm.R') && bones.length + EXTRA <= PARTS ? JOINTS.map(({ name, of, first, share }) => {
     const i = bones.findIndex(([b]) => b === name); const at = new THREE.Vector3(...bones[i][2]); const to = (joints.length + first) * 16;
     share.forEach((w, k) => { turns[to + k * 16 + 15] = 1; });
-    return { name, i: i * 16, of: bones.findIndex(([b]) => b === of) * 16, to, share, held: new THREE.Matrix4().makeRotationFromQuaternion(bentBy(THREE, rest.get(name).base).invert()).setPosition(at).multiply(new THREE.Matrix4().makeTranslation(at.negate())).elements };
+    return { name, i: i * 16, of: bones.findIndex(([b]) => b === of) * 16, to, share, held: new THREE.Matrix4().makeRotationFromQuaternion(bentBy(THREE, sewn[name]).invert()).setPosition(at).multiply(new THREE.Matrix4().makeTranslation(at.negate())).elements };
   }) : [];
   // A dachshund lies in a body of its own (dachshunds.py): of the two what is not wanted goes to a point, and takes no more drawing than its corners.
   const laid = bones.findIndex(([name]) => name === 'laid');
