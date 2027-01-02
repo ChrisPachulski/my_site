@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { AFAR, MOST, QUARTER, SPOT, TIME, asDrawn, company, costs, dearest, dotAt, entrance, fetching, heading, inSight, nextBody, offBy, risen, soonest, stock, together, total, needed, wanted } from '../../src/world/village/one.js';
+import { AFAR, MOST, QUARTER, SPOT, TIME, asDrawn, company, costs, dearest, dotAt, entrance, fetching, heading, inSight, nextBody, offBy, risen, soonest, stock, toMake, together, total, needed, wanted } from '../../src/world/village/one.js';
 
 // the site's own paces, out of walk.js
 const [WALK, JOG] = ['WALK', 'JOG'].map((name) => Number(readFileSync(new URL('../../src/world/walk.js', import.meta.url), 'utf8').match(new RegExp('^const ' + name + ' = ([0-9.]+);', 'm'))[1]));
@@ -272,7 +272,7 @@ test('files of a try already given up do not stop the clock of the next one', ()
   assert.deepEqual([t.loads.length, t.warned, t.loads[1].signal.aborted], [2, 2, true]);
 });
 
-test('files that came and are never made into anything: each try is ended, two more are made, and then the plain figure stays', () => {
+test('files that came and are never made into anything: each try is ended, two more are made, and then there is a rest', () => {
   const t = trial({ pauses: [4, 12, 30] });
   for (const [i, pause] of [4, 12, 30].entries()) {
     t.it.ask();
@@ -284,12 +284,69 @@ test('files that came and are never made into anything: each try is ended, two m
     assert.deepEqual([t.loads[i].signal.aborted, t.warned], [true, i + 1]);
     t.pass(pause);
   }
-  t.pass(999);
+  t.pass(89);
   t.it.ask();
-  assert.deepEqual([t.loads.length, t.woken, t.due.length], [3, 2, 0]);
+  assert.deepEqual([t.loads.length, t.woken, t.it.lost], [3, 2, true]);
   t.it.drop();                                                         // who goes away and comes back may hope again
   t.it.ask();
-  assert.equal(t.loads.length, 4);
+  assert.deepEqual([t.loads.length, t.it.lost], [4, false]);
+});
+
+test('whoever was given up is begun again after two minutes of rest, one try for each rest, and nobody stays light for good', async () => {
+  const t = trial({ pauses: [4, 12, 30] });
+  for (const pause of [4, 12, 30]) {
+    t.it.ask();
+    t.loads.at(-1).arrived();
+    t.pass(120);
+    t.pass(pause);
+  }
+  assert.deepEqual([t.loads.length, t.it.lost], [3, true]);
+  t.pass(89);
+  t.it.ask();
+  assert.equal(t.loads.length, 3);
+  for (const n of [4, 5]) {
+    t.pass(1);
+    assert.deepEqual([t.it.lost, t.due.length], [false, 0]);           // and nothing runs on until they are asked for
+    t.it.ask();
+    assert.equal(t.loads.length, n);
+    t.loads.at(-1).arrived();
+    t.pass(120);
+    assert.deepEqual([t.it.lost, t.warned], [true, n]);
+    t.pass(119);
+    t.it.ask();
+    assert.equal(t.loads.length, n);
+  }
+  t.pass(1);
+  t.it.ask();
+  t.loads.at(-1).ok('at last');
+  await told();
+  assert.deepEqual([t.got, t.it.lost], [['at last'], false]);
+});
+
+test('a line that fails every time is given up too, and asked again after the rest', async () => {
+  const t = trial();
+  for (const pause of [4, 12, 119]) {
+    t.it.ask();
+    t.loads.at(-1).no(new Error('no'));
+    await told();
+    t.pass(pause);
+  }
+  t.it.ask();
+  assert.deepEqual([t.loads.length, t.it.lost], [3, true]);
+  t.pass(1);
+  t.it.ask();
+  assert.deepEqual([t.loads.length, t.it.lost], [4, false]);
+});
+
+test('who has given up holds no place for making: two of them by the visitor, and the third is begun', () => {
+  const opens = stock(2);
+  const people = [1, 2, 3].map((by) => ({ by, lost: by < 3 }));
+  const turn = (q) => opens.asks(q, toMake({ mayHave: true, whole: null, lost: q.lost, coming: false, early: true }) ? q.by : Infinity);
+  for (const q of people) turn(q);
+  assert.deepEqual(people.map(turn), [false, false, true]);
+  for (const q of people) q.lost = false;                              // and after the rest the soonest come first again
+  for (const q of people) turn(q);
+  assert.deepEqual(people.map(turn), [true, true, false]);
 });
 
 test('whoever goes away while their files are worked on ends that work', () => {

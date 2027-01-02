@@ -14,7 +14,7 @@
 import { PARTS } from './material.js';
 import { lightBytes, lightOne, unstuck, wholeBytes, within } from './near-light.js';
 import { DYES } from './near-shapes.js';
-import { MOST, QUARTER, TIME, asDrawn, company, costs, dotAt, entrance, fetching, hairShare, heading, inSight, nextBody, offBy, risen, soonest, stock, together, needed, wanted } from './one.js';
+import { MOST, QUARTER, TIME, asDrawn, company, costs, dotAt, entrance, fetching, hairShare, heading, inSight, nextBody, offBy, risen, soonest, stock, toMake, together, needed, wanted } from './one.js';
 import { stepAt, stepsOfBody, waysOf } from './fewer.js';
 import { gaze } from './reads.js';
 import { FULL, LEAST, LEAST_CLOTH, PICTURES, bytes, fitting, mayGrow, nearest, next as nextSheet, purse } from './sheets.js';
@@ -1250,7 +1250,7 @@ export function makeNear(ctx, f, uniforms, name, wake = () => {}) {
       const mayHave = room > 0;
       goal = fitting(likes, LEASTS, room - shape);
       pressed = money.over() || room < sum(likes);
-      const begins = mayHave && !whole && (coming.has(me) || !busy || by < BEFORE);
+      const begins = toMake({ mayHave, whole, lost: ofWhole.lost, coming: coming.has(me), early: !busy || by < BEFORE });
       const first = opens.asks(me, begins ? by : Infinity, coming.has(me));
       if (begins && (coming.has(me) || (first && coming.size <= AT_ONCE))) { coming.add(me); ofWhole.ask(); }
       if (!mayHave && (whole || coming.has(me))) forgotten();

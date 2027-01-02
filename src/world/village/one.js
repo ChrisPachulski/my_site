@@ -142,6 +142,10 @@ export function total(list, pairs = PAIRS) {
   return sum;
 }
 
+// Whether somebody's whole body is to be made, or goes on being made: they may have it, it is not here, and it is early enough for them or begun already. Who was given up (lost, of fetching()) holds no
+// place meanwhile: two of them beside the visitor once kept both, and nobody else was begun.
+export const toMake = ({ mayHave, whole, lost, coming, early }) => mayHave && !whole && !lost && (coming || early);
+
 // And only so many have their files here, those the visitor is soonest at: the pictures of one are fifty megabytes on the card.
 export function stock(many = MOST) {
   const all = new Map();
@@ -159,13 +163,15 @@ export function stock(many = MOST) {
 
 // Somebody is fetched, and again if that comes to nothing: once a visit was spent beside a plain figure because one load had failed. load(signal, arrived) gives a promise, and says arrived() once all files are in: one
 // whose files hang is given up after PATIENCE seconds, twice as long each time, for a slow line is no fault; what is made of them afterwards has MAKING seconds, for a slow machine is no
-// fault either, and where that runs out it is made again AGAIN times at most: then the plain figure stays. signal: that try is over, and
+// fault either, and where that runs out it is made again AGAIN times at most. Then they are given up (lost): the plain figure stays for REST seconds, and after that there is one more try, and one after each
+// further rest, for a machine may have been busy and a line comes back; once it was for good. signal: that try is over, and
 // whatever it is at must end, or it works on beside the next one. ask(): they are wanted now; drop(): no longer. done(what) is called once they are there, warn(error) for each
 // try that failed, wake() when it is time to ask again, and spare(what) gets what came after all for a try already given up.
 export const PATIENCE = 30;
 export const [MAKING, AGAIN] = [120, 2];
+export const REST = 120;
 export const PAUSES = [4, 12, 30];      // seconds before the second try, the third and the last
-export function fetching(load, { done, warn, wake, spare = () => {}, patience = PATIENCE, pauses = PAUSES, making = MAKING, again = AGAIN, later = (f, s) => setTimeout(f, s * 1000), never = clearTimeout }) {
+export function fetching(load, { done, warn, wake, spare = () => {}, patience = PATIENCE, pauses = PAUSES, making = MAKING, again = AGAIN, rest = REST, later = (f, s) => setTimeout(f, s * 1000), never = clearTimeout }) {
   let [now, had, tries, timer, hung] = [null, false, 0, 0, 0];
   const over = () => { never(timer); now?.abort(); now = null; };
   return {
@@ -177,7 +183,7 @@ export function fetching(load, { done, warn, wake, spare = () => {}, patience = 
         over();
         timer = 0;
         warn(e);
-        if (tries < pauses.length) timer = later(() => { timer = 0; wake(); }, pauses[tries]);
+        timer = tries < pauses.length ? later(() => { timer = 0; wake(); }, pauses[tries]) : later(() => { [timer, tries, hung] = [0, pauses.length, again]; wake(); }, rest);
         tries += 1;
       };
       const arrived = () => {
@@ -198,6 +204,7 @@ export function fetching(load, { done, warn, wake, spare = () => {}, patience = 
         done(what);
       }).catch(failed);
     },
+    get lost() { return tries > pauses.length; },
     drop() { over(); [had, tries, timer, hung] = [false, 0, 0, 0]; },
   };
 }
