@@ -40,6 +40,7 @@ const TITLES = {
   ranger: ['Ranger', 'The Ranger from above'],
   evergreen: ['Evergreen', 'A claim on a page, "Thirty-two ships", checked against a grid of thirty-two pictures'],
   'recask-blender': ['Recask', 'A barrel modelled in Blender, running on an Intel Mac'],
+  grandline: ['Grandline', 'The Grandline title screen, a harbour from above and a fan of One Piece cards'],
   'care-handbook': ['The handbook', 'The handbook on a phone, answering a search for "clicker"'],
 };
 
@@ -56,5 +57,6 @@ const BY_POST = {
   'docs-said-yes-code-said-no': ['evergreen'],
   'the-answer-key-was-in-the-id': ['evergreen'],
   'one-link-to-run-the-house': ['care-handbook'],
+  'every-card-owned': ['grandline'],
 };
 export const filmsOf = (slug) => (BY_POST[slug] ?? []).map((id) => FILMS[id]).filter(Boolean);
