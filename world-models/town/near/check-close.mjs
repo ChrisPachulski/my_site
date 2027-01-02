@@ -13,7 +13,7 @@ import { opened } from './seal.mjs';
 const { chromium } = createRequire(process.cwd() + '/package.json')('@playwright/test');
 const { DEV, SHOTS, LIGHTS, FAULT, SAY, MOMENT } = process.env;
 const all = readdirSync('public/world/near').filter((f) => f.endsWith('.light')).map((f) => f.slice(0, -6));
-const people = process.argv.slice(2).length ? process.argv.slice(2) : all;
+const people = process.argv.slice(2).length ? process.argv.slice(2).sort((p, q) => all.indexOf(p) - all.indexOf(q)) : all;      // in the order of the list, for the clock goes one way
 const LEAST = 150;                                                     // dots of hair where there is none: fewer say nothing
 const [W, H] = [1920, 1080];
 
@@ -26,8 +26,8 @@ function within(moment) {
   const now = () => held ?? real() + on;                              // it never goes back: who was fetched after it had, never came
   performance.now = now;
   window.requestAnimationFrame = (fn) => raf((t) => fn(held ?? t));
-  // always the same moment of what they do, or an eyelid lay in the sun in one run and in the shade of a brow in the next: so many seconds into the ten minutes after which the town begins again, and two seconds to come to it
-  window.__still = async (n = 1) => { if (held === null) { held = (Math.floor(now() / 6e5) + 1) * 6e5 + moment * 1000 - 2000; for (let i = 0; i < 60; i += 1) { held += 100 / 3; window.__world.wake(); await new Promise((go) => raf(go)); } } for (let i = 0; i < n; i += 1) { window.__world.wake(); await new Promise((go) => raf(go)); } };
+  // always the same moment of what they do, or an eyelid lay in the sun in one run and in the shade of a brow in the next: ten minutes for each of them by their place in the list, whoever else is looked at, and so many seconds; two seconds to come to it. Counted from whenever it was, the third of eighteen was elsewhere than the same one alone
+  window.__still = async (n = 1) => { if (held === null) { held = Math.max(now(), window.__nth * 6e5 + moment * 1000 - 2000); for (let i = 0; i < 60; i += 1) { held += 100 / 3; window.__world.wake(); await new Promise((go) => raf(go)); } } for (let i = 0; i < n; i += 1) { window.__world.wake(); await new Promise((go) => raf(go)); } };
   window.__free = () => { if (held !== null) on = held - real(); held = null; };
 }
 
@@ -337,6 +337,7 @@ try {
   await page.evaluate(() => window.__village.settled());
   for (const who of people) {
     try {
+      await page.evaluate((n) => { window.__nth = n; }, all.indexOf(who) + 1);
       await page.evaluate((id) => { window.__free(); for (const q of window.__near()) window.__near.force[q.id] = q.id === id ? 'whole' : 'nobody'; window.__near.sides[id] = window.__near().find((q) => q.id === id).sheets.map((s) => s.full ?? 2048); }, who);      // a picture asked for larger than its file is is fetched for ever, and the next one never
       const stand = (way) => page.evaluate(([id, [dx, dz]]) => { const f = window.__village.probe().figures.find((q) => q.id === id); const s = 0.6 / Math.max(0.01, Math.hypot(dx, dz)); const [x, z] = [f.x + dx * s, f.z + dz * s]; window.__walk.debug().run({ from: { x, z, level: 'town', stair: false, pitch: 0 }, yaw: Math.atan2(x - f.x, z - f.z), held: [], dt: 0, frames: 0 }); }, [who, way]);
       await stand([0, 1]);
@@ -360,8 +361,8 @@ try {
       seen += 1;
       const known = LET_IN[who];
       const same = known && createHash('sha256').update(fileOf(who)).digest('hex').startsWith(known.file);
-      const wrong = wrongIn(off).filter((w) => !(same && w.startsWith(known.part + ' layer ') && off[known.part].layer <= known.layer));
-      if (same) console.log('     ' + who + ': LET IN BY NAME, ' + known.part + ' ' + off[known.part].layer + ' of ' + known.layer + ': ' + known.why);
+      const wrong = wrongIn(off).filter((w) => !(same && w.startsWith(known.part + ' ' + known.of + ' ') && off[known.part][known.of] <= known.most));
+      if (same) console.log('     ' + who + ': LET IN BY NAME, ' + known.part + ' ' + known.of + ' ' + off[known.part][known.of].toFixed(2) + ' of ' + known.most + ': ' + known.why);
       if (known && !same) wrong.push('let in by name for another file: take the name out of check-close-limits.mjs');
       if (wrong.length) bad += 1;
       console.log((wrong.length ? 'FAIL ' : 'ok   ') + who + ': ' + (wrong.length ? wrong.join(', ') : Object.keys(off).length + ' parts alike') + '; nearest to a limit: ' + Object.entries(off).flatMap(([part, by]) => Object.entries(by).map(([k, v]) => [(k === 'much' ? v - 1 : v) / ((limitOf(part)[k] ?? Infinity) - (k === 'much' ? 1 : 0)), part + ' ' + k + ' ' + v.toFixed(2)])).sort((p, q) => q[0] - p[0]).slice(0, 4).map(([share, what]) => what + ' (' + Math.round(100 * share) + ' %)').join(', '));
