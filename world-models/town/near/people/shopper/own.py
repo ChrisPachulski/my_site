@@ -26,21 +26,45 @@ like.PATCH.update(a=0.105, b=0.965, wide=0.135, tall=0.215)
 BAGS = (40.0, -47.0)                                         # degrees round from his front: a purse at each hip
 
 
-def lifted(b, share, X, Q):
-    """His blouse lies round the hand on his hip and not through it: what of it is in the hand or the forearm is brought out the nearest way, and what is round it goes along."""
-    V, N, E = b['V'][:13380], wear.normals(b['V'], wear.tris(b['F']))[:13380], wear.edges(Q)
-    arm = np.flatnonzero(share('forearm.L', 'hand.L')[:13380] > 0.6)
-    tree, was = cKDTree(V[arm]), X.copy()
-    for _ in range(12):
-        far, i = tree.query(X)
-        i = arm[i]
-        go = np.where(far < 0.030, np.maximum(0.0045 - ((X - V[i]) * N[i]).sum(1), 0), 0)
-        X += wear.eased(N[i] * go[:, None], E, 1)
-    print('LIFTED', int((np.linalg.norm(X - was, axis=1) > 0.001).sum()), 'corners, at most', np.linalg.norm(X - was, axis=1).max().round(4), 'left', int((go > 0.004).sum()))
+def pressed(b, share, X, Q):
+    """The hand on his hip lies on his blouse and presses it in, down to him if it must, as the greengrocer's does (people/seller-a/own.py); and what had still sunk into hand or forearm is brought off it."""
+    V, links = b['V'][:13380], wear.edges(Q)
+    N, was = wear.normals(b['V'], wear.tris(b['F']))[:13380], X.copy()
+    part = lambda *q: share(*q)[:13380]                       # noqa: E731
+    hand, him = V[part('hand.L') > 0.5], V[part('pelvis', 'spine', 'chest') > 0.9]
+    mid = np.array([0.0, X[np.abs(X[:, 1] - hand[:, 1].mean()) < 0.06][:, 2].mean()])
+    flat = lambda K: np.stack([np.arctan2(K[:, 0] - mid[0], K[:, 2] - mid[1]) * 0.17, K[:, 1]], 1)      # noqa: E731
+    out = lambda K: np.hypot(K[:, 0] - mid[0], K[:, 2] - mid[1])      # noqa: E731
+    bare, r = out(him)[cKDTree(flat(him)).query(flat(X), k=3)[1]].max(1), out(hand)
+    at, round_ = flat(X), cKDTree(flat(hand))
+    may, by = np.full(len(X), 9.0), round_.query(at)[0]
+    for i in np.flatnonzero(by < 0.065):                      # as far out as the nearest of the hand lets it, and out to its own hang again over two fingers' breadth
+        near = round_.query_ball_point(at[i], 0.070)
+        may[i] = (r[near] + 1.6 * np.maximum(np.linalg.norm(flat(hand[near]) - at[i], axis=1) - 0.014, 0)).min() - 0.0075
+    may, far = np.maximum(may, bare - 0.0010 + 0.0060 * smooth(by, 0.006, 0.020)), out(X)
+    low = (X[:, 1] > hand[:, 1].min() - 0.02) & (by < 0.065)
+    much = low * smooth(by, 0.065, 0.030)                                  # less and less toward its edge, or the cloth is torn along it
+    soft = (X[:, 1] > hand[:, 1].min() - 0.02) * smooth(by, 0.110, 0.045)  # the folds above it, which had lain over the hand, hang smooth too
+    for _ in range(45):                                                    # the crumpled cloth smooths itself under it; what lay outermost stays so
+        now = out(X)
+        to = now + much * (np.where(now > may, may - 0.0030 * np.exp(-np.maximum(now - may, 0) / 0.010), now) - now)
+        X[:, [0, 2]] = mid + (X[:, [0, 2]] - mid) * (to / now)[:, None]
+        X += (wear.eased(X, links, 2) - X) * soft[:, None]
+    now = out(X)
+    X[:, [0, 2]] = mid + (X[:, [0, 2]] - mid) * ((now + much * (np.minimum(now, may) - now)) / now)[:, None]
+    print('PRESSED IN', int((far - out(X) > 0.001).sum()), 'corners, at most', (far - out(X)).max().round(4))
+    arm = np.flatnonzero(part('forearm.L') > 0.7)
+    tree = cKDTree(V[arm])
+    for _ in range(6):
+        d, i = tree.query(X)
+        need = np.where(d < 0.025, np.maximum(0.0040 - ((X - V[arm][i]) * N[arm][i]).sum(1), 0), 0)
+        need *= cKDTree(X[need > 0.0040]).query(X)[0] < 0.020 if (need > 0.0040).any() else 0
+        X += wear.eased(N[arm][i] * need[:, None], links, 1)
+    print('MOVED', int((np.linalg.norm(X - was, axis=1) > 0.001).sum()), 'corners, at most', np.linalg.norm(X - was, axis=1).max().round(4))
 
 
 def pieces(b, J, share, X, Q, folder, size):
-    lifted(b, share, X, Q)                                    # shape.py goes on with these corners
+    pressed(b, share, X, Q)                                   # shape.py goes on with these corners
     like.BAG = BAGS[0]
     out = like.pieces(b, J, share, X, Q, folder, size)
     like.BAG = BAGS[1]
