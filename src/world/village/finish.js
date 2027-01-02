@@ -915,6 +915,7 @@ export const SURFACE = `
     float net = min(abs(vlN2(w * vec2(10.5, 2.6)) - 0.5), abs(vlN2(w * vec2(8.3, 4.9) + 17.0) - 0.5) + 0.05);
     float rift = (1.0 - smoothstep(0.0, 0.15 + 2.0 * px, net)) * wide * (0.45 + 0.75 * vlN2(u * 4.1 + 3.0)); float flake = vlN2(floor(w * vec2(7.5, 3.0)) + 5.0);
     k *= (0.92 + 1.0 * ridge) * mix(vec3(0.88, 0.95, 1.00), vec3(1.18, 1.06, 1.00), 0.6 * vlF2(u * 1.7) + 0.4 * flake) * (1.0 - 0.62 * rift) * (0.86 + 0.28 * vlN2(u * vec2(29.0, 17.0))) * (1.0 + 0.20 * smoothstep(0.06, 0.16, net) * mid);
+    if (up < 2.3 && abs(abs(q.x) - 38.9) < 2.7 && abs(q.z - (q.x > 0.0 ? 40.5 : 65.4)) < 2.7) k = k * vec3(1.90, 1.45, 1.12) * (1.0 + 0.35 * rift);      ${'' /* the smith's logs and the taverns': dry bark is brown, where a tree's in the weather is grey, and under their roofs it was black */}
     hgt = -0.020 * rift + 0.004 * flake;
     dirt = 0.4;
   } else if (${is('gnarl')}) {
