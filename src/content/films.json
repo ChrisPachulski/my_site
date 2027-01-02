@@ -1,0 +1,225 @@
+{
+  "anvil": {
+    "file": "anvil-0c2989cb.mp4",
+    "sha256": "0c2989cb17fc340a9971d493f18c29a5c4baf7ea74d9b5cf82bddcb8b0e55914",
+    "bytes": 19751985,
+    "seconds": 77.6
+  },
+  "arwing": {
+    "file": "arwing-c9dcd0d6.mp4",
+    "sha256": "c9dcd0d60e78d375541e070a6084e3ba03d50e7bcabf381ebf8e9fc3331d0c9d",
+    "bytes": 13779944,
+    "seconds": 53.8
+  },
+  "bebop": {
+    "file": "bebop-17e6f436.mp4",
+    "sha256": "17e6f436672902ace457555c968d1bcdc08a759e266fbf470981c7ac0dec2e06",
+    "bytes": 22652581,
+    "seconds": 78.2
+  },
+  "care-handbook": {
+    "file": "care-handbook-b04553f7.mp4",
+    "sha256": "b04553f72ad9970516a5b570f66a0d75a92664ec1e62c906834b8213346e14e6",
+    "bytes": 12086995,
+    "seconds": 96.4
+  },
+  "dodgers": {
+    "file": "dodgers-90202740.mp4",
+    "sha256": "902027405a0d966614e6c8d983c37b5cb2bf650a90d94be56c45c321684d0940",
+    "bytes": 18823535,
+    "seconds": 82.3
+  },
+  "ebonhawk": {
+    "file": "ebonhawk-3085d35f.mp4",
+    "sha256": "3085d35fca5c2b12006003f7ec3506342384b856961bb160e238f273d0388ffa",
+    "bytes": 18801404,
+    "seconds": 75
+  },
+  "endurance": {
+    "file": "endurance-32e03e0e.mp4",
+    "sha256": "32e03e0e5fcdc1dd104ce711350ff8c3c7d19c53db1f82a05cae94635d6184de",
+    "bytes": 23349864,
+    "seconds": 83.6
+  },
+  "enterprise": {
+    "file": "enterprise-cbe58c4c.mp4",
+    "sha256": "cbe58c4c7e92dd3ae4a49441af07b88c81f56ef693ccbd43bf9f06740e539e94",
+    "bytes": 28228985,
+    "seconds": 94.5
+  },
+  "evergreen": {
+    "file": "evergreen-918970c2.mp4",
+    "sha256": "918970c2d503492b37f397fe1934d4f36dc32502ab57e820abecc5f6a8315a0e",
+    "bytes": 28832224,
+    "seconds": 137.7
+  },
+  "falcon": {
+    "file": "falcon-485c0562.mp4",
+    "sha256": "485c05628e7b4db39ba219c11e59190cbdceb1a7121777f5f2596ae879e22a9f",
+    "bytes": 28633402,
+    "seconds": 94
+  },
+  "hailmary": {
+    "file": "hailmary-7334ea74.mp4",
+    "sha256": "7334ea7490b597e158a811f429e5897d7e808c21e34c3f44aea0866fbf368759",
+    "bytes": 22612251,
+    "seconds": 87
+  },
+  "halo": {
+    "file": "halo-c0240503.mp4",
+    "sha256": "c02405038cd0708c98fa52a6b8f0466b86c2a34aca89786bb8bfbaaef30871dc",
+    "bytes": 14415227,
+    "seconds": 62.7
+  },
+  "hangar": {
+    "file": "hangar-2faa6db1.mp4",
+    "sha256": "2faa6db13e74f276e786fa49f60d05fceab62135f41e6e7f793461e0ec669765",
+    "bytes": 4177528,
+    "seconds": 11,
+    "silent": true
+  },
+  "heron": {
+    "file": "heron-8bac3215.mp4",
+    "sha256": "8bac3215bb9b17fa0726d74e2aee8d8f1663876055fb38312e217c5396fdd0fa",
+    "bytes": 21293437,
+    "seconds": 74.4
+  },
+  "invisiblejet": {
+    "file": "invisiblejet-43980733.mp4",
+    "sha256": "43980733961c923a550525073338ad6fc55f4cd9600d8d192207e1da354fe7da",
+    "bytes": 16541003,
+    "seconds": 66.8
+  },
+  "irongiant": {
+    "file": "irongiant-5cfe2658.mp4",
+    "sha256": "5cfe26584c9e7978442084d5f64791be97539f30bcc14f2488016e3e0ffda1dc",
+    "bytes": 16053299,
+    "seconds": 84.9
+  },
+  "kestrel": {
+    "file": "kestrel-eb4cab24.mp4",
+    "sha256": "eb4cab246974caea98cc6651e95c5ca3e83bf2d648f5e7eb1025271332f8af7f",
+    "bytes": 21069241,
+    "seconds": 73.9
+  },
+  "lancer": {
+    "file": "lancer-890f6e07.mp4",
+    "sha256": "890f6e07730cc52c1a0fad8339e194a4087a603a0c1b361b45d400e666c8a6f7",
+    "bytes": 14269213,
+    "seconds": 60.3
+  },
+  "manta": {
+    "file": "manta-33769eb5.mp4",
+    "sha256": "33769eb5dce196c989e6b1cff7966a9f1cd65bdb992c9c7f49d4ed49196c2312",
+    "bytes": 22208264,
+    "seconds": 83
+  },
+  "milano": {
+    "file": "milano-5f6d5cd6.mp4",
+    "sha256": "5f6d5cd6290e2c5b9c5fb862393db081e23460a5eb67605ab875fca276820ef5",
+    "bytes": 24163583,
+    "seconds": 85.2
+  },
+  "mule": {
+    "file": "mule-30ce1ab1.mp4",
+    "sha256": "30ce1ab15a1aad6380a1cc0a4bb3e84e979c3efaf8ddc92fb7dde92c03a50008",
+    "bytes": 20791582,
+    "seconds": 82.6
+  },
+  "naboo": {
+    "file": "naboo-4c623814.mp4",
+    "sha256": "4c6238141e1493c04a204b5ad9e923b372ed1c111a867c8350853222ca1243ce",
+    "bytes": 19028423,
+    "seconds": 78.3
+  },
+  "planetexpress": {
+    "file": "planetexpress-0909a922.mp4",
+    "sha256": "0909a92292ab69e7baee54ddda35c5d5ba9ed7e0141bfe2458dce4ff816d0cc2",
+    "bytes": 19208102,
+    "seconds": 75.6
+  },
+  "ranger": {
+    "file": "ranger-cc7a662f.mp4",
+    "sha256": "cc7a662fa71de0f8aec6768c764f509081b868a98a0981dcf212fbc72547fdfa",
+    "bytes": 20633287,
+    "seconds": 83.1
+  },
+  "razorcrest": {
+    "file": "razorcrest-10413dab.mp4",
+    "sha256": "10413dabfbfc0a951315d9e7d44d8461a21a408ff5069c3b59d2bd116d54259a",
+    "bytes": 17432105,
+    "seconds": 73.3
+  },
+  "recask-blender": {
+    "file": "recask-blender-04380f35.mp4",
+    "sha256": "04380f356a336b40df02689a7f5ee0aaf32995d41a93e90e8d9843878dc80591",
+    "bytes": 21971731,
+    "seconds": 79.1
+  },
+  "rocinante": {
+    "file": "rocinante-f93b86b8.mp4",
+    "sha256": "f93b86b8a572a06ed3793ca93f95026c404522d99954ca10c4ae5a94a28eb8a5",
+    "bytes": 21096603,
+    "seconds": 83.4
+  },
+  "serenity": {
+    "file": "serenity-3a4f2c15.mp4",
+    "sha256": "3a4f2c15218efb7e8653a5c970ad3ac3a941b63fd102825a0389f967af8c64e6",
+    "bytes": 21450065,
+    "seconds": 80.2
+  },
+  "slave1": {
+    "file": "slave1-3f878ea4.mp4",
+    "sha256": "3f878ea447500bf19a931e851cf59f291467d13bed3edb2e01c8d39270145ffd",
+    "bytes": 19761065,
+    "seconds": 77
+  },
+  "spindle": {
+    "file": "spindle-4f2c2c46.mp4",
+    "sha256": "4f2c2c46e7296f8cf2efa4444a99b5a67fde635606da435d06fa367524eae00e",
+    "bytes": 21214236,
+    "seconds": 78.3
+  },
+  "tardis": {
+    "file": "tardis-2a05da3a.mp4",
+    "sha256": "2a05da3a08664443cec02b243f203277cde4295f7cfccb9496dcf364bbb59446",
+    "bytes": 26839465,
+    "seconds": 94
+  },
+  "tie": {
+    "file": "tie-e1ebf90f.mp4",
+    "sha256": "e1ebf90f88d93a82c715d74de7487b4d0243432275ae7d387581d9403b22fbd1",
+    "bytes": 14860696,
+    "seconds": 62.5
+  },
+  "trident": {
+    "file": "trident-a3e934a1.mp4",
+    "sha256": "a3e934a1228258dad719d0ecae02fd28d0125886a795df23d6f4fd5c748f2c71",
+    "bytes": 18771894,
+    "seconds": 75.5
+  },
+  "tug": {
+    "file": "tug-8f7b7143.mp4",
+    "sha256": "8f7b7143fe2100f124227fe5b0ac2c761dc60bad15eaf277f27f6fef7b47795b",
+    "bytes": 20495313,
+    "seconds": 78.1
+  },
+  "twinhull": {
+    "file": "twinhull-f1cde19d.mp4",
+    "sha256": "f1cde19dc2530363c2883817d6fa9977537056dbb1837ddf892dd344fef0c551",
+    "bytes": 20364141,
+    "seconds": 78
+  },
+  "wasp": {
+    "file": "wasp-56a6ddb0.mp4",
+    "sha256": "56a6ddb02264e71650efd4879e363ad86ff336a00bb11842c39e21f4df2340e0",
+    "bytes": 14859840,
+    "seconds": 58.4
+  },
+  "grandline": {
+    "file": "grandline-78292646.mp4",
+    "sha256": "78292646dca5237be98935ae0ba55d8df18f854bc297bfaf848e5aa17e8c7710",
+    "bytes": 23150062,
+    "seconds": 98.8
+  }
+}

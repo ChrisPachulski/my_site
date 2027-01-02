@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { getAdjacent, getCachedBody, loadPostBody } from '../lib/blog.js';
 import { articlePath } from '../lib/router.js';
 import { relatedPosts } from '../lib/related.js';
+import Films from './Films.jsx';
 import { MIN_SECTIONS, WORDS_PER_MINUTE, isTimed, minutesOf, sectionsOf } from '../lib/toc.js';
 
 function stripLeadingH1(body) {
@@ -236,6 +237,7 @@ export default function Article({ post, mode = 'page', onNavigate }) {
           <span className="article-chip mono">{post.read}</span>
           <span className="article-chip mono">{post.cats}</span>
         </div>
+        <Films key={post.slug} slug={post.slug} />
       </header>
 
       {post.stamp && (
